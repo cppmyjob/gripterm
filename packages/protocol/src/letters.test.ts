@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Desk } from '@gripterm/core';
-import { type PageLetter, type ProgramLetter, deskLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
+import { type DeskLetter, type PageLetter, type ProgramLetter, deskLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
 
 const HOME = { machine: 'home', number: 1 };
 const SIZE = { cols: 120, rows: 40 };
+const EMPTY: DeskLetter = { kind: 'desk', machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [] };
 
 const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'command', id: 'a1', deed: { kind: 'open', name: '', agent: 'first-agent', folder: '/work' } },
@@ -23,7 +24,7 @@ const FROM_A_PROGRAM: readonly ProgramLetter[] = [
     kind: 'desk', machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', found: true }],
     terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10 }],
   },
-  { kind: 'desk', machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [] },
+  EMPTY,
   { kind: 'answer', id: 'a1', refused: null, opened: HOME },
   { kind: 'answer', id: 'a2', refused: 'no', opened: null },
   { kind: 'screen', terminal: HOME, part: { kind: 'whole', text: 'x', size: SIZE } },
@@ -44,7 +45,7 @@ describe('a letter arrives as it was written', () => {
   it.each([
     { kind: 'starting' }, { kind: 'working' }, { kind: 'waiting', about: 'permission prompt' }, { kind: 'idle' }, { kind: 'unclear' }, { kind: 'stopped', code: 1, why: null }, { kind: 'stopped', code: null, why: 'no such folder' },
   ] as const)('with the state $kind', (state) => {
-    const letter: ProgramLetter = { kind: 'desk', machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [{ address: HOME, name: 'x', agent: 'a', folder: '/', state, forMs: 0 }] };
+    const letter: ProgramLetter = { ...EMPTY, terminals: [{ address: HOME, name: 'x', agent: 'a', folder: '/', state, forMs: 0 }] };
     expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
   });
 });
