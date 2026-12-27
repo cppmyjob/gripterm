@@ -105,6 +105,8 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   one terminal ends the process (sources). In a process of its own for each terminal:
   first words after 0.17 s, a clean stop in 75 ms, about 44 MB each.
 - `resize` throws after the program has ended.
+- When the program that has started them is killed, the keepers, the agents and the window
+  go with it at once: Node ties what it starts to itself on Windows.
 - A program that ends by itself is reported about 1 s later.
 - A folder or a program that is not there: `spawn` itself throws.
 

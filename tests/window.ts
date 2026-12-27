@@ -115,9 +115,10 @@ export class OpenedWindow {
     return { asked, code: await this._ended };
   }
 
-  /** Whatever has happened, nothing stays behind. */
+  /** Whatever has happened, nothing stays behind: a window outlives a program that was killed. */
   public async end(): Promise<void> {
     if (this._program.exitCode === null) this._program.kill();
     await this._ended;
+    if (this._browser.isConnected()) await (await this._browser.newBrowserCDPSession()).send('Browser.close').catch(() => undefined);
   }
 }

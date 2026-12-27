@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { goneAfter, startedBy } from './processes.ts';
 import { type Agents, CODEX, realAgents } from './real-agents.ts';
 import { OpenedWindow } from './window.ts';
 
@@ -25,6 +26,23 @@ afterAll(async () => {
   await window.end();
   agents.close();
   rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+});
+
+it('a program that is killed takes its agents and its window with it, and the next one finds the same list', async () => {
+  const data = path.join(root, 'other');
+  const killed = await OpenedWindow.open({ data, folder, env: agents.env });
+  await killed.newTerminal({ name: 'left alone', agent: CODEX.title });
+  await expect.poll(async () => await killed.kind('left alone'), SOON).toBe('idle');
+  const started = await startedBy(killed.pid);
+  const since = Date.now();
+  process.kill(killed.pid);
+  expect(await goneAfter(started, since, 10_000)).not.toBeNull();
+  await expect.poll(() => killed.page.isClosed(), SOON).toBe(true);
+  await killed.end();
+
+  const next = await OpenedWindow.open({ data, folder, env: agents.env });
+  await expect.poll(async () => await next.kind('left alone'), SOON).toBe('idle');
+  expect(await next.close()).toStrictEqual({ asked: false, code: 0 });
 });
 
 describe('the list in the real window, with a real agent', () => {
