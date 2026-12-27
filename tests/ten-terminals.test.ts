@@ -118,9 +118,8 @@ describe('the window is closed', () => {
   it('and with it every agent ends', async () => {
     const started = await startedBy(window.pid);
     expect(started.length).toBeGreaterThan(NAMES.length);
-    const since = Date.now();
     expect(await window.close()).toStrictEqual({ asked: true, code: 0 });
-    const tookMs = await goneAfter(started, since, GONE_WITHIN_MS * 2);
+    const tookMs = await goneAfter(started, window.closedAt, GONE_WITHIN_MS * 2);
     process.stdout.write(`${started.length} processes were gone after ${tookMs} ms\n`);
     expect(tookMs ?? Infinity).toBeLessThan(GONE_WITHIN_MS);
   });

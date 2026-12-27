@@ -45,6 +45,8 @@ async function browserOf(data: string): Promise<Browser> {
 export class OpenedWindow {
   /** What the program wrote into its console. */
   public said = '';
+  /** When the window was gone. */
+  public closedAt = 0;
   public readonly page: Page;
   private readonly _program: ChildProcess;
   private readonly _browser: Browser;
@@ -107,7 +109,12 @@ export class OpenedWindow {
   public async close(sure = true): Promise<{ readonly asked: boolean; readonly code: number | null }> {
     let asked = false;
     this.page.once('dialog', (dialog) => { asked = true; void (sure ? dialog.accept() : dialog.dismiss()); });
-    const closed = new Promise<boolean>((resolve) => { this.page.once('close', () => { resolve(true); }); });
+    const closed = new Promise<boolean>((resolve) => {
+      this.page.once('close', () => {
+        this.closedAt = Date.now();
+        resolve(true);
+      });
+    });
     await this.page.close({ runBeforeUnload: true });
     if (!await Promise.race([closed, pause(PAUSE_MS * PAUSE_MS).then(() => false)])) return { asked, code: null };
     // A browser without a window does not end with its last page, as one with a window does.
