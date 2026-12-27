@@ -16,6 +16,12 @@ the code that rests on them, and write down what you find.
 - The first sign of the terminal title is `✳` at rest and `◐` or `◑` at work,
   changing about once a second. It changes 0.1 to 0.2 s before the list does. At a
   question it is `✳`, so the title alone cannot tell waiting from idle.
+- `/clear` turns the title to work for about 40 ms although nothing is being done.
+- A short turn, about 0.1 s, can pass without the list ever saying `busy`.
+- The mark in the title is a plugin the person can switch off since 2.1.333 (from
+  the changelog).
+- `<session id>.jsonl` under `projects/` in its home folder appears with the first
+  message. No such file: there is nothing to continue.
 - A question is in the list up to 0.5 s before it is drawn. A key sent in that gap
   is lost.
 - A folder nobody trusted: it asks before it starts, is not in the list at all, and
@@ -31,13 +37,22 @@ the code that rests on them, and write down what you find.
   also `Starting`, `Thinking` and `Waiting`, the last for a command in the
   background.
 - Esc during a turn and Esc on a question give `Ready` within 20 ms.
+- `Waiting` means a command in the background is running, not a question.
+- The question at the end of plan mode leaves the title at `Ready` (sources).
 - `/new` changes the id in the title.
 - The id in the title is cut to 29 characters and `...`. The whole one is in the
   name of `sessions/YYYY/MM/DD/rollout-<date>-<id>.jsonl` under `CODEX_HOME`. The
   file appears with the first task. `codex resume <whole id>` brings the
   conversation back.
-- A folder nobody trusted: a question on the screen, and no title of its own.
+- A folder nobody trusted: a question on the screen, and no title of its own. While
+  nobody is signed in a moving picture is drawn above it, so the screen is not still
+  (sources).
 - Hooks work, but on Windows each of them starts PowerShell. We do not use them.
+
+## Keys the agents use with Alt, 2026-12-27
+
+Claude Code: B, D, F, M, O, P, T, V, W, Y, Up, Down, Enter. Codex: B, D, F, R, comma,
+point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these.
 
 ## Terminals: node-pty 1.1.0, Windows 11 build 26300, 2026-12-27
 
@@ -50,19 +65,32 @@ the code that rests on them, and write down what you find.
 - Ending only the program itself leaves its children alive.
 - `useConptyDll` brought the whole process down with a segmentation fault.
 - `resize` throws after the program has ended.
+- A program that ends by itself is reported about 1 s later.
+- A folder or a program that is not there: `spawn` itself throws.
 - When the process that owns the terminals is killed, the programs in them go too.
 
 ## Screens: @xterm/headless 6.0.0, @xterm/addon-serialize 0.14.0, 2026-12-27
 
-- A picture taken with `serialize` drew the same screen again in 8 cases of 8, with
-  the alternate buffer, the modes and the place of the cursor.
-- An empty `write` calls back exactly between two pieces of output, so a picture
-  taken there loses nothing and repeats nothing.
+- A picture taken with `serialize` brings back the text with its colours, the
+  alternate buffer and the place of the cursor. It **loses** the hidden cursor
+  (`?25l`), the way the mouse is reported (`?1006h`), the scroll region and an open
+  synchronized update (`?2026h`). The parser can be asked to show these on the way
+  in, so they can be remembered and added.
+- An empty `write` calls back exactly between two pieces of output. If the first
+  piece ends inside an escape sequence, a picture taken there is wrong all the same:
+  the rest of the sequence is then printed as text.
+- Without `@xterm/addon-unicode11` switched on, `✅` and `🙂` take one cell instead of
+  two, and everything after them is off by one. Both sides need it.
 - It answers `ESC[c`, `ESC[6n`, `ESC[>c` and `ESC[?…$p` by itself.
 - It reads about 9 million characters a second. A terminal gave about 3.5.
 
 ## The window: Edge with `--app`, 2026-12-27
 
-- With a profile folder of its own the process lives exactly as long as the window.
+- With a profile folder of its own, `--no-first-run`, `--no-default-browser-check` and
+  `--disable-background-mode` the process lives exactly as long as the window and
+  ends with code 0 when the window is closed. Without the three it was not tried.
+- `beforeunload` asks before closing, in the language of the browser, and only after
+  somebody has clicked or typed in the page. "Stay" keeps the window.
+- It opens in about 2 s.
 - An app window keeps no keys for itself, so Ctrl+W, Ctrl+N and Ctrl+T reach the
   page (sources of Chromium, `IsReservedCommandOrKey`; not tried by hand yet).
