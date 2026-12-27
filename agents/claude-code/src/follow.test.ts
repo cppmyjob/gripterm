@@ -179,8 +179,12 @@ it('a program that starts itself anew has another number then, and is known by i
   running.answers(listing({ status: 'waiting', pid: 5000, sessionId: 'of somebody else' }));
   running.title(WORK);
   await pass(300);
-  running.answers(listing({ status: 'busy', pid: 5000 }));
+  // For a moment its record may have no number. A stranger without one is still a stranger.
+  running.answers(JSON.stringify([{ sessionId: 'one', status: 'busy' }]));
   await pass(1000);
+  running.answers(JSON.stringify([{ sessionId: 'of somebody else', status: 'waiting' }, { pid: 5000, sessionId: 'one', status: 'busy' }]));
+  running.flow('moves');
+  await pass(31_000);
   expect(states()).toStrictEqual(['idle', 'working']);
   // From then on by its new number: the conversation may become another one too.
   running.answers(listing({ status: 'idle', pid: 5000, sessionId: 'two' }));

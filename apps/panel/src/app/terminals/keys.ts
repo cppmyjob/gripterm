@@ -14,10 +14,19 @@ const LETTERS: Readonly<Record<string, Action>> = {
 const PLACE = /^Digit(\d)$/u;
 /** They stand on the keyboard as they are counted: 0 comes after 9. */
 const TENTH = 9;
-/** What a browser does with a text by itself. */
-const EDITS: ReadonlySet<string> = new Set(['KeyA', 'KeyC', 'KeyV', 'KeyX', 'KeyY', 'KeyZ']);
+/** What a browser does with a text by itself: marks all, copies, pastes, cuts, takes back. */
+const EDITS = 'acvxyz';
 /** Its help, its search, its tools. Loading the page again and filling the screen are not among them. */
 const OPENS_SOMETHING = /^F(?:[1-46-9]|1[02])$/u;
+
+/**
+ * The letter a browser and an agent go by. It is the one a person means, wherever it is
+ * on their keyboard. A keyboard without Latin letters has them by their place.
+ */
+export function letterOf({ code, key }: KeyboardEvent): string | null {
+  if (/^[a-z]$/iu.test(key)) return key.toLowerCase();
+  return /^Key([A-Z])$/u.exec(code)?.[1]?.toLowerCase() ?? null;
+}
 
 /** Null when the key is not ours and goes to the agent. */
 export function actionOf({ code, altKey, ctrlKey, shiftKey, metaKey }: KeyboardEvent): Action | null {
@@ -32,11 +41,13 @@ export function actionOf({ code, altKey, ctrlKey, shiftKey, metaKey }: KeyboardE
  * A browser would close the window, or open another one beside it, and then closing
  * this one would end nobody. What edits a text or makes it larger stays with it.
  */
-export function belongsToTheBrowser({ code, ctrlKey, altKey, shiftKey }: KeyboardEvent): boolean {
+export function belongsToTheBrowser(event: KeyboardEvent): boolean {
+  const { code, ctrlKey, altKey, shiftKey } = event;
   if (altKey) return false;
   if (OPENS_SOMETHING.test(code)) return true;
   if (code === 'Escape') return shiftKey;
   if (!ctrlKey) return false;
   if (code === 'Delete') return shiftKey;
-  return code.startsWith('Key') && (shiftKey ? code !== 'KeyV' : !EDITS.has(code));
+  const letter = letterOf(event);
+  return letter !== null && (shiftKey ? letter !== 'v' : !EDITS.includes(letter));
 }

@@ -17,6 +17,9 @@ export interface Browser {
 /**
  * Sometimes a browser gives its window to another process of its own and ends, for
  * example right after an update. Then the window is open as long as somebody has its folder.
+ *
+ * Nobody can tell how that other process ended, so its end counts as a window the person
+ * closed. And nobody here can close it: it stays, and its page says that Gripterm is gone.
  */
 function whenNobodyHasIt(folder: string, bornAt: number, then: () => void): void {
   const mayStillBeTaken = Date.now() - bornAt < HANDS_OVER_WITHIN_MS;

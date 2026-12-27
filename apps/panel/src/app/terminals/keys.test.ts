@@ -33,6 +33,13 @@ describe('keys that would close or leave the window', () => {
     expect(belongsToTheBrowser(press(code, ['ctrl', 'shift']))).toBe(true);
   });
 
+  it('are known by the letter a person means, on every keyboard: a French A is where others have Q, and a Russian one has no Latin letters', () => {
+    const RUSSIAN = { onA: '\u0444', onW: '\u0446' };
+    const typed = (code: string, key: string): KeyboardEvent => new KeyboardEvent('keydown', { code, key, ctrlKey: true });
+    expect([typed('KeyQ', 'a'), typed('KeyA', RUSSIAN.onA), typed('KeyI', 'c')].map(belongsToTheBrowser)).toStrictEqual([false, false, false]);
+    expect([typed('KeyZ', 'w'), typed('KeyW', RUSSIAN.onW), typed('Comma', 'w')].map(belongsToTheBrowser)).toStrictEqual([true, true, true]);
+  });
+
   it('the browser keeps what edits, makes larger or fills the screen, and nothing that opens a window', () => {
     const CTRL = ['ctrl'];
     const kept: readonly (readonly [string, readonly string[]])[] = [

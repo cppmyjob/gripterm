@@ -3,6 +3,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { type IFunctionIdentifier, Terminal } from '@xterm/xterm';
 import { THEME } from '../look/theme';
+import { letterOf } from './keys';
 
 /** Clears everything: the text, the colours and the modes a program has switched on. */
 const FROM_THE_BEGINNING = '\u001Bc';
@@ -151,15 +152,17 @@ export class Paper {
   }
 
   /** The usual way in other terminals. The browser has no copying behind this key, so it is done here. */
-  private _copies({ type, code, ctrlKey, shiftKey, altKey }: KeyboardEvent): boolean {
-    if (type !== 'keydown' || code !== 'KeyC' || !ctrlKey || !shiftKey || altKey || !this._terminal.hasSelection()) return false;
+  private _copies(event: KeyboardEvent): boolean {
+    const { type, ctrlKey, shiftKey, altKey } = event;
+    if (type !== 'keydown' || letterOf(event) !== 'c' || !ctrlKey || !shiftKey || altKey || !this._terminal.hasSelection()) return false;
     void navigator.clipboard.writeText(this._terminal.getSelection());
     this._terminal.clearSelection();
     return true;
   }
 
   /** It knows what was copied, and how to copy. */
-  private _isForTheBrowser({ ctrlKey, shiftKey, altKey, code }: KeyboardEvent): boolean {
-    return ctrlKey && !altKey && (code === 'KeyV' || (code === 'KeyC' && !shiftKey && this._terminal.hasSelection()));
+  private _isForTheBrowser(event: KeyboardEvent): boolean {
+    const letter = letterOf(event);
+    return event.ctrlKey && !event.altKey && (letter === 'v' || (letter === 'c' && !event.shiftKey && this._terminal.hasSelection()));
   }
 }

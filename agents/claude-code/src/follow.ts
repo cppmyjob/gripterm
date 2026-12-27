@@ -31,7 +31,7 @@ class Follower {
   private _mark: Mark | null = null;
   private _state: State | null = null;
   private _conversation: string | null = null;
-  private _pid: number | null;
+  private _pid: number;
 
   private _asking = false;
   private _again = false;
@@ -114,7 +114,7 @@ class Follower {
     if (mine === undefined) { this._notListed(); return; }
     this._seen = true;
     this._missing = 0;
-    this._pid = mine.pid;
+    this._pid = mine.pid ?? this._pid;
     if (mine.sessionId !== null && mine.sessionId !== this._conversation) {
       this._conversation = mine.sessionId;
       this._tell({ kind: 'conversation', id: mine.sessionId });

@@ -6,6 +6,8 @@ import headless from '@xterm/headless';
 const ESC = '\u001B';
 const CURSOR = 25;
 const UPDATE = 2026;
+/** Three ways to leave the full screen, from the oldest to the one that is used today. */
+const FULL_SCREEN = { first: 47, second: 1047, third: 1049 };
 /** The ways to report the mouse. Without the right one a click means something else to the program. */
 const MOUSE_REPORTS = { utf8: 1005, sgr: 1006, urxvt: 1015, sgrPixels: 1016 };
 const NO_REGIONS = { normal: null, alternate: null };
@@ -121,6 +123,8 @@ export class Screen {
   private _switch(modes: readonly (number | readonly number[])[], on: boolean): void {
     for (const mode of modes) {
       if (mode === CURSOR) this._cursorHidden = !on;
+      // The full screen is cleared when a program leaves it, and its region goes too.
+      if (!on && Object.values(FULL_SCREEN).includes(Number(mode))) this._regions.alternate = null;
       if (typeof mode !== 'number' || !LEFT_OUT.includes(mode)) continue;
       if (on) this._modes.add(mode);
       else this._modes.delete(mode);

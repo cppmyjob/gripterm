@@ -70,8 +70,12 @@ describe('a picture of the screen, drawn on another one', () => {
     const inside = await regions(screen);
     screen.feed(`${ESC}[?1049l`);
     const outside = await regions(screen);
+    // The next full screen begins without the region of the last one.
+    screen.feed(`${ESC}[?1049h`);
+    const again = await regions(screen);
+    screen.feed(`${ESC}[?1049l`);
     screen.resize({ cols: SIZE.cols, rows: SIZE.rows + 4 });
-    expect([inside, outside, await regions(screen)]).toStrictEqual([['1;5'], ['2;4'], []]);
+    expect([inside, outside, again, await regions(screen)]).toStrictEqual([['1;5'], ['2;4'], [], []]);
   });
 
   it('comes with its size', async () => {
