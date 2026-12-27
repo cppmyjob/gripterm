@@ -23,6 +23,18 @@ let list: WatchedList;
 let asked = 0;
 let planFile = 'no plan yet';
 
+interface Use { readonly name: string; readonly input: Readonly<Record<string, unknown>> }
+const somebody = (prompt: string) => (): Use => ({ name: 'Agent', input: { description: 'side work', prompt, subagent_type: 'general-purpose', run_in_background: true } });
+/** What the model does when it hears these words. */
+const ORDERS: readonly (readonly [string, () => Use])[] = [
+  ['ask with choices', () => ({ name: 'AskUserQuestion', input: COLOURS })],
+  ['show the plan', () => ({ name: 'Write', input: { file_path: planFile, content: '# A plan\n\n1. Nothing\n' } })],
+  ['write a file beside', () => ({ name: 'Write', input: { file_path: path.join(folder, `beside-${asked}.txt`), content: 'x' } })],
+  ['start something beside', somebody('do the side work')],
+  ['start somebody who asks', somebody('write a file beside')],
+  ['leave a server running', () => ({ name: 'Bash', input: { command: 'node -e "setInterval(() => {}, 1000)"', description: 'a server', run_in_background: true } })],
+];
+
 const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
 
 beforeAll(async () => {
@@ -31,20 +43,13 @@ beforeAll(async () => {
   writeFileSync(path.join(planned, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'plan' } }));
   model = await scriptedAnthropic(async ({ text, results }) => {
     asked += 1;
-    const use = (name: string, input: Readonly<Record<string, unknown>>) => ({ type: 'tool_use', id: `tool_${asked}`, name, input }) as const;
-    if (text.includes('do the side work')) {
-      await pause(SIDE_WORK_MS);
-      return { type: 'text', text: 'The side work is done.' };
-    }
-    await pause(700);
-    if (text.includes('ask with choices')) return use('AskUserQuestion', COLOURS);
-    // It says itself into which file a plan belongs, and wants to find it there.
     planFile = PLAN_FILE.exec(text)?.[0] ?? planFile;
-    if (text.includes('show the plan')) return use('Write', { file_path: planFile, content: '# A plan\n\n1. Nothing\n' });
-    if (results.some((result) => result.text.includes(path.basename(planFile)))) return use('ExitPlanMode', {});
-    if (text.includes('write a file beside')) return use('Write', { file_path: path.join(folder, `beside-${asked}.txt`), content: 'x' });
-    if (text.includes('start something beside')) return use('Agent', { description: 'side work', prompt: 'do the side work', subagent_type: 'general-purpose', run_in_background: true });
-    if (text.includes('start somebody who asks')) return use('Agent', { description: 'side work', prompt: 'write a file beside', subagent_type: 'general-purpose', run_in_background: true });
+    if (text.includes('do the side work')) await pause(SIDE_WORK_MS);
+    await pause(700);
+    const [, use] = ORDERS.find(([words]) => text.includes(words)) ?? [];
+    if (use !== undefined) return { type: 'tool_use', id: `tool_${asked}`, ...use() };
+    // It wants to find a plan in the file it has named itself.
+    if (results.some((result) => result.text.includes(path.basename(planFile)))) return { type: 'tool_use', id: `tool_${asked}`, name: 'ExitPlanMode', input: {} };
     return { type: 'text', text: 'Fine.' };
   });
   const env = claudeEnvironment({ home: path.join(root, 'claude'), model: model.address, trusted: [folder, planned], settings: { permissions: { defaultMode: 'default' }, tui: 'fullscreen' } });
@@ -95,4 +100,23 @@ it('works as long as somebody it has started works, although its own turn is ove
   const began = Date.now();
   const free = await list.when('one', 'idle', SIDE_WORK_MS + SOON_MS);
   expect((free ?? 0) - began).toBeGreaterThan(SIDE_WORK_MS - 1000);
+});
+
+it('is free when its turn is over and only a command it has left goes on', async () => {
+  await say('one', 'leave a server running');
+  expect(await list.when('one', 'waiting', SOON_MS)).not.toBeNull();
+  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(CLAUDE.question);
+  await window.page.keyboard.press('1');
+  expect(await list.when('one', 'working', SOON_MS)).not.toBeNull();
+  expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
+  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(/1 (?:bash|shell)/u);
+});
+
+it('is still known after it has started itself anew to draw in another way', async () => {
+  await say('plans', '/tui default');
+  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toContain('/tui default');
+  await expect.poll(async () => await window.kind('plans'), { timeout: SOON_MS }).toBe('idle');
+  await say('plans', 'hello');
+  expect(await list.when('plans', 'working', SOON_MS)).not.toBeNull();
+  expect(await list.when('plans', 'idle', SOON_MS)).not.toBeNull();
 });

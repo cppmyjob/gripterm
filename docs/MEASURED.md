@@ -22,6 +22,17 @@ the code that rests on them, and write down what you find.
 - A subagent in the background: the title stays at work and the list says `busy` until
   it has ended, also when the turn that started it is over. When it asks for a
   permission, it is `✳` and `waiting`.
+- A command in the background, for example a server: when the turn is over the title
+  rests, and the list goes on saying `busy` until the command ends. Nothing in the record
+  tells it apart, so the title is what counts then. With the sign in the title switched
+  off the two look the same.
+- The sign needs a moment of work to change. When a scripted model answered at once, it
+  stood still at 3 of 4 questions.
+- `/tui` starts the program anew inside the same terminal: another `pid`, the same
+  `sessionId`. For 0.5 s nobody is in the list. The process we started stays.
+- One question to the list costs 80 to 170 ms of processor time, and nothing in the
+  sessions it names. Asked 200 times, half of them from a git repository, it left no
+  process behind.
 - `/clear` turns the title to work for about 40 ms although nothing is being done.
 - A short turn, about 0.1 s, can pass without the list ever saying `busy`.
 - The mark in the title is a plugin the person can switch off since 2.1.333 (from
@@ -96,7 +107,9 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
 - Ending only the program itself leaves its children alive.
 - When the process that owns the terminal ends, its console is closed, and the programs
   in it can say goodbye first. Children go too. Three Claude Codes were gone after
-  1.1 s, one that would not listen after 5.0 s. We stop terminals this way.
+  1.1 s, one that would not listen after 5.0 s. We stop terminals this way. A server
+  an agent has left in the background goes within 0.9 s. One that was detached on
+  purpose stays, and it also stays after `/exit`.
 - The console answers by itself: who it is, where the cursor is, which modes are on. It
   swallows questions about colours, so nobody hears them. The version of the terminal
   and OSC 7501 are handed on to us.

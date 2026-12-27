@@ -120,9 +120,9 @@ describe('the listing is a little behind the mark', () => {
     expect(states()).toStrictEqual(['idle', 'working']);
   });
 
-  it('is believed when it goes on disagreeing', async () => {
+  it('goes on saying "busy" for a command that was left in the background: the title is right then, the agent is free', async () => {
     await settle(BUSY);
-    expect(states()).toStrictEqual(['working']);
+    expect(states()).toStrictEqual(['idle']);
     const asked = running.questions.length;
     // Until something happens there is no more to ask.
     await pass(10_000);
@@ -172,6 +172,16 @@ describe('the first words', () => {
     await pass(4000);
     expect(states()).toStrictEqual(['unclear']);
   });
+});
+
+it('a program that starts itself anew has another number then, and is known by its conversation and by nothing less', async () => {
+  await settle();
+  running.answers(listing({ status: 'waiting', pid: 5000, sessionId: 'of somebody else' }));
+  running.title(WORK);
+  await pass(300);
+  running.answers(listing({ status: 'busy', pid: 5000 }));
+  await pass(1000);
+  expect(states()).toStrictEqual(['idle', 'working']);
 });
 
 describe('the conversation', () => {

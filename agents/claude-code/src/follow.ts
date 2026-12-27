@@ -107,7 +107,8 @@ class Follower {
   private _judge(listing: readonly Listed[] | null): void {
     if (listing === null) { this._failed(); return; }
     this._failures = 0;
-    const mine = listing.find(({ pid }) => pid === this._running.pid);
+    // A program that has started itself anew has another number and the same conversation.
+    const mine = listing.find(({ pid }) => pid === this._running.pid) ?? listing.find(({ sessionId }) => sessionId !== null && sessionId === this._conversation);
     if (mine === undefined) { this._notListed(); return; }
     this._seen = true;
     this._missing = 0;
@@ -116,7 +117,8 @@ class Follower {
       this._tell({ kind: 'conversation', id: mine.sessionId });
     }
     if (this._isBehind(mine.status)) return;
-    this._accept(stateOf(mine));
+    // Its turn is over, and a command it has left in the background goes on. That may be a server for the whole day.
+    this._accept(mine.status === 'busy' && this._mark === 'rest' ? { kind: 'idle' } : stateOf(mine));
   }
 
   /** The record has no state yet, or it says something else than the mark. */
