@@ -60,7 +60,7 @@ const RULES_OF_A_PART = ['tsconfig.json', 'angular.json', 'vitest.config.ts'];
 
 /** Files that ARE the rules. The agent may propose a change; the owner answers. */
 export const RULE_FILES: readonly string[] = [
-  'CLAUDE.md', 'eslint.config.mjs', 'knip.json', 'package.json', 'pnpm-workspace.yaml', 'tsconfig.base.json', 'tsconfig.json', 'vitest.config.ts',
+  'CLAUDE.md', 'docs/PRODUCT.md', 'docs/DESIGN.md', 'docs/SECURITY.md', 'eslint.config.mjs', 'knip.json', 'package.json', 'pnpm-workspace.yaml', 'tsconfig.base.json', 'tsconfig.json', 'vitest.config.ts',
   ...Object.values(PARTS).flatMap((part) => RULES_OF_A_PART.map((name) => `${part.folder}/${name}`)),
 ];
 export const RULE_FOLDERS: readonly string[] = ['.claude/', '.githooks/', '.github/', '.harness/', 'harness/'];

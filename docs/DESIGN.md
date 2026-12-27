@@ -1,0 +1,38 @@
+# How it is built
+
+## The code
+
+1. **Core decides, the program does, the page shows.** Core takes the desk of
+   terminals and a command and answers with a new desk and what has to be done. It
+   sees no files, no network and no clock. Whoever gives commands later, a person,
+   a rule or another agent, comes in through the same door.
+2. **An agent knows how to learn its own state.** Common code offers it the title,
+   the silence of the screen and a way to ask its own program. It never asks which
+   agent this is.
+3. **The screen lives in the program.** A page that opens, reloads or falls behind
+   gets a picture of the screen and then goes on with the stream. So a page keeps
+   nothing it cannot lose.
+4. **The page does not know where the letters come from.** Its own program or a
+   relay, it is one interface.
+5. **A broken letter, a missing program, a full disk are answers, not crashes.** One
+   process holds every agent: when it falls, they all fall.
+
+## What holds from the first day
+
+It costs nothing now and cannot be added later:
+
+- the address of a terminal is a machine and a number, even with one machine;
+- every command has an author, and the program names the author, not the letter;
+- every letter has a version, because machines are not updated together;
+- states and screens are separate topics, so that one can be shown without the
+  other;
+- a command from another machine starts only what a file on this disk describes.
+
+The parts and the arrows between them are drawn in `harness/map.ts`.
+
+## The screen
+
+- The list on the left, one terminal on the right. Nothing else moves.
+- One warm colour on the whole screen, and it means "waits for you".
+- Keys are found by their place on the keyboard, so they work in every layout.
+- Everything can be done without a mouse and read by a screen reader.

@@ -1,0 +1,30 @@
+# What Gripterm is for
+
+One person runs many coding agents. Starting them is easy. The hard part is to
+know which of them needs you right now, and to get there before the thought is
+gone.
+
+## Principles
+
+1. **"Who waits for me?" comes first.** The answer is on the screen without a
+   click and is never older than a second. Everything else gives way to it.
+2. **Any agent.** None is special. Each passes the same exam, and what is known
+   about one of them stays in its own folder.
+3. **A real terminal.** An agent has the whole computer, as if it had been started
+   by hand. We do not fake its screen, answer for the person or change the
+   settings the person chose for it.
+4. **"Unclear" is an answer.** A wrong state costs more than none: people stop
+   looking at a list that lied to them once.
+5. **Nothing is lost in silence.** Closing asks when somebody is in the middle of
+   something. Conversations come back. A file we cannot read is put aside, never
+   overwritten.
+6. **The person decides.** Agents start because somebody asked for it.
+7. **What is on the screens belongs to the person.** It is not written to disk, not
+   counted and not sent to anybody.
+8. **One command to start, one window to close.** No service, no account, nothing
+   to set up first.
+
+## Words
+
+Short and in English. A state is a word, not only a colour. A refusal says what to
+do next.

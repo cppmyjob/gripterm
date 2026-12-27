@@ -3,32 +3,35 @@
 One window for many coding agents. `gripterm up` runs them in real terminals on
 this machine; the panel shows the terminals of every machine and answers them.
 
+Why it is the way it is: `docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/SECURITY.md`.
+What other programs were seen to do: `docs/MEASURED.md`.
+
 ## Where things live
 
-    apps/up          the program on each machine: terminals, states, task files
-    apps/panel       the page: in the window of `gripterm up` and in a browser
-    apps/relay       the server between machines: carries closed envelopes
-    packages/core    the rules: terminal, task, stage, command. No files, no network
+    apps/up            the program on each machine: terminals, states, task files
+    apps/panel         the page: in the window of `gripterm up` and in a browser
+    apps/relay         the server between machines: carries closed envelopes
+    packages/core      the rules: terminal, task, stage, command. No files, no network
     packages/protocol  letters between the program and the page, and their encryption
     packages/envelope  what the relay sees of a letter: from, to, size
     packages/testkit   stand-ins for tests, and the exam every agent passes
-    agents/<name>    everything known about one agent, and nowhere else
-    examples/        made-up processes, one md file each
-    tests/           the whole program, in its window, with the real agents
-    harness/         the guards of the rules below
+    agents/<name>      everything known about one agent, and nowhere else
+    tests/             the whole program, in its window, with the real agents
+    harness/           the guards of the rules below
 
 The arrows between the parts are drawn in `harness/map.ts`. A part or an arrow
 that is not there cannot be used.
 
 ## How a change is made
 
-1. Write one test that says what should become true. It runs when you save it.
-   See it red.
-2. Write the least code that turns it green. Code is locked until a test of the
-   same part is red.
-3. To reshape code without new behaviour: `node harness/refactor.ts "why"`. The
-   tests stay as they are and green.
-4. Commit. The check takes seconds and is never skipped.
+1. One test that says what should become true. It runs when you save it. Red.
+2. The least code that turns it green. Code is locked until a test of the same
+   part is red.
+3. Reshaping without new behaviour: `node harness/refactor.ts "why"`. The tests
+   stay as they are and green.
+4. When it changes what the program does, look at the running program: `/verify`.
+5. Commit. The check takes seconds and is never skipped.
+6. A piece is finished: `/code-review medium` over its commits before the next one.
 
 ## The rules, and what holds each of them
 
@@ -46,24 +49,16 @@ that is not there cannot be used.
 | A file has at most 300 lines of code, a function 60 | `max-lines`, `max-lines-per-function` |
 | None of the agreed lint rules goes missing | `harness/lint-rules.test.ts` |
 | Nothing unused: files, exports, libraries | `harness/tools.ts` |
-| Rules change only with the owner's yes | `harness/rules.ts` |
+| Rules and principles change only with the owner's yes | `harness/rules.ts` |
 | Nothing is sent to GitHub by the agent | `harness/commands.ts` |
 | The guards themselves are attacked before every show | `harness/check-all.ts` |
 
-A rule without a guard is a wish: a new line in this table needs its guard and a
-trial that breaks it.
-
-## What only the owner does
-
-- sends to GitHub: `! git push`
-- says yes to a changed rule, a new part, a new library: a question on the
-  screen, or `! node harness/approve.ts`
+A rule without a guard is a wish: a new line here needs its guard and a trial that
+breaks it. Only the owner sends to GitHub and says yes to a changed rule.
 
 ## Before you say "done"
 
-- `pnpm check` is what the commit runs. `pnpm check:all` adds the real agents, the
-  window, code spoiled on purpose and attacks on the guards. It runs before every
-  show.
+- `pnpm check` is what the commit runs. `pnpm check:all` comes before every show.
 - "Checked" comes with the command and its output. "Not checked" is a fair answer.
 - Windows opened by tests stay hidden: somebody is working on this machine.
 - The guards work only in a session opened in this folder. The commit check works
