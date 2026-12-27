@@ -14,8 +14,12 @@ export const codex: Agent = {
       env: {},
       conversation: known,
       follow: ({ onTitle }, tell): (() => void) => {
+        let hasNumber = false;
         onTitle((title) => {
           const { state, conversation: id } = readTitle(title);
+          // On Windows a command shares the console with the agent, and may put its own name there. The agent never leaves its number out once it has one.
+          if (id === null && hasNumber) return;
+          hasNumber ||= id !== null;
           if (state !== null) tell({ kind: 'state', state });
           if (id === null || known?.startsWith(id) === true) return;
           known = id;

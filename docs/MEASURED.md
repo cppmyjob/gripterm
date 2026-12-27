@@ -77,7 +77,10 @@ the code that rests on them, and write down what you find.
 - In full screen it pastes at the right button by itself (changelog). Whoever pastes for it
   as well pastes twice.
 
-## Codex 0.129.0, Windows 11, 2026-12-27
+## Codex 0.129.0 and 0.180.0, Windows 11, 2026-12-27
+
+Where no version is named it was seen with 0.129.0. Both pass the exam. 0.129.0 offers the
+newer one on its first screen, and "Update now" is chosen already.
 
 - `-c tui.terminal_title=['activity','run-state','session-id']` works for one run
   and changes nothing at home. Titles: `Ready | <id>`, `<spinner> Working | <id>`,
@@ -98,6 +101,17 @@ the code that rests on them, and write down what you find.
 - Hooks work, but on Windows each of them starts PowerShell. We do not use them.
 - Keys that come faster than a person types are taken for a paste, and in a paste Enter
   begins a new line.
+- Since 0.157.0 it works through a server in the background that outlives its window. Any
+  `-c` but a few keeps it in its own terminal (sources of 0.180.0, `config_exclusion`), and
+  we always give it one. No process was left after the window. `--no-daemon` says the
+  same, but 0.129.0 does not start with it.
+- A command shares the console with it and can name it: `cmd /c title x` and PowerShell
+  came through for about 80 ms. Not seen with 0.180.0.
+- 0.180.0 asks after `/new` in a git repository where the conversation is to work, and the
+  title says `Ready` meanwhile.
+- 0.180.0 fetches its plugins with git when it starts, and that goes on after the window
+  is closed. `[features] plugins = false` in `config.toml` prevents it.
+- 0.180.0 does not start with `approval_policy = "untrusted"`.
 
 ## Keys the agents use with Alt, 2026-12-27
 

@@ -88,6 +88,13 @@ describe('what its title says', () => {
     expect(running.told.filter((news) => news.kind === 'conversation').map(({ id }) => id)).toStrictEqual([CUT, '01a2b6fb-07ba-77d0-a40b-57290']);
   });
 
+  it('nothing, when a command has put its own name there: on Windows it shares the console with the agent', async () => {
+    const running = new PretendRunning();
+    running.follow(await launched());
+    ['Ready', `\u280B Working | ${CUT}...`, 'npm run build', 'Administrator: Windows PowerShell'].forEach((title) => { running.title(title); });
+    expect(running.told.flatMap((news) => (news.kind === 'state' ? [news.state.kind] : []))).toStrictEqual(['idle', 'working']);
+  });
+
   it('nothing new about a conversation whose whole number is known already', async () => {
     remember(WHOLE);
     const running = new PretendRunning();
