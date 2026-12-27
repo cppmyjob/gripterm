@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { type Address, inTheMiddle, keyOf } from '@gripterm/core';
+import { type Address, inTheMiddle } from '@gripterm/core';
 import { CONNECTION } from './connection/connection';
 import { Desk } from './desk/desk';
 import { CloseQuestion } from './terminals/close-question';
@@ -31,7 +31,6 @@ export class App {
     const state = this.desk.chosen()?.state;
     return state?.kind === 'stopped' ? state : null;
   });
-  protected readonly address = computed(() => this.desk.chosen()?.address ?? null, { equal: (one, other) => one !== null && other !== null && keyOf(one) === keyOf(other) });
 
   constructor() {
     const title = inject(Title);
@@ -55,19 +54,19 @@ export class App {
 
   protected close(sure: boolean): void {
     this.doing.set(null);
-    const address = this.address();
-    if (sure && address !== null) void this.desk.ask({ kind: 'close', terminal: address });
+    const terminal = this.desk.chosen()?.address;
+    if (sure && terminal !== undefined) void this.desk.ask({ kind: 'close', terminal });
   }
 
   protected rename(name: string | null): void {
     this.doing.set(null);
-    const address = this.address();
-    if (name !== null && address !== null) void this.desk.ask({ kind: 'rename', terminal: address, name });
+    const terminal = this.desk.chosen()?.address;
+    if (name !== null && terminal !== undefined) void this.desk.ask({ kind: 'rename', terminal, name });
   }
 
   protected restart(fresh: boolean): void {
-    const address = this.address();
-    if (address !== null) void this.desk.ask({ kind: 'restart', terminal: address, fresh });
+    const terminal = this.desk.chosen()?.address;
+    if (terminal !== undefined) void this.desk.ask({ kind: 'restart', terminal, fresh });
   }
 
   private _do(action: Action): void {

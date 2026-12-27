@@ -2,19 +2,24 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Launch, LaunchPlan, NotNow } from '@gripterm/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { claudeCode } from './claude-code';
 
 const SAID = '0c5f2b1e-6d8a-4a57-9b0b-3f4a5d6e7f80';
 
 let home = '';
 beforeEach(() => {
+  // Fifty times faster than the clock on the wall.
+  vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1000 });
   home = mkdtempSync(path.join(tmpdir(), 'gripterm-claude-'));
   mkdirSync(path.join(home, 'projects/C--work-shop'), { recursive: true });
   mkdirSync(path.join(home, 'projects/C--work-other'), { recursive: true });
   writeFileSync(path.join(home, `projects/C--work-shop/${SAID}.jsonl`), '');
 });
-afterEach(() => { rmSync(home, { recursive: true, force: true }); });
+afterEach(() => {
+  vi.useRealTimers();
+  rmSync(home, { recursive: true, force: true });
+});
 
 const plan = (conversation: string | null, printed: string | null = '[]'): LaunchPlan => ({
   name: 'shop', folder: '/work', conversation: conversation === null ? null : { id: conversation }, freshId: 'fresh', env: { CLAUDE_CONFIG_DIR: home }, ask: async () => await Promise.resolve(printed),
@@ -49,6 +54,13 @@ describe('an old conversation', () => {
   it('is left alone while it is open somewhere else: two programs would spoil its record', async () => {
     const open = JSON.stringify([{ pid: 7, sessionId: SAID, status: 'idle' }]);
     expect(await claudeCode.launch(plan(SAID, open))).toStrictEqual({ refused: 'This conversation is open in another terminal. Close it there first.' });
+  });
+
+  it('is gone on with when the other one was only saying goodbye', async () => {
+    const open = JSON.stringify([{ pid: 7, sessionId: SAID, status: 'idle' }]);
+    let looks = 0;
+    const answer = await claudeCode.launch({ ...plan(SAID), ask: async () => { looks += 1; return await Promise.resolve(looks < 3 ? open : '[]'); } });
+    expect(launched(answer).args[0]).toBe('--resume');
   });
 
   it('is gone on with when nobody can say who has it open', async () => {

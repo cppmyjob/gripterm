@@ -17,7 +17,7 @@
     @if (desk.chosen(); as terminal) {
       <g-terminal-head [terminal]="terminal" [naming]="doing() === 'rename'" (rename)="doing.set('rename')" (closing)="askToClose()" (named)="rename($event)" />
     }
-    <g-screen-view #screen [address]="address()" [listens]="doing() === null && ended() === null" />
+    <g-screen-view #screen [listens]="doing() === null && ended() === null" />
     @if (ended(); as state) {
       <g-stopped-bar [state]="state" [free]="doing() === null" (restart)="restart($event)" (closing)="askToClose()" />
     }

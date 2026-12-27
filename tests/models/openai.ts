@@ -1,0 +1,89 @@
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+/**
+ * Stands in for the model behind Codex, so that the real program can be driven
+ * step by step: no account, no cost, the same answers every time.
+ */
+type Move =
+  | { readonly type: 'text'; readonly text: string }
+  | { readonly type: 'command'; readonly command: readonly string[] }
+  /** The service refuses the whole question. */
+  | { readonly type: 'error'; readonly text: string };
+
+/** What the program said since the model last spoke. */
+interface Asked {
+  readonly text: string;
+  /** The program brings back what a command printed, or that it was not allowed. */
+  readonly results: readonly string[];
+}
+
+/** The answer of the model; null leaves the program waiting for as long as it likes. */
+type Reply = (asked: Asked) => Promise<Move | null> | Move | null;
+
+interface Item { readonly type: string; readonly role?: string; readonly content?: readonly { readonly text?: string }[]; readonly output?: unknown }
+
+const OK = 200;
+const BAD_REQUEST = 400;
+const JSON_TYPE = { 'content-type': 'application/json' };
+const NOTHING_USED = { input_tokens: 0, input_tokens_details: null, output_tokens: 0, output_tokens_details: null, total_tokens: 0 };
+
+function askedIn(items: readonly Item[]): Asked {
+  const fresh = items.slice(items.findLastIndex((item) => item.role === 'assistant' || item.type === 'function_call') + 1);
+  return {
+    text: fresh.filter((item) => item.role === 'user').flatMap((item) => item.content ?? []).map((piece) => piece.text ?? '').join('\n'),
+    results: fresh.filter((item) => item.type === 'function_call_output').map((item) => JSON.stringify(item.output)),
+  };
+}
+
+function itemOf(move: Exclude<Move, { type: 'error' }>, id: string): Readonly<Record<string, unknown>> {
+  return move.type === 'text'
+    ? { type: 'message', role: 'assistant', id, content: [{ type: 'output_text', text: move.text }] }
+    : { type: 'function_call', call_id: `call_${id}`, name: 'shell', arguments: JSON.stringify({ command: move.command }) };
+}
+
+function send(response: http.ServerResponse, id: string, move: Move): void {
+  if (move.type === 'error') {
+    response.writeHead(BAD_REQUEST, JSON_TYPE).end(JSON.stringify({ error: { message: move.text, type: 'invalid_request_error' } }));
+    return;
+  }
+  response.writeHead(OK, { 'content-type': 'text/event-stream' });
+  const events = [
+    { type: 'response.created', response: { id } },
+    { type: 'response.output_item.done', item: itemOf(move, id) },
+    { type: 'response.completed', response: { id, usage: NOTHING_USED } },
+  ];
+  for (const event of events) response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+  response.end();
+}
+
+interface OpenAiModel {
+  readonly address: string;
+  readonly close: () => void;
+}
+
+export async function scriptedOpenAi(reply: Reply): Promise<OpenAiModel> {
+  let turns = 0;
+  const answer = async (body: string, response: http.ServerResponse): Promise<void> => {
+    turns += 1;
+    const id = `r${turns}`;
+    const move = await reply(askedIn((JSON.parse(body) as { readonly input?: readonly Item[] }).input ?? []));
+    if (move !== null) send(response, id, move);
+  };
+  const server = http.createServer((request, response) => {
+    const pieces: Buffer[] = [];
+    request.on('data', (piece: Buffer) => { pieces.push(piece); });
+    request.on('end', () => {
+      if (request.url?.includes('/responses') !== true) {
+        response.writeHead(OK, JSON_TYPE).end('{"data":[],"models":[]}');
+        return;
+      }
+      answer(Buffer.concat(pieces).toString(), response).catch((error: unknown) => { response.destroy(error as Error); });
+    });
+  });
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  return {
+    address: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+    close: (): void => { server.close(); server.closeAllConnections(); },
+  };
+}

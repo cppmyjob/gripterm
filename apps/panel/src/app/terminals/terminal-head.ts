@@ -17,7 +17,8 @@ import { FocusFirst } from '../look/focus-first';
       </form>
     } @else {
       <h1 [title]="terminal().name">{{ terminal().name }}</h1>
-      <p [title]="terminal().folder">{{ desk.titleOf(terminal().agent) }} <span>{{ terminal().folder }}</span></p>
+      <p>{{ desk.titleOf(terminal().agent) }}</p>
+      <p class="folder" [title]="terminal().folder"><bdi>{{ terminal().folder }}</bdi></p>
       <button type="button" class="quiet" (click)="rename.emit()">Rename</button>
       <button type="button" class="quiet" (click)="closing.emit()">Close</button>
     }
@@ -27,8 +28,9 @@ import { FocusFirst } from '../look/focus-first';
     :host { padding: 0 12px 0 16px; border-bottom: 1px solid var(--field); }
     form { flex: 1; }
     h1 { flex: 0 1 auto; margin: 0; overflow: hidden; font: 600 16px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
-    p { flex: 1 1 0; margin: 0; overflow: hidden; color: var(--dim); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-    p span { margin-left: 8px; }
+    p { margin: 0; overflow: hidden; color: var(--dim); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    /* The end of a path says more than its beginning, so the beginning is what is cut. */
+    .folder { flex: 1 1 0; direction: rtl; text-align: left; }
     input { width: 320px; }
     form span { color: var(--dim); font-size: 13px; }
   `,

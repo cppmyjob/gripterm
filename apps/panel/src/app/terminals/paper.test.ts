@@ -139,12 +139,11 @@ it('a link does nothing: where it leads is written by somebody else', () => {
   expect(open).not.toHaveBeenCalled();
 });
 
-it('a program that wants to know hears that nobody looks at it any more', async () => {
-  paper.lookAway();
+it('knows whether a program wants to hear who looks at it', async () => {
+  await drawn('');
+  expect(paper.tellsWhoLooks).toBe(false);
   await drawn('\u001B[?1004h');
-  typed = [];
-  paper.lookAway();
-  expect(typed).toStrictEqual(['\u001B[O']);
+  expect(paper.tellsWhoLooks).toBe(true);
 });
 
 describe('room', () => {

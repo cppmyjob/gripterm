@@ -1,0 +1,36 @@
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { sitTheExam } from './exam.ts';
+import { CLAUDE, CODEX, type RealAgent, realAgents } from './real-agents.ts';
+import { WatchedList } from './watched-list.ts';
+import { OpenedWindow } from './window.ts';
+
+describe.concurrent('the real programs, one by one, each in a window of its own', () => {
+  it.each<[string, RealAgent, Readonly<Record<string, unknown>>]>([
+    ['Claude Code', CLAUDE, {}],
+    ['Claude Code in full screen', CLAUDE, { tui: 'fullscreen' }],
+    ['Codex', CODEX, {}],
+  ])('%s passes the exam', async (_what, agent, settings) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'gripterm-exam-'));
+    const folder = path.join(root, 'work');
+    mkdirSync(folder);
+    const agents = await realAgents(root, [folder], settings);
+    const window = await OpenedWindow.open({ data: path.join(root, 'data'), folder, env: agents.env });
+    try {
+      const list = await WatchedList.of(window);
+      await window.newTerminal({ name: 'one', agent: agent.title });
+      expect(await list.when('one', 'idle', 20_000)).not.toBeNull();
+      for await (const { what, tookMs } of sitTheExam({ window, list, agents }, agent, 'one')) {
+        const screen = tookMs.includes(null) ? await window.screen() : '';
+        expect(tookMs, `${what}\n${screen}`).not.toContain(null);
+      }
+      expect(await window.close()).toStrictEqual({ asked: false, code: 0 });
+    } finally {
+      await window.end();
+      agents.close();
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+    }
+  });
+});

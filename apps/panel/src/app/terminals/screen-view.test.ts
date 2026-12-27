@@ -15,11 +15,13 @@ const ROOM = { kind: 'room', size: { cols: 100, rows: 30 } };
 
 let program = new PretendConnection();
 let view: ComponentFixture<ScreenView>;
+let desk: Desk;
 beforeEach(async () => {
   addBrowserParts();
   vi.spyOn(FitAddon.prototype, 'proposeDimensions').mockReturnValue({ cols: 100, rows: 30 });
   program = new PretendConnection();
   TestBed.configureTestingModule({ providers: [Desk, { provide: CONNECTION, useValue: program }] });
+  desk = TestBed.inject(Desk);
   view = TestBed.createComponent(ScreenView);
   view.componentRef.setInput('listens', true);
   await show(null);
@@ -32,7 +34,8 @@ afterEach(() => {
 });
 
 async function show(address: typeof FIRST | null): Promise<void> {
-  view.componentRef.setInput('address', address);
+  program.say(deskWith(address === null ? [] : [terminal(1), terminal(2)], { windowsBuild: 26_100 }));
+  if (address !== null) desk.choose(address);
   await view.whenStable();
 }
 const text = (): string => (view.nativeElement as HTMLElement).querySelector('.xterm-rows')?.textContent.trim() ?? '';
@@ -102,10 +105,12 @@ describe('one terminal of a program', () => {
     expect(program.deeds).toStrictEqual([]);
   });
 
-  it('a program on Windows is drawn as Windows draws', async () => {
-    program.say(deskWith([terminal(1)], { windowsBuild: 26_100 }));
+  it('the one that goes away hears that nobody looks at it, when it wants to know', async () => {
     await show(FIRST);
-    program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'hello', size: SIZE } });
+    program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'hello\u001B[?1004h', size: SIZE } });
     await expect.poll(text).toBe('hello');
+    program.forget();
+    await show(SECOND);
+    expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: FIRST, text: '\u001B[O' }]);
   });
 });

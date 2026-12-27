@@ -6,7 +6,8 @@ export type ToKeeper =
   | { readonly kind: 'start'; readonly program: Program; readonly size: Size }
   | { readonly kind: 'write'; readonly text: string }
   | { readonly kind: 'size'; readonly size: Size }
-  | { readonly kind: 'pause' | 'resume' | 'stop' };
+  | { readonly kind: 'stop' }
+  | { readonly kind: 'pause' | 'resume' };
 
 /** What the keeper says back. */
 export type FromKeeper =

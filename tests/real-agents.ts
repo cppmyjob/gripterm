@@ -1,0 +1,114 @@
+import path from 'node:path';
+import type { Hands, Order } from '../packages/testkit/src';
+import { scriptedAnthropic } from './models/anthropic.ts';
+import { claudeEnvironment } from './models/claude-profile.ts';
+import { codexEnvironment } from './models/codex-profile.ts';
+import { scriptedOpenAi } from './models/openai.ts';
+import type { OpenedWindow } from './window.ts';
+
+/** Long enough for a person to see that somebody works, and for the list to show it. */
+const THINKS_MS = 1500;
+/** As a quick person types. What comes faster is taken for a paste, and in a paste Enter begins a new line. */
+const BETWEEN_KEYS_MS = 45;
+const BEFORE_ENTER_MS = 400;
+
+const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
+
+/** The order in a message, and whom it is for, so that every terminal gets an answer of its own. */
+const messageFor = (order: Order, name: string): string => `order:${order} for:${name}`;
+function orderIn(text: string): { readonly order: string; readonly name: string } {
+  const [, order = 'answer', name = ''] = [...text.matchAll(/order:(\w+) for:(\w+)/gu)].at(-1) ?? [];
+  return { order, name };
+}
+export const answerFor = (name: string): string => `This is the answer for ${name}.`;
+
+/** Two scripted models, and the environment in which both real agents know nobody else. */
+export interface Agents {
+  readonly env: Readonly<Record<string, string>>;
+  /** When a model spoke last. */
+  readonly spokeAt: () => number;
+  readonly close: () => void;
+}
+
+/** `home` becomes the whole memory of both programs. */
+export async function realAgents(home: string, folders: readonly string[], claudeSettings: Readonly<Record<string, unknown>> = {}): Promise<Agents> {
+  let spokeAt = 0;
+  let asked = 0;
+  const think = async (text: string, hasResult: boolean): Promise<{ readonly order: string; readonly name: string }> => {
+    const said = hasResult ? { order: 'answer', name: 'the one who was allowed' } : orderIn(text);
+    await pause(THINKS_MS);
+    spokeAt = Date.now();
+    asked += 1;
+    return said;
+  };
+  const anthropic = await scriptedAnthropic(async ({ text, results }) => {
+    const { order, name } = await think(text, results.length > 0);
+    if (order === 'think') return null;
+    if (order === 'fail') return { type: 'error', text: 'The service does not like this.' };
+    return order === 'ask'
+      ? { type: 'tool_use', id: `tool_${asked}`, name: 'Write', input: { file_path: path.join(folders[0] ?? home, `file-${asked}.txt`), content: 'hello\n' } }
+      : { type: 'text', text: answerFor(name) };
+  });
+  const openAi = await scriptedOpenAi(async ({ text, results }) => {
+    const { order, name } = await think(text, results.length > 0);
+    if (order === 'think') return null;
+    if (order === 'fail') return { type: 'error', text: 'The service does not like this.' };
+    return order === 'ask' ? { type: 'command', command: ['git', 'init'] } : { type: 'text', text: answerFor(name) };
+  });
+  return {
+    env: {
+      // A person's own way of allowing things is not asked: here every change needs a yes.
+      ...claudeEnvironment({ home: path.join(home, 'claude'), model: anthropic.address, trusted: folders, settings: { permissions: { defaultMode: 'default' }, ...claudeSettings } }),
+      ...codexEnvironment({ home: path.join(home, 'codex'), model: openAi.address, trusted: folders }),
+    },
+    spokeAt: () => spokeAt,
+    close: (): void => { anthropic.close(); openAi.close(); },
+  };
+}
+
+/** What the exam leaves to each agent: its name in the form, its question and its keys. */
+export interface RealAgent {
+  readonly title: string;
+  readonly question: RegExp;
+  readonly yes: string;
+  readonly anew: string;
+}
+export const CLAUDE: RealAgent = { title: 'Claude Code', question: /Do you want/u, yes: '1', anew: '/clear' };
+export const CODEX: RealAgent = { title: 'Codex', question: /Would you like to run/u, yes: 'y', anew: '/new' };
+
+interface Person extends Hands {
+  /** Writes any message and sends it. */
+  readonly write: (text: string) => Promise<void>;
+  /** When the key that counts was pressed. */
+  readonly actedAt: () => number;
+}
+
+/** A person at the terminal in front. */
+export function handsOf(window: OpenedWindow, agent: RealAgent, name: string): Person {
+  let actedAt = 0;
+  const { keyboard } = window.page;
+  const press = async (key: string): Promise<void> => {
+    actedAt = Date.now();
+    await keyboard.press(key);
+  };
+  const write = async (text: string): Promise<void> => {
+    // A message that was interrupted may be back in the field.
+    await keyboard.press('Control+u');
+    await keyboard.type(text, { delay: BETWEEN_KEYS_MS });
+    await pause(BEFORE_ENTER_MS);
+    await press('Enter');
+  };
+  const pressAtQuestion = async (key: string): Promise<void> => {
+    while (!agent.question.test(await window.screen())) await pause(BETWEEN_KEYS_MS);
+    await press(key);
+  };
+  return {
+    write,
+    say: async (order) => { await write(messageFor(order, name)); },
+    allow: async () => { await pressAtQuestion(agent.yes); },
+    refuse: async () => { await pressAtQuestion('Escape'); },
+    interrupt: async () => { await press('Escape'); },
+    beginAnew: async () => { await write(agent.anew); },
+    actedAt: () => actedAt,
+  };
+}

@@ -1,0 +1,123 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { type Browser, type Page, chromium } from 'playwright-core';
+
+const PROGRAM = path.join(import.meta.dirname, '../apps/up/dist/gripterm.mjs');
+const TRIES = 200;
+const PAUSE_MS = 50;
+
+interface Where {
+  /** The data folder of the program. Never the one of the person. */
+  readonly data: string;
+  /** Where the program is started, and with it every new terminal. */
+  readonly folder: string;
+  readonly env: Readonly<Record<string, string>>;
+}
+
+interface NewTerminal {
+  readonly name: string;
+  readonly agent: string;
+  readonly folder?: string;
+}
+
+const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
+
+/** The browser writes down where it listens. */
+async function browserOf(data: string): Promise<Browser> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const [port] = readFileSync(path.join(data, 'window/DevToolsActivePort'), 'utf8').split('\n');
+      return await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+    } catch (error) {
+      if (attempt === TRIES) throw error;
+      await pause(PAUSE_MS);
+    }
+  }
+}
+
+/**
+ * The program as a person has it: built, started with one command, its window open.
+ *
+ * Nobody sees the window and it never takes the keyboard away. What a person would
+ * do in it is done here through the browser.
+ */
+export class OpenedWindow {
+  /** What the program wrote into its console. */
+  public said = '';
+  public readonly page: Page;
+  private readonly _program: ChildProcess;
+  private readonly _browser: Browser;
+  private readonly _ended: Promise<number | null>;
+
+  private constructor(program: ChildProcess, browser: Browser, page: Page) {
+    this._program = program;
+    this._browser = browser;
+    this.page = page;
+    this._ended = new Promise((resolve) => { program.once('exit', resolve); });
+    for (const output of [program.stdout, program.stderr]) output?.on('data', (text: Buffer) => { this.said += text.toString(); });
+  }
+
+  public get pid(): number {
+    return this._program.pid ?? 0;
+  }
+
+  public static async open({ data, folder, env }: Where): Promise<OpenedWindow> {
+    const program = spawn(process.execPath, [PROGRAM, 'up'], {
+      cwd: folder, windowsHide: true, env: { ...env, INIT_CWD: folder, GRIPTERM_HOME: data, GRIPTERM_WINDOW_ARGS: '--headless=new --remote-debugging-port=0' },
+    });
+    try {
+      const browser = await browserOf(data);
+      const [page] = browser.contexts()[0]?.pages() ?? [];
+      if (page === undefined) throw new Error('The window has no page.');
+      await page.locator('g-terminal-list').waitFor();
+      return new OpenedWindow(program, browser, page);
+    } catch (error) {
+      program.kill();
+      throw error;
+    }
+  }
+
+  public async newTerminal({ name, agent, folder }: NewTerminal): Promise<void> {
+    const form = this.page.locator('g-new-terminal');
+    if (!await form.isVisible()) await this.page.keyboard.press('Alt+n');
+    await form.locator('[name=name]').fill(name);
+    await form.getByText(agent).click();
+    if (folder !== undefined) await form.locator('[name=folder]').fill(folder);
+    await form.getByRole('button', { name: 'Start' }).click();
+    await form.waitFor({ state: 'detached' });
+  }
+
+  /** What a terminal is doing, by the list. */
+  public async kind(name: string): Promise<string | null> {
+    return await this.page.locator('g-terminal-list li button', { has: this.page.getByText(name, { exact: true }) }).getAttribute('data-state');
+  }
+
+  /** Who is in the list, from the top. */
+  public async names(): Promise<readonly string[]> {
+    return await this.page.locator('g-terminal-list .name').allInnerTexts();
+  }
+
+  /** What is on the terminal in front. */
+  public async screen(): Promise<string> {
+    return (await this.page.locator('.xterm-rows').innerText()).replaceAll('\u00A0', ' ');
+  }
+
+  /** Closes the window as a person does. When the browser asks, the answer is `sure`. Tells whether it asked and how the program ended. */
+  public async close(sure = true): Promise<{ readonly asked: boolean; readonly code: number | null }> {
+    let asked = false;
+    this.page.once('dialog', (dialog) => { asked = true; void (sure ? dialog.accept() : dialog.dismiss()); });
+    const closed = new Promise<boolean>((resolve) => { this.page.once('close', () => { resolve(true); }); });
+    await this.page.close({ runBeforeUnload: true });
+    if (!await Promise.race([closed, pause(PAUSE_MS * PAUSE_MS).then(() => false)])) return { asked, code: null };
+    // A browser without a window does not end with its last page, as one with a window does.
+    await (await this._browser.newBrowserCDPSession()).send('Browser.close').catch(() => undefined);
+    return { asked, code: await this._ended };
+  }
+
+  /** Whatever has happened, nothing stays behind. */
+  public async end(): Promise<void> {
+    if (this._program.exitCode === null) this._program.kill();
+    await this._ended;
+  }
+}

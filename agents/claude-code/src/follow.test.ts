@@ -84,12 +84,12 @@ describe('a turn from beginning to end', () => {
     expect(states()).toStrictEqual(['waiting', 'idle']);
   });
 
-  it('a refusal is seen also when the listing is slow to say so', async () => {
+  it('a refusal is seen also when the listing is slow to say so, and still within a second', async () => {
     await settle(ASKS);
     running.typed();
     await pass(500);
     running.answers(IDLE);
-    await pass(600);
+    await pass(250);
     expect(states()).toStrictEqual(['waiting', 'idle']);
   });
 
@@ -141,18 +141,11 @@ describe('the listing is a little behind the mark', () => {
 });
 
 describe('the first words', () => {
-  it('a question that is gone after a second was never one', async () => {
+  it('a question at the start is told at once: the program offers something and waits', async () => {
     running.answers(listing({ status: 'waiting', waitingFor: 'dialog open' }));
     running.title(REST);
-    await pass(500);
-    running.answers(IDLE);
-    await pass(1000);
-    expect(states()).toStrictEqual(['idle']);
-  });
-
-  it('a question that stays is one', async () => {
-    await settle(ASKS);
-    expect(states()).toStrictEqual(['waiting']);
+    await pass(10);
+    expect(running.state).toStrictEqual({ kind: 'waiting', about: 'dialog open' });
   });
 
   it('nobody in the listing and no mark: it says nothing, and somebody else decides what that means', async () => {

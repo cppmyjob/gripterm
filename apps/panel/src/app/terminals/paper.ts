@@ -6,7 +6,6 @@ import { THEME } from '../look/theme';
 
 /** Clears everything: the text, the colours and the modes a program has switched on. */
 const FROM_THE_BEGINNING = '\u001Bc';
-const NOBODY_LOOKS = '\u001B[O';
 /** What agents take for a new line inside a message. The library sends the same for Enter with Shift and without. */
 const NEW_LINE = '\u001B\r';
 /** The page is still being laid out when it opens, and somebody who pulls at its edge passes a hundred sizes. A program draws itself anew for each. */
@@ -84,6 +83,11 @@ export class Paper {
     return baseY - viewportY;
   }
 
+  /** The program that is drawn here wants to hear whether somebody looks at it. */
+  public get tellsWhoLooks(): boolean {
+    return this._terminal.modes.sendFocusMode;
+  }
+
   /** Windows draws a terminal in its own way, and each version of it a little differently. */
   public drawAsWindows(buildNumber: number): void {
     this._terminal.options.windowsPty = { backend: 'conpty', buildNumber };
@@ -98,11 +102,6 @@ export class Paper {
 
   public focus(): void {
     this._terminal.focus();
-  }
-
-  /** The terminal that was drawn here goes away. A program that wants to know whether it is looked at hears about it. */
-  public lookAway(): void {
-    if (this._terminal.modes.sendFocusMode) this._listeners.typed(NOBODY_LOOKS);
   }
 
   /** Tells the room again, to somebody who has not heard it. */

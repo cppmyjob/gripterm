@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,6 +65,17 @@ describe('a real program in a real terminal, behind its keeper', () => {
     kept.stop();
     await expect.poll(() => heard.end, SOON).not.toBeNull();
     await expect.poll(() => [child, heard.pid ?? 0].some(alive), SOON).toBe(false);
+  });
+
+  it('can put its things away before it goes: whoever is killed by number cannot', async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'gripterm-goodbye-'));
+    const { kept, heard } = start("process.on('SIGHUP', () => { setTimeout(() => { require('fs').writeFileSync('goodbye', ''); process.exit(0); }, 300); }); process.stdout.write('ready.'); setInterval(() => {}, 1000);", { folder });
+    await expect.poll(() => heard.text, SOON).toContain('ready.');
+    kept.stop();
+    await expect.poll(() => existsSync(path.join(folder, 'goodbye')), SOON).toBe(true);
+    await expect.poll(() => alive(heard.pid ?? 0), SOON).toBe(false);
+    expect(heard.end).toStrictEqual({ code: null, why: null });
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
   });
 
   it('says why it could not start', async () => {

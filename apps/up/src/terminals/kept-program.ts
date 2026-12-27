@@ -3,7 +3,7 @@ import type { Size } from '@gripterm/protocol';
 import type { Program } from '../programs/ask';
 import type { FromKeeper, ToKeeper } from './keeper-messages';
 
-/** A program that has not gone by then is taken away together with its keeper. */
+/** A keeper that has not gone by then is taken away, and its terminal with it. */
 const PATIENCE_MS = 2000;
 
 export interface Hears {
@@ -17,13 +17,14 @@ export interface Hears {
 export class KeptProgram {
   private readonly _keeper: ChildProcess;
   private readonly _hears: Hears;
+  private _stopping = false;
   private _over = false;
 
   constructor(keeperFile: string, program: Program, size: Size, hears: Hears) {
     this._hears = hears;
     this._keeper = fork(keeperFile, [], { execArgv: [], stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
     this._keeper.on('message', (message) => { this._hear(message as FromKeeper); });
-    this._keeper.on('exit', () => { this._end(null, 'The keeper of this terminal has fallen.'); });
+    this._keeper.on('exit', () => { this._end(null, this._stopping ? null : 'The keeper of this terminal has fallen.'); });
     this._say({ kind: 'start', program, size });
   }
 
@@ -44,8 +45,9 @@ export class KeptProgram {
     this._say({ kind: on ? 'pause' : 'resume' });
   }
 
-  /** Ends the program and everything it has started. */
+  /** Ends the program and everything it has started. They may take a moment to say goodbye, and nobody waits for that. */
   public stop(): void {
+    this._stopping = true;
     this._say({ kind: 'stop' });
     setTimeout(() => { this._keeper.kill(); }, PATIENCE_MS).unref();
   }

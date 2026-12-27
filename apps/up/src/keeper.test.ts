@@ -76,12 +76,12 @@ describe('the keeper of one terminal', () => {
     expect(left()).toBe(1);
   });
 
-  it('stops the program once, however often it is asked: the second time would break the library', async () => {
-    const { hear } = await keeper();
+  it('stops the program by leaving, and kills nobody: with the console gone the program can say goodbye', async () => {
+    const { hear, left } = await keeper();
     hear({ kind: 'start', program: PROGRAM, size: SIZE });
     hear({ kind: 'stop' });
-    hear({ kind: 'stop' });
-    expect(pty.kill).toHaveBeenCalledTimes(1);
+    expect(left()).toBe(1);
+    expect(pty.kill).not.toHaveBeenCalled();
   });
 
   it('leaves the ended program alone', async () => {

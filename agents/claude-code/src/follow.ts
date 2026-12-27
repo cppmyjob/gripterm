@@ -12,10 +12,8 @@ function markOf(title: string): Mark | null {
 
 /** The listing is up to 0.2 s behind the mark. After so many questions it is right and the mark is not. */
 const AGREE = { afterMs: 250, times: 4 };
-/** A full screen blinks with a question of its own while it starts. A real one is still there after this. */
-const SURE_MS = 1000;
-/** A refusal reaches the listing in about 0.4 s, and nothing else tells of it. */
-const TYPED = { firstMs: 300, thenMs: 700 };
+/** Nothing but the listing tells of a refusal. It does so at once, and the second look is for a busy computer. Both are counted from the key. */
+const TYPED = { firstMs: 300, secondMs: 700 };
 /** The mark tells more than a screen that moves: a status line alone may move it every two seconds. */
 const MOVED = { withMarkMs: 30_000, withoutMs: 2000 };
 const FAILED = { afterMs: 500, times: 3, thenMs: 5000 };
@@ -46,8 +44,8 @@ class Follower {
   private _disputes = 0;
   /** What the listing said against the mark until it was believed. */
   private _believed: string | null = null;
-  private _doubted = false;
-  private _looksAfterTyping = 0;
+  /** The last key that is still waiting for its second look. */
+  private _typedAt: number | null = null;
 
   constructor(running: Running, tell: (news: AgentNews) => void) {
     this._running = running;
@@ -77,7 +75,7 @@ class Follower {
 
   private _typed(): void {
     if (this._state?.kind !== 'waiting') return;
-    this._looksAfterTyping = 1;
+    this._typedAt = Date.now();
     this._askIn(TYPED.firstMs);
   }
 
@@ -136,15 +134,10 @@ class Follower {
   }
 
   private _accept(state: State): void {
-    if (state.kind === 'waiting' && this._state === null && !this._doubted) {
-      this._doubted = true;
-      this._askIn(SURE_MS);
-      return;
-    }
     this._become(state);
-    if (state.kind !== 'waiting' || this._looksAfterTyping === 0) return;
-    this._looksAfterTyping -= 1;
-    this._askIn(TYPED.thenMs);
+    if (state.kind !== 'waiting' || this._typedAt === null) return;
+    this._askIn(this._typedAt + TYPED.secondMs - Date.now());
+    this._typedAt = null;
   }
 
   private _failed(): void {

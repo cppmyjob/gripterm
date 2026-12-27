@@ -99,6 +99,14 @@ describe('keys', () => {
     expect(program.deeds).toStrictEqual([]);
   });
 
+  it('what is typed right after another terminal was chosen goes there, before the page has drawn anything', async () => {
+    await lay([terminal(1), terminal(2)]);
+    document.activeElement?.dispatchEvent(keyDown('Digit2', ALT));
+    document.activeElement?.dispatchEvent(keyDown('KeyA'));
+    expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: at(2), text: 'a' }]);
+    await page.whenStable();
+  });
+
   it('a key that is held down acts once', async () => {
     await lay([terminal(1), terminal(2)]);
     await key('KeyX', { ...ALT, repeat: true });

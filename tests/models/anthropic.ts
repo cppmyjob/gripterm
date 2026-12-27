@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -6,6 +7,8 @@ import type { AddressInfo } from 'node:net';
  * driven step by step: no account, no cost, the same answers every time.
  */
 type Block =
+  /** The service refuses the whole question. */
+  | { readonly type: 'error'; readonly text: string }
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'tool_use'; readonly id: string; readonly name: string; readonly input: Readonly<Record<string, unknown>> };
 
@@ -23,6 +26,7 @@ interface Message { readonly role: string; readonly content: string | readonly P
 interface Question { readonly model: string; readonly stream?: boolean; readonly tools?: readonly { readonly name: string }[]; readonly messages?: readonly Message[] }
 
 const OK = 200;
+const BAD_REQUEST = 400;
 const JSON_TYPE = { 'content-type': 'application/json' };
 
 const wordsOf = (content: Part['content']): string => (typeof content === 'string' ? content : (content ?? []).map((piece) => piece.text ?? '').join(' '));
@@ -36,11 +40,14 @@ function saidIn(messages: readonly Message[]): Said {
   };
 }
 
-function message(model: string, content: readonly Block[], stop: string | null): Record<string, unknown> {
-  return { id: 'msg_local', type: 'message', role: 'assistant', model, content, stop_reason: stop, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } };
+type Content = Exclude<Block, { type: 'error' }>;
+
+function message(model: string, content: readonly Content[], stop: string | null): Record<string, unknown> {
+  // The program takes two messages with one number for one message.
+  return { id: `msg_${randomUUID()}`, type: 'message', role: 'assistant', model, content, stop_reason: stop, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } };
 }
 
-function eventsOf(model: string, block: Block): readonly Readonly<Record<string, unknown>>[] {
+function eventsOf(model: string, block: Content): readonly Readonly<Record<string, unknown>>[] {
   const tool = block.type === 'tool_use';
   return [
     { type: 'message_start', message: message(model, [], null) },
@@ -53,6 +60,10 @@ function eventsOf(model: string, block: Block): readonly Readonly<Record<string,
 }
 
 function send(response: http.ServerResponse, question: Question, block: Block): void {
+  if (block.type === 'error') {
+    response.writeHead(BAD_REQUEST, JSON_TYPE).end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: block.text } }));
+    return;
+  }
   if (question.stream !== true) {
     response.writeHead(OK, JSON_TYPE).end(JSON.stringify(message(question.model, [block], block.type === 'tool_use' ? 'tool_use' : 'end_turn')));
     return;

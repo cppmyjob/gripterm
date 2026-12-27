@@ -8,20 +8,28 @@ the code that rests on them, and write down what you find.
 
 - `claude agents --json` answers in 0.1 to 0.3 s. Our terminal is the record with
   the `pid` of our process.
-- `status` is `busy`, `waiting` (with `waitingFor`, for example `permission
-  prompt`) or `idle`. For the first 0.2 s the record has no `status`.
+- `status` is `busy`, `waiting` or `idle`. For the first 0.2 s the record has no
+  `status`. `waitingFor` is `permission prompt` at a question about a permission and at
+  the approval of a plan, `input needed` at a question with choices, `dialog open` at
+  an offer of its own.
 - After `/clear`: the same `pid`, another `sessionId`.
 - Esc during a turn, Esc on a question and an error of the service all end in
   `idle`.
 - The first sign of the terminal title is `✳` at rest and `◐` or `◑` at work,
-  changing about once a second. It changes 0.1 to 0.2 s before the list does. At a
-  question it is `✳`, so the title alone cannot tell waiting from idle.
+  changing about once a second. It changes 0.1 to 0.2 s before the list does. At every
+  kind of question named above it is `✳`, so the title alone cannot tell waiting from
+  idle.
+- A subagent in the background: the title stays at work and the list says `busy` until
+  it has ended, also when the turn that started it is over. When it asks for a
+  permission, it is `✳` and `waiting`.
 - `/clear` turns the title to work for about 40 ms although nothing is being done.
 - A short turn, about 0.1 s, can pass without the list ever saying `busy`.
 - The mark in the title is a plugin the person can switch off since 2.1.333 (from
   the changelog).
 - `<session id>.jsonl` under `projects/` in its home folder appears with the first
-  message. No such file: there is nothing to continue.
+  message, or with a command such as `/rename`. No such file: there is nothing to
+  continue, and `--resume` ends with code 1. A file left by a cancelled `/resume` can
+  be continued.
 - A question is in the list up to 0.5 s before it is drawn. A key sent in that gap
   is lost.
 - A folder nobody trusted: it asks before it starts, is not in the list at all, and
@@ -30,10 +38,23 @@ the code that rests on them, and write down what you find.
   background: another `pid`, another id, and alive after the terminal is closed.
   `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` prevents it. The same variable switches off
   `claude agents`, so the listing is asked without it.
-- `/clear` and `/branch` change the id. A refused question is `idle` in the list after
-  about 0.4 s, and the title does not move at all.
-- Full screen: for about 0.7 s after the start the list says `waiting`, `dialog open`,
-  and nobody has asked anything.
+- `/clear` and `/branch` change the id. A refused question is `idle` in the list at once
+  (48 of 48 questions asked within 0.3 s after Esc), and the title does not move at all.
+- `dialog open` right after the start is a real question: shall it decide about
+  permissions by itself from now on? It stays until it is answered or typed over.
+  `hasSeenAutoDefaultNudge` in `.claude.json` remembers that it was asked.
+- A start in full screen is noted in `.claude.json` until the program has run for about
+  ten seconds or has ended by itself. Killed before that by its number, it draws the
+  next time in the classic way; three killed together, and it does so for good, in
+  every terminal of the person. When its console is closed it puts the note away.
+- `CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT=1` prints seven times as much and changes nothing:
+  without it no old text was left on the screen in 8 comparisons.
+- It can tell its state to its terminal by itself (OSC 7501: `working`, `blocked`, `idle`,
+  `done`, `error`), about 0.2 s before the list. We do not use it. It asks first whether
+  the terminal understands, and the console of Windows throws a plain answer away.
+  Written as key records it arrives, but only when it is there before the question: a
+  race. After that a lone Esc has to be written as a key record too, and the title
+  loses its sign.
 - `CLAUDE_CODE_CHILD_SESSION` in the environment: the conversation is not written
   down and cannot be continued (2.1.228, 2026-08-13).
 
@@ -56,6 +77,8 @@ the code that rests on them, and write down what you find.
   nobody is signed in a moving picture is drawn above it, so the screen is not still
   (sources).
 - Hooks work, but on Windows each of them starts PowerShell. We do not use them.
+- Keys that come faster than a person types are taken for a paste, and in a paste Enter
+  begins a new line.
 
 ## Keys the agents use with Alt, 2026-12-27
 
@@ -71,6 +94,12 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   whatever has got the number of our program by then. Without the helper the stop is
   as complete.
 - Ending only the program itself leaves its children alive.
+- When the process that owns the terminal ends, its console is closed, and the programs
+  in it can say goodbye first. Children go too. Three Claude Codes were gone after
+  1.1 s, one that would not listen after 5.0 s. We stop terminals this way.
+- The console answers by itself: who it is, where the cursor is, which modes are on. It
+  swallows questions about colours, so nobody hears them. The version of the terminal
+  and OSC 7501 are handed on to us.
 - `useConptyDll` brought the whole process down with a segmentation fault.
 - The library reads its output in a thread without error handlers, so a broken pipe of
   one terminal ends the process (sources). In a process of its own for each terminal:
@@ -78,7 +107,6 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
 - `resize` throws after the program has ended.
 - A program that ends by itself is reported about 1 s later.
 - A folder or a program that is not there: `spawn` itself throws.
-- When the process that owns the terminals is killed, the programs in them go too.
 
 ## Screens: @xterm/headless 6.0.0, @xterm/addon-serialize 0.14.0, 2026-12-27
 
@@ -103,5 +131,7 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
 - `beforeunload` asks before closing, in the language of the browser, and only after
   somebody has clicked or typed in the page. "Stay" keeps the window.
 - It opens in about 2 s.
+- `--headless=new` beside `--app` gives the same page without any window. The process
+  does not end with its last page then. Tests use it.
 - An app window keeps no keys for itself, so Ctrl+W, Ctrl+N and Ctrl+T reach the
   page (sources of Chromium, `IsReservedCommandOrKey`; not tried by hand yet).

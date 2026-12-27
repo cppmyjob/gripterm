@@ -11,8 +11,13 @@ import type { FromKeeper, ToKeeper } from './terminals/keeper-messages';
 const TERMINAL = 'xterm-256color';
 
 let pty: IPty | null = null;
-let stopped = false;
 
+/**
+ * The console goes with this process, and Windows lets the programs in it say
+ * goodbye first: up to five seconds. The library would kill them by their numbers,
+ * and then an agent cannot put away what it has noted down about its start. The
+ * next time it takes that for a crash and changes how it works for the person.
+ */
 const leave = (): void => { process.exit(0); };
 const say = (message: FromKeeper, then: () => void = () => undefined): void => { process.send?.(message, then); };
 
@@ -31,21 +36,18 @@ function start({ program, size }: Extract<ToKeeper, { kind: 'start' }>): void {
   });
 }
 
-function order(terminal: IPty, message: Exclude<ToKeeper, { kind: 'start' }>): void {
+function order(terminal: IPty, message: Exclude<ToKeeper, { kind: 'start' | 'stop' }>): void {
   switch (message.kind) {
     case 'write': terminal.write(message.text); break;
     case 'size': terminal.resize(message.size.cols, message.size.rows); break;
     case 'pause': terminal.pause(); break;
     case 'resume': terminal.resume(); break;
-    case 'stop':
-      // Twice would corrupt the memory of this process.
-      if (!stopped) terminal.kill();
-      stopped = true;
   }
 }
 
 function hear(message: ToKeeper): void {
-  if (message.kind === 'start') start(message);
+  if (message.kind === 'stop') leave();
+  else if (message.kind === 'start') start(message);
   else if (pty !== null) order(pty, message);
 }
 

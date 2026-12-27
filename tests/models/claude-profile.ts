@@ -29,6 +29,8 @@ export function claudeEnvironment({ home, model, trusted, settings = {} }: Claud
   writeFileSync(path.join(home, '.claude.json'), JSON.stringify({
     hasCompletedOnboarding: true,
     theme: 'dark',
+    // Otherwise it begins with a question: shall it decide about permissions by itself from now on?
+    hasSeenAutoDefaultNudge: true,
     customApiKeyResponses: { approved: [KEY.slice(-REMEMBERED)], rejected: [] },
     projects: Object.fromEntries(trusted.map((folder) => [folder.replaceAll('\\', '/'), { hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true }])),
   }));

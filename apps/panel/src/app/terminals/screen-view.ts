@@ -1,9 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { type Address, keyOf, sameAddress } from '@gripterm/core';
 import type { ScreenPart } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
 import { Paper } from './paper';
+
+const NOBODY_LOOKS = '\u001B[O';
+
+const same = (one: Address | null, other: Address | null): boolean => one === other || (one !== null && other !== null && sameAddress(one, other));
 
 /**
  * Shows one terminal of a program, the one in front.
@@ -18,7 +22,6 @@ import { Paper } from './paper';
   styles: ':host { display: block; min-width: 0; min-height: 0; }',
 })
 export class ScreenView {
-  public readonly address = input.required<Address | null>();
   /** What the person types is for this terminal, and not for a form or a question. */
   public readonly listens = input.required<boolean>();
 
@@ -26,6 +29,8 @@ export class ScreenView {
   private readonly _desk = inject(Desk);
   private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly _paper = signal<Paper | null>(null);
+  private readonly _chosen = computed(() => this._desk.chosen()?.address ?? null, { equal: same });
+  /** Whom the program was asked to show. It follows the choice a moment later, so what is typed does not go by it. */
   private _shown: Address | null = null;
   /** Whose picture is on the paper. For a moment it is still that of the one before. */
   private _drawn: Address | null = null;
@@ -34,7 +39,7 @@ export class ScreenView {
 
   constructor() {
     this._connection.onLetter((letter) => {
-      if (letter.kind === 'screen' && this._shown !== null && sameAddress(letter.terminal, this._shown)) this._draw(letter.terminal, letter.part);
+      if (letter.kind === 'screen' && same(letter.terminal, this._shown)) this._draw(letter.terminal, letter.part);
     });
     afterNextRender(() => { this._paper.set(this._open()); });
     inject(DestroyRef).onDestroy(() => { this._paper()?.dispose(); });
@@ -48,13 +53,13 @@ export class ScreenView {
       if (!this._connection.open()) return;
       this._shown = null;
       untracked(this._paper)?.tellRoom();
-      this._show(untracked(this.address));
+      this._show(untracked(this._chosen));
     });
-    effect(() => { this._show(this.address()); });
+    effect(() => { this._show(this._chosen()); });
     // Whoever comes to the front, and whenever a form is done with.
     afterRenderEffect(() => {
       this._paper();
-      if (this.address() !== null && this.listens()) this.focus();
+      if (this._chosen() !== null && this.listens()) this.focus();
     });
   }
 
@@ -64,21 +69,25 @@ export class ScreenView {
 
   private _open(): Paper {
     return new Paper(this._place, {
-      typed: (text) => { if (this._shown !== null) void this._desk.ask({ kind: 'type', terminal: this._shown, text }); },
+      typed: (text) => { this._type(untracked(this._chosen), text); },
       room: (size) => { this._connection.send({ kind: 'room', size }); },
     });
   }
 
   private _show(address: Address | null): void {
     const before = this._shown;
-    if (before !== null && address !== null && sameAddress(before, address)) return;
+    if (before !== null && same(before, address)) return;
     if (before !== null) {
       this._keepPlace();
-      untracked(this._paper)?.lookAway();
+      if (untracked(this._paper)?.tellsWhoLooks === true) this._type(before, NOBODY_LOOKS);
       this._connection.send({ kind: 'unwatch', terminal: before });
     }
     this._shown = address;
     if (address !== null) this._connection.send({ kind: 'watch', terminal: address });
+  }
+
+  private _type(terminal: Address | null, text: string): void {
+    if (terminal !== null) void this._desk.ask({ kind: 'type', terminal, text });
   }
 
   private _keepPlace(): void {
@@ -88,7 +97,7 @@ export class ScreenView {
 
   private _draw(terminal: Address, part: ScreenPart): void {
     if (part.kind === 'whole') {
-      if (this._drawn !== null && sameAddress(this._drawn, terminal)) this._keepPlace();
+      if (same(terminal, this._drawn)) this._keepPlace();
       this._drawn = terminal;
     }
     this._paper()?.draw(part, (chars) => { this._connection.send({ kind: 'seen', terminal, chars }); }, this._scrolledUp.get(keyOf(terminal)));
