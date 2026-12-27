@@ -10,6 +10,8 @@
     "build": "node build.mjs"
   },
   "dependencies": {
+    "@gripterm/claude-code": "workspace:*",
+    "@gripterm/codex": "workspace:*",
     "@gripterm/core": "workspace:*",
     "@gripterm/protocol": "workspace:*",
     "@xterm/addon-serialize": "0.14.0",
@@ -19,6 +21,7 @@
     "ws": "8.23.4"
   },
   "devDependencies": {
-    "@types/ws": "8.18.2"
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2"
   }
 }

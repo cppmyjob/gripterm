@@ -1,0 +1,34 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { openWindow } from './open-window';
+
+let home = '';
+beforeEach(() => { home = mkdtempSync(path.join(tmpdir(), 'gripterm-open-')); });
+afterEach(() => { rmSync(home, { recursive: true, force: true, maxRetries: 5 }); });
+
+const NODE = async (script: string): Promise<number | null> => await new Promise((resolve) => {
+  openWindow({ browser: process.execPath, extra: ['-e', script, '--'] }, 'http://127.0.0.1:1/#key', home).onEnd(resolve);
+});
+
+it('a window is a program with its own end', async () => {
+  // Node takes the script and passes over the rest, as a browser would pass over what it does not know.
+  expect(await NODE('process.exit(4)')).toBe(4);
+});
+
+it('is told where to go and which folder is its own', async () => {
+  expect(await NODE(`process.exit(process.argv.includes('--app=http://127.0.0.1:1/#key') && process.argv.some((flag) => flag.startsWith('--user-data-dir=')) ? 0 : 1)`)).toBe(0);
+});
+
+it('a browser that is not there is a window that did not open, not a fall of the program', async () => {
+  const end = await new Promise((resolve) => { openWindow({ browser: path.join(home, 'nothing.exe'), extra: [] }, 'x', home).onEnd(resolve); });
+  expect(end).toBeNull();
+});
+
+it('can be closed from here', async () => {
+  const window = openWindow({ browser: process.execPath, extra: ['-e', 'setInterval(() => {}, 1000)', '--'] }, 'x', home);
+  const end = new Promise((resolve) => { window.onEnd(resolve); });
+  window.close();
+  expect(await end).not.toBe(0);
+});

@@ -104,6 +104,12 @@ importers:
 
   apps/up:
     dependencies:
+      '@gripterm/claude-code':
+        specifier: workspace:*
+        version: link:../../agents/claude-code
+      '@gripterm/codex':
+        specifier: workspace:*
+        version: link:../../agents/codex
       '@gripterm/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -129,6 +135,9 @@ importers:
       '@types/ws':
         specifier: 8.18.2
         version: 8.18.2
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
   packages/core: {}
 

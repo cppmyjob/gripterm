@@ -1,0 +1,203 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Address, Agent, Deed } from '@gripterm/core';
+import { type DeskLetter, type PageLetter, type ProgramLetter, readProgramLetter, writeLetter } from '@gripterm/protocol';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import { type UpOptions, up } from './up';
+
+const SOON = { timeout: 15_000 };
+
+/** A small program in the place of an agent: it writes its state into its title and answers every key. */
+const SCRIPT = `const say = (state) => process.stdout.write('\\x1b]0;' + state + '\\x07');
+process.stdin.setRawMode(true); process.stdout.write('hello ' + process.argv[1] + ' pid ' + process.pid + '.'); say('idle');
+process.stdin.on('data', (key) => { if (String(key) === 'q') process.exit(7); say('working'); process.stdout.write('got ' + key + '.'); });`;
+
+const STAND_IN: Agent = {
+  kind: 'stand-in', title: 'Stand-in', command: 'node',
+  launch: async ({ conversation, freshId }) => await Promise.resolve({
+    args: ['-e', SCRIPT, conversation === null ? 'new' : `again ${conversation.id === 'c1'}`], env: {}, conversation: conversation?.id ?? (freshId === '' ? '' : 'c1'),
+    follow: ({ onTitle }, tell) => {
+      onTitle((title) => { if (title === 'idle' || title === 'working') tell({ kind: 'state', state: { kind: title } }); });
+      return () => undefined;
+    },
+  }),
+};
+
+let home = '';
+let windows: { readonly address: string; readonly end: (code: number) => void; closed: boolean }[] = [];
+let said: string[] = [];
+const pages: WebSocket[] = [];
+const stops: ((code: number, why?: string) => void)[] = [];
+const runs: Promise<number>[] = [];
+
+beforeEach(() => {
+  home = mkdtempSync(path.join(tmpdir(), 'gripterm-up-'));
+  mkdirSync(path.join(home, 'page'));
+  writeFileSync(path.join(home, 'page/index.html'), '<html></html>');
+  windows = [];
+  said = [];
+});
+afterEach(async () => {
+  for (const page of pages.splice(0)) page.terminate();
+  for (const stop of stops.splice(0)) stop(0);
+  await Promise.all(runs.splice(0));
+  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+async function start(over: Partial<UpOptions> = {}): Promise<number> {
+  const run = up({
+    env: { ...process.env, GRIPTERM_HOME: path.join(home, 'data') }, home, machineName: 'My computer', folder: home, windowsBuild: null, agents: [STAND_IN],
+    keeperFile: fileURLToPath(new URL('./keeper.ts', import.meta.url)), pageFolder: path.join(home, 'page'),
+    openWindow: (address) => {
+      let end = (_code: number): void => undefined;
+      const window = { address, end: (code: number): void => { end(code); }, closed: false };
+      windows.push(window);
+      return { onEnd: (listener) => { end = listener; }, close: () => { window.closed = true; } };
+    },
+    say: (line) => { said.push(line); },
+    onStop: (stop) => { stops.push(stop); },
+    ...over,
+  });
+  runs.push(run);
+  return await run;
+}
+
+/** A page, as far as the program can tell. */
+interface TestPage { readonly heard: ProgramLetter[]; readonly write: (letter: PageLetter) => void; readonly desk: () => DeskLetter | undefined; readonly screen: () => string; readonly ask: (deed: Deed) => Promise<Extract<ProgramLetter, { kind: 'answer' }>> }
+async function openPage(): Promise<TestPage> {
+  await expect.poll(() => windows.length, SOON).toBeGreaterThan(0);
+  const { origin, hash, port } = new URL(windows.at(-1)?.address ?? '');
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/letters`, ['gripterm', hash.slice(1)], { origin });
+  pages.push(socket);
+  const heard: ProgramLetter[] = [];
+  socket.on('message', (data) => { const reading = readProgramLetter((data as Buffer).toString()); if (reading.ok) heard.push(reading.letter); });
+  await new Promise((resolve, reject) => { socket.once('open', resolve).once('error', reject); });
+  const write = (letter: PageLetter): void => { socket.send(writeLetter(letter)); };
+  let asked = 0;
+  return {
+    heard, write,
+    desk: () => heard.findLast((letter) => letter.kind === 'desk'),
+    screen: () => heard.flatMap((letter) => (letter.kind === 'screen' && letter.part.kind !== 'size' ? [letter.part.text] : [])).join(''),
+    ask: async (deed) => {
+      asked += 1;
+      const id = `${asked}`;
+      write({ kind: 'command', id, deed });
+      await expect.poll(() => heard.some((letter) => letter.kind === 'answer' && letter.id === id), SOON).toBe(true);
+      const answer = heard.find((letter) => letter.kind === 'answer' && letter.id === id);
+      if (answer?.kind !== 'answer') throw new Error('no answer');
+      return answer;
+    },
+  };
+}
+const ROOM: PageLetter = { kind: 'room', size: { cols: 90, rows: 20 } };
+const states = (page: TestPage): readonly string[] => page.desk()?.terminals.map(({ state }) => state.kind) ?? [];
+const alive = (pid: number): boolean => { try { return process.kill(pid, 0); } catch { return false; } };
+
+async function withOneTerminal(): Promise<{ readonly page: TestPage; readonly terminal: Address; readonly pid: number }> {
+  const page = await openPage();
+  page.write(ROOM);
+  const { refused, opened } = await page.ask({ kind: 'open', name: 'task', agent: 'stand-in', folder: home });
+  if (opened === null) throw new Error(refused ?? 'nothing was opened');
+  page.write({ kind: 'watch', terminal: opened });
+  await expect.poll(() => page.screen(), SOON).toMatch(/pid \d+\./u);
+  return { page, terminal: opened, pid: Number(/pid (\d+)\./u.exec(page.screen())?.[1]) };
+}
+
+describe('from the start to the end', () => {
+  it('a terminal is opened, tells its state, takes keys, and is gone with the window', async () => {
+    const run = start();
+    const { page, terminal, pid } = await withOneTerminal();
+    expect(page.desk()).toMatchObject({ machine: { name: 'My computer' }, folder: home, agents: [{ kind: 'stand-in', title: 'Stand-in', found: true }] });
+    expect(page.screen()).toContain('hello new');
+    await expect.poll(() => states(page), SOON).toStrictEqual(['idle']);
+    page.write({ kind: 'command', id: 'key', deed: { kind: 'type', terminal, text: 'x' } });
+    await expect.poll(() => page.screen(), SOON).toContain('got x.');
+    await expect.poll(() => states(page), SOON).toStrictEqual(['working']);
+    windows[0]?.end(0);
+    expect(await run).toBe(0);
+    await expect.poll(() => alive(pid), SOON).toBe(false);
+  });
+
+  it('the next time the list is there and those who were running go on', async () => {
+    const first = start();
+    await withOneTerminal();
+    windows[0]?.end(0);
+    await first;
+    void start();
+    await expect.poll(() => windows.length, SOON).toBe(2);
+    const page = await openPage();
+    await expect.poll(() => page.desk()?.terminals.map(({ name }) => name), SOON).toStrictEqual(['task']);
+    page.write({ kind: 'watch', terminal: page.desk()?.terminals[0]?.address ?? { machine: '', number: 0 } });
+    page.write(ROOM);
+    await expect.poll(() => page.screen(), SOON).toContain('hello again true');
+  });
+
+  it('a program that ends by itself is told with its code', async () => {
+    void start();
+    const { page, terminal } = await withOneTerminal();
+    await page.ask({ kind: 'type', terminal, text: 'q' });
+    await expect.poll(() => page.desk()?.terminals[0]?.state, SOON).toStrictEqual({ kind: 'stopped', code: 7, why: null });
+  });
+});
+
+describe('what may go wrong', () => {
+  it('the window does not open: it is said, and the program ends with an error', async () => {
+    const run = start();
+    await expect.poll(() => windows.length, SOON).toBe(1);
+    windows[0]?.end(0);
+    expect(await run).toBe(1);
+    expect(said).toContain('The window did not open.');
+  });
+
+  it('a second program on the same folder leaves, and the first opens its window again when nobody can see it', async () => {
+    void start();
+    await expect.poll(() => windows.length, SOON).toBe(1);
+    expect(await start()).toBe(0);
+    expect(said).toContain('Gripterm is open already.');
+    await expect.poll(() => windows.length, SOON).toBe(2);
+    expect(windows[0]?.closed).toBe(true);
+  });
+
+  it('a second program changes nothing while the window can be seen', async () => {
+    void start();
+    await openPage();
+    await start();
+    expect(windows).toHaveLength(1);
+  });
+
+  it('the list cannot be read: the person hears where it is now', async () => {
+    mkdirSync(path.join(home, 'data'));
+    writeFileSync(path.join(home, 'data/desk.json'), '{');
+    void start();
+    const page = await openPage();
+    await expect.poll(() => page.desk()?.terminals, SOON).toStrictEqual([]);
+    expect(said.join()).toMatch(/could not be read.*desk\.unreadable-\d+\.json/u);
+  });
+
+  it('somebody stops the program from outside: the list is written and the window is closed', async () => {
+    const run = start();
+    await withOneTerminal();
+    stops[0]?.(1, 'nobody thought of this');
+    expect(await run).toBe(1);
+    expect(said).toContain('Gripterm has to stop: nobody thought of this');
+    expect(windows[0]?.closed).toBe(true);
+    expect(JSON.parse(readFileSync(path.join(home, 'data/desk.json'), 'utf8'))).toMatchObject({ terminals: [{ name: 'task', running: true, conversation: 'c1' }] });
+  });
+});
+
+it('the log says what happened and nothing that was on a screen or typed', async () => {
+  const run = start();
+  const { page, terminal } = await withOneTerminal();
+  await page.ask({ kind: 'type', terminal, text: 'secret' });
+  await expect.poll(() => page.screen(), SOON).toContain('got secret.');
+  windows[0]?.end(0);
+  await run;
+  const log = readFileSync(path.join(home, 'data/log.txt'), 'utf8');
+  expect(log).toMatch(/started/u);
+  expect(log).toMatch(/terminal 1: idle/u);
+  expect(log).toMatch(/stopped/u);
+  expect(log).not.toMatch(/secret|hello/u);
+});

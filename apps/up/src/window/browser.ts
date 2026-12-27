@@ -5,9 +5,9 @@ const BROWSERS = ['Microsoft/Edge/Application/msedge.exe', 'Google/Chrome/Applic
 const WHERE_PROGRAMS_ARE = ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'];
 
 /** Windows comes with one of these. The window needs its engine and nothing of the person's own browser. */
-export function findBrowser(env: Readonly<Record<string, string | undefined>>): string | null {
+export function findBrowser(env: Readonly<Record<string, string | undefined>>, exists: (file: string) => boolean = existsSync): string | null {
   const folders = WHERE_PROGRAMS_ARE.map((name) => env[name]).filter((folder) => folder !== undefined);
-  return BROWSERS.flatMap((browser) => folders.map((folder) => path.join(folder, browser))).find((file) => existsSync(file)) ?? null;
+  return BROWSERS.flatMap((browser) => folders.map((folder) => path.join(folder, browser))).find((file) => exists(file)) ?? null;
 }
 
 export interface Profile {
