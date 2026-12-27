@@ -29,6 +29,7 @@ export class Screen {
   private _cursorHidden = false;
   private _region: string | null = null;
   private _unread = 0;
+  private _over = false;
   private readonly _readers: ((left: number) => void)[] = [];
 
   constructor({ cols, rows }: Size, windowsBuild: number | null) {
@@ -54,19 +55,20 @@ export class Screen {
   /** Only whole pieces, see `Pieces`. */
   public feed(piece: string): void {
     this._unread += piece.length;
-    this._terminal.write(piece, () => {
+    this._write(piece, () => {
       this._unread -= piece.length;
       for (const listener of this._readers) listener(this._unread);
     });
   }
 
+  /** After everything that was fed before it: that was written for the old size. */
   public resize({ cols, rows }: Size): void {
-    this._terminal.resize(cols, rows);
+    this._write('', () => { this._terminal.resize(cols, rows); });
   }
 
   /** What has been fed so far, as text that draws it again. Taken when all of that has been read and nothing after it. */
   public picture(then: (picture: Picture) => void): void {
-    this._terminal.write('', () => {
+    this._write('', () => {
       then({ text: this._serialize.serialize() + this._leftOut(), size: { cols: this._terminal.cols, rows: this._terminal.rows } });
     });
   }
@@ -85,7 +87,13 @@ export class Screen {
   }
 
   public dispose(): void {
+    this._over = true;
     this._terminal.dispose();
+  }
+
+  /** The library goes on with what it was given even after it was thrown away, and complains about it. */
+  private _write(text: string, then: () => void): void {
+    if (!this._over) this._terminal.write(text, () => { if (!this._over) then(); });
   }
 
   /** The library has no way to ask for these, so they are seen as they pass by. */

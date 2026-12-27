@@ -1,5 +1,5 @@
 import { SCROLLBACK } from '@gripterm/protocol';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Screen } from './screen';
 
 const ESC = '\u001B';
@@ -89,14 +89,22 @@ describe('what the screen says for itself', () => {
     expect(titles).toStrictEqual(['one', 'two']);
   });
 
-  it('is silent after it was thrown away', async () => {
+  it('is silent after it was thrown away, whatever was planned and whatever still comes', async () => {
+    const complaints = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const screen = new Screen(SIZE, null);
-    const answers: string[] = [];
-    screen.onAnswer((text) => { answers.push(text); });
+    const heard: string[] = [];
+    screen.onAnswer((text) => { heard.push(text); });
+    const use = (): void => {
+      screen.feed(`${ESC}[c`);
+      screen.resize({ cols: 50, rows: 9 });
+      screen.picture(() => { heard.push('picture'); });
+    };
+    use();
     screen.dispose();
-    screen.feed(`${ESC}[c`);
+    use();
     await new Promise((resolve) => { setTimeout(resolve, 20); });
-    expect(answers).toStrictEqual([]);
+    expect(heard).toStrictEqual([]);
+    expect(complaints).not.toHaveBeenCalled();
   });
 
   it('says how much it has not read yet, and when it has', async () => {
