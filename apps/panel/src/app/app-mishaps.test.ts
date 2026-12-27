@@ -28,6 +28,14 @@ describe('a new terminal', () => {
     expect(inFront()).toBe('task 1');
   });
 
+  it('is not moved while it is being asked for: the agent in front may go to another folder meanwhile', async () => {
+    await lay([terminal(1)]);
+    await key('KeyN', ALT);
+    await write('folder', 'C:\\work\\third');
+    await lay([terminal(1, { kind: 'idle' }, { folder: 'C:\\work\\second' })]);
+    expect((find('input[name=folder]') as HTMLInputElement).value).toBe('C:\\work\\third');
+  });
+
   it('takes a path as Windows copies it', async () => {
     await lay([terminal(1)]);
     await key('KeyN', ALT);

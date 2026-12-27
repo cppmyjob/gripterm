@@ -68,6 +68,7 @@ export class ScreenView {
     return new Paper(this._place, {
       typed: (text) => { this._type(untracked(this._chosen), text); },
       room: (size) => { this._connection.send({ kind: 'room', size }); },
+      whose: () => untracked(this._chosen),
     });
   }
 

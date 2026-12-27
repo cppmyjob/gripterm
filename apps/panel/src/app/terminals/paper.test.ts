@@ -10,6 +10,8 @@ const SIZE = { cols: 40, rows: 5 };
 let place = document.createElement('div');
 let typed: string[] = [];
 let rooms: Size[] = [];
+/** Whose terminal it is. */
+let front: object | null = null;
 let terminal = newTerminal();
 let paper: Paper;
 beforeEach(() => {
@@ -19,7 +21,8 @@ beforeEach(() => {
   typed = [];
   rooms = [];
   terminal = newTerminal();
-  paper = new Paper(place, { typed: (text) => { typed.push(text); }, room: (size) => { rooms.push(size); } }, terminal);
+  front = { number: 1 };
+  paper = new Paper(place, { typed: (text) => { typed.push(text); }, room: (size) => { rooms.push(size); }, whose: () => front }, terminal);
 });
 afterEach(() => {
   paper.dispose();
@@ -166,6 +169,18 @@ describe('the right button', () => {
     expect(typed).toStrictEqual(['from elsewhere']);
   });
 
+  it('gives nothing to somebody else who has come to the front while the browser was reading, or asking whether it may', async () => {
+    const pressed = pressRight();
+    front = { number: 2 };
+    await pressed;
+    expect(typed).toStrictEqual([]);
+  });
+
+  it('is not the key beside the right Ctrl: that one opens a menu in the browser, and here it does nothing', async () => {
+    await pressRight({ button: 0 });
+    expect(typed).toStrictEqual([]);
+  });
+
   it('does nothing when the browser does not let us read what was copied', async () => {
     vi.stubGlobal('navigator', { clipboard: { readText: async () => { await Promise.resolve(); throw new Error('no'); } } });
     await pressRight();
@@ -197,7 +212,7 @@ describe('room', () => {
     vi.useFakeTimers();
     const measured = vi.spyOn(FitAddon.prototype, 'proposeDimensions').mockReturnValue({ cols: 100, rows: 30 });
     paper.dispose();
-    paper = new Paper(place, { typed: () => undefined, room: (room) => { rooms.push(room); } });
+    paper = new Paper(place, { typed: () => undefined, room: (room) => { rooms.push(room); }, whose: () => null });
     resizeWindow();
     vi.advanceTimersByTime(150);
     measured.mockReturnValue({ cols: 80, rows: 10 });

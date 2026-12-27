@@ -156,9 +156,7 @@ it('goes on in the folder the person has moved it to, also after the next start'
   await pause(1000);
   await window.page.keyboard.press('Enter');
   await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).not.toContain('Yes, move here');
-  await say('one', 'hello');
-  expect(await list.when('one', 'working', SOON_MS)).not.toBeNull();
-  // The agent writes the way to it in another form than Windows does for a test.
+  // Nothing more is said to it: the window may be closed right after the move. The agent writes the path in another form than Windows does for a test.
   const moved = path.join(path.basename(root), 'planned');
   await expect.poll(async () => await where(window), { timeout: SOON_MS }).toContain(moved);
   await window.close();

@@ -18,8 +18,15 @@ const TYPED = { firstMs: 300, secondMs: 700 };
 const MOVED = { withMarkMs: 30_000, withoutMs: 2000 };
 const FAILED = { afterMs: 500, times: 3, thenMs: 5000 };
 const MISSING = { afterMs: 1000, once: 2, never: 5 };
-/** Copies of a repository that it makes for itself. */
-const OWN_COPY = /[\\/]\.claude[\\/]worktrees[\\/]/u;
+/** It makes copies of a repository for itself, and they are in there. */
+const COPY = /^(.+)[\\/]\.claude[\\/]worktrees[\\/]/u;
+
+/** A copy of the repository it was working in. It finds back there by itself, and the copy may be gone by then. */
+function isOwnCopy(folder: string, before: string): boolean {
+  const repository = COPY.exec(folder)?.[1];
+  // Windows does not tell a big letter from a small one in a path.
+  return repository !== undefined && `${before}\\`.toLowerCase().startsWith(`${repository}\\`.toLowerCase());
+}
 
 /**
  * Only the listing says what the program is doing. The title, the screen and the
@@ -52,13 +59,15 @@ class Follower {
   private _believed: string | null = null;
   /** The last key that is still waiting for its second look. */
   private _typedAt: number | null = null;
+  /** The person has typed, and the screen has not come to rest since. */
+  private _hasTyped = false;
 
   constructor(running: Running, tell: (news: AgentNews) => void) {
     this._running = running;
     this._tell = tell;
     this._pid = running.pid;
     running.onTitle((title) => { this._titled(markOf(title)); });
-    running.onFlow(() => { this._moved(); });
+    running.onFlow((flow) => { this._moved(flow); });
     running.onTyped(() => { this._typed(); });
   }
 
@@ -76,12 +85,15 @@ class Follower {
     this._ask();
   }
 
-  private _moved(): void {
+  private _moved(flow: 'moves' | 'quiet'): void {
+    // What the person has asked for is done, and it may be a move to another folder. The title says nothing about that.
+    if (flow === 'quiet' && this._hasTyped) { this._hasTyped = false; this._ask(); return; }
     const pause = this._mark === null ? MOVED.withoutMs : MOVED.withMarkMs;
     this._askIn(this._askedAt + pause - Date.now());
   }
 
   private _typed(): void {
+    this._hasTyped = true;
     if (this._state?.kind !== 'waiting') return;
     this._typedAt = Date.now();
     this._askIn(TYPED.firstMs);
@@ -141,7 +153,7 @@ class Follower {
   /** The person can move it with /cd. The first folder is no news: we have started it there. */
   private _noticeFolder(folder: string | null): void {
     if (folder === null || folder === this._folder) return;
-    if (this._folder !== null && !OWN_COPY.test(folder)) this._tell({ kind: 'folder', folder });
+    if (this._folder !== null && !isOwnCopy(folder, this._folder)) this._tell({ kind: 'folder', folder });
     this._folder = folder;
   }
 

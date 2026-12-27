@@ -13,6 +13,8 @@ const NEW_LINE = '\u001B\r';
 const SETTLED_MS = 200;
 /** They load the page again and fill the screen. No agent asks for them. */
 const KEYS_OF_THE_WINDOW = /^F(?:5|11)$/u;
+/** The number of a button of the mouse. */
+const RIGHT = 2;
 
 /** What a program can ask its terminal: who it is, how it is, where the cursor is, which modes are on. */
 const QUESTIONS: readonly IFunctionIdentifier[] = [
@@ -32,6 +34,8 @@ interface Listeners {
   readonly typed: (text: string) => void;
   /** There is so much room for a terminal here. */
   readonly room: (size: Size) => void;
+  /** Whose terminal is in front. The same thing as long as it is the same one. */
+  readonly whose: () => object | null;
 }
 
 export const newTerminal = (): Terminal => new Terminal({
@@ -172,9 +176,16 @@ export class Paper {
     event.preventDefault();
     // The library would get its field ready for a menu that never comes.
     event.stopPropagation();
-    if (this._terminal.modes.mouseTrackingMode !== 'none' && !event.shiftKey) return;
+    // A key of the keyboard asks for a menu too, and that is no wish to paste.
+    if (event.button !== RIGHT || (this._terminal.modes.mouseTrackingMode !== 'none' && !event.shiftKey)) return;
     if (this._terminal.hasSelection()) this._copy();
-    else void navigator.clipboard.readText().then((text) => { this._terminal.paste(text); }, () => undefined);
+    else this._paste();
+  }
+
+  /** Reading takes a moment, and longer when the browser asks first. Somebody else may be in front by then. */
+  private _paste(): void {
+    const whose = this._listeners.whose();
+    void navigator.clipboard.readText().then((text) => { if (this._listeners.whose() === whose) this._terminal.paste(text); }, () => undefined);
   }
 
   /** It knows what was copied, and how to copy. */

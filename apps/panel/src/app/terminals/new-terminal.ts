@@ -26,7 +26,7 @@ const asCopied = (folder: string): string => folder.trim().replace(/^"(.*)"$/u, 
         }
       </fieldset>
       <label for="folder">Folder</label>
-      <input id="folder" name="folder" #folder autocomplete="off" spellcheck="false" list="folders" [value]="nearby()">
+      <input id="folder" name="folder" #folder autocomplete="off" spellcheck="false" list="folders" [value]="nearby">
       <datalist id="folders">
         @for (known of folders(); track known) { <option [value]="known"></option> }
       </datalist>
@@ -52,8 +52,8 @@ export class NewTerminal {
   protected readonly pending = signal(false);
   protected readonly agents = computed(() => this.desk.letter()?.agents ?? []);
   protected readonly picked = computed(() => this.wanted() ?? this.agents().find(({ found }) => found)?.kind ?? null);
-  /** Whoever wants another terminal mostly wants it beside the one in front. */
-  protected readonly nearby = computed(() => this.desk.chosen()?.folder ?? this.desk.letter()?.folder ?? '');
+  /** Whoever wants another terminal mostly wants it beside the one in front. Taken once: the agent there may move, and the person is writing here. */
+  protected readonly nearby = this.desk.chosen()?.folder ?? this.desk.letter()?.folder ?? '';
   protected readonly folders = computed(() => [...new Set(this.desk.terminals().map(({ folder }) => folder))]);
 
   private _gone = false;

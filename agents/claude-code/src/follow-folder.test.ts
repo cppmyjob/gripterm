@@ -12,9 +12,11 @@ afterEach(() => { vi.useRealTimers(); });
 
 const told = (): readonly string[] => running.told.flatMap((news) => (news.kind === 'folder' ? [news.folder] : []));
 
+const listed = (cwd: string): string => JSON.stringify([{ pid: running.pid, sessionId: 'one', status: 'idle', cwd }]);
+
 /** A short turn, and the listing names this folder. */
 async function worksIn(cwd: string): Promise<void> {
-  running.answers(JSON.stringify([{ pid: running.pid, sessionId: 'one', status: 'idle', cwd }]));
+  running.answers(listed(cwd));
   running.title('\u25D0 shop');
   running.title('\u2733 shop');
   await vi.advanceTimersByTimeAsync(1500);
@@ -34,4 +36,28 @@ it('is not told when the agent works in a copy of its own: it finds back there b
   expect(told()).toStrictEqual([]);
   await worksIn('C:\\two');
   expect(told()).toStrictEqual(['C:\\two']);
+});
+
+it('is told when the copy is one of another project: that is where the person has moved the agent', async () => {
+  await worksIn('C:\\one\\packages');
+  await worksIn('C:\\One\\.claude\\worktrees\\try');
+  expect(told()).toStrictEqual([]);
+  await worksIn('C:\\two\\.claude\\worktrees\\fix');
+  expect(told()).toStrictEqual(['C:\\two\\.claude\\worktrees\\fix']);
+});
+
+it('is noticed as soon as the screen rests after the person has typed: the title says nothing about it, and the window may be closed next', async () => {
+  await worksIn('C:\\one');
+  running.answers(listed('C:\\two'));
+  running.typed();
+  running.flow('moves');
+  await vi.advanceTimersByTimeAsync(700);
+  running.flow('quiet');
+  await vi.advanceTimersByTimeAsync(10);
+  expect(told()).toStrictEqual(['C:\\two']);
+  const asked = running.questions.length;
+  running.flow('moves');
+  running.flow('quiet');
+  await vi.advanceTimersByTimeAsync(10);
+  expect(running.questions).toHaveLength(asked);
 });

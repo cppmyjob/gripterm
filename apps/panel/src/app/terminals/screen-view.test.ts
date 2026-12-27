@@ -103,6 +103,22 @@ describe('one terminal of a program', () => {
     expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: FIRST, text: 'b' }]);
   });
 
+  it('what is pasted goes to the one that was in front when the button was pressed, or to nobody', async () => {
+    let read = (): void => undefined;
+    vi.stubGlobal('navigator', { clipboard: { readText: async () => await new Promise((resolve) => { read = () => { resolve('copied'); }; }) } });
+    const pressRight = (): void => { (view.nativeElement as HTMLElement).querySelector('.xterm-screen')?.dispatchEvent(new MouseEvent('contextmenu', { button: 2, bubbles: true, cancelable: true })); };
+    await show(FIRST);
+    pressRight();
+    read();
+    await vi.waitFor(() => { expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: FIRST, text: 'copied' }]); });
+    pressRight();
+    await show(SECOND);
+    read();
+    await view.whenStable();
+    expect(program.deeds).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
   it('the one that goes away hears that nobody looks at it, when it wants to know', async () => {
     await show(FIRST);
     program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'hello\u001B[?1004h', size: SIZE } });
