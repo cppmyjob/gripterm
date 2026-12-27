@@ -78,9 +78,25 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))
 
-  agents/claude-code: {}
+  agents/claude-code:
+    dependencies:
+      '@gripterm/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@gripterm/testkit':
+        specifier: workspace:*
+        version: link:../../packages/testkit
 
-  agents/codex: {}
+  agents/codex:
+    dependencies:
+      '@gripterm/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@gripterm/testkit':
+        specifier: workspace:*
+        version: link:../../packages/testkit
 
   apps/panel: {}
 
@@ -98,7 +114,11 @@ importers:
         specifier: workspace:*
         version: link:../core
 
-  packages/testkit: {}
+  packages/testkit:
+    dependencies:
+      '@gripterm/core':
+        specifier: workspace:*
+        version: link:../core
 
 packages:
 

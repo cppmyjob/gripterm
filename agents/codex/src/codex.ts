@@ -1,0 +1,29 @@
+import type { Agent } from '@gripterm/core';
+import { wholeId } from './conversation-file';
+import { SAY_IT_IN_THE_TITLE, readTitle } from './title';
+
+/** Everything Gripterm knows about Codex. Its title says all there is to say. */
+export const codex: Agent = {
+  kind: 'codex',
+  title: 'Codex',
+  command: 'codex',
+  launch: async ({ conversation, env }) => await Promise.resolve().then(() => {
+    let known = conversation === null ? null : wholeId(conversation.id, env);
+    return {
+      args: known === null ? SAY_IT_IN_THE_TITLE : ['resume', known, ...SAY_IT_IN_THE_TITLE],
+      env: {},
+      conversation: known,
+      follow: ({ onTitle }, tell): (() => void) => {
+        onTitle((title) => {
+          const { state, conversation: id } = readTitle(title);
+          if (state !== null) tell({ kind: 'state', state });
+          if (id === null || known?.startsWith(id) === true) return;
+          known = id;
+          tell({ kind: 'conversation', id });
+        });
+        // Nothing runs on its own here: when the titles stop, so does this.
+        return () => undefined;
+      },
+    };
+  }),
+};

@@ -1,0 +1,74 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { Launch, LaunchPlan, NotNow } from '@gripterm/core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { claudeCode } from './claude-code';
+
+const SAID = '0c5f2b1e-6d8a-4a57-9b0b-3f4a5d6e7f80';
+
+let home = '';
+beforeEach(() => {
+  home = mkdtempSync(path.join(tmpdir(), 'gripterm-claude-'));
+  mkdirSync(path.join(home, 'projects/C--work-shop'), { recursive: true });
+  mkdirSync(path.join(home, 'projects/C--work-other'), { recursive: true });
+  writeFileSync(path.join(home, `projects/C--work-shop/${SAID}.jsonl`), '');
+});
+afterEach(() => { rmSync(home, { recursive: true, force: true }); });
+
+const plan = (conversation: string | null, printed: string | null = '[]'): LaunchPlan => ({
+  name: 'shop', folder: '/work', conversation: conversation === null ? null : { id: conversation }, freshId: 'fresh', env: { CLAUDE_CONFIG_DIR: home }, ask: async () => await Promise.resolve(printed),
+});
+function launched(answer: Launch | NotNow): Launch {
+  if ('refused' in answer) throw new Error(answer.refused);
+  return answer;
+}
+
+describe('a new conversation', () => {
+  it('gets a number we know from the first second, and the name of the terminal', async () => {
+    const launch = launched(await claudeCode.launch(plan(null)));
+    expect(launch.args).toStrictEqual(['--session-id', 'fresh', '--name=shop']);
+    expect(launch.conversation).toBe('fresh');
+  });
+
+  it.each([
+    ['nothing was said in the old one', '11111111-2222-4333-8444-555555555555'],
+    ['the number is not a number', '../../projects/C--work-shop/x'],
+  ])('is started when %s', async (_when, id) => {
+    expect(launched(await claudeCode.launch(plan(id))).args).toStrictEqual(['--session-id', 'fresh', '--name=shop']);
+  });
+});
+
+describe('an old conversation', () => {
+  it('is gone on with', async () => {
+    const launch = launched(await claudeCode.launch(plan(SAID)));
+    expect(launch.args).toStrictEqual(['--resume', SAID, '--name=shop']);
+    expect(launch.conversation).toBe(SAID);
+  });
+
+  it('is left alone while it is open somewhere else: two programs would spoil its record', async () => {
+    const open = JSON.stringify([{ pid: 7, sessionId: SAID, status: 'idle' }]);
+    expect(await claudeCode.launch(plan(SAID, open))).toStrictEqual({ refused: 'This conversation is open in another terminal. Close it there first.' });
+  });
+
+  it('is gone on with when nobody can say who has it open', async () => {
+    expect(launched(await claudeCode.launch(plan(SAID, null))).args[0]).toBe('--resume');
+  });
+});
+
+describe('its environment', () => {
+  it('does not carry the names of another run, and one key does not send it to the background', async () => {
+    const { env } = launched(await claudeCode.launch(plan(null)));
+    expect(env.CLAUDE_CODE_DISABLE_AGENT_VIEW).toBe('1');
+    expect(env).toMatchObject({ CLAUDECODE: null, CLAUDE_CODE_CHILD_SESSION: null, CLAUDE_CODE_SESSION_ID: null, CLAUDE_CODE_SSE_PORT: null });
+  });
+
+  it('keeps what the person chose', async () => {
+    const { env } = launched(await claudeCode.launch(plan(null)));
+    expect(Object.keys(env).filter((name) => /CONFIG_DIR|EFFORT|MODEL|^ANTHROPIC/u.test(name))).toStrictEqual([]);
+  });
+});
+
+it('has a name for people and a program to look for', () => {
+  expect([claudeCode.kind, claudeCode.title, claudeCode.command]).toStrictEqual(['claude-code', 'Claude Code', 'claude']);
+});

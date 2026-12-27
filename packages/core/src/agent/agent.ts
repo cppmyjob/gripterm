@@ -6,26 +6,37 @@ export type AgentNews =
   | { readonly kind: 'state'; readonly state: Exclude<TerminalState, { kind: 'stopped' }> }
   | { readonly kind: 'conversation'; readonly id: string };
 
+/** Added to an environment; null takes a name away. */
+export type EnvChange = Readonly<Record<string, string | null>>;
+
+/**
+ * Starts the agent's own program once more, in the same folder, and brings back
+ * what it printed; null when it failed. The environment is that of the terminal,
+ * with `change` on top.
+ */
+export type Ask = (args: readonly string[], change?: EnvChange) => Promise<string | null>;
+
 /** What the common code can offer an agent to learn its own state from. */
 export interface Running {
   /** The number of the process, as the system and the agent's own listing name it. */
   readonly pid: number;
-  /** Starts the same program once more, in the same folder and environment, and brings back what it printed; null when it failed. */
-  readonly ask: (args: readonly string[]) => Promise<string | null>;
+  readonly ask: Ask;
   /** The program gave its terminal another title. */
   readonly onTitle: (listener: (title: string) => void) => void;
-  /** The screen began to change after a silence, goes on changing, or fell silent. */
-  readonly onFlow: (listener: (flow: 'going' | 'moves' | 'quiet') => void) => void;
+  /** The screen began to change after a silence, or fell silent. */
+  readonly onFlow: (listener: (flow: 'moves' | 'quiet') => void) => void;
+  /** A person sent something to the program. */
+  readonly onTyped: (listener: () => void) => void;
 }
 
 /** How one agent is started this time, and how to follow it from then on. */
 export interface Launch {
   readonly args: readonly string[];
-  /** Added to the environment of this program; null takes a name away. */
-  readonly env: Readonly<Record<string, string | null>>;
+  readonly env: EnvChange;
   /** The conversation, when it is known before the agent has said a word. */
   readonly conversation: string | null;
-  readonly follow: (running: Running, tell: (news: AgentNews) => void) => void;
+  /** Follows the program until the returned function is called. */
+  readonly follow: (running: Running, tell: (news: AgentNews) => void) => () => void;
 }
 
 export interface LaunchPlan {
@@ -37,6 +48,12 @@ export interface LaunchPlan {
   readonly freshId: string;
   /** The environment the program will get, to find where the agent keeps its things. */
   readonly env: Readonly<Record<string, string | undefined>>;
+  readonly ask: Ask;
+}
+
+/** Why it is better not to start now, for the person who reads it. */
+export interface NotNow {
+  readonly refused: string;
 }
 
 /** Everything the program needs to know about one kind of agent. */
@@ -47,5 +64,5 @@ export interface Agent {
   readonly title: string;
   /** The program to look for on this computer. */
   readonly command: string;
-  readonly launch: (plan: LaunchPlan) => Launch;
+  readonly launch: (plan: LaunchPlan) => Promise<Launch | NotNow>;
 }
