@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const TO = 'dist/package';
 const BUILT = ['gripterm.mjs', 'program.mjs', 'keeper.mjs', 'page'];
-const PARTS_OF_WINDOWS = 'prebuilds/win32-x64';
+const OF_WINDOWS = 'prebuilds/win32-x64';
 /** Two parts of xterm.js come without the words of their licence. They are those of the library itself. */
 const XTERM_LICENCE = '../panel/node_modules/@xterm/xterm/LICENSE';
 
@@ -37,8 +37,8 @@ function putTerminals(from) {
   const { name, version, license, main } = JSON.parse(readFileSync(path.join(from, 'package.json'), 'utf8'));
   cpSync(path.join(from, 'LICENSE'), path.join(to, 'LICENSE'));
   cpSync(path.join(from, 'lib'), path.join(to, 'lib'), { recursive: true, filter: (file) => !/\.(?:test\.js|map)$/u.test(file) });
-  // `conpty` there is a console of its own for those who ask for one. We do not.
-  cpSync(path.join(from, PARTS_OF_WINDOWS), path.join(to, PARTS_OF_WINDOWS), { recursive: true, filter: (file) => !/\.pdb$|[\\/]conpty$/u.test(file) });
+  // Beside them lie a console for those who bring their own, and a library of somebody else for a Windows before 2019.
+  for (const part of ['conpty.node', 'conpty_console_list.node']) cpSync(path.join(from, OF_WINDOWS, part), path.join(to, OF_WINDOWS, part));
   writeFileSync(path.join(to, 'package.json'), json({ name, version, license, main }));
 }
 
@@ -62,7 +62,8 @@ export function pack({ number, terminals, sources }) {
   rmSync(TO, { recursive: true, force: true });
   for (const name of BUILT) cpSync(path.join('dist', name), path.join(TO, name), { recursive: true });
   cpSync('README.md', path.join(TO, 'README.md'));
-  putTerminals(path.dirname(createRequire(import.meta.url).resolve('node-pty/package.json')));
-  write('LICENSES.txt', licences(sources));
+  const library = createRequire(import.meta.url).resolve('node-pty/package.json');
+  putTerminals(path.dirname(library));
+  write('LICENSES.txt', licences([...sources, library.replaceAll('\\', '/')]));
   write('package.json', json(manifest({ number, terminals })));
 }

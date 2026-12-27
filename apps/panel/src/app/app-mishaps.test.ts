@@ -67,6 +67,18 @@ it.each([
   expect(program.deeds).toHaveLength(2);
 });
 
+it('a Tab that is held goes on through the page, and stops at the terminal: it is none for the agent', async () => {
+  await lay([terminal(1), terminal(2)]);
+  const [first, second] = [find('g-terminal-list button', 'task 1'), find('g-terminal-list button', 'task 2')];
+  const heldAt = async (place: HTMLElement): Promise<boolean> => {
+    place.focus();
+    return (await key('Tab', { repeat: true })).defaultPrevented;
+  };
+  first.focus();
+  await key('Tab');
+  expect([await heldAt(second), await heldAt(find('g-screen-view textarea')), program.deeds]).toStrictEqual([false, true, []]);
+});
+
 it('whoever is chosen gets the keyboard, also when they are in front already', async () => {
   await lay([terminal(1, { kind: 'waiting', about: null })]);
   const chosen = async (how: () => Promise<unknown>): Promise<boolean> => {

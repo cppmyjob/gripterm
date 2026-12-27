@@ -19,6 +19,7 @@ interface Begun {
   readonly terminal: Address | undefined;
 }
 const SETTINGS: Action = { kind: 'settings' };
+const isInTheTerminal = (place: EventTarget | null): boolean => place instanceof Element && place.closest('g-screen-view') !== null;
 const same = (one: Address | undefined, other: Address | undefined): boolean => one !== undefined && other !== undefined && sameAddress(one, other);
 
 /** The whole window: everybody on the left, one terminal on the right. */
@@ -121,17 +122,17 @@ export class App {
     // What a key or a click has changed is on the page before the next key comes. Otherwise a name
     // that is typed quickly begins in the terminal and ends in its field.
     const draw = (): void => { app.tick(); };
+    // Neither the browser nor anybody on the page hears of it.
+    const take = (event: Event): void => { event.preventDefault(); event.stopPropagation(); };
     let began: EventTarget | null = null;
     const pressed = (event: KeyboardEvent): void => {
       if (!event.repeat) began = event.target;
-      // A key that is held belongs to where it was pressed. The Escape that has closed a form must not go on to the agent behind it.
-      const strays = event.target !== began;
-      if (strays) event.stopPropagation();
-      if (strays || belongsToTheBrowser(event) || event.key === 'Alt') event.preventDefault();
+      // The Escape that has closed a form must not go on to the agent behind it while it is held.
+      if (event.target !== began && isInTheTerminal(event.target)) { take(event); return; }
+      if (belongsToTheBrowser(event) || event.key === 'Alt') event.preventDefault();
       const action = this.adjusting() && event.key === 'Escape' ? SETTINGS : actionOf(event);
       if (action === null) return;
-      event.preventDefault();
-      event.stopPropagation();
+      take(event);
       if (!event.repeat) this._do(action);
       draw();
     };

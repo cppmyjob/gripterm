@@ -113,24 +113,26 @@ async function openDesk({ env: given, agents, version, windowsBuild, folder, mac
   return { keeper, letter, running };
 }
 
-/** A file that is spoiled or in somebody else's hands costs the sizes, and nobody has to go without the agents for that. */
-function chosenBefore(file: SettingsFile, complain: (words: string) => void): Settings {
-  const usual = 'The settings could not be read, so everything has its usual size';
+/** What was chosen the last time; null when somebody else holds the file. That costs the sizes, and nobody has to go without the agents for it. */
+function chosenBefore(file: SettingsFile, complain: (words: string) => void): Settings | null {
+  const usual = 'The settings could not be read, so everything has its usual size.';
   try {
     const { settings, putAside } = file.read(Date.now());
-    if (putAside !== null) complain(`${usual}. They were put aside: ${putAside}`);
+    if (putAside !== null) complain(`${usual} They were put aside: ${putAside}`);
     return settings;
   } catch (error) {
-    complain(`${usual}: ${String(error)}`);
-    return USUAL_SETTINGS;
+    complain(`${usual} What is changed now holds until the window is closed. ${String(error)}`);
+    return null;
   }
 }
 
 /** How big things are in the window. It holds for every page, and it is there the next time. */
 function openSettings(data: string, { complain, tell }: Told): { readonly letter: () => ProgramLetter; readonly turn: (setting: keyof Settings, way: Way) => void } {
   const file = new SettingsFile(data);
-  const save = remember('The settings', file, complain);
-  let settings = chosenBefore(file, complain);
+  const before = chosenBefore(file, complain);
+  // What could not be read is still there, and nobody writes over it.
+  const save = before === null ? (): void => undefined : remember('The settings', file, complain);
+  let settings = before ?? USUAL_SETTINGS;
   const letter = (): ProgramLetter => ({ kind: 'settings', settings });
   return {
     letter,

@@ -197,8 +197,10 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
 
 ## Installing with npm 10.9.9, 11.19.1 and 12.2.3, Windows 11, 2026-12-27
 
-- With the library of terminals inside, the package is 0.96 MB to fetch and 2.5 MB on the disk.
-  All three install it in 2 to 3 s without a warning, without the network too.
+- With the library of terminals inside, the package is 0.5 MB to fetch and 1.7 MB on the disk.
+  All three install such a package in 2 to 3 s without a warning, without the network too.
+- The library brings `winpty` for a Windows older than build 18309 and does not touch it on a
+  newer one. Without it both agents work on build 26300.
 - As an ordinary dependency the library is 15 MB more to fetch, and npm 12 does not run its
   scripts and warns of them.
 - npm makes a command that runs the file only when its first line is `#!/usr/bin/env node`.
