@@ -30,7 +30,7 @@ import { howLong, wordsFor } from './words';
     h2 { margin: 0; padding: 14px 16px 8px; color: var(--dim); font: 600 13px/1.3 var(--text); }
     ol { flex: 0 1 auto; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
     li button {
-      display: grid; grid-template: "place name agent" auto "mark state time" auto / 20px 1fr auto; gap: 3px 6px; align-items: baseline;
+      display: grid; grid-template: "place name agent agent" auto "mark state state time" auto / 20px 1fr auto auto; gap: 3px 6px; align-items: baseline;
       width: 100%; padding: 9px 14px 10px 12px; border: 0; border-left: 4px solid transparent; border-radius: 0; background: none; color: var(--ink); text-align: left;
     }
     li button:hover { background: var(--field); }
