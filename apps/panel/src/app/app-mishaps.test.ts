@@ -67,6 +67,18 @@ it.each([
   expect(program.deeds).toHaveLength(2);
 });
 
+it('an Enter that is held presses nothing it has not begun with: the question it has opened waits for another one', async () => {
+  await lay([terminal(1)]);
+  const button = find('g-terminal-head button', 'Close');
+  button.focus();
+  await key('Enter');
+  button.click();
+  await page.whenStable();
+  expect(document.activeElement?.textContent).toContain('Close it');
+  expect((await key('Enter', { repeat: true })).defaultPrevented).toBe(true);
+  expect((await key('Enter')).defaultPrevented).toBe(false);
+});
+
 it('a Tab that is held goes on through the page, and stops at the terminal: it is none for the agent', async () => {
   await lay([terminal(1), terminal(2)]);
   const [first, second] = [find('g-terminal-list button', 'task 1'), find('g-terminal-list button', 'task 2')];

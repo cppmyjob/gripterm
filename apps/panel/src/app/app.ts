@@ -19,7 +19,13 @@ interface Begun {
   readonly terminal: Address | undefined;
 }
 const SETTINGS: Action = { kind: 'settings' };
-const isInTheTerminal = (place: EventTarget | null): boolean => place instanceof Element && place.closest('g-screen-view') !== null;
+/** Keys that press something or leave it. */
+const ACTS: ReadonlySet<string> = new Set(['Enter', 'Escape', ' ']);
+/**
+ * A key is held, and what it did has taken the keyboard somewhere else. There it must not
+ * press what nobody has read yet, or go on to an agent. Tab goes on: it moves by itself.
+ */
+const hasStrayed = ({ key, target }: KeyboardEvent, began: EventTarget | null): boolean => target !== began && (ACTS.has(key) || (target instanceof Element && target.closest('g-screen-view') !== null));
 const same = (one: Address | undefined, other: Address | undefined): boolean => one !== undefined && other !== undefined && sameAddress(one, other);
 
 /** The whole window: everybody on the left, one terminal on the right. */
@@ -127,8 +133,7 @@ export class App {
     let began: EventTarget | null = null;
     const pressed = (event: KeyboardEvent): void => {
       if (!event.repeat) began = event.target;
-      // The Escape that has closed a form must not go on to the agent behind it while it is held.
-      if (event.target !== began && isInTheTerminal(event.target)) { take(event); return; }
+      if (hasStrayed(event, began)) { take(event); return; }
       if (belongsToTheBrowser(event) || event.key === 'Alt') event.preventDefault();
       const action = this.adjusting() && event.key === 'Escape' ? SETTINGS : actionOf(event);
       if (action === null) return;
