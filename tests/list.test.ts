@@ -97,9 +97,7 @@ describe('the list in the real window, with a real agent', () => {
   });
 
   it('one that has ended says so and is closed without a question', async () => {
-    await window.page.keyboard.type('/quit', { delay: 45 });
-    await new Promise((resolve) => { setTimeout(resolve, 400); });
-    await window.page.keyboard.press('Enter');
+    await handsOf(window, CODEX, 'one').write('/quit');
     await expect.poll(async () => await window.kind('one'), SOON).toBe('stopped');
     await window.page.keyboard.press('Alt+x');
     await expect.poll(async () => await window.names(), SOON).toStrictEqual([]);

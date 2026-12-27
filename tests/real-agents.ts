@@ -11,6 +11,8 @@ const THINKS_MS = 1500;
 /** As a quick person types. What comes faster is taken for a paste, and in a paste Enter begins a new line. */
 const BETWEEN_KEYS_MS = 45;
 const BEFORE_ENTER_MS = 400;
+/** Enough for the slowest screen. */
+const LOOKS = 300;
 
 const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
 
@@ -94,10 +96,16 @@ export function handsOf(window: OpenedWindow, agent: RealAgent, name: string): P
     actedAt = Date.now();
     await keyboard.press(key);
   };
+  /** Nobody presses Enter before they see what they have written. On a busy computer that takes a while. */
+  const seen = async (text: string): Promise<void> => {
+    const plain = (words: string): string => words.replaceAll(/\s/gu, '');
+    for (let look = 0; look < LOOKS && !plain(await window.screen()).includes(plain(text)); look += 1) await pause(BETWEEN_KEYS_MS);
+  };
   const write = async (text: string): Promise<void> => {
     // A message that was interrupted may be back in the field.
     await keyboard.press('Control+u');
     await keyboard.type(text, { delay: BETWEEN_KEYS_MS });
+    await seen(text);
     await pause(BEFORE_ENTER_MS);
     await press('Enter');
   };
