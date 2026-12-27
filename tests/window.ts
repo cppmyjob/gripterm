@@ -13,6 +13,8 @@ interface Where {
   /** Where the program is started, and with it every new terminal. */
   readonly folder: string;
   readonly env: Readonly<Record<string, string>>;
+  /** Another copy of the program than the one that was built here, as a person would write it in a console. */
+  readonly command?: string;
 }
 
 interface NewTerminal {
@@ -70,10 +72,9 @@ export class OpenedWindow {
     return this._program.pid ?? 0;
   }
 
-  public static async open({ data, folder, env }: Where): Promise<OpenedWindow> {
-    const program = spawn(process.execPath, [PROGRAM, 'up'], {
-      cwd: folder, windowsHide: true, env: { ...env, INIT_CWD: folder, GRIPTERM_HOME: data, GRIPTERM_WINDOW_ARGS: '--headless=new --remote-debugging-port=0' },
-    });
+  public static async open({ data, folder, env, command }: Where): Promise<OpenedWindow> {
+    const around = { cwd: folder, windowsHide: true, env: { ...env, INIT_CWD: folder, GRIPTERM_HOME: data, GRIPTERM_WINDOW_ARGS: '--headless=new --remote-debugging-port=0' } };
+    const program = command === undefined ? spawn(process.execPath, [PROGRAM, 'up'], around) : spawn(`${command} up`, { ...around, shell: true });
     try {
       const browser = await browserOf(data);
       const [page] = browser.contexts()[0]?.pages() ?? [];

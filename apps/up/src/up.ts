@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { type Address, type Agent, type Desk, type Settings, type Terminal, USUAL_SETTINGS, type Way, keyOf, turned } from '@gripterm/core';
-import { type AgentView, type DeskLetter, type ProgramLetter, deskLetter } from '@gripterm/protocol';
+import { type AgentView, type DeskLetter, type ProgramLetter, type Version, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
 import { Journal } from './journal';
 import { LocalLink, type Visitor } from './link/local-link';
@@ -15,6 +15,7 @@ import { onlyOne } from './storage/only-one';
 import { SettingsFile } from './storage/settings-file';
 import { KeptProgram } from './terminals/kept-program';
 import { Place } from './terminals/place';
+import { inWords } from './version';
 import { type AppWindow, WindowKeeper } from './window/window-keeper';
 
 const KEY_BYTES = 32;
@@ -23,6 +24,7 @@ export interface UpOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly home: string;
   readonly machineName: string;
+  readonly version: Version;
   /** Where a new terminal starts unless the person says otherwise. */
   readonly folder: string;
   readonly windowsBuild: number | null;
@@ -87,7 +89,7 @@ interface OpenDesk {
 }
 
 /** The desk as it was left, and everything it needs to start its terminals. */
-async function openDesk({ env: given, agents, windowsBuild, folder, machineName, keeperFile }: UpOptions, data: string, { journal, complain, tell }: Told): Promise<OpenDesk> {
+async function openDesk({ env: given, agents, version, windowsBuild, folder, machineName, keeperFile }: UpOptions, data: string, { journal, complain, tell }: Told): Promise<OpenDesk> {
   const env = ownEnvironment(given);
   const around = { env, find: lookIn(env) };
   const views = await viewsOf(agents, around.find);
@@ -96,7 +98,7 @@ async function openDesk({ env: given, agents, windowsBuild, folder, machineName,
   if (putAside !== null) complain(`The list of terminals could not be read. It was put aside: ${putAside}`);
 
   const linesFor = changes();
-  const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), windowsBuild, folder, agents: views });
+  const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), version, windowsBuild, folder, agents: views });
   const keeper = new DeskKeeper(desk, {
     agents,
     prepare: async (agent, terminal) => await prepare(agent, terminal, around),
@@ -179,7 +181,7 @@ export async function up(options: UpOptions): Promise<number> {
     if (why !== undefined) complain(`Gripterm has to stop: ${why}`);
     end(code);
   });
-  journal.write(`started, ${keeper.desk.terminals.length} terminals on the list`);
+  journal.write(`${inWords(options.version)} started, ${keeper.desk.terminals.length} terminals on the list`);
   window.start();
   keeper.raise(running);
 

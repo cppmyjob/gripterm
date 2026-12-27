@@ -4,10 +4,12 @@ import path from 'node:path';
 import { AGENTS } from './agents';
 import { ownEnvironment } from './programs/environment';
 import { type UpOptions, up } from './up';
+import { VERSION, inWords } from './version';
 import { findBrowser } from './window/browser';
 import { openWindow } from './window/open-window';
 
-const HOW_TO = `gripterm up    opens a window with your coding agents
+const HOW_TO = `gripterm up           opens a window with your coding agents
+gripterm --version    says which version this is and what it was built from
 
 Close the window to stop the agents. The next time the list and the
 conversations are there again.`;
@@ -35,6 +37,10 @@ const windowsBuild = (): number | null => (process.platform === 'win32' ? Number
 
 /** The command line. Answers with the code for the system. */
 export async function main(args: readonly string[], { env, say, exists }: World = REAL): Promise<number> {
+  if (args.length === 1 && args[0] === '--version') {
+    say(inWords(VERSION));
+    return 0;
+  }
   if (args.length !== 1 || args[0] !== 'up') {
     say(HOW_TO);
     return args[0] === '--help' ? 0 : WRONG_USE;
@@ -50,6 +56,7 @@ export async function main(args: readonly string[], { env, say, exists }: World 
     env,
     home: homedir(),
     machineName: hostname(),
+    version: VERSION,
     // pnpm starts a script from its own folder and says here where the person was.
     folder: env.INIT_CWD ?? process.cwd(),
     windowsBuild: windowsBuild(),

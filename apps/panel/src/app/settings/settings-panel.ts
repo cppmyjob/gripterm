@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, inject, output } from '@angular/core';
 import { DIALS, type Settings } from '@gripterm/core';
+import { Desk } from '../desk/desk';
 import { FocusFirst } from '../look/focus-first';
 import { Sizes } from './sizes';
 
@@ -32,7 +33,10 @@ const ROWS: readonly Row[] = [
           </div>
         }
       }
-      <button type="button" class="quiet" (click)="done.emit()">Close <kbd>Esc</kbd></button>
+      <footer>
+        @if (desk.letter(); as letter) { <p>Gripterm {{ letter.version.number }} · {{ letter.version.commit }}</p> }
+        <button type="button" class="quiet" (click)="done.emit()">Close <kbd>Esc</kbd></button>
+      </footer>
     </section>
   `,
   styles: `
@@ -42,12 +46,15 @@ const ROWS: readonly Row[] = [
     div button { padding: 0; font-size: 16px; }
     [aria-disabled=true] { background: none; color: var(--dim); cursor: default; }
     output { text-align: center; font-variant-numeric: tabular-nums; }
-    .quiet { justify-self: end; margin-right: -8px; }
+    footer { display: flex; justify-content: flex-end; align-items: center; }
+    p { flex: 1; margin: 0; color: var(--dim); font-size: 12px; user-select: text; }
+    .quiet { margin-right: -8px; }
   `,
 })
 export class SettingsPanel {
   public readonly done = output();
 
+  protected readonly desk = inject(Desk);
   protected readonly sizes = inject(Sizes);
   protected readonly rows = ROWS;
   protected readonly dials = DIALS;

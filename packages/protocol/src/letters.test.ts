@@ -4,7 +4,8 @@ import { type DeskLetter, type PageLetter, type ProgramLetter, deskLetter, readP
 
 const HOME = { machine: 'home', number: 1 };
 const SIZE = { cols: 120, rows: 40 };
-const EMPTY: DeskLetter = { kind: 'desk', machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [] };
+const VERSION = { number: '0.1.0', commit: 'abc1234' };
+const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [] };
 
 const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'command', id: 'a1', deed: { kind: 'open', name: '', agent: 'first-agent', folder: '/work' } },
@@ -21,7 +22,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
 ];
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
-    kind: 'desk', machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', found: true }],
+    kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', found: true }],
     terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10 }],
   },
   EMPTY,
@@ -84,7 +85,8 @@ describe('a letter nobody can trust is not read', () => {
   });
 
   it.each([
-    ['a state nobody knows', { kind: 'desk', machine: { id: 'h', name: 'H' }, windowsBuild: null, folder: '/', agents: [], terminals: [{ address: HOME, name: 'x', agent: 'a', folder: '/', state: { kind: 'dreaming' }, forMs: 0 }] }],
+    ['a desk that does not say which program it is', { ...EMPTY, version: undefined }],
+    ['a state nobody knows', { kind: 'desk', version: VERSION, machine: { id: 'h', name: 'H' }, windowsBuild: null, folder: '/', agents: [], terminals: [{ address: HOME, name: 'x', agent: 'a', folder: '/', state: { kind: 'dreaming' }, forMs: 0 }] }],
     ['a part of a screen nobody knows', { kind: 'screen', terminal: HOME, part: { kind: 'half', text: 'x' } }],
     ['a letter of the other side', { kind: 'watch', terminal: HOME }],
   ])('from a program: %s', (_what, letter) => {
@@ -118,7 +120,7 @@ describe('the desk in a letter', () => {
     machine: { id: 'home', name: 'Home' }, nextNumber: 2,
     terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, since: 4000, conversation: { id: 'secret' } }],
   };
-  const around = { now: 9000, windowsBuild: null, folder: '/work', agents: [] };
+  const around = { now: 9000, version: VERSION, windowsBuild: null, folder: '/work', agents: [] };
 
   it('says how long a state has lasted, because two machines may disagree about the time', () => {
     expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000 }]);

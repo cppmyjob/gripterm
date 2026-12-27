@@ -52,8 +52,15 @@ export type ScreenPart =
   | { readonly kind: 'more'; readonly text: string }
   | { readonly kind: 'size'; readonly size: Size };
 
+/** Which program speaks. Between two releases many builds have the same number, and the commit tells them apart. */
+export interface Version {
+  readonly number: string;
+  readonly commit: string;
+}
+
 export interface DeskLetter {
   readonly kind: 'desk';
+  readonly version: Version;
   readonly machine: Machine;
   /** Terminals on Windows need to know which one it is; null elsewhere. */
   readonly windowsBuild: number | null;
@@ -117,6 +124,7 @@ const part: Check<ScreenPart> = oneOf<ScreenPart>(
 const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<DeskLetter>({
     kind: word('desk'),
+    version: record<Version>({ number: text, commit: text }),
     machine: record<Machine>({ id: text, name: text }),
     windowsBuild: orNull(count),
     folder: text,
@@ -153,7 +161,7 @@ export const readPageLetter = (written: string): Reading<PageLetter> => read(wri
 export const readProgramLetter = (written: string): Reading<ProgramLetter> => read(written, programLetter);
 
 /** The desk as a page may see it. The conversation stays at home: nobody else can use its number. */
-export function deskLetter({ machine, terminals }: Desk, { now, ...around }: Pick<DeskLetter, 'agents' | 'folder' | 'windowsBuild'> & { readonly now: number }): DeskLetter {
+export function deskLetter({ machine, terminals }: Desk, { now, ...around }: Pick<DeskLetter, 'agents' | 'folder' | 'version' | 'windowsBuild'> & { readonly now: number }): DeskLetter {
   return {
     kind: 'desk',
     machine,

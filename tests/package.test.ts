@@ -1,0 +1,52 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { Npm } from './npm.ts';
+import { type Agents, CODEX, answerFor, handsOf, realAgents } from './real-agents.ts';
+import { OpenedWindow } from './window.ts';
+
+const SOON = { timeout: 20_000 };
+
+const root = mkdtempSync(path.join(tmpdir(), 'gripterm-package-'));
+const folder = path.join(root, 'work');
+const npm = new Npm(root, { npm_config_offline: 'true' });
+/** The command npm has made, as a console finds it. */
+const command = `"${path.join(npm.programs, 'gripterm.cmd')}"`;
+let agents: Agents;
+let said = '';
+
+beforeAll(async () => {
+  mkdirSync(folder);
+  agents = await realAgents(root, [folder]);
+  said = await npm.run('install', '--global', await npm.pack(root));
+});
+afterAll(() => {
+  agents.close();
+  rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+});
+
+it('npm installs the package without the network, has nothing to warn of, and fetches nothing beside it', () => {
+  expect(said).toMatch(/added 1 package/u);
+  expect(said).not.toMatch(/warn/iu);
+  expect(readdirSync(path.join(npm.programs, 'node_modules')).filter((name) => !name.startsWith('.'))).toStrictEqual(['gripterm']);
+});
+
+it('the command npm has made says which version it is', () => {
+  const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
+  expect(execFileSync(`${command} --version`, { shell: true, encoding: 'utf8' })).toMatch(new RegExp(String.raw`^gripterm \d+\.\d+\.\d+ \(${commit}\+?\)\r?\n$`, 'u'));
+});
+
+it('and opens the window with a real agent in it', async () => {
+  const window = await OpenedWindow.open({ data: path.join(root, 'data'), folder, env: agents.env, command });
+  try {
+    await window.newTerminal({ name: 'one', agent: CODEX.title });
+    await expect.poll(async () => await window.kind('one'), SOON).toBe('idle');
+    await handsOf(window, CODEX, 'one').say('answer');
+    await expect.poll(async () => await window.screen(), SOON).toContain(answerFor('one'));
+    expect(await window.close()).toStrictEqual({ asked: false, code: 0 });
+  } finally {
+    await window.end();
+  }
+});

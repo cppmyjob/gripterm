@@ -47,6 +47,11 @@ describe('the command line', () => {
     expect((await run(['up'])).options?.folder).toBe(process.cwd());
   });
 
+  it('says which version it is, and what it was built from: here it was not built at all. The window knows it too', async () => {
+    expect(await run(['--version'])).toMatchObject({ code: 0, said: 'gripterm 0.0.0 (sources)' });
+    expect((await run(['up'])).options?.version).toStrictEqual({ number: '0.0.0', commit: 'sources' });
+  });
+
   it.each([[['--help'], 0], [[], 2], [['down'], 2], [['up', 'more'], 2]])('%j shows how to use it', async (args, code) => {
     const shown = await run(args);
     expect(shown.code).toBe(code);

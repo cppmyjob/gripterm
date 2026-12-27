@@ -51,6 +51,13 @@ describe('the settings', () => {
     expect(atTheEnd).toStrictEqual(['Terminal text: larger', 'List and buttons: smaller']);
   });
 
+  it('say which program this is: many builds have the same number, so the commit is there too', async () => {
+    await key('Comma', CTRL);
+    expect(root().querySelector('g-settings footer')?.textContent).not.toContain('Gripterm');
+    await lay([terminal(1)]);
+    expect(find('g-settings footer').textContent).toContain('Gripterm 0.1.0 · abc1234');
+  });
+
   it('make the list and the buttons so large as the program says, whoever has asked for it', async () => {
     expect(rest()).toBe('1');
     await say({ terminalText: 14, rest: 120 });

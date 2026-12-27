@@ -49,7 +49,7 @@ afterEach(async () => {
 
 async function start(over: Partial<UpOptions> = {}): Promise<number> {
   const run = up({
-    env: { ...process.env, GRIPTERM_HOME: path.join(home, 'data') }, home, machineName: 'My computer', folder: home, windowsBuild: null, agents: [STAND_IN],
+    env: { ...process.env, GRIPTERM_HOME: path.join(home, 'data') }, home, machineName: 'My computer', version: { number: '0.1.0', commit: 'abc1234' }, folder: home, windowsBuild: null, agents: [STAND_IN],
     keeperFile: fileURLToPath(new URL('./keeper.ts', import.meta.url)), pageFolder: path.join(home, 'page'),
     openWindow: (address) => {
       let end = (_code: number): void => undefined;
@@ -110,7 +110,7 @@ describe('from the start to the end', () => {
   it('a terminal is opened, tells its state, takes keys, and is gone with the window', async () => {
     const run = start();
     const { page, terminal, pid } = await withOneTerminal();
-    expect(page.desk()).toMatchObject({ machine: { name: 'My computer' }, folder: home, agents: [{ kind: 'stand-in', title: 'Stand-in', found: true }] });
+    expect(page.desk()).toMatchObject({ version: { number: '0.1.0', commit: 'abc1234' }, machine: { name: 'My computer' }, folder: home, agents: [{ kind: 'stand-in', title: 'Stand-in', found: true }] });
     expect(page.screen()).toContain('hello new');
     await expect.poll(() => states(page), SOON).toStrictEqual(['idle']);
     page.write({ kind: 'command', id: 'key', deed: { kind: 'type', terminal, text: 'x' } });
@@ -271,7 +271,7 @@ it('the log says what happened and nothing that was on a screen or typed', async
   windows[0]?.end(0);
   await run;
   const log = readFileSync(path.join(home, 'data/log.txt'), 'utf8');
-  expect(log).toMatch(/started/u);
+  expect(log).toMatch(/gripterm 0\.1\.0 \(abc1234\) started/u);
   expect(log).toMatch(/the window opens/u);
   expect(log).toMatch(/terminal 1: idle/u);
   expect(log).toMatch(/stopped/u);

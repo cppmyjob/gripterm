@@ -194,3 +194,18 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   pixels, all the rest at 80 to 200 percent (Edge 159).
 - The browser remembers a zoom of its own for `127.0.0.1` whatever the port, so it is still
   there at the next start. It was written into the profile; the keys were not tried by hand.
+
+## Installing with npm 10.9.9, 11.19.1 and 12.2.3, Windows 11, 2026-12-27
+
+- With the library of terminals inside, the package is 0.96 MB to fetch and 2.5 MB on the disk.
+  All three install it in 2 to 3 s without a warning, without the network too.
+- As an ordinary dependency the library is 15 MB more to fetch, and npm 12 does not run its
+  scripts and warns of them.
+- npm makes a command that runs the file only when its first line is `#!/usr/bin/env node`.
+  Without that line the command opens the file in an editor.
+- The program built for Node 22 worked with both agents on Node 22.24.0 and 26.15.1. Node 20.20.2
+  ended with a `SyntaxError`.
+- While a terminal of the installed program runs, Windows lets nobody write over the files of
+  its library (`EBUSY`) or delete them (`EPERM`).
+- PowerShell with the policy `Restricted`, as a new Windows has it, refuses `npm` and `gripterm`.
+  `npm.cmd` and `gripterm.cmd` work there.

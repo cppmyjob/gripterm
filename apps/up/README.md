@@ -1,0 +1,43 @@
+# Gripterm
+
+One window for many coding agents. `gripterm up` opens a window of its own on your
+computer. The agents in it, Claude Code and Codex, work in real terminals with full
+access to that computer, as if you had started them by hand. The list on the left says
+which one works, which one is free and which one waits for you.
+
+This is an early version, made to be tried.
+
+## What it needs
+
+- Windows 11 on an ordinary 64-bit processor (x64);
+- Node 22 or newer;
+- Microsoft Edge or Google Chrome, which draws the window;
+- the agents themselves: Claude Code, Codex or both.
+
+## Install
+
+    npm install -g gripterm
+    gripterm up
+
+Close the window to stop the agents. The next time the list and the conversations are
+there again.
+
+PowerShell may say that scripts are disabled on this system. The same commands work there
+with another ending:
+
+    npm.cmd install -g gripterm
+    gripterm.cmd up
+
+`gripterm --version` says which version this is and what it was built from. The settings in
+the window say it too.
+
+## Go back
+
+Close the window, then install the version you want:
+
+    npm install -g gripterm@0.1.0
+
+## Licence
+
+None is given for now: all rights are with the author. The libraries inside have licences
+of their own, in `LICENSES.txt` and `page/3rdpartylicenses.txt`.
