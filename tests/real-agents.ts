@@ -25,8 +25,6 @@ function orderIn(text: string): { readonly order: string; readonly name: string 
   return { order, name };
 }
 export const answerFor = (name: string): string => `This is the answer for ${name}.`;
-/** Far more than fits on a screen. */
-const LONG_ANSWER = Array.from({ length: 80 }, (_, line) => `Line ${line} of a long answer.`).join('\n\n');
 
 /** Two scripted models, and the environment in which both real agents know nobody else. */
 export interface Agents {
@@ -61,7 +59,7 @@ export async function realAgents(home: string, folders: readonly string[], claud
     if (order === 'fail') return { type: 'error', text: 'The service does not like this.' };
     // Not in the folder itself: a newer Codex asks in a repository which copy of it a new conversation is to work in.
     if (order === 'ask') return { type: 'command', command: ['git', 'init', 'made'] };
-    return { type: 'text', text: order === 'long' ? LONG_ANSWER : answerFor(name) };
+    return { type: 'text', text: answerFor(name) };
   });
   return {
     env: {

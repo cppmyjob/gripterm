@@ -12,6 +12,8 @@ import { OpenedWindow } from './window.ts';
 const COLOURS = { questions: [{ question: 'Which colour?', header: 'Colour', multiSelect: false, options: [{ label: 'Red', description: 'warm' }, { label: 'Blue', description: 'cold' }] }] };
 const SIDE_WORK_MS = 5000;
 const SOON_MS = 15_000;
+/** Far more than fits on a screen. */
+const STORY = Array.from({ length: 80 }, (_, line) => `Line ${line} of a long story.`).join('\n\n');
 const PLAN_FILE = /[A-Za-z]:[^\s"'`]*plans[\\/][\w-]+\.md/u;
 
 const root = mkdtempSync(path.join(tmpdir(), 'gripterm-claude-'));
@@ -52,7 +54,7 @@ beforeAll(async () => {
     if (use !== undefined) return { type: 'tool_use', id: `tool_${asked}`, ...use() };
     // It wants to find a plan in the file it has named itself.
     if (results.some((result) => result.text.includes(path.basename(planFile)))) return { type: 'tool_use', id: `tool_${asked}`, name: 'ExitPlanMode', input: {} };
-    return { type: 'text', text: 'Fine.' };
+    return { type: 'text', text: text.includes('tell a long story') ? STORY : 'Fine.' };
   });
   env = claudeEnvironment({ home: path.join(root, 'claude'), model: model.address, trusted: [folder, planned], settings: { permissions: { defaultMode: 'default' }, tui: 'fullscreen' } });
   window = await OpenedWindow.open({ data, folder, env });
@@ -115,12 +117,32 @@ it('is free when its turn is over and only a command it has left goes on', async
 });
 
 it('is still known after it has started itself anew to draw in another way', async () => {
+  await window.page.getByText('plans', { exact: true }).first().click();
+  // It still asks about its plan, and would take the command for an answer.
+  await window.page.keyboard.press('Escape');
+  await expect.poll(async () => await window.kind('plans'), { timeout: SOON_MS }).toBe('idle');
+  // In full screen it listens to the mouse.
+  const full = window.page.locator('.xterm.enable-mouse-events');
+  expect(await full.count()).toBe(1);
   await say('plans', '/tui default');
-  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toContain('/tui default');
+  await expect.poll(async () => await full.count(), { timeout: SOON_MS }).toBe(0);
   await expect.poll(async () => await window.kind('plans'), { timeout: SOON_MS }).toBe('idle');
   await say('plans', 'hello');
   expect(await list.when('plans', 'working', SOON_MS)).not.toBeNull();
   expect(await list.when('plans', 'idle', SOON_MS)).not.toBeNull();
+});
+
+it('is found where it was scrolled to when the person comes back. It draws line after line now, so there is something to scroll', async () => {
+  await say('plans', 'tell a long story');
+  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toContain('Line 79 of');
+  await expect.poll(async () => await window.kind('plans'), { timeout: SOON_MS }).toBe('idle');
+  await window.page.keyboard.press('Shift+PageUp');
+  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).not.toContain('Line 79 of');
+  const seen = await window.screen();
+  await window.page.keyboard.press('Alt+1');
+  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).not.toBe(seen);
+  await window.page.keyboard.press('Alt+2');
+  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toBe(seen);
 });
 
 it('goes on in the folder the person has moved it to, also after the next start', async () => {
