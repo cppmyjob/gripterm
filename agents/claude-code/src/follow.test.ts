@@ -182,6 +182,12 @@ it('a program that starts itself anew has another number then, and is known by i
   running.answers(listing({ status: 'busy', pid: 5000 }));
   await pass(1000);
   expect(states()).toStrictEqual(['idle', 'working']);
+  // From then on by its new number: the conversation may become another one too.
+  running.answers(listing({ status: 'idle', pid: 5000, sessionId: 'two' }));
+  running.title(REST);
+  await pass(3000);
+  expect(states()).toStrictEqual(['idle', 'working', 'idle']);
+  expect(running.told.at(-1)).toStrictEqual({ kind: 'state', state: { kind: 'idle' } });
 });
 
 describe('the conversation', () => {

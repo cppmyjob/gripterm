@@ -34,7 +34,9 @@ export function actionOf({ code, altKey, ctrlKey, shiftKey, metaKey }: KeyboardE
  */
 export function belongsToTheBrowser({ code, ctrlKey, altKey, shiftKey }: KeyboardEvent): boolean {
   if (altKey) return false;
-  if (!ctrlKey) return OPENS_SOMETHING.test(code);
+  if (OPENS_SOMETHING.test(code)) return true;
+  if (code === 'Escape') return shiftKey;
+  if (!ctrlKey) return false;
   if (code === 'Delete') return shiftKey;
   return code.startsWith('Key') && (shiftKey ? code !== 'KeyV' : !EDITS.has(code));
 }

@@ -37,9 +37,9 @@ describe('keys that would close or leave the window', () => {
     const CTRL = ['ctrl'];
     const kept: readonly (readonly [string, readonly string[]])[] = [
       ['KeyA', CTRL], ['KeyC', CTRL], ['KeyV', CTRL], ['KeyX', CTRL], ['KeyZ', CTRL], ['KeyY', CTRL], ['KeyV', ['ctrl', 'shift']], ['Digit0', CTRL], ['Minus', CTRL],
-      ['ArrowLeft', ['ctrl', 'shift']], ['F5', []], ['F11', []], ['KeyW', []], ['KeyW', ['alt']], ['KeyA', ['shift']],
+      ['ArrowLeft', ['ctrl', 'shift']], ['Escape', []], ['F4', ['alt']], ['F5', []], ['F11', []], ['KeyW', []], ['KeyW', ['alt']], ['KeyA', ['shift']],
     ];
-    const taken = ['KeyJ', 'KeyH', 'KeyO', 'KeyU', 'KeyP'].map((code) => [code, CTRL] as const).concat(['F1', 'F3', 'F7', 'F12'].map((code) => [code, []] as const));
+    const taken: typeof kept = [...['KeyJ', 'KeyH', 'KeyO', 'KeyU', 'KeyP', 'F4'].map((code) => [code, CTRL] as const), ...['F1', 'F3', 'F7', 'F12'].map((code) => [code, []] as const), ['Escape', ['shift']]];
     expect(kept.filter(([code, held]) => belongsToTheBrowser(press(code, held)))).toStrictEqual([]);
     expect(taken.filter(([code, held]) => !belongsToTheBrowser(press(code, held)))).toStrictEqual([]);
   });

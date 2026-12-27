@@ -31,6 +31,7 @@ class Follower {
   private _mark: Mark | null = null;
   private _state: State | null = null;
   private _conversation: string | null = null;
+  private _pid: number | null;
 
   private _asking = false;
   private _again = false;
@@ -50,6 +51,7 @@ class Follower {
   constructor(running: Running, tell: (news: AgentNews) => void) {
     this._running = running;
     this._tell = tell;
+    this._pid = running.pid;
     running.onTitle((title) => { this._titled(markOf(title)); });
     running.onFlow(() => { this._moved(); });
     running.onTyped(() => { this._typed(); });
@@ -108,10 +110,11 @@ class Follower {
     if (listing === null) { this._failed(); return; }
     this._failures = 0;
     // A program that has started itself anew has another number and the same conversation.
-    const mine = listing.find(({ pid }) => pid === this._running.pid) ?? listing.find(({ sessionId }) => sessionId !== null && sessionId === this._conversation);
+    const mine = listing.find(({ pid }) => pid === this._pid) ?? listing.find(({ sessionId }) => sessionId !== null && sessionId === this._conversation);
     if (mine === undefined) { this._notListed(); return; }
     this._seen = true;
     this._missing = 0;
+    this._pid = mine.pid;
     if (mine.sessionId !== null && mine.sessionId !== this._conversation) {
       this._conversation = mine.sessionId;
       this._tell({ kind: 'conversation', id: mine.sessionId });
