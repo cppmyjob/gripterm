@@ -15,8 +15,11 @@ export function codexEnvironment({ home, model, trusted }: CodexProfile): Record
     'model = "gpt-5"',
     'model_provider = "local"',
     'check_for_update_on_startup = false',
-    'approval_policy = "untrusted"',
+    'approval_policy = "on-request"',
     'sandbox_mode = "read-only"',
+    // A newer one fetches them from the network, and is still at it when the window has long been closed.
+    '[features]',
+    'plugins = false',
     '[model_providers.local]',
     'name = "local"',
     `base_url = "${model}"`,

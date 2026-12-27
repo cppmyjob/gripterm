@@ -121,8 +121,13 @@ describe('the listing is a little behind the mark', () => {
   });
 
   it('goes on saying "busy" for a command that was left in the background: the title is right then, the agent is free', async () => {
-    await settle(BUSY);
-    expect(states()).toStrictEqual(['idle']);
+    await settle();
+    running.answers(BUSY);
+    running.title(WORK);
+    await pass(300);
+    running.title(REST);
+    await pass(1500);
+    expect(states()).toStrictEqual(['idle', 'working', 'idle']);
     const asked = running.questions.length;
     // Until something happens there is no more to ask.
     await pass(10_000);

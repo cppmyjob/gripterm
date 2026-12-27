@@ -11,13 +11,15 @@ const THINKS_MS = 1500;
 /** As a quick person types. What comes faster is taken for a paste, and in a paste Enter begins a new line. */
 const BETWEEN_KEYS_MS = 45;
 const BEFORE_ENTER_MS = 400;
+/** Whoever does not see their words writes them once more: a program that is just beginning a new conversation throws them away. */
+const LOOKS_AT_FIRST = 60;
 /** Enough for the slowest screen. */
-const LOOKS = 300;
+const LOOKS_THEN = 300;
 
 const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
 
-/** The order in a message, and whom it is for, so that every terminal gets an answer of its own. */
-const messageFor = (order: Order, name: string): string => `order:${order} for:${name}`;
+/** The order in a message, and whom it is for, so that every terminal gets an answer of its own. The number tells it from the one before, which is still on the screen. */
+const messageFor = (order: Order, name: string, number: number): string => `order:${order} for:${name} message:${number}`;
 function orderIn(text: string): { readonly order: string; readonly name: string } {
   const [, order = 'answer', name = ''] = [...text.matchAll(/order:(\w+) for:(\w+)/gu)].at(-1) ?? [];
   return { order, name };
@@ -57,7 +59,8 @@ export async function realAgents(home: string, folders: readonly string[], claud
     const { order, name } = await think(text, results.length > 0);
     if (order === 'think') return null;
     if (order === 'fail') return { type: 'error', text: 'The service does not like this.' };
-    if (order === 'ask') return { type: 'command', command: ['git', 'init'] };
+    // Not in the folder itself: a newer Codex asks in a repository which copy of it a new conversation is to work in.
+    if (order === 'ask') return { type: 'command', command: ['git', 'init', 'made'] };
     return { type: 'text', text: order === 'long' ? LONG_ANSWER : answerFor(name) };
   });
   return {
@@ -91,21 +94,28 @@ interface Person extends Hands {
 /** A person at the terminal in front. */
 export function handsOf(window: OpenedWindow, agent: RealAgent, name: string): Person {
   let actedAt = 0;
+  let messages = 0;
   const { keyboard } = window.page;
   const press = async (key: string): Promise<void> => {
     actedAt = Date.now();
     await keyboard.press(key);
   };
   /** Nobody presses Enter before they see what they have written. On a busy computer that takes a while. */
-  const seen = async (text: string): Promise<void> => {
+  const seen = async (text: string, looks: number): Promise<boolean> => {
     const plain = (words: string): string => words.replaceAll(/\s/gu, '');
-    for (let look = 0; look < LOOKS && !plain(await window.screen()).includes(plain(text)); look += 1) await pause(BETWEEN_KEYS_MS);
+    for (let look = 0; look < looks; look += 1) {
+      if (plain(await window.screen()).includes(plain(text))) return true;
+      await pause(BETWEEN_KEYS_MS);
+    }
+    return false;
   };
   const write = async (text: string): Promise<void> => {
-    // A message that was interrupted may be back in the field.
-    await keyboard.press('Control+u');
-    await keyboard.type(text, { delay: BETWEEN_KEYS_MS });
-    await seen(text);
+    for (const looks of [LOOKS_AT_FIRST, LOOKS_THEN]) {
+      // A message that was interrupted may be back in the field.
+      await keyboard.press('Control+u');
+      await keyboard.type(text, { delay: BETWEEN_KEYS_MS });
+      if (await seen(text, looks)) break;
+    }
     await pause(BEFORE_ENTER_MS);
     await press('Enter');
   };
@@ -115,7 +125,10 @@ export function handsOf(window: OpenedWindow, agent: RealAgent, name: string): P
   };
   return {
     write,
-    say: async (order) => { await write(messageFor(order, name)); },
+    say: async (order) => {
+      messages += 1;
+      await write(messageFor(order, name, messages));
+    },
     allow: async () => { await pressAtQuestion(agent.yes); },
     refuse: async () => { await pressAtQuestion('Escape'); },
     interrupt: async () => { await press('Escape'); },

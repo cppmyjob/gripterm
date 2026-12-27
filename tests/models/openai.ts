@@ -21,6 +21,13 @@ interface Asked {
 /** The answer of the model; null leaves the program waiting for as long as it likes. */
 type Reply = (asked: Asked) => Promise<Move | null> | Move | null;
 
+/** The versions of the program have different tools for a command: a newer one names it so, and takes one line of text. */
+const NEWER_TOOL = 'exec_command';
+
+interface Question {
+  readonly input?: readonly Item[];
+  readonly tools?: readonly { readonly name?: string }[];
+}
 interface Item { readonly type: string; readonly role?: string; readonly content?: readonly { readonly text?: string }[]; readonly output?: unknown }
 
 const OK = 200;
@@ -36,13 +43,15 @@ function askedIn(items: readonly Item[]): Asked {
   };
 }
 
-function itemOf(move: Exclude<Move, { type: 'error' }>, id: string): Readonly<Record<string, unknown>> {
-  return move.type === 'text'
-    ? { type: 'message', role: 'assistant', id, content: [{ type: 'output_text', text: move.text }] }
-    : { type: 'function_call', call_id: `call_${id}`, name: 'shell', arguments: JSON.stringify({ command: move.command }) };
+function itemOf(move: Exclude<Move, { type: 'error' }>, id: string, { tools = [] }: Question): Readonly<Record<string, unknown>> {
+  if (move.type === 'text') return { type: 'message', role: 'assistant', id, content: [{ type: 'output_text', text: move.text }] };
+  const call = tools.some(({ name }) => name === NEWER_TOOL)
+    ? { name: NEWER_TOOL, arguments: JSON.stringify({ cmd: move.command.join(' ') }) }
+    : { name: 'shell', arguments: JSON.stringify({ command: move.command }) };
+  return { type: 'function_call', call_id: `call_${id}`, ...call };
 }
 
-function send(response: http.ServerResponse, id: string, move: Move): void {
+function send(response: http.ServerResponse, id: string, move: Move, question: Question): void {
   if (move.type === 'error') {
     response.writeHead(BAD_REQUEST, JSON_TYPE).end(JSON.stringify({ error: { message: move.text, type: 'invalid_request_error' } }));
     return;
@@ -50,7 +59,7 @@ function send(response: http.ServerResponse, id: string, move: Move): void {
   response.writeHead(OK, { 'content-type': 'text/event-stream' });
   const events = [
     { type: 'response.created', response: { id } },
-    { type: 'response.output_item.done', item: itemOf(move, id) },
+    { type: 'response.output_item.done', item: itemOf(move, id, question) },
     { type: 'response.completed', response: { id, usage: NOTHING_USED } },
   ];
   for (const event of events) response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
@@ -67,8 +76,9 @@ export async function scriptedOpenAi(reply: Reply): Promise<OpenAiModel> {
   const answer = async (body: string, response: http.ServerResponse): Promise<void> => {
     turns += 1;
     const id = `r${turns}`;
-    const move = await reply(askedIn((JSON.parse(body) as { readonly input?: readonly Item[] }).input ?? []));
-    if (move !== null) send(response, id, move);
+    const question = JSON.parse(body) as Question;
+    const move = await reply(askedIn(question.input ?? []));
+    if (move !== null) send(response, id, move, question);
   };
   const server = http.createServer((request, response) => {
     const pieces: Buffer[] = [];
