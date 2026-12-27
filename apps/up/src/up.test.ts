@@ -268,6 +268,8 @@ describe('how big things are in the window', () => {
 it('the log says what happened and nothing that was on a screen or typed', async () => {
   const run = start();
   const { page, terminal } = await withOneTerminal();
+  // Of two titles in a row Windows may hand on only the last one.
+  await expect.poll(() => states(page), SOON).toStrictEqual(['idle']);
   await page.ask({ kind: 'type', terminal, text: 'secret' });
   await expect.poll(() => page.screen(), SOON).toContain('got secret.');
   windows[0]?.end(0);
