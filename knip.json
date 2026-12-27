@@ -1,0 +1,53 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreDependencies": [
+    "jsdom",
+    "playwright-core"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "harness/{claude,refactor,approve,check,check-all}.ts",
+        "harness/commit/run.ts",
+        "harness/trials/run.ts",
+        "harness/whole.config.ts",
+        "tests/**/*.test.ts"
+      ],
+      "project": [
+        "harness/**/*.ts",
+        "tests/**/*.ts"
+      ],
+      "stryker": {
+        "config": [
+          "harness/stryker.json"
+        ]
+      }
+    },
+    "apps/up": {
+      "entry": [
+        "src/bin.ts",
+        "build.mjs"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
+    "apps/panel": {
+      "entry": [
+        "src/main.ts",
+        "vitest.config.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
+    "{apps,packages,agents}/*": {
+      "entry": [
+        "src/index.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    }
+  }
+}

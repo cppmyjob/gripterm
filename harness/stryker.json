@@ -1,0 +1,15 @@
+{
+  "$schema": "../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "vitest": { "configFile": "vitest.config.ts" },
+  "mutate": ["{packages,agents}/*/src/**/*.ts", "!packages/testkit/**", "!**/*.test.ts", "!**/index.ts"],
+  "coverageAnalysis": "perTest",
+  "incremental": true,
+  "incrementalFile": ".harness/stryker/seen.json",
+  "tempDirName": ".harness/stryker/work",
+  "ignorePatterns": ["apps", ".harness"],
+  "reporters": ["clear-text"],
+  "clearTextReporter": { "allowColor": false, "logTests": false },
+  "thresholds": { "high": 95, "low": 90, "break": 85 }
+}

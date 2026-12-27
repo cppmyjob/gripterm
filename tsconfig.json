@@ -1,8 +1,21 @@
 {
-  "files": [],
-  "references": [
-    { "path": "./packages/core" },
-    { "path": "./packages/webview" },
-    { "path": "./packages/extension" }
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "erasableSyntaxOnly": true,
+    "lib": [
+      "ESNext"
+    ],
+    "allowImportingTsExtensions": true,
+    "tsBuildInfoFile": "./.harness/types/root.json",
+    "incremental": true
+  },
+  "include": [
+    "vitest.config.ts",
+    "apps/panel/vitest.config.ts",
+    "harness/**/*.ts",
+    "tests/**/*.ts"
   ]
 }

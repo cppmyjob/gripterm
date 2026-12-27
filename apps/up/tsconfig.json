@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "lib": [
+      "ES2024"
+    ],
+    "tsBuildInfoFile": "../../.harness/types/apps-up.json",
+    "incremental": true
+  },
+  "include": [
+    "src/**/*.ts"
+  ]
+}

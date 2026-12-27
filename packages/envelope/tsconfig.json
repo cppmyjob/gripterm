@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": [],
+    "lib": [
+      "ES2024"
+    ],
+    "tsBuildInfoFile": "../../.harness/types/packages-envelope.json",
+    "incremental": true
+  },
+  "include": [
+    "src/**/*.ts"
+  ]
+}

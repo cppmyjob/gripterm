@@ -1,0 +1,12 @@
+{
+  "name": "@gripterm/panel",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/main.ts"
+  },
+  "scripts": {
+    "build": "ng build"
+  }
+}

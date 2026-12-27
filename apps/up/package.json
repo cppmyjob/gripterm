@@ -1,0 +1,12 @@
+{
+  "name": "@gripterm/up",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/bin.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}
