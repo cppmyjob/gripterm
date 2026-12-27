@@ -27,7 +27,7 @@ it('a browser may hand its window over to another process of its own: the window
   const holder = path.join(home, 'holder.ps1');
   writeFileSync(holder, `$file = [IO.File]::Open('${lock}', 'OpenOrCreate', 'ReadWrite', 'None'); 'held'; Start-Sleep -Milliseconds 700; $file.Close()`);
   // What a child starts outlives the child only when somebody stands between them.
-  const HANDS_OVER = `require('fs').mkdirSync(${JSON.stringify(path.dirname(lock))});
+  const HANDS_OVER = `require('fs').mkdirSync(${JSON.stringify(path.dirname(lock))}, { recursive: true });
     require('child_process').spawn('cmd.exe', ['/d', '/c', 'powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ${JSON.stringify(holder)}], { windowsHide: true }).stdout.once('data', () => { process.exit(0); });`;
   expect(await NODE(HANDS_OVER)).toBe(0);
   expect(freeProfile(home).folder).toBe(path.join(home, 'window'));
