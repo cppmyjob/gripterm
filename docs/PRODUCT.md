@@ -7,7 +7,10 @@ gone.
 ## Principles
 
 1. **"Who waits for me?" comes first.** The answer is on the screen without a
-   click and is never older than a second. Everything else gives way to it.
+   click and at most a second old. Two questions may take longer: one asked before the
+   agent has started, and one asked before it has shown that it works. One the agent
+   itself does not tell of is not counted: it looks free then. Everything else gives way
+   to this.
 2. **Any agent.** None is special. Each passes the same exam, and what is known
    about one of them stays in its own folder.
 3. **A real terminal.** An agent has the whole computer, as if it had been started

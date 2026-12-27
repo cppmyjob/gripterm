@@ -27,8 +27,9 @@ agent prints.
 
 ## What never leaves
 
-Screens and key presses are not logged. The log has starts, stops and states. A
-test uses made-up data and an account that does not exist.
+Screens and key presses are not logged. The log has starts, stops, states and the
+complaints of the program itself. A test uses made-up data and an account that does not
+exist.
 
 ## Changing this page
 

@@ -22,7 +22,8 @@ async function inTurn(...runs: readonly Run[]): Promise<readonly string[]> {
 }
 
 async function wholeProgram(): Promise<readonly string[]> {
-  if (!existsSync(path.join(ROOT, 'apps/up/build.mjs'))) return [];
+  // Said aloud: a check that is skipped in silence looks exactly like one that passed.
+  if (!existsSync(path.join(ROOT, 'apps/up/build.mjs'))) return ['apps/up/build.mjs is not there: there is no program to try'];
   return await inTurn(pageBuild, { folder: 'apps/up', args: ['build.mjs'] }, plainTests('run', '--config', 'harness/whole.config.ts'));
 }
 

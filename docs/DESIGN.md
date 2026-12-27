@@ -15,7 +15,9 @@
 4. **The page does not know where the letters come from.** Its own program or a
    relay, it is one interface.
 5. **A broken letter, a missing program, a full disk are answers, not crashes.** One
-   process holds every agent: when it falls, they all fall.
+   process holds every agent: when it falls, they all fall. Only the terminals are
+   apart: each has a keeper process of its own, because the terminal library can bring
+   down the process it lives in.
 
 ## What holds from the first day
 
