@@ -4,6 +4,9 @@ import { type Check, between, count, listOf, oneOf, orNull, record, text, whole,
 /** Machines are not updated together, so every letter says which version it speaks. */
 const LETTER_VERSION = 1;
 
+/** How many lines back a person can scroll. The same on both sides, or a picture would not fit. */
+export const SCROLLBACK = 2000;
+
 export interface Size {
   readonly cols: number;
   readonly rows: number;

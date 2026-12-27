@@ -1,0 +1,124 @@
+import { SCROLLBACK, type Size } from '@gripterm/protocol';
+import { SerializeAddon } from '@xterm/addon-serialize';
+import { Unicode11Addon } from '@xterm/addon-unicode11';
+import headless from '@xterm/headless';
+
+const ESC = '\u001B';
+const CURSOR = 25;
+const UPDATE = 2026;
+/** The ways to report the mouse. Without the right one a click means something else to the program. */
+const MOUSE_REPORTS = { utf8: 1005, sgr: 1006, urxvt: 1015, sgrPixels: 1016 };
+const LEFT_OUT = [UPDATE, ...Object.values(MOUSE_REPORTS)];
+
+export interface Picture {
+  readonly text: string;
+  readonly size: Size;
+}
+
+/**
+ * The screen of a terminal, kept where its program runs.
+ *
+ * Nobody has to look for the program to work: this screen answers what it asks its
+ * terminal. A page that comes gets a picture and then goes on with the stream.
+ */
+export class Screen {
+  private readonly _terminal: headless.Terminal;
+  private readonly _serialize = new SerializeAddon();
+  /** Modes that are on and that the library leaves out of a picture. */
+  private readonly _modes = new Set<number>();
+  private _cursorHidden = false;
+  private _region: string | null = null;
+  private _unread = 0;
+  private readonly _readers: ((left: number) => void)[] = [];
+
+  constructor({ cols, rows }: Size, windowsBuild: number | null) {
+    this._terminal = new headless.Terminal({
+      cols,
+      rows,
+      scrollback: SCROLLBACK,
+      allowProposedApi: true,
+      ...(windowsBuild === null ? {} : { windowsPty: { backend: 'conpty', buildNumber: windowsBuild } }),
+    });
+    this._terminal.loadAddon(this._serialize);
+    // Without it some signs are one cell wide here and two in the program, and every line after them is off.
+    this._terminal.loadAddon(new Unicode11Addon());
+    this._terminal.unicode.activeVersion = '11';
+    this._watchModes();
+  }
+
+  /** Characters it was given and has not read yet. */
+  public get unread(): number {
+    return this._unread;
+  }
+
+  /** Only whole pieces, see `Pieces`. */
+  public feed(piece: string): void {
+    this._unread += piece.length;
+    this._terminal.write(piece, () => {
+      this._unread -= piece.length;
+      for (const listener of this._readers) listener(this._unread);
+    });
+  }
+
+  public resize({ cols, rows }: Size): void {
+    this._terminal.resize(cols, rows);
+  }
+
+  /** What has been fed so far, as text that draws it again. Taken when all of that has been read and nothing after it. */
+  public picture(then: (picture: Picture) => void): void {
+    this._terminal.write('', () => {
+      then({ text: this._serialize.serialize() + this._leftOut(), size: { cols: this._terminal.cols, rows: this._terminal.rows } });
+    });
+  }
+
+  /** What the program has to hear back from its terminal. */
+  public onAnswer(listener: (text: string) => void): void {
+    this._terminal.onData(listener);
+  }
+
+  public onTitle(listener: (title: string) => void): void {
+    this._terminal.onTitleChange(listener);
+  }
+
+  public onRead(listener: (left: number) => void): void {
+    this._readers.push(listener);
+  }
+
+  public dispose(): void {
+    this._terminal.dispose();
+  }
+
+  /** The library has no way to ask for these, so they are seen as they pass by. */
+  private _watchModes(): void {
+    const { parser } = this._terminal;
+    const passBy = (see: () => void): boolean => { see(); return false; };
+    parser.registerCsiHandler({ prefix: '?', final: 'h' }, (modes) => passBy(() => { this._switch(modes, true); }));
+    parser.registerCsiHandler({ prefix: '?', final: 'l' }, (modes) => passBy(() => { this._switch(modes, false); }));
+    parser.registerCsiHandler({ final: 'r' }, (region) => passBy(() => { this._region = region.every((line) => line === 0) ? null : region.join(';'); }));
+    parser.registerEscHandler({ final: 'c' }, () => passBy(() => { this._reset(); }));
+    parser.registerCsiHandler({ intermediates: '!', final: 'p' }, () => passBy(() => { this._cursorHidden = false; this._region = null; }));
+  }
+
+  private _switch(modes: readonly (number | readonly number[])[], on: boolean): void {
+    for (const mode of modes) {
+      if (mode === CURSOR) this._cursorHidden = !on;
+      if (typeof mode !== 'number' || !LEFT_OUT.includes(mode)) continue;
+      if (on) this._modes.add(mode);
+      else this._modes.delete(mode);
+    }
+  }
+
+  private _reset(): void {
+    this._modes.clear();
+    this._cursorHidden = false;
+    this._region = null;
+  }
+
+  private _leftOut(): string {
+    const { cursorX, cursorY } = this._terminal.buffer.active;
+    // A new region sends the cursor home, so it is put back.
+    const region = this._region === null ? '' : `${ESC}[${this._region}r${ESC}[${cursorY + 1};${cursorX + 1}H`;
+    const modes = [...this._modes].map((mode) => `${ESC}[?${mode}h`).join('');
+    return `${region}${this._cursorHidden ? `${ESC}[?${CURSOR}l` : ''}${modes}`;
+  }
+}

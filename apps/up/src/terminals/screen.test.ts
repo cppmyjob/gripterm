@@ -1,0 +1,112 @@
+import { SCROLLBACK } from '@gripterm/protocol';
+import { describe, expect, it } from 'vitest';
+import { Screen } from './screen';
+
+const ESC = '\u001B';
+const SIZE = { cols: 40, rows: 8 };
+
+const screenWith = (...pieces: readonly string[]): Screen => {
+  const screen = new Screen(SIZE, null);
+  for (const piece of pieces) screen.feed(piece);
+  return screen;
+};
+const picture = async (screen: Screen): Promise<string> => await new Promise((resolve) => { screen.picture(({ text }) => { resolve(text); }); });
+
+describe('a picture of the screen, drawn on another one', () => {
+  const FEEDS: readonly (readonly [string, string])[] = [
+    ['words and colours', `one\r\n${ESC}[31mred${ESC}[0m two`],
+    ['wide signs', '\u2705 \u{1F642} \u4E2D\u6587 end'],
+    ['what was scrolled away', Array.from({ length: 30 }, (_, line) => `line ${line}`).join('\r\n')],
+    ['a full screen program', `before\r\n${ESC}[?1049h${ESC}[2J${ESC}[3;5Hfull`],
+    ['a scroll region', `${ESC}[2J${ESC}[3;6r${ESC}[6;1Hlast`],
+  ];
+
+  it.each(FEEDS)('%s: goes on exactly like the first', async (_what, feed) => {
+    const first = screenWith(feed);
+    const second = screenWith(await picture(first));
+    const more = `\r\nmore${ESC}[1Gagain\r\n\r\nend`;
+    first.feed(more);
+    second.feed(more);
+    expect(await picture(second)).toBe(await picture(first));
+  });
+
+  it.each([
+    ['a hidden cursor', `${ESC}[?25l`],
+    ['the way the mouse is reported', `${ESC}[?1000h${ESC}[?1006h`],
+    ['an update that is still open', `${ESC}[?2026h`],
+  ])('carries %s', async (_what, state) => {
+    expect(await picture(screenWith(`x${state}`))).toContain(state.slice(state.lastIndexOf(ESC)));
+  });
+
+  it.each([
+    ['taken back', `${ESC}[?25l${ESC}[?1006h${ESC}[?25h${ESC}[?1006l`],
+    ['undone by a full reset', `${ESC}[?25l${ESC}[?1006h${ESC}[3;6r${ESC}c`],
+    ['undone by a soft reset', `${ESC}[?25l${ESC}[3;6r${ESC}[!p`],
+  ])('does not carry a state that was %s', async (_what, states) => {
+    const drawn = await picture(screenWith(`${states}x`));
+    expect(drawn).not.toContain('?25l');
+    expect(drawn).not.toMatch(/\d+;\d+r/u);
+  });
+
+  it('is taken between two pieces and not in the middle of one', async () => {
+    const screen = new Screen(SIZE, null);
+    screen.feed('first');
+    const taken = picture(screen);
+    screen.feed('second');
+    expect(await taken).toBe('first');
+  });
+
+  it('keeps as many lines above the screen as the page does', async () => {
+    const screen = screenWith(Array.from({ length: SCROLLBACK + 500 }, (_, line) => `line ${line}.`).join('\r\n'));
+    const drawn = await picture(screen);
+    expect(drawn.split('\r\n')).toHaveLength(SCROLLBACK + SIZE.rows);
+    expect(drawn).toContain(`line ${SCROLLBACK + 499}.`);
+  });
+
+  it('comes with its size', async () => {
+    const screen = screenWith('x');
+    screen.resize({ cols: 60, rows: 10 });
+    expect(await new Promise((resolve) => { screen.picture(({ size }) => { resolve(size); }); })).toStrictEqual({ cols: 60, rows: 10 });
+  });
+});
+
+describe('what the screen says for itself', () => {
+  it('answers the program when it asks who it is talking to', async () => {
+    const screen = new Screen(SIZE, null);
+    const answers: string[] = [];
+    screen.onAnswer((text) => { answers.push(text); });
+    screen.feed(`${ESC}[c${ESC}[6n`);
+    await picture(screen);
+    expect(answers).toStrictEqual([`${ESC}[?1;2c`, `${ESC}[1;1R`]);
+  });
+
+  it('tells a new title', async () => {
+    const screen = new Screen(SIZE, null);
+    const titles: string[] = [];
+    screen.onTitle((title) => { titles.push(title); });
+    screen.feed(`${ESC}]0;one\u0007${ESC}]2;two\u0007`);
+    await picture(screen);
+    expect(titles).toStrictEqual(['one', 'two']);
+  });
+
+  it('is silent after it was thrown away', async () => {
+    const screen = new Screen(SIZE, null);
+    const answers: string[] = [];
+    screen.onAnswer((text) => { answers.push(text); });
+    screen.dispose();
+    screen.feed(`${ESC}[c`);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect(answers).toStrictEqual([]);
+  });
+
+  it('says how much it has not read yet, and when it has', async () => {
+    const screen = new Screen(SIZE, null);
+    const behind: number[] = [];
+    screen.onRead((left) => { behind.push(left); });
+    screen.feed('12345');
+    screen.feed('678');
+    expect(screen.unread).toBe(8);
+    await picture(screen);
+    expect(behind).toStrictEqual([3, 0]);
+  });
+});

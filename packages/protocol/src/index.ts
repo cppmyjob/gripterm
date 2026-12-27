@@ -1,1 +1,1 @@
-export { type AgentView, type DeskLetter, type PageLetter, type ProgramLetter, type Reading, type ScreenPart, type Size, type TerminalView, deskLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
+export { SCROLLBACK, type AgentView, type DeskLetter, type PageLetter, type ProgramLetter, type Reading, type ScreenPart, type Size, type TerminalView, deskLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
