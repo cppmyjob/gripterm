@@ -18,6 +18,8 @@ const TYPED = { firstMs: 300, secondMs: 700 };
 const MOVED = { withMarkMs: 30_000, withoutMs: 2000 };
 const FAILED = { afterMs: 500, times: 3, thenMs: 5000 };
 const MISSING = { afterMs: 1000, once: 2, never: 5 };
+/** Copies of a repository that it makes for itself. */
+const OWN_COPY = /[\\/]\.claude[\\/]worktrees[\\/]/u;
 
 /**
  * Only the listing says what the program is doing. The title, the screen and the
@@ -29,8 +31,11 @@ class Follower {
   private readonly _tell: (news: AgentNews) => void;
 
   private _mark: Mark | null = null;
+  /** The title has shown a sign of work that we know. */
+  private _hasWorked = false;
   private _state: State | null = null;
   private _conversation: string | null = null;
+  private _folder: string | null = null;
   private _pid: number;
 
   private _asking = false;
@@ -65,6 +70,7 @@ class Follower {
   private _titled(mark: Mark | null): void {
     if (mark === null || mark === this._mark) return;
     this._mark = mark;
+    this._hasWorked ||= mark === 'work';
     this._disputes = 0;
     this._believed = null;
     this._ask();
@@ -119,9 +125,24 @@ class Follower {
       this._conversation = mine.sessionId;
       this._tell({ kind: 'conversation', id: mine.sessionId });
     }
+    this._noticeFolder(mine.cwd);
     if (this._isBehind(mine.status)) return;
+    const state = this._meantBy(mine);
+    if (state !== null) this._accept(state);
+  }
+
+  /** Null while neither the title nor the listing has said a word: it is still starting, or asks something before it does. */
+  private _meantBy(mine: Listed): State | null {
+    if (mine.status === null && this._mark === null) return null;
     // Its turn is over, and a command it has left in the background goes on. That may be a server for the whole day.
-    this._accept(mine.status === 'busy' && this._mark === 'rest' ? { kind: 'idle' } : stateOf(mine));
+    return mine.status === 'busy' && this._mark === 'rest' && this._hasWorked ? { kind: 'idle' } : stateOf(mine);
+  }
+
+  /** The person can move it with /cd. The first folder is no news: we have started it there. */
+  private _noticeFolder(folder: string | null): void {
+    if (folder === null || folder === this._folder) return;
+    if (this._folder !== null && !OWN_COPY.test(folder)) this._tell({ kind: 'folder', folder });
+    this._folder = folder;
   }
 
   /** The record has no state yet, or it says something else than the mark. */

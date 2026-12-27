@@ -77,7 +77,7 @@ export class Run {
       onFlow: (listener) => { this._flow.onChange(listener); },
       onTyped: (listener) => { this._typed.push(listener); },
     }, (news) => {
-      this._question.answered();
+      if (news.kind === 'state') this._question.answered();
       this._say(news);
     });
   }

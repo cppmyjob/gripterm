@@ -17,7 +17,9 @@ const PLAN_FILE = /[A-Za-z]:[^\s"'`]*plans[\\/][\w-]+\.md/u;
 const root = mkdtempSync(path.join(tmpdir(), 'gripterm-claude-'));
 const folder = path.join(root, 'work');
 const planned = path.join(root, 'planned');
+const data = path.join(root, 'data');
 let model: Model;
+let env: Readonly<Record<string, string>> = {};
 let window: OpenedWindow;
 let list: WatchedList;
 let asked = 0;
@@ -52,8 +54,8 @@ beforeAll(async () => {
     if (results.some((result) => result.text.includes(path.basename(planFile)))) return { type: 'tool_use', id: `tool_${asked}`, name: 'ExitPlanMode', input: {} };
     return { type: 'text', text: 'Fine.' };
   });
-  const env = claudeEnvironment({ home: path.join(root, 'claude'), model: model.address, trusted: [folder, planned], settings: { permissions: { defaultMode: 'default' }, tui: 'fullscreen' } });
-  window = await OpenedWindow.open({ data: path.join(root, 'data'), folder, env });
+  env = claudeEnvironment({ home: path.join(root, 'claude'), model: model.address, trusted: [folder, planned], settings: { permissions: { defaultMode: 'default' }, tui: 'fullscreen' } });
+  window = await OpenedWindow.open({ data, folder, env });
   list = await WatchedList.of(window);
   await window.newTerminal({ name: 'one', agent: CLAUDE.title });
   await window.newTerminal({ name: 'plans', agent: CLAUDE.title, folder: planned });
@@ -119,4 +121,32 @@ it('is still known after it has started itself anew to draw in another way', asy
   await say('plans', 'hello');
   expect(await list.when('plans', 'working', SOON_MS)).not.toBeNull();
   expect(await list.when('plans', 'idle', SOON_MS)).not.toBeNull();
+});
+
+it('goes on in the folder the person has moved it to, also after the next start', async () => {
+  const where = async ({ page }: OpenedWindow): Promise<string> => await page.locator('g-terminal-head').innerText();
+  await say('one', `/cd ${planned}`);
+  // The first of the two answers is to stay.
+  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toContain('Yes, move here');
+  await window.page.keyboard.press('ArrowDown');
+  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(/\u276F Yes, move here/u);
+  // Nobody has read a question they answer at once, and the program does not take such an answer.
+  await pause(1000);
+  await window.page.keyboard.press('Enter');
+  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).not.toContain('Yes, move here');
+  await say('one', 'hello');
+  expect(await list.when('one', 'working', SOON_MS)).not.toBeNull();
+  // The agent writes the way to it in another form than Windows does for a test.
+  const moved = path.join(path.basename(root), 'planned');
+  await expect.poll(async () => await where(window), { timeout: SOON_MS }).toContain(moved);
+  await window.close();
+  const next = await OpenedWindow.open({ data, folder, env });
+  try {
+    await expect.poll(async () => await next.kind('one'), { timeout: SOON_MS }).toBe('idle');
+    expect(await where(next)).toContain(moved);
+    // The rules of that folder say so, and those of the old one do not.
+    await expect.poll(async () => await next.screen(), { timeout: SOON_MS }).toContain('plan mode');
+  } finally {
+    await next.end();
+  }
 });

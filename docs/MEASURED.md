@@ -68,6 +68,14 @@ the code that rests on them, and write down what you find.
   loses its sign.
 - `CLAUDE_CODE_CHILD_SESSION` in the environment: the conversation is not written
   down and cannot be continued (2.1.228, 2026-08-13).
+- `/cd` moves the conversation: the `cwd` of its record is the new folder, and the settings
+  of that folder hold. `--resume` in the old folder takes it back there without a word. A
+  `cd` in a command changes no record. A worktree it makes for itself does, and
+  `--resume` in the first folder finds back into it.
+- Before it goes on with a long conversation it may ask "Resume this conversation?", on
+  plans with a 5-hour limit (documentation; not seen here).
+- In full screen it pastes at the right button by itself (changelog). Whoever pastes for it
+  as well pastes twice.
 
 ## Codex 0.129.0, Windows 11, 2026-12-27
 

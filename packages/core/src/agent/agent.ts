@@ -4,7 +4,9 @@ import type { Conversation } from '../terminal/terminal';
 /** What becomes known about an agent that runs. Its end is told by the terminal, not by the agent. */
 export type AgentNews =
   | { readonly kind: 'state'; readonly state: Exclude<TerminalState, { kind: 'stopped' }> }
-  | { readonly kind: 'conversation'; readonly id: string };
+  | { readonly kind: 'conversation'; readonly id: string }
+  /** It works in another one now, and that is where it has to be started next time. */
+  | { readonly kind: 'folder'; readonly folder: string };
 
 /** Added to an environment; null takes a name away. */
 export type EnvChange = Readonly<Record<string, string | null>>;

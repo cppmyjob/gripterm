@@ -38,6 +38,15 @@ describe('news about a terminal', () => {
     expect(learn(before, at(1), { kind: 'conversation', id: 'old' }, NOW)).toBe(before);
   });
 
+  it('another folder is remembered: the next start is there', () => {
+    expect(after({ kind: 'idle' }, { kind: 'folder', folder: '/other' })?.folder).toBe('/other');
+  });
+
+  it('the same folder leaves the desk as it was', () => {
+    const before = deskWith({ kind: 'idle' });
+    expect(learn(before, at(1), { kind: 'folder', folder: '/work' }, NOW)).toBe(before);
+  });
+
   it('the end of the program is told with its code', () => {
     expect(after({ kind: 'working' }, { kind: 'ended', code: 1, why: null })).toMatchObject({ state: { kind: 'stopped', code: 1, why: null }, since: NOW, conversation: { id: 'old' } });
   });

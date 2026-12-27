@@ -134,6 +134,11 @@ describe('the listing is a little behind the mark', () => {
     expect(running.questions).toHaveLength(asked);
   });
 
+  it('says "busy" and the title has never been seen at work: a newer program may have another sign for it, so the listing is believed', async () => {
+    await settle(BUSY);
+    expect(states()).toStrictEqual(['working']);
+  });
+
   it('has a record before it has a state', async () => {
     running.answers(listing({}));
     running.title(REST);
@@ -158,6 +163,17 @@ describe('the first words', () => {
     running.flow('quiet');
     await pass(10_000);
     expect(running.told).toStrictEqual([]);
+  });
+
+  it('a record without a state and no mark is no word either: it asks something before it goes on with a long conversation', async () => {
+    running.answers(listing({}));
+    running.flow('moves');
+    await pass(10_000);
+    expect(states()).toStrictEqual([]);
+    running.answers(IDLE);
+    running.title(REST);
+    await pass(10);
+    expect(states()).toStrictEqual(['idle']);
   });
 
   it('the mark is there a moment before the listing', async () => {
