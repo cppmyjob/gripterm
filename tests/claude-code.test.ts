@@ -42,7 +42,9 @@ beforeAll(async () => {
     planFile = PLAN_FILE.exec(text)?.[0] ?? planFile;
     if (text.includes('show the plan')) return use('Write', { file_path: planFile, content: '# A plan\n\n1. Nothing\n' });
     if (results.some((result) => result.text.includes(path.basename(planFile)))) return use('ExitPlanMode', {});
+    if (text.includes('write a file beside')) return use('Write', { file_path: path.join(folder, `beside-${asked}.txt`), content: 'x' });
     if (text.includes('start something beside')) return use('Agent', { description: 'side work', prompt: 'do the side work', subagent_type: 'general-purpose', run_in_background: true });
+    if (text.includes('start somebody who asks')) return use('Agent', { description: 'side work', prompt: 'write a file beside', subagent_type: 'general-purpose', run_in_background: true });
     return { type: 'text', text: 'Fine.' };
   });
   const env = claudeEnvironment({ home: path.join(root, 'claude'), model: model.address, trusted: [folder, planned], settings: { permissions: { defaultMode: 'default' }, tui: 'fullscreen' } });
@@ -70,6 +72,14 @@ describe('it waits for the person', () => {
     expect(await list.when('one', 'waiting', SOON_MS)).not.toBeNull();
     await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toContain('Which colour?');
     await window.page.keyboard.press('Enter');
+    expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
+  });
+
+  it('with a question of somebody it has started, although its own turn is over', async () => {
+    await say('one', 'start somebody who asks');
+    expect(await list.when('one', 'waiting', SOON_MS)).not.toBeNull();
+    await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(CLAUDE.question);
+    await window.page.keyboard.press('1');
     expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
   });
 

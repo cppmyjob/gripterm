@@ -36,6 +36,13 @@ describe('a new terminal', () => {
   });
 });
 
+it.each(['keydown', 'keyup'])('Alt alone does not take the keys to the menu of the browser: %s', async (name) => {
+  await lay([terminal(1)]);
+  const event = new KeyboardEvent(name, { key: 'Alt', code: 'AltLeft', altKey: name === 'keydown', bubbles: true, cancelable: true });
+  document.activeElement?.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+});
+
 it('a question about one is never answered for another', async () => {
   await lay([terminal(1), terminal(2)]);
   await key('KeyX', ALT);

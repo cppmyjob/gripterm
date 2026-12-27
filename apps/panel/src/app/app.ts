@@ -103,7 +103,7 @@ export class App {
     // that is typed quickly begins in the terminal and ends in its field.
     const draw = (): void => { app.tick(); };
     const pressed = (event: KeyboardEvent): void => {
-      if (belongsToTheBrowser(event)) event.preventDefault();
+      if (belongsToTheBrowser(event) || event.key === 'Alt') event.preventDefault();
       const action = actionOf(event);
       if (action === null) return;
       event.preventDefault();
@@ -111,6 +111,8 @@ export class App {
       if (!event.repeat) this._do(action);
       draw();
     };
+    // Alt that is let go would take the keys to the menu of the browser.
+    const released = (event: KeyboardEvent): void => { if (event.key === 'Alt') event.preventDefault(); };
     const leaving = (event: Event): void => {
       if (this.connection.open() && this.desk.terminals().some(({ state }) => inTheMiddle(state))) event.preventDefault();
     };
@@ -118,6 +120,7 @@ export class App {
     const refused = (event: Event): void => { event.preventDefault(); };
     const gone = new AbortController();
     window?.addEventListener('keydown', pressed, { capture: true, signal: gone.signal });
+    window?.addEventListener('keyup', released, { capture: true, signal: gone.signal });
     window?.addEventListener('keydown', draw, { signal: gone.signal });
     window?.addEventListener('click', draw, { signal: gone.signal });
     window?.addEventListener('beforeunload', leaving, { signal: gone.signal });

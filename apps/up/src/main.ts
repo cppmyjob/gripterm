@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { homedir, hostname, release } from 'node:os';
 import path from 'node:path';
 import { AGENTS } from './agents';
+import { ownEnvironment } from './programs/environment';
 import { type UpOptions, up } from './up';
 import { findBrowser } from './window/browser';
 import { openWindow } from './window/open-window';
@@ -55,7 +56,7 @@ export async function main(args: readonly string[], { env, say, exists }: World 
     agents: AGENTS,
     keeperFile: path.join(import.meta.dirname, 'keeper.mjs'),
     pageFolder: path.join(import.meta.dirname, 'page'),
-    openWindow: (address, data) => openWindow({ browser, extra }, address, data),
+    openWindow: (address, data) => openWindow({ browser, extra, env: ownEnvironment(env) }, address, data),
     say,
     onStop: whenItEnds,
   });

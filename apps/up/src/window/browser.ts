@@ -16,7 +16,8 @@ export interface Profile {
   readonly fresh: boolean;
 }
 
-function inUse(folder: string): boolean {
+/** Some browser has its window open with this folder. */
+export function inUse(folder: string): boolean {
   const lock = path.join(folder, 'lockfile');
   if (!existsSync(lock)) return false;
   try {

@@ -133,6 +133,11 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
 - `beforeunload` asks before closing, in the language of the browser, and only after
   somebody has clicked or typed in the page. "Stay" keeps the window.
 - It opens in about 2 s.
+- With `__COMPAT_LAYER` in its environment the first process ends with code 0 after 50 ms
+  and the window goes on in another one. Windows gives that variable to editors, and
+  their terminals hand it on (Edge 159). Without it the first process stays.
+- `--disable-renderer-backgrounding` and `--disable-backgrounding-occluded-windows` are
+  there so that a window behind another one goes on counting. Not tried by hand yet.
 - `--headless=new` beside `--app` gives the same page without any window. The process
   does not end with its last page then. Tests use it.
 - An app window keeps no keys for itself, so Ctrl+W, Ctrl+N and Ctrl+T reach the

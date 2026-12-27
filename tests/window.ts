@@ -111,7 +111,7 @@ export class OpenedWindow {
     await this.page.close({ runBeforeUnload: true });
     if (!await Promise.race([closed, pause(PAUSE_MS * PAUSE_MS).then(() => false)])) return { asked, code: null };
     // A browser without a window does not end with its last page, as one with a window does.
-    await (await this._browser.newBrowserCDPSession()).send('Browser.close').catch(() => undefined);
+    await this._closeBrowser().catch(() => undefined);
     return { asked, code: await this._ended };
   }
 
@@ -119,6 +119,11 @@ export class OpenedWindow {
   public async end(): Promise<void> {
     if (this._program.exitCode === null) this._program.kill();
     await this._ended;
-    if (this._browser.isConnected()) await (await this._browser.newBrowserCDPSession()).send('Browser.close').catch(() => undefined);
+    // It may be going at this very moment.
+    await this._closeBrowser().catch(() => undefined);
+  }
+
+  private async _closeBrowser(): Promise<void> {
+    if (this._browser.isConnected()) await (await this._browser.newBrowserCDPSession()).send('Browser.close');
   }
 }

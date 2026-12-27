@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { goneAfter, startedBy } from './processes.ts';
-import { type Agents, CODEX, realAgents } from './real-agents.ts';
+import { type Agents, CLAUDE, CODEX, handsOf, realAgents } from './real-agents.ts';
 import { OpenedWindow } from './window.ts';
 
 const SOON = { timeout: 20_000 };
@@ -16,7 +16,8 @@ let window: OpenedWindow;
 beforeAll(async () => {
   mkdirSync(folder);
   agents = await realAgents(root, [folder]);
-  window = await OpenedWindow.open({ data: path.join(root, 'data'), folder, env: agents.env });
+  // As from a console inside an editor: Windows marks it, and the browser must not see the mark.
+  window = await OpenedWindow.open({ data: path.join(root, 'data'), folder, env: { ...agents.env, __COMPAT_LAYER: 'DetectorsAppHealth' } });
   for (const name of ['one', 'two']) {
     await window.newTerminal({ name, agent: CODEX.title });
     await vi.waitUntil(async () => await window.kind(name) === 'idle', SOON);
@@ -45,7 +46,36 @@ it('a program that is killed takes its agents and its window with it, and the ne
   expect(await next.close()).toStrictEqual({ asked: false, code: 0 });
 });
 
+it.each([[CLAUDE, ['ArrowDown', 'Enter']], [CODEX, ['Enter']]] as const)('a question before the start is seen, and so is the answer: %o', async (agent, yes) => {
+  const strange = path.join(root, `strange-${agent.title.length}`);
+  mkdirSync(strange);
+  await window.newTerminal({ name: agent.title.slice(0, 3), agent: agent.title, folder: strange });
+  await expect.poll(async () => await window.kind(agent.title.slice(0, 3)), SOON).toBe('waiting');
+  await expect.poll(async () => await window.screen(), SOON).toMatch(/trust/iu);
+  for (const key of yes) {
+    await window.page.keyboard.press(key);
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+  }
+  await expect.poll(async () => await window.kind(agent.title.slice(0, 3)), SOON).toBe('idle');
+  await window.page.keyboard.press('Alt+x');
+  await window.page.keyboard.press('Enter');
+  await expect.poll(async () => await window.names(), SOON).toStrictEqual(['one', 'two']);
+});
+
 describe('the list in the real window, with a real agent', () => {
+  it('one that is not in front asks: the count and the title say so, and Alt+J leads there', async () => {
+    await handsOf(window, CODEX, 'two').say('ask');
+    await window.page.keyboard.press('Alt+1');
+    const count = window.page.locator('header button');
+    await expect.poll(async () => await count.allInnerTexts(), SOON).toMatchObject([expect.stringContaining('1 waits for you')]);
+    expect(await window.page.title()).toBe('(1) Gripterm');
+    await window.page.keyboard.press('Alt+j');
+    await expect.poll(async () => await window.page.locator('h1').innerText(), SOON).toBe('two');
+    await handsOf(window, CODEX, 'two').refuse();
+    await expect.poll(async () => await count.count(), SOON).toBe(0);
+    expect(await window.page.title()).toBe('Gripterm');
+  });
+
   it('a name is changed in its place, and typing goes on in the terminal', async () => {
     await window.page.keyboard.press('Alt+e');
     await window.page.keyboard.type('sales report');

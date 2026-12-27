@@ -23,6 +23,10 @@ describe('the environment a terminal starts from', () => {
   });
 });
 
+it('does not carry how Windows is to treat the editor: a browser that finds it leaves its first process at once', () => {
+  expect(ownEnvironment({ HOME: '/me', __COMPAT_LAYER: 'DetectorsAppHealth' }, ';')).toStrictEqual({ HOME: '/me', TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor' });
+});
+
 describe('what an agent changes in it', () => {
   it('adds, replaces and takes away', () => {
     expect(changed({ A: '1', B: '2', C: '3' }, { A: null, B: 'two', D: '4' })).toStrictEqual({ B: 'two', C: '3', D: '4' });
