@@ -38,6 +38,8 @@ export class DeskKeeper {
   private readonly _looking = new Map<string, Set<string>>();
   private _desk: Desk;
   private _size: Size | null = null;
+  /** What was typed into those whose program is not there yet. It gets it with its first breath, as in any terminal. */
+  private readonly _early = new Map<string, string>();
   /** Already "starting" on the desk, and waiting for their turn. */
   private readonly _queue: Address[] = [];
   /** Those being started from the queue, and how each of them stops being one. */
@@ -140,21 +142,34 @@ export class DeskKeeper {
     const terminal = find(this._desk, effect.terminal);
     switch (effect.kind) {
       case 'start': if (terminal !== undefined) void this._start(terminal); break;
-      case 'type': this._places.get(key)?.type(effect.text); break;
+      case 'type': this._type(key, effect.text); break;
       case 'stop':
         this._places.get(key)?.close();
         this._places.delete(key);
+        this._early.delete(key);
         this._started(key);
     }
   }
 
+  private _type(key: string, text: string): void {
+    const early = this._early.get(key);
+    if (early === undefined) this._places.get(key)?.type(text);
+    else this._early.set(key, early + text);
+  }
+
   private async _start(terminal: Terminal): Promise<void> {
     const { address } = terminal;
+    const key = keyOf(address);
+    this._early.set(key, '');
     const ready = await this._prepare(terminal).catch((error: unknown): NotNow => ({ refused: error instanceof Error ? error.message : String(error) }));
+    const early = this._early.get(key) ?? '';
+    this._early.delete(key);
     if (this._over || find(this._desk, address) === undefined) return;
     if ('refused' in ready) { this._learn(address, { kind: 'ended', code: null, why: ready.refused }); return; }
     if (ready.launch.conversation !== null) this._learn(address, { kind: 'conversation', id: ready.launch.conversation });
-    this._placeOf(address).run(ready.program, { follow: ready.launch.follow, ask: ready.ask });
+    const place = this._placeOf(address);
+    place.run(ready.program, { follow: ready.launch.follow, ask: ready.ask });
+    if (early !== '') place.type(early);
   }
 
   private async _prepare(terminal: Terminal): Promise<NotNow | Ready> {

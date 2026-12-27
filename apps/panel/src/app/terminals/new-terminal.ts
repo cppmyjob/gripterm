@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { Desk } from '../desk/desk';
 import { FocusFirst } from '../look/focus-first';
 
@@ -49,11 +49,19 @@ export class NewTerminal {
   protected readonly picked = computed(() => this.wanted() ?? this.agents().find(({ found }) => found)?.kind ?? null);
   protected readonly folders = computed(() => [...new Set(this.desk.terminals().map(({ folder }) => folder))]);
 
+  private _gone = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => { this._gone = true; });
+  }
+
   protected async start(name: string, folder: string): Promise<void> {
     const agent = this.picked();
     if (agent === null) return;
     this.refused.set(null);
     const refused = await this.desk.ask({ kind: 'open', name, agent, folder });
+    // The first terminal has taken the place of this form already.
+    if (this._gone) return;
     if (refused === null) this.done.emit();
     else this.refused.set(refused);
   }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { type Address, inTheMiddle } from '@gripterm/core';
 import { CONNECTION } from './connection/connection';
@@ -82,6 +82,10 @@ export class App {
   /** Before anything on the page hears a key, the terminal above all: it would give it to the agent. */
   private _listen(): void {
     const window = inject(DOCUMENT).defaultView;
+    const app = inject(ApplicationRef);
+    // What a key or a click has changed is on the page before the next key comes. Otherwise a name
+    // that is typed quickly begins in the terminal and ends in its field.
+    const draw = (): void => { app.tick(); };
     const pressed = (event: KeyboardEvent): void => {
       if (belongsToTheBrowser(event)) event.preventDefault();
       const action = actionOf(event);
@@ -89,6 +93,7 @@ export class App {
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) this._do(action);
+      draw();
     };
     const leaving = (event: Event): void => {
       if (this.connection.open() && this.desk.terminals().some(({ state }) => inTheMiddle(state))) event.preventDefault();
@@ -97,6 +102,8 @@ export class App {
     const refused = (event: Event): void => { event.preventDefault(); };
     const gone = new AbortController();
     window?.addEventListener('keydown', pressed, { capture: true, signal: gone.signal });
+    window?.addEventListener('keydown', draw, { signal: gone.signal });
+    window?.addEventListener('click', draw, { signal: gone.signal });
     window?.addEventListener('beforeunload', leaving, { signal: gone.signal });
     window?.addEventListener('dragover', refused, { signal: gone.signal });
     window?.addEventListener('drop', refused, { signal: gone.signal });

@@ -1,4 +1,4 @@
-:host { display: grid; grid-template: "top top" 40px "gone gone" auto "list terminal" minmax(0, 1fr) "keys keys" 30px / 290px minmax(0, 1fr); height: 100vh; }
+:host { display: grid; grid-template: "top top" 40px "gone gone" auto "list terminal" minmax(0, 1fr) "keys keys" 30px / 312px minmax(0, 1fr); height: 100vh; }
 
 header { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; background: var(--bar); color: #fff; }
 .waiting { margin-left: auto; border-color: transparent; background: var(--wait); color: var(--base); }
@@ -12,7 +12,8 @@ g-terminal-list { grid-area: list; }
 main { grid-area: terminal; position: relative; min-width: 0; }
 .terminal { display: grid; grid-template: 46px minmax(0, 1fr) auto / minmax(0, 1fr); height: 100%; }
 g-terminal-head { grid-row: 1; }
-g-screen-view { grid-row: 2; margin: 8px 0 8px 12px; }
+/* Until the program has given it another size a terminal may be too high for its place. */
+g-screen-view { grid-row: 2; margin: 8px 0 8px 12px; overflow: hidden; }
 g-stopped-bar { grid-row: 3; }
 g-new-terminal, g-close-question { position: absolute; inset: 0; padding: 28px 32px; overflow: auto; background: var(--base); }
 

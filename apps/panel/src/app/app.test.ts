@@ -107,6 +107,18 @@ describe('keys', () => {
     await page.whenStable();
   });
 
+  it('what a key has changed is there before the next key comes', async () => {
+    await lay([terminal(1), terminal(2)]);
+    const pressed = (code: string, held: KeyboardEventInit = {}): string => {
+      document.activeElement?.dispatchEvent(keyDown(code, held));
+      return (document.activeElement as HTMLInputElement).name;
+    };
+    expect([pressed('KeyE', ALT), pressed('Escape'), pressed('KeyN', ALT)]).toStrictEqual(['title', '', 'name']);
+    find('button', 'Cancel').click();
+    expect(inTheTerminal()).toBe(true);
+    await page.whenStable();
+  });
+
   it('a key that is held down acts once', async () => {
     await lay([terminal(1), terminal(2)]);
     await key('KeyX', { ...ALT, repeat: true });
@@ -163,6 +175,17 @@ describe('a new terminal', () => {
     await key('KeyX', ALT);
     await key('KeyE', ALT);
     expect(program.deeds).toStrictEqual([]);
+  });
+
+  it('the first one takes the place of the form, and nobody complains', async () => {
+    const complained = vi.spyOn(console, 'warn');
+    await lay([]);
+    await send();
+    await lay([terminal(1, { kind: 'starting' })]);
+    program.answer(null, 1);
+    await vi.waitFor(() => { expect(inFront()).toBe('task 1'); });
+    await page.whenStable();
+    expect(complained).not.toHaveBeenCalled();
   });
 
   it('an agent that is not on this computer cannot be taken', async () => {

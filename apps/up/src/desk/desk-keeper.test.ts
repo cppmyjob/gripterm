@@ -71,6 +71,28 @@ describe('opening a terminal', () => {
     expect(saved.at(-1)).toBe(keeper.desk);
   });
 
+  it('what is typed before its program is there waits for this one and for no other', async () => {
+    let found = (): void => undefined;
+    looking = new Promise((resolve) => { found = resolve; });
+    await open();
+    for (const text of ['fix ', 'the tests']) await keeper.command(HERE, { kind: 'type', terminal: at(1), text });
+    expect(places).toStrictEqual([]);
+    found();
+    await settled();
+    await keeper.command(HERE, { kind: 'type', terminal: at(1), text: '!' });
+    expect(places[0]?.did.slice(1)).toStrictEqual(['run shop', 'type fix the tests', 'type !']);
+
+    ready = () => ({ refused: 'not today' });
+    await open('second');
+    await keeper.command(HERE, { kind: 'type', terminal: at(2), text: 'yes' });
+    await settled();
+    expect(states().at(-1)).toBe('stopped');
+    ready = usual;
+    await keeper.command(HERE, { kind: 'restart', terminal: at(2), fresh: false });
+    await settled();
+    expect(places[1]?.did.slice(1)).toStrictEqual(['run second']);
+  });
+
   it('is refused before anything appears when the program or the folder is not there', async () => {
     cannot = 'There is no folder "/".';
     expect(await open()).toStrictEqual({ refused: cannot, opened: null });
