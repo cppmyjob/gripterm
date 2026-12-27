@@ -38,7 +38,7 @@ it('a program that is killed takes its agents and its window with it, and the ne
   const since = Date.now();
   process.kill(killed.pid);
   expect(await goneAfter(started, since, 10_000)).not.toBeNull();
-  await expect.poll(() => killed.page.isClosed(), SOON).toBe(true);
+  await expect.poll(async () => await killed.isThere(), SOON).toBe(false);
   await killed.end();
 
   const next = await OpenedWindow.open({ data, folder, env: agents.env });

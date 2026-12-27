@@ -24,11 +24,15 @@ interface NewTerminal {
 const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
 
 /** The browser writes down where it listens. */
+function addressOf(data: string): string {
+  const [port] = readFileSync(path.join(data, 'window/DevToolsActivePort'), 'utf8').split('\n');
+  return `http://127.0.0.1:${port}`;
+}
+
 async function browserOf(data: string): Promise<Browser> {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      const [port] = readFileSync(path.join(data, 'window/DevToolsActivePort'), 'utf8').split('\n');
-      return await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+      return await chromium.connectOverCDP(addressOf(data));
     } catch (error) {
       if (attempt === TRIES) throw error;
       await pause(PAUSE_MS);
@@ -50,10 +54,12 @@ export class OpenedWindow {
   public readonly page: Page;
   private readonly _program: ChildProcess;
   private readonly _browser: Browser;
+  private readonly _data: string;
   private readonly _ended: Promise<number | null>;
 
-  private constructor(program: ChildProcess, browser: Browser, page: Page) {
+  private constructor(program: ChildProcess, browser: Browser, page: Page, data: string) {
     this._program = program;
+    this._data = data;
     this._browser = browser;
     this.page = page;
     this._ended = new Promise((resolve) => { program.once('exit', resolve); });
@@ -73,7 +79,7 @@ export class OpenedWindow {
       const [page] = browser.contexts()[0]?.pages() ?? [];
       if (page === undefined) throw new Error('The window has no page.');
       await page.locator('g-terminal-list').waitFor();
-      return new OpenedWindow(program, browser, page);
+      return new OpenedWindow(program, browser, page, data);
     } catch (error) {
       program.kill();
       throw error;
@@ -103,6 +109,11 @@ export class OpenedWindow {
   /** What is on the terminal in front. */
   public async screen(): Promise<string> {
     return (await this.page.locator('.xterm-rows').innerText()).replaceAll('\u00A0', ' ');
+  }
+
+  /** Whether the browser is there. Asked of itself: the news of its end may be late on a busy computer. */
+  public async isThere(): Promise<boolean> {
+    return await fetch(`${addressOf(this._data)}/json/version`).then(() => true, () => false);
   }
 
   /** Closes the window as a person does. When the browser asks, the answer is `sure`. Tells whether it asked and how the program ended. */

@@ -11,10 +11,10 @@ const THINKS_MS = 1500;
 /** As a quick person types. What comes faster is taken for a paste, and in a paste Enter begins a new line. */
 const BETWEEN_KEYS_MS = 45;
 const BEFORE_ENTER_MS = 400;
-/** Whoever does not see their words writes them once more: a program that is just beginning a new conversation throws them away. */
-const LOOKS_AT_FIRST = 60;
 /** Enough for the slowest screen. */
-const LOOKS_THEN = 300;
+const LOOKS = 300;
+/** The newest Codex throws away what is written while it begins a new conversation. A person looks first whether it is there. */
+const NEW_CONVERSATION_MS = 1500;
 
 const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
 
@@ -99,21 +99,15 @@ export function handsOf(window: OpenedWindow, agent: RealAgent, name: string): P
     await keyboard.press(key);
   };
   /** Nobody presses Enter before they see what they have written. On a busy computer that takes a while. */
-  const seen = async (text: string, looks: number): Promise<boolean> => {
+  const seen = async (text: string): Promise<void> => {
     const plain = (words: string): string => words.replaceAll(/\s/gu, '');
-    for (let look = 0; look < looks; look += 1) {
-      if (plain(await window.screen()).includes(plain(text))) return true;
-      await pause(BETWEEN_KEYS_MS);
-    }
-    return false;
+    for (let look = 0; look < LOOKS && !plain(await window.screen()).includes(plain(text)); look += 1) await pause(BETWEEN_KEYS_MS);
   };
   const write = async (text: string): Promise<void> => {
-    for (const looks of [LOOKS_AT_FIRST, LOOKS_THEN]) {
-      // A message that was interrupted may be back in the field.
-      await keyboard.press('Control+u');
-      await keyboard.type(text, { delay: BETWEEN_KEYS_MS });
-      if (await seen(text, looks)) break;
-    }
+    // A message that was interrupted may be back in the field.
+    await keyboard.press('Control+u');
+    await keyboard.type(text, { delay: BETWEEN_KEYS_MS });
+    await seen(text);
     await pause(BEFORE_ENTER_MS);
     await press('Enter');
   };
@@ -130,7 +124,10 @@ export function handsOf(window: OpenedWindow, agent: RealAgent, name: string): P
     allow: async () => { await pressAtQuestion(agent.yes); },
     refuse: async () => { await pressAtQuestion('Escape'); },
     interrupt: async () => { await press('Escape'); },
-    beginAnew: async () => { await write(agent.anew); },
+    beginAnew: async () => {
+      await write(agent.anew);
+      await pause(NEW_CONVERSATION_MS);
+    },
     actedAt: () => actedAt,
   };
 }

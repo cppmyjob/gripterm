@@ -13,7 +13,12 @@ const NAMES = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', '
 const agentOf = (place: number): RealAgent => (place % 2 === 0 ? CLAUDE : CODEX);
 const KEYS = NAMES.map((_name, place) => `Alt+${(place + 1) % 10}`);
 
-/** What is promised is judged in a run of its own: beside other checks everything is slow. */
+/**
+ * What is promised is judged in a run of its own: beside other checks everything is slow.
+ * Nothing else may run then. Build the program first (pnpm build), set GRIPTERM_JUDGE_TIME to 1, and:
+ *
+ *   node node_modules/vitest/vitest.mjs run --config harness/whole.config.ts tests/ten-terminals.test.ts
+ */
 const JUDGED = process.env.GRIPTERM_JUDGE_TIME === '1';
 const SHOWN_WITHIN_MS = JUDGED ? 1000 : 15_000;
 /** The system lets every program say goodbye for so long. */
