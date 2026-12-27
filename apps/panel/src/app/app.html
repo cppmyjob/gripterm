@@ -1,0 +1,38 @@
+<header>
+  <strong>Gripterm</strong>
+  <span>{{ desk.letter()?.machine?.name }}</span>
+  @if (desk.waiting() > 0) {
+    <button type="button" class="waiting" (click)="goToTheOneWhoWaits()">{{ desk.waiting() }} {{ desk.waiting() === 1 ? 'waits' : 'wait' }} for you <kbd>Alt+J</kbd></button>
+  }
+</header>
+
+@if (desk.letter() !== null && !connection.open()) {
+  <p class="gone" role="alert">Gripterm is not running any more. Start it again: it opens a window of its own.</p>
+}
+
+<g-terminal-list (choose)="choose($event); screen.focus()" (startNew)="doing.set('new')" />
+
+<main>
+  <div class="terminal" [attr.inert]="covered() ? '' : null">
+    @if (desk.chosen(); as terminal) {
+      <g-terminal-head [terminal]="terminal" [naming]="doing() === 'rename'" (rename)="doing.set('rename')" (closing)="askToClose()" (named)="rename($event)" />
+    }
+    <g-screen-view #screen [address]="address()" [listens]="doing() === null && ended() === null" />
+    @if (ended(); as state) {
+      <g-stopped-bar [state]="state" [free]="doing() === null" (restart)="restart($event)" (closing)="askToClose()" />
+    }
+  </div>
+  @if (creating()) {
+    <g-new-terminal [canLeave]="desk.terminals().length > 0" (done)="doing.set(null)" />
+  } @else if (doing() === 'close') {
+    @if (desk.chosen(); as terminal) { <g-close-question [terminal]="terminal" (answer)="close($event)" /> }
+  }
+</main>
+
+<footer>
+  <span><kbd>Alt+1…0</kbd> go to</span>
+  <span><kbd>Alt+J</kbd> who waits</span>
+  <span><kbd>Alt+N</kbd> new</span>
+  <span><kbd>Alt+E</kbd> name</span>
+  <span><kbd>Alt+X</kbd> close</span>
+</footer>

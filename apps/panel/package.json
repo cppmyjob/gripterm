@@ -8,5 +8,16 @@
   },
   "scripts": {
     "build": "ng build"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@gripterm/core": "workspace:*",
+    "@gripterm/protocol": "workspace:*",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-unicode11": "0.9.0",
+    "@xterm/xterm": "6.0.0",
+    "rxjs": "7.8.2"
   }
 }

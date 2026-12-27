@@ -1,0 +1,166 @@
+import { SCROLLBACK, type ScreenPart, type Size } from '@gripterm/protocol';
+import { FitAddon } from '@xterm/addon-fit';
+import { Unicode11Addon } from '@xterm/addon-unicode11';
+import { type IFunctionIdentifier, Terminal } from '@xterm/xterm';
+import { THEME } from '../look/theme';
+
+/** Clears everything: the text, the colours and the modes a program has switched on. */
+const FROM_THE_BEGINNING = '\u001Bc';
+const NOBODY_LOOKS = '\u001B[O';
+/** What agents take for a new line inside a message. The library sends the same for Enter with Shift and without. */
+const NEW_LINE = '\u001B\r';
+/** The page is still being laid out when it opens, and somebody who pulls at its edge passes a hundred sizes. A program draws itself anew for each. */
+const SETTLED_MS = 200;
+
+/** What a program can ask its terminal: who it is, how it is, where the cursor is, which modes are on. */
+const QUESTIONS: readonly IFunctionIdentifier[] = [
+  { final: 'c' }, { prefix: '>', final: 'c' },
+  { final: 'n' }, { prefix: '?', final: 'n' },
+  { intermediates: '$', final: 'p' }, { prefix: '?', intermediates: '$', final: 'p' },
+];
+const QUESTION_ABOUT_A_SETTING: IFunctionIdentifier = { intermediates: '$', final: 'q' };
+/** And its colours. They can be set in the same way. */
+const ONE_OF_THE_PALETTE = 4;
+const INK = 10;
+const PAPER = 11;
+const CURSOR = 12;
+const COLOURS = [ONE_OF_THE_PALETTE, INK, PAPER, CURSOR];
+
+interface Listeners {
+  readonly typed: (text: string) => void;
+  /** There is so much room for a terminal here. */
+  readonly room: (size: Size) => void;
+}
+
+export const newTerminal = (): Terminal => new Terminal({
+  allowProposedApi: true,
+  scrollback: SCROLLBACK,
+  fontFamily: '"Cascadia Mono", Consolas, monospace',
+  fontSize: 14,
+  theme: THEME,
+  minimumContrastRatio: 4.5,
+  linkHandler: { activate: () => undefined },
+});
+
+/**
+ * Where a terminal is drawn: the library, told how to behave in this window.
+ *
+ * It draws what it is given and never thinks for itself. The size comes from the
+ * program with the stream, and questions of a program are answered by the screen
+ * the program keeps, or it would hear every answer twice.
+ */
+export class Paper {
+  private readonly _terminal: Terminal;
+  private readonly _fit = new FitAddon();
+  private readonly _listeners: Listeners;
+  private readonly _watcher: ResizeObserver;
+  private _settled: ReturnType<typeof setTimeout> | undefined;
+  private _told: Size | null = null;
+  private _over = false;
+
+  constructor(place: HTMLElement, listeners: Listeners, terminal = newTerminal()) {
+    this._terminal = terminal;
+    this._listeners = listeners;
+    terminal.loadAddon(this._fit);
+    // As in the program. Otherwise some signs are one cell wide here and two there.
+    terminal.loadAddon(new Unicode11Addon());
+    terminal.unicode.activeVersion = '11';
+    this._keepSilent();
+    terminal.onData(listeners.typed);
+    terminal.attachCustomKeyEventHandler((event) => !this._isForTheBrowser(event) && !this._beginsALine(event) && !this._copies(event));
+    terminal.open(place);
+    // It has been copied, so the next Ctrl+C is for the agent again.
+    place.addEventListener('copy', () => { terminal.clearSelection(); });
+    this._watcher = new ResizeObserver(() => {
+      clearTimeout(this._settled);
+      this._settled = setTimeout(() => { this._measure(); }, SETTLED_MS);
+    });
+    this._watcher.observe(place);
+  }
+
+  /** So many lines above the end is what the person looks at. */
+  public get scrolledUp(): number {
+    const { baseY, viewportY } = this._terminal.buffer.active;
+    return baseY - viewportY;
+  }
+
+  /** Windows draws a terminal in its own way, and each version of it a little differently. */
+  public drawAsWindows(buildNumber: number): void {
+    this._terminal.options.windowsPty = { backend: 'conpty', buildNumber };
+  }
+
+  /** Tells, when it is drawn, how many characters of the stream that were. A whole picture can be shown so many lines above its end. */
+  public draw(part: ScreenPart, drawn: (chars: number) => void, scrolledUp = 0): void {
+    if (part.kind === 'more') this._write(part.text, () => { drawn(part.text.length); });
+    else this._resize(part.kind === 'whole' ? FROM_THE_BEGINNING : '', part.size);
+    if (part.kind === 'whole') this._write(part.text, () => { this._terminal.scrollLines(-scrolledUp); });
+  }
+
+  public focus(): void {
+    this._terminal.focus();
+  }
+
+  /** The terminal that was drawn here goes away. A program that wants to know whether it is looked at hears about it. */
+  public lookAway(): void {
+    if (this._terminal.modes.sendFocusMode) this._listeners.typed(NOBODY_LOOKS);
+  }
+
+  /** Tells the room again, to somebody who has not heard it. */
+  public tellRoom(): void {
+    if (this._told !== null) this._listeners.room(this._told);
+  }
+
+  public dispose(): void {
+    this._over = true;
+    clearTimeout(this._settled);
+    this._watcher.disconnect();
+    this._terminal.dispose();
+  }
+
+  /** After everything that was written before: that was meant for the old size. */
+  private _resize(before: string, { cols, rows }: Size): void {
+    this._write(before, () => { this._terminal.resize(cols, rows); });
+  }
+
+  /** The library goes on with what it was given even after it was thrown away, and complains about it. */
+  private _write(text: string, then: () => void): void {
+    this._terminal.write(text, () => { if (!this._over) then(); });
+  }
+
+  private _measure(): void {
+    const room = this._fit.proposeDimensions();
+    // A place that is not laid out has no size, and the library says so with something that is not a number.
+    if (room === undefined || !Number.isFinite(room.cols + room.rows)) return;
+    if (room.cols === this._told?.cols && room.rows === this._told.rows) return;
+    this._told = room;
+    this._listeners.room(room);
+  }
+
+  private _keepSilent(): void {
+    const { parser } = this._terminal;
+    const heard = (): boolean => true;
+    for (const question of QUESTIONS) parser.registerCsiHandler(question, heard);
+    parser.registerDcsHandler(QUESTION_ABOUT_A_SETTING, heard);
+    for (const colour of COLOURS) parser.registerOscHandler(colour, (data) => data.includes('?'));
+  }
+
+  private _beginsALine(event: KeyboardEvent): boolean {
+    if (event.type !== 'keydown' || event.key !== 'Enter' || !event.shiftKey || event.ctrlKey || event.altKey) return false;
+    event.preventDefault();
+    this._listeners.typed(NEW_LINE);
+    return true;
+  }
+
+  /** The usual way in other terminals. The browser has no copying behind this key, so it is done here. */
+  private _copies({ type, code, ctrlKey, shiftKey, altKey }: KeyboardEvent): boolean {
+    if (type !== 'keydown' || code !== 'KeyC' || !ctrlKey || !shiftKey || altKey || !this._terminal.hasSelection()) return false;
+    void navigator.clipboard.writeText(this._terminal.getSelection());
+    this._terminal.clearSelection();
+    return true;
+  }
+
+  /** It knows what was copied, and how to copy. */
+  private _isForTheBrowser({ ctrlKey, shiftKey, altKey, code }: KeyboardEvent): boolean {
+    return ctrlKey && !altKey && (code === 'KeyV' || (code === 'KeyC' && !shiftKey && this._terminal.hasSelection()));
+  }
+}
