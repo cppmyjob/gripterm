@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { existsSync, globSync } from 'node:fs';
 import path from 'node:path';
 import { PAGE, PARTS } from './map.ts';
@@ -6,6 +6,16 @@ import { ROOT } from './memory.ts';
 
 /** Git tells its hooks where the repository is. Tools started from a hook must not inherit that. */
 export const CLEAN_ENV: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+
+/**
+ * Installs a copy of a commit: only from what is already on this computer, and
+ * no library runs a script. The libraries of that commit were checked when they
+ * were installed in the working folder, so the list is not checked again: that
+ * would need the network.
+ */
+export function install(folder: string): void {
+  execSync('pnpm install --offline --frozen-lockfile --ignore-scripts --config.trust-lockfile=true --reporter=silent', { cwd: folder, env: CLEAN_ENV, stdio: 'pipe', windowsHide: true });
+}
 
 const VITEST = 'node_modules/vitest/vitest.mjs';
 const ANGULAR = '../../node_modules/@angular/cli/bin/ng.js';

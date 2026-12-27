@@ -7,7 +7,7 @@ import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescrip
 import importX from 'eslint-plugin-import-x';
 import regexp from 'eslint-plugin-regexp';
 import tseslint from 'typescript-eslint';
-import { PARTS } from './harness/map.ts';
+import { LIST_OF_AGENTS, PARTS } from './harness/map.ts';
 import { ownRules } from './harness/own-rules.ts';
 
 /**
@@ -126,7 +126,7 @@ export default tseslint.config(
 
   // --- the map: who may use whom, drawn in harness/map.ts ---------------------------------------
   { files: ['{apps,packages,agents}/**/*.ts'], ignores: ['**/*.config.ts'], rules: { 'gripterm/map': 'error' } },
-  { files: folders((part) => !part.namesAgents), rules: { 'gripterm/no-agent-names': 'error' } },
+  { files: folders((part) => !part.namesAgents), ignores: [LIST_OF_AGENTS], rules: { 'gripterm/no-agent-names': 'error' } },
   {
     // The same input gives the same answer.
     files: folders((part) => part.pure),

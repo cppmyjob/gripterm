@@ -40,6 +40,9 @@ export const PARTS: Readonly<Record<string, Part>> = {
   relay: { folder: 'apps/relay', mayUse: ['envelope'], pure: false, namesAgents: false, libraries: ['ws'] },
 };
 
+/** The one file of a common part that names the agents: the list of those the program knows. */
+export const LIST_OF_AGENTS = 'apps/up/src/agents.ts';
+
 /** The one part whose tests need the Angular compiler. */
 export const PAGE = 'apps/panel';
 

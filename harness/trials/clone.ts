@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { ROOT } from '../memory.ts';
 import { ruleFiles } from '../rules.ts';
-import { CLEAN_ENV } from '../tools.ts';
+import { CLEAN_ENV, install } from '../tools.ts';
 
 const HASH_LENGTH = 16;
 const SAMPLE = 'packages/core/src/sample';
@@ -51,22 +51,22 @@ function approve(copy: Copy): void {
 
 export function copyOfLastCommit(name: string): Copy {
   const folder = path.join(ROOT, '.harness', 'trials', name);
-  const run = (command: string, args: readonly string[], cwd: string, shell = false): string => execFileSync(command, args, { cwd, env: CLEAN_ENV, encoding: 'utf8', stdio: 'pipe', windowsHide: true, shell });
+  const git = (cwd: string, args: readonly string[]): string => execFileSync('git', args, { cwd, env: CLEAN_ENV, encoding: 'utf8', stdio: 'pipe', windowsHide: true });
   const copy: Copy = {
     folder,
-    git: (...args) => run('git', args, folder),
+    git: (...args) => git(folder, args),
     read: (file) => readFileSync(path.join(folder, file), 'utf8'),
     put: (file, text) => { mkdirSync(path.dirname(path.join(folder, file)), { recursive: true }); writeFileSync(path.join(folder, file), text); },
   };
-  const head = run('git', ['rev-parse', 'HEAD'], ROOT).trim();
-  if (!existsSync(folder)) run('git', ['clone', '-q', ROOT, folder], ROOT);
+  const head = git(ROOT, ['rev-parse', 'HEAD']).trim();
+  if (!existsSync(folder)) git(ROOT, ['clone', '-q', ROOT, folder]);
   copy.git('fetch', '-q', 'origin', head);
   copy.git('checkout', '-q', '-f', '-B', 'trial', head);
   copy.git('clean', '-fdq');
   rmSync(path.join(folder, '.harness/shadow'), { recursive: true, force: true });
   copy.git('worktree', 'prune');
   for (const [key, value] of [['user.name', 'cpp'], ['user.email', ''], ['core.hooksPath', '.githooks']] as const) copy.git('config', key, value);
-  run('pnpm', ['install', '--offline', '--frozen-lockfile', '--ignore-scripts', '--reporter=silent'], folder, true);
+  install(folder);
   copy.put(`${SAMPLE}/waited-for.ts`, CODE);
   copy.put(`${SAMPLE}/waited-for.test.ts`, TEST);
   copy.git('add', '-A');

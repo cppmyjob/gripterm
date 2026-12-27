@@ -34,7 +34,8 @@ const stages: readonly (readonly (readonly [string, () => Promise<readonly strin
   ],
   [
     ['an agent cannot get around the guards', async () => await inTurn(script('harness/trials/run.ts', 'agent'))],
-    ['a commit cannot get around the check', async () => await inTurn(script('harness/trials/run.ts', 'commits'))],
+    ['a commit cannot get around the check, first half', async () => await inTurn(script('harness/trials/run.ts', 'commits', '0'))],
+    ['a commit cannot get around the check, second half', async () => await inTurn(script('harness/trials/run.ts', 'commits', '1'))],
   ],
 ];
 for (const stage of stages) {

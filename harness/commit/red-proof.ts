@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import path from 'node:path';
 import { PAGE } from '../map.ts';
 import { ROOT } from '../memory.ts';
-import { CLEAN_ENV, type Run, complaintsOf, includePage, pageTests, plainTests } from '../tools.ts';
+import { CLEAN_ENV, type Run, complaintsOf, includePage, install, pageTests, plainTests } from '../tools.ts';
 import { type Change, git } from './change.ts';
 import { newCases } from './new-cases.ts';
 import { sameName } from './test-cases.ts';
@@ -20,20 +20,20 @@ interface Outcome {
   readonly failed: boolean;
 }
 
-function inShadow(command: string, args: readonly string[], shell = false): void {
-  execFileSync(command, args, { cwd: SHADOW, env: CLEAN_ENV, stdio: 'pipe', windowsHide: true, shell });
+function inShadow(...args: readonly string[]): void {
+  execFileSync('git', args, { cwd: SHADOW, env: CLEAN_ENV, stdio: 'pipe', windowsHide: true });
 }
 
 /** The code of the last commit, beside the working folder. Kept between commits, so only the first one is slow. */
 function prepareShadow(): void {
   const head = git('rev-parse', 'HEAD').trim();
   if (!existsSync(SHADOW)) execFileSync('git', ['worktree', 'add', '--detach', SHADOW, head], { cwd: ROOT, env: CLEAN_ENV, stdio: 'pipe' });
-  inShadow('git', ['checkout', '-q', '-f', '--detach', head]);
-  inShadow('git', ['clean', '-fdq']);
+  inShadow('checkout', '-q', '-f', '--detach', head);
+  inShadow('clean', '-fdq');
   const lock = readFileSync(path.join(SHADOW, 'pnpm-lock.yaml'), 'utf8');
   const stamp = path.join(SHADOW, 'node_modules', '.installed-for');
   if (existsSync(stamp) && readFileSync(stamp, 'utf8') === lock) return;
-  inShadow('pnpm', ['install', '--offline', '--frozen-lockfile', '--ignore-scripts', '--reporter=silent'], true);
+  install(SHADOW);
   writeFileSync(stamp, lock);
 }
 

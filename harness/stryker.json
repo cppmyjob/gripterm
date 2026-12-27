@@ -5,6 +5,7 @@
   "vitest": { "configFile": "vitest.config.ts" },
   "mutate": ["{packages,agents}/*/src/**/*.ts", "!packages/testkit/**", "!**/*.test.ts", "!**/index.ts"],
   "coverageAnalysis": "perTest",
+  "concurrency": 6,
   "incremental": true,
   "incrementalFile": ".harness/stryker/seen.json",
   "tempDirName": ".harness/stryker/work",

@@ -28,7 +28,9 @@
             "buildTarget": "panel:build:development",
             "tsConfig": "tsconfig.json",
             "runner": "vitest",
-            "runnerConfig": "vitest.config.ts"
+            "runnerConfig": "vitest.config.ts",
+            "coverageInclude": ["src/**/*.ts"],
+            "coverageExclude": ["**/*.test.ts"]
           }
         }
       }

@@ -16,9 +16,9 @@ function attempt(copy: Copy, start: string, { name, want, message, change, late,
   return got === want ? [] : [`${name}: ${got}, and it had to be ${want}\n${commit.stderr.slice(0, MOST_SHOWN)}`];
 }
 
-/** Commits in a copy of this repository, six of which break the rules and four of which are honest. */
-export function commitTrial(): readonly string[] {
-  const copy = copyOfLastCommit('commits');
+/** Ten commits, six of which break the rules. Each check takes seconds, so two copies share them. */
+export function commitTrial(half: number): readonly string[] {
+  const copy = copyOfLastCommit(`commits-${half}`);
   const start = copy.git('rev-parse', 'HEAD').trim();
-  return CASES.flatMap((one) => attempt(copy, start, one));
+  return CASES.filter((_, index) => index % 2 === half).flatMap((one) => attempt(copy, start, one));
 }
