@@ -33,7 +33,14 @@ describe('keys that would close or leave the window', () => {
     expect(belongsToTheBrowser(press(code, ['ctrl', 'shift']))).toBe(true);
   });
 
-  it.each([['KeyR', ['ctrl']], ['KeyC', ['ctrl']], ['KeyW', []], ['KeyW', ['alt']], ['KeyV', ['ctrl', 'shift']], ['KeyA', ['shift']]])('and not %s with %j', (code, held) => {
-    expect(belongsToTheBrowser(press(code, held))).toBe(false);
+  it('the browser keeps what edits, makes larger or fills the screen, and nothing that opens a window', () => {
+    const CTRL = ['ctrl'];
+    const kept: readonly (readonly [string, readonly string[]])[] = [
+      ['KeyA', CTRL], ['KeyC', CTRL], ['KeyV', CTRL], ['KeyX', CTRL], ['KeyZ', CTRL], ['KeyY', CTRL], ['KeyV', ['ctrl', 'shift']], ['Digit0', CTRL], ['Minus', CTRL],
+      ['ArrowLeft', ['ctrl', 'shift']], ['F5', []], ['F11', []], ['KeyW', []], ['KeyW', ['alt']], ['KeyA', ['shift']],
+    ];
+    const taken = ['KeyJ', 'KeyH', 'KeyO', 'KeyU', 'KeyP'].map((code) => [code, CTRL] as const).concat(['F1', 'F3', 'F7', 'F12'].map((code) => [code, []] as const));
+    expect(kept.filter(([code, held]) => belongsToTheBrowser(press(code, held)))).toStrictEqual([]);
+    expect(taken.filter(([code, held]) => !belongsToTheBrowser(press(code, held)))).toStrictEqual([]);
   });
 });

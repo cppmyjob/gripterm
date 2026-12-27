@@ -1,13 +1,15 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-const LIST = 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name | ConvertTo-Json -Compress';
+const LIST = 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,@{n="Born";e={$_.CreationDate.Ticks}} | ConvertTo-Json -Compress';
 const LOOK_EVERY_MS = 10;
 
 interface Process {
   readonly ProcessId: number;
   readonly ParentProcessId: number;
   readonly Name: string;
+  /** Null for the system itself. */
+  readonly Born: number | null;
 }
 
 async function everybody(): Promise<readonly Process[]> {
@@ -18,13 +20,17 @@ async function everybody(): Promise<readonly Process[]> {
 /** Every process this one has started, and those have started. The browser is not one of ours. */
 export async function startedBy(pid: number): Promise<readonly number[]> {
   const all = (await everybody()).filter(({ Name }) => Name !== 'msedge.exe');
-  const found = new Set([pid]);
+  const found = new Map([[pid, all.find(({ ProcessId }) => ProcessId === pid)?.Born ?? 0]]);
   for (let before = 0; before !== found.size;) {
     before = found.size;
-    for (const { ProcessId, ParentProcessId } of all) if (found.has(ParentProcessId)) found.add(ProcessId);
+    for (const { ProcessId, ParentProcessId, Born } of all) {
+      const parent = found.get(ParentProcessId);
+      // Numbers are given again: somebody older only had a parent with the same one.
+      if (parent !== undefined && Born !== null && Born >= parent) found.set(ProcessId, Born);
+    }
   }
   found.delete(pid);
-  return [...found];
+  return [...found.keys()];
 }
 
 function alive(pid: number): boolean {

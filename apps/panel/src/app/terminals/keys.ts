@@ -14,9 +14,10 @@ const LETTERS: Readonly<Record<string, Action>> = {
 const PLACE = /^Digit(\d)$/u;
 /** They stand on the keyboard as they are counted: 0 comes after 9. */
 const TENTH = 9;
-const CLOSES_OR_LEAVES: ReadonlySet<string> = new Set(['KeyW', 'KeyN', 'KeyT']);
-/** With Ctrl and Shift nearly every letter opens something of the browser. V pastes, and that is wanted. */
-const OPENS_SOMETHING = /^(?:Key[A-UW-Z]|Delete)$/u;
+/** What a browser does with a text by itself. */
+const EDITS: ReadonlySet<string> = new Set(['KeyA', 'KeyC', 'KeyV', 'KeyX', 'KeyY', 'KeyZ']);
+/** Its help, its search, its tools. Loading the page again and filling the screen are not among them. */
+const OPENS_SOMETHING = /^F(?:[1-46-9]|1[02])$/u;
 
 /** Null when the key is not ours and goes to the agent. */
 export function actionOf({ code, altKey, ctrlKey, shiftKey, metaKey }: KeyboardEvent): Action | null {
@@ -27,5 +28,13 @@ export function actionOf({ code, altKey, ctrlKey, shiftKey, metaKey }: KeyboardE
   return { kind: 'go', place: place === '0' ? TENTH : Number(place) - 1 };
 }
 
-/** A browser would close the window or open another one, and every agent would stop because of a habit. */
-export const belongsToTheBrowser = ({ code, ctrlKey, altKey, shiftKey }: KeyboardEvent): boolean => ctrlKey && !altKey && (CLOSES_OR_LEAVES.has(code) || (shiftKey && OPENS_SOMETHING.test(code)));
+/**
+ * A browser would close the window, or open another one beside it, and then closing
+ * this one would end nobody. What edits a text or makes it larger stays with it.
+ */
+export function belongsToTheBrowser({ code, ctrlKey, altKey, shiftKey }: KeyboardEvent): boolean {
+  if (altKey) return false;
+  if (!ctrlKey) return OPENS_SOMETHING.test(code);
+  if (code === 'Delete') return shiftKey;
+  return code.startsWith('Key') && (shiftKey ? code !== 'KeyV' : !EDITS.has(code));
+}
