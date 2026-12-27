@@ -5,6 +5,7 @@ import { App } from './app';
 import { CONNECTION } from './connection/connection';
 import { addBrowserParts } from './testing/browser-parts';
 import { keyDown } from './testing/keys';
+import { findIn, inTheTerminal, rowsIn } from './testing/look';
 import { PretendConnection, deskWith, terminal } from './testing/pretend-connection';
 
 let program = new PretendConnection();
@@ -29,11 +30,7 @@ async function lay(terminals: readonly TerminalView[], over: Parameters<typeof d
   await page.whenStable();
 }
 /** What a person can press, by what is written on it. */
-function find(selector: string, words = ''): HTMLElement {
-  const found = [...root().querySelectorAll<HTMLElement>(selector)].find((element) => element.textContent.includes(words));
-  if (found === undefined) throw new Error(`There is no ${selector} "${words}" in: ${root().textContent}`);
-  return found;
-}
+const find = (selector: string, words = ''): HTMLElement => findIn(root(), selector, words);
 async function press(words: string): Promise<void> {
   find('button', words).click();
   await page.whenStable();
@@ -57,14 +54,12 @@ async function send(): Promise<void> {
 }
 const ALT = { altKey: true };
 const inFront = (): string => find('h1').textContent.trim();
-const rows = (): readonly string[] => [...root().querySelectorAll('g-terminal-list li')].map((row) => [...row.querySelectorAll('span')].map((part) => part.textContent).join(' '));
-const inTheTerminal = (): boolean => document.activeElement?.classList.contains('xterm-helper-textarea') ?? false;
 const at = (number: number): { readonly machine: string; readonly number: number } => ({ machine: 'home', number });
 
 describe('the list', () => {
   it('tells who does what and for how long', async () => {
     await lay([terminal(1, { kind: 'working' }, { name: 'shop', forMs: 180_000 }), terminal(2, { kind: 'waiting', about: 'permission prompt' }, { agent: 'second' })]);
-    expect(rows()).toStrictEqual(['1 shop First Agent working 3 min', '2 task 2 Second Agent waits for you: permission prompt now']);
+    expect(rowsIn(root())).toStrictEqual(['1 shop First Agent working 3 min', '2 task 2 Second Agent waits for you: permission prompt now']);
   });
 
   it('a click brings a terminal to the front, and what is typed goes there', async () => {
@@ -141,10 +136,19 @@ describe('a new terminal', () => {
     await write('name', 'report');
     find('label', 'Second Agent').click();
     await send();
-    expect(program.deeds).toStrictEqual([{ kind: 'open', name: 'report', agent: 'second', folder: 'C:\\work' }]);
+    expect(program.deeds).toStrictEqual([{ kind: 'open', name: 'report', agent: 'second', folder: 'C:\\work\\1' }]);
     program.answer(null, 2);
     await lay([terminal(1), terminal(2, { kind: 'starting' }, { name: 'report' })]);
     expect([inFront(), root().querySelector('form'), inTheTerminal()]).toStrictEqual(['report', null, true]);
+  });
+
+  it('begins where the one in front works: whoever wants another one mostly wants it there', async () => {
+    await lay([]);
+    expect((find('input[name=folder]') as HTMLInputElement).value).toBe('C:\\work');
+    await lay([terminal(1), terminal(2)]);
+    await key('Digit2', ALT);
+    await key('KeyN', ALT);
+    expect((find('input[name=folder]') as HTMLInputElement).value).toBe('C:\\work\\2');
   });
 
   it('the reason why not stays with the form', async () => {

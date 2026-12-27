@@ -221,6 +221,7 @@ it('the log says what happened and nothing that was on a screen or typed', async
   await run;
   const log = readFileSync(path.join(home, 'data/log.txt'), 'utf8');
   expect(log).toMatch(/started/u);
+  expect(log).toMatch(/the window opens/u);
   expect(log).toMatch(/terminal 1: idle/u);
   expect(log).toMatch(/stopped/u);
   expect(log).not.toMatch(/secret|hello/u);

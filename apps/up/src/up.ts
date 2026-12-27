@@ -135,7 +135,10 @@ export async function up(options: UpOptions): Promise<number> {
 
   const { promise: ended, resolve: end } = Promise.withResolvers<number>();
   const window = new WindowKeeper({
-    open: () => options.openWindow(`${link.address}/#${key}`, data),
+    open: () => {
+      journal.write('the window opens');
+      return options.openWindow(`${link.address}/#${key}`, data);
+    },
     closed: () => { end(0); },
     failed: (why) => { complain(why); end(1); },
   });

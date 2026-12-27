@@ -83,6 +83,20 @@ describe('ten terminals at once', () => {
     }
   });
 
+  it('one that was scrolled up is still there when the person comes back', async () => {
+    const name = await goTo(1);
+    await handsOf(window, CODEX, name).write(`order:long for:${name}`);
+    await expect.poll(async () => await window.screen(), { timeout: 20_000 }).toContain('Line 79 of');
+    await expect.poll(async () => await window.kind(name), { timeout: 10_000 }).toBe('idle');
+    await window.page.keyboard.press('Shift+PageUp');
+    await expect.poll(async () => await window.screen(), { timeout: 10_000 }).not.toContain('Line 79 of');
+    const seen = await window.screen();
+    await goTo(2);
+    await expect.poll(async () => await window.screen(), { timeout: 10_000 }).not.toBe(seen);
+    await goTo(1);
+    await expect.poll(async () => await window.screen(), { timeout: 10_000 }).toBe(seen);
+  });
+
   it.each([['Claude Code', 0], ['Codex', 1]])('%s passes the exam while the other nine work, and the list is never late', async (who, place) => {
     await onlyOneIsFree(place);
     const late: string[] = [];
