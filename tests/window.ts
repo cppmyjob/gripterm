@@ -6,6 +6,7 @@ import { type Browser, type Page, chromium } from 'playwright-core';
 const PROGRAM = path.join(import.meta.dirname, '../apps/up/dist/gripterm.mjs');
 const TRIES = 200;
 const PAUSE_MS = 50;
+const ANSWERS_WITHIN_MS = 2000;
 
 interface Where {
   /** The data folder of the program. Never the one of the person. */
@@ -112,9 +113,9 @@ export class OpenedWindow {
     return (await this.page.locator('.xterm-rows').innerText()).replaceAll('\u00A0', ' ');
   }
 
-  /** Whether the browser is there. Asked of itself: the news of its end may be late on a busy computer. */
+  /** Whether the browser is there. Asked of itself: the news of its end may be late on a busy computer. One that is dying may take the question and never answer: then nobody knows, and it has to be asked again. */
   public async isThere(): Promise<boolean> {
-    return await fetch(`${addressOf(this._data)}/json/version`).then(() => true, () => false);
+    return await fetch(`${addressOf(this._data)}/json/version`, { signal: AbortSignal.timeout(ANSWERS_WITHIN_MS) }).then(() => true, (error: unknown) => (error as Error).name === 'TimeoutError');
   }
 
   /** Closes the window as a person does. When the browser asks, the answer is `sure`. Tells whether it asked and how the program ended. */

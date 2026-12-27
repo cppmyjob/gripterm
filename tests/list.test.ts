@@ -66,7 +66,7 @@ describe('the list in the real window, with a real agent', () => {
   it('one that is not in front asks: the count and the title say so, and Alt+J leads there', async () => {
     await handsOf(window, CODEX, 'two').say('ask');
     await window.page.keyboard.press('Alt+1');
-    const count = window.page.locator('header button');
+    const count = window.page.locator('header button').filter({ hasNotText: 'Settings' });
     await expect.poll(async () => await count.allInnerTexts(), SOON).toMatchObject([expect.stringContaining('1 waits for you')]);
     expect(await window.page.title()).toBe('(1) Gripterm');
     await window.page.keyboard.press('Alt+j');

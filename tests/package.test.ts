@@ -45,6 +45,8 @@ it('and opens the window with a real agent in it', async () => {
     await expect.poll(async () => await window.kind('one'), SOON).toBe('idle');
     await handsOf(window, CODEX, 'one').say('answer');
     await expect.poll(async () => await window.screen(), SOON).toContain(answerFor('one'));
+    // Until its turn is over the window asks whether it may close.
+    await expect.poll(async () => await window.kind('one'), SOON).toBe('idle');
     expect(await window.close()).toStrictEqual({ asked: false, code: 0 });
   } finally {
     await window.end();
