@@ -65,12 +65,21 @@ describe('a file nobody can read', () => {
     expect(desk.terminals).toStrictEqual([]);
     expect(desk.machine.id).toBe(machine);
     expect(putAside).not.toBeNull();
+    // Terminals of the lost list had numbers, and somebody may still remember them.
+    expect(desk.nextNumber).toBeGreaterThan(1);
     expect(readFileSync(putAside ?? '', 'utf8')).toBe(text);
     expect(readdirSync(folder).filter((name) => name === 'desk.json')).toStrictEqual([]);
   });
 
   it('nothing is put aside when all is well', () => {
     expect(open().read(NOW).putAside).toBeNull();
+  });
+
+  it('a list that was taken away does not give old numbers to new terminals either', () => {
+    const machine = open().read(NOW).desk.machine.id;
+    open().write(deskOf(machine, STOPPED));
+    rmSync(file());
+    expect(open().read(1_800_000_000_000).desk.nextNumber).toBe(1_800_000_000);
   });
 });
 

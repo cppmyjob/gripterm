@@ -177,6 +177,30 @@ describe('what may go wrong', () => {
     expect(said.join()).toMatch(/could not be read.*desk\.unreadable-\d+\.json/u);
   });
 
+  it('the list cannot be written: it is said once, and the agents go on and end as always', async () => {
+    const run = start();
+    await expect.poll(() => windows.length, SOON).toBe(1);
+    mkdirSync(path.join(home, 'data/desk.json'));
+    const { page, terminal, pid } = await withOneTerminal();
+    await page.ask({ kind: 'rename', terminal, name: 'other' });
+    await expect.poll(() => page.desk()?.terminals[0]?.name, SOON).toBe('other');
+    expect(said.filter((line) => line.includes('could not be written'))).toHaveLength(1);
+    windows[0]?.end(0);
+    expect(await run).toBe(0);
+    await expect.poll(() => alive(pid), SOON).toBe(false);
+  });
+
+  it('a program that is started while the first one closes takes its place', async () => {
+    const first = start();
+    await withOneTerminal();
+    windows[0]?.end(0);
+    void start();
+    expect(await first).toBe(0);
+    await expect.poll(() => windows.length, SOON).toBe(2);
+    const page = await openPage();
+    await expect.poll(() => page.desk()?.terminals.map(({ name }) => name), SOON).toStrictEqual(['task']);
+  });
+
   it('somebody stops the program from outside: the list is written and the window is closed', async () => {
     const run = start();
     await withOneTerminal();

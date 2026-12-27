@@ -23,6 +23,7 @@ describe('the command line', () => {
     const { code, said, options } = await run(['up']);
     expect(code).toBe(0);
     expect(said).toContain('Close the window to stop the agents.');
+    expect(said).toContain('They end with this console too, and then nobody asks.');
     expect(options?.agents).toBe(AGENTS);
     expect(options?.keeperFile).toMatch(/keeper\.mjs$/u);
     expect(options?.pageFolder).toMatch(/page$/u);

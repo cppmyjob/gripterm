@@ -6,6 +6,8 @@ import { shape } from '@gripterm/protocol';
 import { writeWhole } from './whole-file';
 
 const VERSION = 1;
+/** Without its list a machine cannot know which numbers it has given. It counts on from the seconds of the clock, far beyond any of them. */
+const SECOND = 1000;
 
 interface KeptTerminal {
   readonly number: number;
@@ -70,11 +72,11 @@ export class DeskFile {
   }
 
   public read(now: number): Remembered {
-    const machine = this._machine();
+    const { id: machine, fresh } = this._machine();
     const found = existsSync(this._file) ? readFileSync(this._file, 'utf8') : null;
     const kept = found === null ? null : parsed(found);
     const putAside = found !== null && kept === null ? this._putAside(now) : null;
-    const { nextNumber, terminals } = kept ?? { nextNumber: 1, terminals: [] };
+    const { nextNumber, terminals } = kept ?? { nextNumber: fresh ? 1 : Math.ceil(now / SECOND), terminals: [] };
     const at = (number: number): Address => ({ machine, number });
     return {
       desk: {
@@ -97,11 +99,11 @@ export class DeskFile {
     this._last = next;
   }
 
-  private _machine(): string {
-    if (existsSync(this._machineFile)) return readFileSync(this._machineFile, 'utf8').trim();
+  private _machine(): { readonly id: string; readonly fresh: boolean } {
+    if (existsSync(this._machineFile)) return { id: readFileSync(this._machineFile, 'utf8').trim(), fresh: false };
     const id = randomUUID();
     writeWhole(this._machineFile, `${id}\n`);
-    return id;
+    return { id, fresh: true };
   }
 
   private _putAside(now: number): string {

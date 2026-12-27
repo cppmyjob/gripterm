@@ -4,12 +4,14 @@ import { StartQuestion } from './start-question';
 
 let asked = 0;
 let flow = new Flow();
-let question = new StartQuestion(flow, () => undefined);
+let shows = true;
+let question = new StartQuestion(flow, () => shows, () => undefined);
 beforeEach(() => {
   vi.useFakeTimers();
   asked = 0;
   flow = new Flow();
-  question = new StartQuestion(flow, () => { asked += 1; });
+  shows = true;
+  question = new StartQuestion(flow, () => shows, () => { asked += 1; });
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -24,6 +26,16 @@ it('a screen that has said something and stands still is asking', () => {
 it('a program that has not said anything yet is only slow', () => {
   vi.advanceTimersByTime(9000);
   expect(asked).toBe(0);
+});
+
+it('a screen with nothing to read asks nothing: the console itself writes before the program does', () => {
+  shows = false;
+  flow.moved();
+  vi.advanceTimersByTime(9000);
+  expect(asked).toBe(0);
+  shows = true;
+  vi.advanceTimersByTime(250);
+  expect(asked).toBe(1);
 });
 
 it('a picture that moves above the question does not hide it for ever', () => {

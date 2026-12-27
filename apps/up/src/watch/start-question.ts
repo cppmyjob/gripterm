@@ -12,12 +12,15 @@ const LOOK_EVERY_MS = 250;
  */
 export class StartQuestion {
   private readonly _flow: Pick<Flow, 'silentMs'>;
+  private readonly _shows: () => boolean;
   private readonly _asks: () => void;
   private readonly _since = Date.now();
   private _timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(flow: Pick<Flow, 'silentMs'>, asks: () => void) {
+  /** `shows`: there is something to read on the screen. The console writes before its program does, and a title is no question. */
+  constructor(flow: Pick<Flow, 'silentMs'>, shows: () => boolean, asks: () => void) {
     this._flow = flow;
+    this._shows = shows;
     this._asks = asks;
     this._look();
   }
@@ -29,7 +32,7 @@ export class StartQuestion {
 
   private _look(): void {
     this._timer = setTimeout(() => {
-      const still = (this._flow.silentMs ?? 0) >= STANDS_STILL_MS;
+      const still = (this._flow.silentMs ?? 0) >= STANDS_STILL_MS && this._shows();
       if (still || Date.now() - this._since >= LONG_ENOUGH_MS) this._asks();
       else this._look();
     }, LOOK_EVERY_MS);

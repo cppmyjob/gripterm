@@ -52,6 +52,12 @@ export class Screen {
     return this._unread;
   }
 
+  /** There is something to read. */
+  public get shows(): boolean {
+    const { active } = this._terminal.buffer;
+    return Array.from({ length: active.length }, (_, line) => active.getLine(line)?.translateToString(true) ?? '').some((text) => text !== '');
+  }
+
   /** Only whole pieces, see `Pieces`. */
   public feed(piece: string): void {
     this._unread += piece.length;

@@ -42,7 +42,7 @@ export class Run {
 
   constructor(program: Program, around: Around) {
     this._around = around;
-    this._question = new StartQuestion(this._flow, () => { this._say({ kind: 'state', state: { kind: 'waiting', about: 'asks something before it starts' } }); });
+    this._question = new StartQuestion(this._flow, () => around.screen.shows, () => { this._say({ kind: 'state', state: { kind: 'waiting', about: 'asks something before it starts' } }); });
     around.screen.onAnswer((text) => { if (!this._over) this._program.write(text); });
     around.screen.onRead((left) => { this._letGo(left); });
     this._program = around.start(program, around.size, {

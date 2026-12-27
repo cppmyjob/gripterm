@@ -80,6 +80,15 @@ describe('what the screen says for itself', () => {
     expect(answers).toStrictEqual([`${ESC}[?1;2c`, `${ESC}[1;1R`]);
   });
 
+  it('knows whether there is anything to read', async () => {
+    const screen = new Screen(SIZE, null);
+    screen.feed('\u001B[2J\u001B]0;a title\u0007\u001B[?25l');
+    await vi.waitFor(() => { expect(screen.unread).toBe(0); });
+    expect(screen.shows).toBe(false);
+    screen.feed('\r\n\n  ?');
+    await vi.waitFor(() => { expect(screen.shows).toBe(true); });
+  });
+
   it('tells a new title', async () => {
     const screen = new Screen(SIZE, null);
     const titles: string[] = [];

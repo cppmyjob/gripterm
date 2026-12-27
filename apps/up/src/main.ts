@@ -43,7 +43,7 @@ export async function main(args: readonly string[], { env, say, exists }: World 
     say('Gripterm needs Microsoft Edge or Google Chrome to draw its window.');
     return 1;
   }
-  say('Gripterm opens in a window of its own. Close the window to stop the agents.');
+  say('Gripterm opens in a window of its own. Close the window to stop the agents.\nThey end with this console too, and then nobody asks.');
   const extra = (env.GRIPTERM_WINDOW_ARGS ?? '').split(' ').filter((flag) => flag !== '');
   return await up({
     env,

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { type Agent, type Desk, type Terminal, keyOf } from '@gripterm/core';
+import { type Address, type Agent, type Desk, type Terminal, keyOf } from '@gripterm/core';
 import { type AgentView, type DeskLetter, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
 import { Journal } from './journal';
@@ -49,6 +49,20 @@ function changes(): (desk: Desk) => readonly string[] {
   };
 }
 
+/** A disk that refuses costs the list, not the agents: it is said once, and every next change tries again. */
+function remember(file: DeskFile, complain: (words: string) => void): (desk: Desk) => void {
+  let refused = false;
+  return (desk) => {
+    try {
+      file.write(desk);
+      refused = false;
+    } catch (error) {
+      if (!refused) complain(`The list of terminals could not be written: ${String(error)}`);
+      refused = true;
+    }
+  };
+}
+
 async function viewsOf(agents: readonly Agent[], find: (command: string) => Promise<Found | null>): Promise<readonly AgentView[]> {
   return await Promise.all(agents.map(async ({ kind, title, command }) => ({ kind, title, found: await find(command) !== null })));
 }
@@ -58,40 +72,58 @@ const lookIn = (env: FullEnv) => async (command: string): Promise<Found | null> 
   return await findProgram(command, { path: value('PATH'), pathExt: value('PATHEXT'), windows: process.platform === 'win32' });
 };
 
-/**
- * The whole program: the list from the disk, the door for the page, the window and
- * the terminals. Ends with the window, and answers with the code for the system.
- */
-export async function up(options: UpOptions): Promise<number> {
-  const { agents, windowsBuild, folder, say } = options;
-  const data = dataFolder(options.env, options.home);
-  const journal = new Journal(data);
-  let askedAgain: (() => void) | null = null;
-  const one = await onlyOne(data, () => { askedAgain?.(); });
-  if (one === null) { say('Gripterm is open already.'); return 0; }
+interface Told {
+  readonly journal: Journal;
+  readonly complain: (words: string) => void;
+  /** Something on the desk has changed. */
+  readonly changed: (letter: DeskLetter) => void;
+}
+interface OpenDesk {
+  readonly keeper: DeskKeeper;
+  readonly letter: () => DeskLetter;
+  /** Those who were running when it was left. */
+  readonly running: readonly Address[];
+}
 
-  const env = ownEnvironment(options.env);
+/** The desk as it was left, and everything it needs to start its terminals. */
+async function openDesk({ env: given, agents, windowsBuild, folder, machineName, keeperFile }: UpOptions, data: string, { journal, complain, changed }: Told): Promise<OpenDesk> {
+  const env = ownEnvironment(given);
   const around = { env, find: lookIn(env) };
   const views = await viewsOf(agents, around.find);
-  const file = new DeskFile(data, options.machineName);
+  const file = new DeskFile(data, machineName);
   const { desk, running, putAside } = file.read(Date.now());
-  if (putAside !== null) say(`The list of terminals could not be read. It was put aside: ${putAside}`);
+  if (putAside !== null) complain(`The list of terminals could not be read. It was put aside: ${putAside}`);
 
-  const visitors = new Map<string, Visitor>();
-  const changed = changes();
+  const linesFor = changes();
   const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), windowsBuild, folder, agents: views });
   const keeper = new DeskKeeper(desk, {
     agents,
     prepare: async (agent, terminal) => await prepare(agent, terminal, around),
     cannotStart: async (agent, where) => await cannotStart(agent, where, around),
-    place: (size, learn) => new Place({ size, windowsBuild, learn, start: (program, born, hears) => new KeptProgram(options.keeperFile, program, born, hears) }),
-    save: (now) => { file.write(now); },
+    place: (size, learn) => new Place({ size, windowsBuild, learn, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
+    save: remember(file, complain),
     changed: (now) => {
-      for (const line of changed(now)) journal.write(line);
-      for (const visitor of visitors.values()) visitor.send(letter());
+      for (const line of linesFor(now)) journal.write(line);
+      changed(letter());
     },
   });
+  return { keeper, letter, running };
+}
 
+/**
+ * The whole program: the list from the disk, the door for the page, the window and
+ * the terminals. Ends with the window, and answers with the code for the system.
+ */
+export async function up(options: UpOptions): Promise<number> {
+  const data = dataFolder(options.env, options.home);
+  const journal = new Journal(data);
+  const complain = (words: string): void => { options.say(words); journal.write(words); };
+  let showItself: (() => void) | null = null;
+  const one = await onlyOne(data, () => { showItself?.(); });
+  if (one === null) { options.say('Gripterm is open already.'); return 0; }
+
+  const visitors = new Map<string, Visitor>();
+  const { keeper, letter, running } = await openDesk(options, data, { journal, complain, changed: (news) => { for (const visitor of visitors.values()) visitor.send(news); } });
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
@@ -105,21 +137,19 @@ export async function up(options: UpOptions): Promise<number> {
   const window = new WindowKeeper({
     open: () => options.openWindow(`${link.address}/#${key}`, data),
     closed: () => { end(0); },
-    failed: (why) => { say(why); journal.write(why); end(1); },
+    failed: (why) => { complain(why); end(1); },
   });
-  askedAgain = (): void => { if (visitors.size === 0) window.again(); };
+  showItself = (): void => { if (visitors.size === 0) window.again(); };
   options.onStop((code, why) => {
-    if (why !== undefined) {
-      say(`Gripterm has to stop: ${why}`);
-      journal.write(why);
-    }
+    if (why !== undefined) complain(`Gripterm has to stop: ${why}`);
     end(code);
   });
-  journal.write(`started, ${desk.terminals.length} terminals on the list`);
+  journal.write(`started, ${keeper.desk.terminals.length} terminals on the list`);
   window.start();
   keeper.raise(running);
 
   const code = await ended;
+  one.goes();
   keeper.close();
   window.close();
   await link.close();
