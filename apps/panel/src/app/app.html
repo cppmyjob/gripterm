@@ -4,6 +4,7 @@
   @if (desk.waiting() > 0) {
     <button type="button" class="waiting" (click)="goToTheOneWhoWaits()">{{ desk.waiting() }} {{ desk.waiting() === 1 ? 'waits' : 'wait' }} for you <kbd>Alt+J</kbd></button>
   }
+  <button type="button" class="settings" [attr.aria-expanded]="adjusting()" (mousedown)="$event.preventDefault()" (click)="adjusting.set(!adjusting())">Settings <kbd>Ctrl+,</kbd></button>
 </header>
 
 @if (desk.letter() !== null && !connection.open()) {
@@ -12,14 +13,14 @@
 
 <g-terminal-list (choose)="choose($event)" (startNew)="begin('new')" />
 
-<main>
+<main (pointerdown)="adjusting.set(false)">
   <div class="terminal" [attr.inert]="covered() ? '' : null">
     @if (desk.chosen(); as terminal) {
       <g-terminal-head [terminal]="terminal" [naming]="doing() === 'rename'" (rename)="begin('rename')" (closing)="askToClose()" (named)="rename($event)" />
     }
-    <g-screen-view [listens]="doing() === null && ended() === null" />
+    <g-screen-view [listens]="talking() && ended() === null" />
     @if (ended(); as state) {
-      <g-stopped-bar [state]="state" [free]="doing() === null" (restart)="restart($event)" (closing)="askToClose()" />
+      <g-stopped-bar [state]="state" [free]="talking()" (restart)="restart($event)" (closing)="askToClose()" />
     }
   </div>
   @if (creating()) {
@@ -29,10 +30,13 @@
   }
 </main>
 
+@if (adjusting()) { <g-settings (done)="adjusting.set(false)" /> }
+
 <footer>
   <span><kbd>Alt+1…0</kbd> go to</span>
   <span><kbd>Alt+J</kbd> who waits</span>
   <span><kbd>Alt+N</kbd> new</span>
   <span><kbd>Alt+E</kbd> name</span>
   <span><kbd>Alt+X</kbd> close</span>
+  <span><kbd>Ctrl+,</kbd> settings</span>
 </footer>

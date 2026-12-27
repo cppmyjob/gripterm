@@ -1,5 +1,6 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { shape } from '@gripterm/protocol';
 
 /** Windows refuses while somebody reads the file, and that somebody is usually done in a moment. */
 const TRIES = 4;
@@ -32,4 +33,23 @@ export function writeWhole(file: string, text: string): void {
     rmSync(beside, { force: true });
     throw error;
   }
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** What a file keeps, or null when there is no such file. One that cannot be read is not lost: it is put aside under another name, and that name is told. */
+export function readKept<Kept>(file: string, isKept: shape.Check<Kept>, now: number): { readonly kept: Kept | null; readonly putAside: string | null } {
+  if (!existsSync(file)) return { kept: null, putAside: null };
+  const kept = parsed(readFileSync(file, 'utf8'));
+  if (isKept(kept)) return { kept, putAside: null };
+  const { dir, name, ext } = path.parse(file);
+  const putAside = path.join(dir, `${name}.unreadable-${now}${ext}`);
+  renameSync(file, putAside);
+  return { kept: null, putAside };
 }

@@ -1,4 +1,4 @@
-import type { Address, Deed, Desk, Machine, TerminalState } from '@gripterm/core';
+import { type Address, DIALS, type Deed, type Desk, type Machine, type Settings, type TerminalState, type Way } from '@gripterm/core';
 import { type Check, between, count, listOf, oneOf, orNull, record, text, whole, word, yesOrNo } from './shape';
 
 /** Machines are not updated together, so every letter says which version it speaks. */
@@ -23,6 +23,8 @@ export type PageLetter =
   | { readonly kind: 'command'; readonly id: string; readonly deed: Deed }
   /** How much room the page has for a terminal. */
   | { readonly kind: 'room'; readonly size: Size }
+  /** A setting shall go a step up or down. The program counts, or a press that comes before its answer would be lost. */
+  | { readonly kind: 'turn'; readonly setting: keyof Settings; readonly way: Way }
   | Watching
   /** So many characters of the stream have been drawn. */
   | { readonly kind: 'seen'; readonly terminal: Address; readonly chars: number };
@@ -64,6 +66,8 @@ export interface DeskLetter {
 /** What a program says to a page. The desk and a screen are separate letters, so that one can be shown without the other. */
 export type ProgramLetter =
   | DeskLetter
+  /** How big things are in the window, now that somebody has come or has changed it. */
+  | { readonly kind: 'settings'; readonly settings: Settings }
   | { readonly kind: 'answer'; readonly id: string; readonly refused: string | null; readonly opened: Address | null }
   | { readonly kind: 'screen'; readonly terminal: Address; readonly part: ScreenPart };
 
@@ -77,6 +81,11 @@ const MOST_CELLS = 1000;
 const address = record<Address>({ machine: text, number: count });
 const size = record<Size>({ cols: between(1, MOST_CELLS), rows: between(1, MOST_CELLS) });
 
+const within = ({ least, most }: typeof DIALS[keyof Settings]): Check<number> => between(least, most);
+/** Every setting is there and stands where a person can turn it. */
+export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest) });
+const setting: Check<keyof Settings> = (value): value is keyof Settings => text(value) && Object.hasOwn(DIALS, value);
+
 const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text }),
   record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
@@ -88,6 +97,7 @@ const deed: Check<Deed> = oneOf<Deed>(
 const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'command' }>>({ kind: word('command'), id: text, deed }),
   record<Extract<PageLetter, { kind: 'room' }>>({ kind: word('room'), size }),
+  record<Extract<PageLetter, { kind: 'turn' }>>({ kind: word('turn'), setting, way: word('down', 'up') }),
   record<Watching>({ kind: word('watch', 'unwatch'), terminal: address }),
   record<Extract<PageLetter, { kind: 'seen' }>>({ kind: word('seen'), terminal: address, chars: count }),
 );
@@ -113,6 +123,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     agents: listOf(record<AgentView>({ kind: text, title: text, found: yesOrNo })),
     terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count })),
   }),
+  record<Extract<ProgramLetter, { kind: 'settings' }>>({ kind: word('settings'), settings: isSettings }),
   record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address) }),
   record<Extract<ProgramLetter, { kind: 'screen' }>>({ kind: word('screen'), terminal: address, part }),
 );

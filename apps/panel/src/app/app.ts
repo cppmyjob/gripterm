@@ -1,8 +1,10 @@
 import { ApplicationRef, ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { type Address, inTheMiddle, sameAddress } from '@gripterm/core';
+import { type Address, USUAL_SETTINGS, inTheMiddle, sameAddress } from '@gripterm/core';
 import { CONNECTION } from './connection/connection';
 import { Desk } from './desk/desk';
+import { SettingsPanel } from './settings/settings-panel';
+import { Sizes } from './settings/sizes';
 import { CloseQuestion } from './terminals/close-question';
 import { type Action, actionOf, belongsToTheBrowser } from './terminals/keys';
 import { NewTerminal } from './terminals/new-terminal';
@@ -16,16 +18,18 @@ interface Begun {
   readonly kind: 'close' | 'new' | 'rename';
   readonly terminal: Address | undefined;
 }
+const SETTINGS: Action = { kind: 'settings' };
 const same = (one: Address | undefined, other: Address | undefined): boolean => one !== undefined && other !== undefined && sameAddress(one, other);
 
 /** The whole window: everybody on the left, one terminal on the right. */
 @Component({
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CloseQuestion, NewTerminal, ScreenView, StoppedBar, TerminalHead, TerminalList],
-  providers: [Desk],
+  imports: [CloseQuestion, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList],
+  providers: [Desk, Sizes],
   templateUrl: './app.html',
   styleUrl: './app.css',
+  host: { '[style.--rest]': 'rest()' },
 })
 export class App {
   protected readonly desk = inject(Desk);
@@ -41,7 +45,14 @@ export class App {
     const state = this.desk.chosen()?.state;
     return state?.kind === 'stopped' ? state : null;
   });
+  /** The settings are open. They lie over whatever the person is doing, and that stays as it is. */
+  protected readonly adjusting = signal(false);
+  /** Every key is for the agent. */
+  protected readonly talking = computed(() => this.doing() === null && !this.adjusting());
+  /** How large everything is but the terminals. */
+  protected readonly rest = computed(() => (this._sizes.now() ?? USUAL_SETTINGS).rest / 100);
 
+  private readonly _sizes = inject(Sizes);
   private readonly _begun = signal<Begun | null>(null);
 
   constructor() {
@@ -51,6 +62,7 @@ export class App {
   }
 
   protected begin(kind: Begun['kind'] | null): void {
+    this.adjusting.set(false);
     this._begun.set(kind === null ? null : { kind, terminal: this.desk.chosen()?.address });
   }
 
@@ -74,9 +86,10 @@ export class App {
     if (sure && terminal !== undefined) void this.desk.ask({ kind: 'close', terminal });
   }
 
+  /** The settings may have taken the person away from the name, so they stay. */
   protected rename(name: string | null): void {
     const terminal = this._begun()?.terminal;
-    this.begin(null);
+    this._begun.set(null);
     if (name !== null && terminal !== undefined) void this.desk.ask({ kind: 'rename', terminal, name });
   }
 
@@ -86,6 +99,7 @@ export class App {
   }
 
   private _do(action: Action): void {
+    if (action.kind === 'settings') { this.adjusting.update((open) => !open); return; }
     if (action.kind === 'new') { this.begin('new'); return; }
     if (this.desk.chosen() === null) return;
     if (action.kind === 'rename') { this.begin('rename'); return; }
@@ -104,7 +118,7 @@ export class App {
     const draw = (): void => { app.tick(); };
     const pressed = (event: KeyboardEvent): void => {
       if (belongsToTheBrowser(event) || event.key === 'Alt') event.preventDefault();
-      const action = actionOf(event);
+      const action = this.adjusting() && event.key === 'Escape' ? SETTINGS : actionOf(event);
       if (action === null) return;
       event.preventDefault();
       event.stopPropagation();

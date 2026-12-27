@@ -1,4 +1,4 @@
-import type { Deed } from '@gripterm/core';
+import { type Deed, USUAL_SETTINGS } from '@gripterm/core';
 import type { DeskLetter, PageLetter, ProgramLetter, ScreenPart } from '@gripterm/protocol';
 import { expect, it, vi } from 'vitest';
 import type { DeskKeeper } from '../desk/desk-keeper';
@@ -6,6 +6,7 @@ import { serve } from './serve';
 
 const TERMINAL = { machine: 'home', number: 1 };
 const SIZE = { cols: 80, rows: 24 };
+const USUAL: ProgramLetter = { kind: 'settings', settings: USUAL_SETTINGS };
 const DESK: DeskLetter = { kind: 'desk', machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [] };
 
 it('letters become commands of the person here, and what happens becomes letters', async () => {
@@ -21,8 +22,10 @@ it('letters become commands of the person here, and what happens becomes letters
     seen: (...all: readonly unknown[]) => { did.push(['seen', ...all]); },
     leave: (page: string) => { did.push(['leave', page]); },
   };
-  serve({ id: 'page', send: (letter) => { sent.push(letter); }, onLetter: (listener) => { write = listener; }, onLeave: (listener) => { leave = listener; } }, keeper as unknown as DeskKeeper, () => DESK);
-  expect(sent).toStrictEqual([DESK]);
+  const settings = { letter: (): ProgramLetter => USUAL, turn: (...all: readonly unknown[]) => { did.push(['turn', ...all]); } };
+  serve({ id: 'page', send: (letter) => { sent.push(letter); }, onLetter: (listener) => { write = listener; }, onLeave: (listener) => { leave = listener; } }, { keeper: keeper as unknown as DeskKeeper, letter: () => DESK }, settings);
+  // How big things are comes first: the page measures its room for a terminal by it.
+  expect(sent).toStrictEqual([USUAL, DESK]);
 
   const deed: Deed = { kind: 'close', terminal: TERMINAL };
   write({ kind: 'command', id: 'a', deed });
@@ -30,10 +33,11 @@ it('letters become commands of the person here, and what happens becomes letters
   write({ kind: 'watch', terminal: TERMINAL });
   write({ kind: 'seen', terminal: TERMINAL, chars: 5 });
   write({ kind: 'unwatch', terminal: TERMINAL });
+  write({ kind: 'turn', setting: 'rest', way: 'up' });
   leave();
   await vi.waitFor(() => { expect(sent.at(-1)).toStrictEqual({ kind: 'answer', id: 'a', refused: 'no', opened: null }); });
   expect(did).toStrictEqual([
-    ['command', { kind: 'person', at: 'here' }, deed], ['room', SIZE], ['watch', 'page', TERMINAL], ['seen', 'page', TERMINAL, 5], ['unwatch', 'page', TERMINAL], ['leave', 'page'],
+    ['command', { kind: 'person', at: 'here' }, deed], ['room', SIZE], ['watch', 'page', TERMINAL], ['seen', 'page', TERMINAL, 5], ['unwatch', 'page', TERMINAL], ['turn', 'rest', 'up'], ['leave', 'page'],
   ]);
   expect(sent).toContainEqual({ kind: 'screen', terminal: TERMINAL, part: { kind: 'more', text: 'x' } });
 });

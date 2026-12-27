@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Address, Agent, Deed } from '@gripterm/core';
+import { type Address, type Agent, type Deed, USUAL_SETTINGS } from '@gripterm/core';
 import { type DeskLetter, type PageLetter, type ProgramLetter, readProgramLetter, writeLetter } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
@@ -209,6 +209,49 @@ describe('what may go wrong', () => {
     expect(said).toContain('Gripterm has to stop: nobody thought of this');
     expect(windows[0]?.closed).toBe(true);
     expect(JSON.parse(readFileSync(path.join(home, 'data/desk.json'), 'utf8'))).toMatchObject({ terminals: [{ name: 'task', running: true, conversation: 'c1' }] });
+  });
+});
+
+describe('how big things are in the window', () => {
+  const LARGER: PageLetter = { kind: 'turn', setting: 'terminalText', way: 'up' };
+  const now = (terminalText: number): ProgramLetter => ({ kind: 'settings', settings: { ...USUAL_SETTINGS, terminalText } });
+  const toldFirst = async (): Promise<ProgramLetter | undefined> => {
+    const { heard } = await openPage();
+    await expect.poll(() => heard.length, SOON).toBeGreaterThan(0);
+    return heard[0];
+  };
+
+  it('is told before the desk, holds for every page when one of them changes it, and is so the next time', async () => {
+    const first = start();
+    const [page, other] = [await openPage(), await openPage()];
+    await expect.poll(() => page.heard.slice(0, 2), SOON).toMatchObject([now(14), { kind: 'desk' }]);
+    // Somebody holds the key down: every press counts, also those that come before the answer.
+    for (let press = 0; press < 4; press += 1) page.write(LARGER);
+    await expect.poll(() => [page.heard.at(-1), other.heard.at(-1)], SOON).toStrictEqual([now(18), now(18)]);
+    expect(await toldFirst()).toStrictEqual(now(18));
+    windows[0]?.end(0);
+    await first;
+    void start();
+    await expect.poll(() => windows.length, SOON).toBe(2);
+    expect(await toldFirst()).toStrictEqual(now(18));
+  });
+
+  it('is as usual when the file cannot be read, and the person hears where it is now', async () => {
+    mkdirSync(path.join(home, 'data'));
+    writeFileSync(path.join(home, 'data/settings.json'), '{');
+    void start();
+    expect(await toldFirst()).toStrictEqual(now(14));
+    expect(said.join()).toMatch(/settings could not be read.*settings\.unreadable-\d+\.json/u);
+  });
+
+  it('holds until the end when it cannot be written, and that is said once', async () => {
+    void start();
+    await expect.poll(() => windows.length, SOON).toBe(1);
+    mkdirSync(path.join(home, 'data/settings.json'));
+    const page = await openPage();
+    for (const letter of [LARGER, LARGER]) page.write(letter);
+    await expect.poll(() => page.heard.at(-1), SOON).toStrictEqual(now(16));
+    expect(said.filter((line) => line.includes('The settings could not be written'))).toHaveLength(1);
   });
 });
 

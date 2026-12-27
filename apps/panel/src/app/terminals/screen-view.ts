@@ -3,6 +3,7 @@ import { type Address, keyOf, sameAddress } from '@gripterm/core';
 import type { ScreenPart } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
+import { Sizes } from '../settings/sizes';
 import { Paper } from './paper';
 
 const NOBODY_LOOKS = '\u001B[O';
@@ -27,6 +28,7 @@ export class ScreenView {
 
   private readonly _connection = inject(CONNECTION);
   private readonly _desk = inject(Desk);
+  private readonly _sizes = inject(Sizes);
   private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly _paper = signal<Paper | null>(null);
   private readonly _chosen = computed(() => this._desk.chosen()?.address ?? null, { equal: same });
@@ -47,6 +49,10 @@ export class ScreenView {
       const build = this._desk.letter()?.windowsBuild ?? null;
       const paper = this._paper();
       if (paper !== null && build !== null) paper.drawAsWindows(build);
+    });
+    effect(() => {
+      const text = this._sizes.now()?.terminalText;
+      if (text !== undefined) this._paper()?.writeIn(text);
     });
     // A program that comes back knows nothing about this page.
     effect(() => {

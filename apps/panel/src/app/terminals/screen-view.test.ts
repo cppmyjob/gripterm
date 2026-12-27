@@ -1,9 +1,11 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { USUAL_SETTINGS } from '@gripterm/core';
 import { FitAddon } from '@xterm/addon-fit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
-import { addBrowserParts, resizeWindow } from '../testing/browser-parts';
+import { Sizes } from '../settings/sizes';
+import { addBrowserParts } from '../testing/browser-parts';
 import { keyDown } from '../testing/keys';
 import { PretendConnection, deskWith, terminal } from '../testing/pretend-connection';
 import { ScreenView } from './screen-view';
@@ -20,12 +22,12 @@ beforeEach(async () => {
   addBrowserParts();
   vi.spyOn(FitAddon.prototype, 'proposeDimensions').mockReturnValue({ cols: 100, rows: 30 });
   program = new PretendConnection();
-  TestBed.configureTestingModule({ providers: [Desk, { provide: CONNECTION, useValue: program }] });
+  TestBed.configureTestingModule({ providers: [Desk, Sizes, { provide: CONNECTION, useValue: program }] });
   desk = TestBed.inject(Desk);
   view = TestBed.createComponent(ScreenView);
   view.componentRef.setInput('listens', true);
   await show(null);
-  resizeWindow();
+  program.say({ kind: 'settings', settings: USUAL_SETTINGS });
   await vi.waitUntil(() => program.sent.length === 1);
 });
 afterEach(() => {

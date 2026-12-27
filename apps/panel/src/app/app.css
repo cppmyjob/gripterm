@@ -1,15 +1,23 @@
-:host { display: grid; grid-template: "top top" 40px "gone gone" auto "list terminal" minmax(0, 1fr) "keys keys" 30px / 312px minmax(0, 1fr); height: 100vh; }
+:host { display: grid; grid-template: "top top" 40px "gone gone" auto "list terminal" minmax(0, 1fr) "keys keys" 30px / 312px minmax(0, 1fr); height: calc(100vh / var(--rest)); zoom: var(--rest); }
+/* A terminal has a size of its own: the mouse has to meet the sign it points at. And the settings stay under the mouse while they are changed. */
+g-screen-view, g-settings { zoom: calc(1 / var(--rest)); }
 
-header { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; background: var(--bar); color: #fff; }
-.waiting { margin-left: auto; border-color: transparent; background: var(--wait); color: var(--base); }
+header { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; background: var(--bar); color: #fff; white-space: nowrap; }
+header span { margin-right: auto; overflow: hidden; text-overflow: ellipsis; }
+header button { flex: none; }
+.waiting { border-color: transparent; background: var(--wait); color: var(--base); }
 .waiting:hover { background: var(--wait); filter: brightness(1.08); }
 .waiting kbd { border-color: var(--base); color: inherit; }
+.settings { background: none; color: inherit; }
+.settings kbd { border-color: currentcolor; color: inherit; }
+g-settings { position: fixed; top: 48px; right: 12px; }
 
 .gone { grid-area: gone; margin: 0; padding: 10px 16px; background: var(--field); }
 
 g-terminal-list { grid-area: list; }
 
-main { grid-area: terminal; position: relative; min-width: 0; }
+/* The terminal lays its parts over each other, and none of them may come out over the settings. */
+main { grid-area: terminal; position: relative; min-width: 0; isolation: isolate; }
 .terminal { display: grid; grid-template: 46px minmax(0, 1fr) auto / minmax(0, 1fr); height: 100%; }
 g-terminal-head { grid-row: 1; }
 /* Until the program has given it another size a terminal may be too high for its place. */

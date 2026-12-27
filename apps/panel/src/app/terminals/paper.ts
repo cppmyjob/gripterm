@@ -9,7 +9,7 @@ import { letterOf } from './keys';
 const FROM_THE_BEGINNING = '\u001Bc';
 /** What agents take for a new line inside a message. The library sends the same for Enter with Shift and without. */
 const NEW_LINE = '\u001B\r';
-/** The page is still being laid out when it opens, and somebody who pulls at its edge passes a hundred sizes. A program draws itself anew for each. */
+/** The page is still being laid out when it opens, and somebody who pulls at its edge or turns up the text passes many sizes. A program draws itself anew for each. */
 const SETTLED_MS = 200;
 /** They load the page again and fill the screen. No agent asks for them. */
 const KEYS_OF_THE_WINDOW = /^F(?:5|11)$/u;
@@ -42,7 +42,6 @@ export const newTerminal = (): Terminal => new Terminal({
   allowProposedApi: true,
   scrollback: SCROLLBACK,
   fontFamily: '"Cascadia Mono", Consolas, monospace',
-  fontSize: 14,
   theme: THEME,
   minimumContrastRatio: 4.5,
   linkHandler: { activate: () => undefined },
@@ -61,6 +60,7 @@ export class Paper {
   private readonly _listeners: Listeners;
   private readonly _watcher: ResizeObserver;
   private _settled: ReturnType<typeof setTimeout> | undefined;
+  private _knowsItsText = false;
   private _told: Size | null = null;
   private _over = false;
 
@@ -78,10 +78,7 @@ export class Paper {
     // It has been copied, so the next Ctrl+C is for the agent again.
     place.addEventListener('copy', () => { terminal.clearSelection(); });
     place.addEventListener('contextmenu', (event) => { this._rightPressed(event); }, { capture: true });
-    this._watcher = new ResizeObserver(() => {
-      clearTimeout(this._settled);
-      this._settled = setTimeout(() => { this._measure(); }, SETTLED_MS);
-    });
+    this._watcher = new ResizeObserver(() => { this._settle(); });
     this._watcher.observe(place);
   }
 
@@ -99,6 +96,13 @@ export class Paper {
   /** Windows draws a terminal in its own way, and each version of it a little differently. */
   public drawAsWindows(buildNumber: number): void {
     this._terminal.options.windowsPty = { backend: 'conpty', buildNumber };
+  }
+
+  /** So large is the text from now on. Before it is known there is no telling how much room there is for a terminal. */
+  public writeIn(pixels: number): void {
+    this._terminal.options.fontSize = pixels;
+    this._knowsItsText = true;
+    this._settle();
   }
 
   /** Tells, when it is drawn, how many characters of the stream that were. A whole picture can be shown so many lines above its end. */
@@ -134,7 +138,13 @@ export class Paper {
     this._terminal.write(text, () => { if (!this._over) then(); });
   }
 
+  private _settle(): void {
+    clearTimeout(this._settled);
+    this._settled = setTimeout(() => { this._measure(); }, SETTLED_MS);
+  }
+
   private _measure(): void {
+    if (!this._knowsItsText) return;
     const room = this._fit.proposeDimensions();
     // A place that is not laid out has no size, and the library says so with something that is not a number.
     if (room === undefined || !Number.isFinite(room.cols + room.rows)) return;

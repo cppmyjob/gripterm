@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { type Address, type Agent, type Desk, type Terminal, keyOf } from '@gripterm/core';
-import { type AgentView, type DeskLetter, deskLetter } from '@gripterm/protocol';
+import { type Address, type Agent, type Desk, type Settings, type Terminal, type Way, keyOf, turned } from '@gripterm/core';
+import { type AgentView, type DeskLetter, type ProgramLetter, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
 import { Journal } from './journal';
 import { LocalLink, type Visitor } from './link/local-link';
@@ -12,6 +12,7 @@ import { cannotStart, prepare } from './programs/prepare';
 import { dataFolder } from './storage/data-folder';
 import { DeskFile } from './storage/desk-file';
 import { onlyOne } from './storage/only-one';
+import { SettingsFile } from './storage/settings-file';
 import { KeptProgram } from './terminals/kept-program';
 import { Place } from './terminals/place';
 import { type AppWindow, WindowKeeper } from './window/window-keeper';
@@ -49,15 +50,15 @@ function changes(): (desk: Desk) => readonly string[] {
   };
 }
 
-/** A disk that refuses costs the list, not the agents: it is said once, and every next change tries again. */
-function remember(file: DeskFile, complain: (words: string) => void): (desk: Desk) => void {
+/** A disk that refuses costs what was to be remembered, not the agents: it is said once, and every next change tries again. */
+function remember<Thing>(what: string, file: { readonly write: (thing: Thing) => void }, complain: (words: string) => void): (thing: Thing) => void {
   let refused = false;
-  return (desk) => {
+  return (thing) => {
     try {
-      file.write(desk);
+      file.write(thing);
       refused = false;
     } catch (error) {
-      if (!refused) complain(`The list of terminals could not be written: ${String(error)}`);
+      if (!refused) complain(`${what} could not be written: ${String(error)}`);
       refused = true;
     }
   };
@@ -75,8 +76,8 @@ const lookIn = (env: FullEnv) => async (command: string): Promise<Found | null> 
 interface Told {
   readonly journal: Journal;
   readonly complain: (words: string) => void;
-  /** Something on the desk has changed. */
-  readonly changed: (letter: DeskLetter) => void;
+  /** To every page that is open. */
+  readonly tell: (letter: ProgramLetter) => void;
 }
 interface OpenDesk {
   readonly keeper: DeskKeeper;
@@ -86,7 +87,7 @@ interface OpenDesk {
 }
 
 /** The desk as it was left, and everything it needs to start its terminals. */
-async function openDesk({ env: given, agents, windowsBuild, folder, machineName, keeperFile }: UpOptions, data: string, { journal, complain, changed }: Told): Promise<OpenDesk> {
+async function openDesk({ env: given, agents, windowsBuild, folder, machineName, keeperFile }: UpOptions, data: string, { journal, complain, tell }: Told): Promise<OpenDesk> {
   const env = ownEnvironment(given);
   const around = { env, find: lookIn(env) };
   const views = await viewsOf(agents, around.find);
@@ -101,13 +102,32 @@ async function openDesk({ env: given, agents, windowsBuild, folder, machineName,
     prepare: async (agent, terminal) => await prepare(agent, terminal, around),
     cannotStart: async (agent, where) => await cannotStart(agent, where, around),
     place: (size, learn) => new Place({ size, windowsBuild, learn, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
-    save: remember(file, complain),
+    save: remember('The list of terminals', file, complain),
     changed: (now) => {
       for (const line of linesFor(now)) journal.write(line);
-      changed(letter());
+      tell(letter());
     },
   });
   return { keeper, letter, running };
+}
+
+/** How big things are in the window. It holds for every page, and it is there the next time. */
+function openSettings(data: string, { complain, tell }: Told): { readonly letter: () => ProgramLetter; readonly turn: (setting: keyof Settings, way: Way) => void } {
+  const file = new SettingsFile(data);
+  const { settings: found, putAside } = file.read(Date.now());
+  if (putAside !== null) complain(`The settings could not be read, so everything has its usual size. They were put aside: ${putAside}`);
+
+  const save = remember('The settings', file, complain);
+  let settings = found;
+  const letter = (): ProgramLetter => ({ kind: 'settings', settings });
+  return {
+    letter,
+    turn: (setting, way) => {
+      settings = turned(settings, setting, way);
+      save(settings);
+      tell(letter());
+    },
+  };
 }
 
 /**
@@ -123,12 +143,14 @@ export async function up(options: UpOptions): Promise<number> {
   if (one === null) { options.say('Gripterm is open already.'); return 0; }
 
   const visitors = new Map<string, Visitor>();
-  const { keeper, letter, running } = await openDesk(options, data, { journal, complain, changed: (news) => { for (const visitor of visitors.values()) visitor.send(news); } });
+  const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
+  const settings = openSettings(data, told);
+  const { keeper, letter, running } = await openDesk(options, data, told);
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
     visitor.onLeave(() => { visitors.delete(visitor.id); });
-    serve(visitor, keeper, letter);
+    serve(visitor, { keeper, letter }, settings);
     window.connected();
   });
   await link.open();

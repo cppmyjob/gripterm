@@ -213,7 +213,7 @@ describe('room', () => {
     const measured = vi.spyOn(FitAddon.prototype, 'proposeDimensions').mockReturnValue({ cols: 100, rows: 30 });
     paper.dispose();
     paper = new Paper(place, { typed: () => undefined, room: (room) => { rooms.push(room); }, whose: () => null });
-    resizeWindow();
+    paper.writeIn(14);
     vi.advanceTimersByTime(150);
     measured.mockReturnValue({ cols: 80, rows: 10 });
     resizeWindow();
@@ -228,9 +228,28 @@ describe('room', () => {
     expect(rooms).toHaveLength(2);
   });
 
+  it('is told anew when the text has another size, once for a row of steps, and not before the first size is known', () => {
+    vi.useFakeTimers();
+    const measured = vi.spyOn(FitAddon.prototype, 'proposeDimensions').mockReturnValue({ cols: 100, rows: 30 });
+    resizeWindow();
+    vi.advanceTimersByTime(200);
+    expect(rooms).toStrictEqual([]);
+    paper.writeIn(14);
+    vi.advanceTimersByTime(200);
+    expect(rooms).toStrictEqual([{ cols: 100, rows: 30 }]);
+    measured.mockReturnValue({ cols: 90, rows: 26 });
+    for (const pixels of [15, 16]) {
+      paper.writeIn(pixels);
+      vi.advanceTimersByTime(150);
+    }
+    expect([rooms.length, terminal.options.fontSize]).toStrictEqual([1, 16]);
+    vi.advanceTimersByTime(50);
+    expect(rooms.slice(1)).toStrictEqual([{ cols: 90, rows: 26 }]);
+  });
+
   it('nothing is told while there is nothing to measure', () => {
     vi.useFakeTimers();
-    resizeWindow();
+    paper.writeIn(14);
     vi.advanceTimersByTime(200);
     expect(rooms).toStrictEqual([]);
   });

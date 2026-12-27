@@ -11,6 +11,12 @@ describe('keys of the window', () => {
     expect(actionOf(press(code, ['alt']))).toStrictEqual(action);
   });
 
+  it('Ctrl and the comma open the settings, by the place of the key. Where it types a letter, that letter is for the agent', () => {
+    const typed = (key: string): KeyboardEvent => new KeyboardEvent('keydown', { code: 'Comma', key, ctrlKey: true });
+    expect([typed(','), typed('\u0431')].map(actionOf)).toStrictEqual([{ kind: 'settings' }, { kind: 'settings' }]);
+    expect([typed('w'), press('Comma'), press('Comma', ['alt']), press('Comma', ['ctrl', 'shift']), press('Comma', ['ctrl', 'alt'])].map(actionOf)).toStrictEqual([null, null, null, null, null]);
+  });
+
   it.each([
     ['without Alt', press('KeyJ')],
     ['with Ctrl too: on some keyboards that types a letter', press('KeyJ', ['alt', 'ctrl'])],

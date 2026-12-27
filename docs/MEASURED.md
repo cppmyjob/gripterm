@@ -76,6 +76,9 @@ the code that rests on them, and write down what you find.
   plans with a 5-hour limit (documentation; not seen here).
 - In full screen it pastes at the right button by itself (changelog). Whoever pastes for it
   as well pastes twice.
+- In full screen it copies by itself what is marked with the mouse, into the real clipboard
+  of the computer, also when the browser has no window. A test that marks something does it
+  in a terminal of Codex.
 
 ## Codex 0.129.0 and 0.180.0, Windows 11, 2026-12-27
 
@@ -186,3 +189,8 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   Edge), so the page lets no menu open.
 - An app window keeps no keys for itself, so Ctrl+W, Ctrl+N and Ctrl+T reach the
   page (sources of Chromium, `IsReservedCommandOrKey`; not tried by hand yet).
+- With `zoom` on the whole page and the reverse of it on the terminal the page fills the
+  window to the pixel, and a double click marks the word it points at: text of 10 to 32
+  pixels, all the rest at 80 to 200 percent (Edge 159).
+- The browser remembers a zoom of its own for `127.0.0.1` whatever the port, so it is still
+  there at the next start. It was written into the profile; the keys were not tried by hand.

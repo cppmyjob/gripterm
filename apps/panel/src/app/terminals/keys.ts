@@ -1,6 +1,6 @@
 /** What a person can ask the window for without a mouse. */
 export type Action =
-  | { readonly kind: 'close' | 'new' | 'next-waiting' | 'rename' }
+  | { readonly kind: 'close' | 'new' | 'next-waiting' | 'rename' | 'settings' }
   | { readonly kind: 'go'; readonly place: number };
 
 /** Alt with R and with W are taken: the agents use them themselves. */
@@ -28,10 +28,15 @@ export function letterOf({ code, key }: KeyboardEvent): string | null {
   return /^Key([A-Z])$/u.exec(code)?.[1]?.toLowerCase() ?? null;
 }
 
+/** Some keyboards have a letter there, and Ctrl with a letter is for the agent. */
+const withCtrl = (event: KeyboardEvent): Action | null => (event.code === 'Comma' && letterOf(event) === null ? { kind: 'settings' } : null);
+
 /** Null when the key is not ours and goes to the agent. */
-export function actionOf({ code, altKey, ctrlKey, shiftKey, metaKey }: KeyboardEvent): Action | null {
+export function actionOf(event: KeyboardEvent): Action | null {
+  const { code, altKey, ctrlKey } = event;
   // Ctrl with Alt is AltGr, and that types letters on many keyboards.
-  if (!altKey || ctrlKey || shiftKey || metaKey) return null;
+  if (altKey === ctrlKey || event.shiftKey || event.metaKey) return null;
+  if (ctrlKey) return withCtrl(event);
   const place = PLACE.exec(code)?.[1];
   if (place === undefined) return LETTERS[code] ?? null;
   return { kind: 'go', place: place === '0' ? TENTH : Number(place) - 1 };

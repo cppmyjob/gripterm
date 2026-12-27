@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Address, Desk } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
-import { writeWhole } from './whole-file';
+import { readKept, writeWhole } from './whole-file';
 
 const VERSION = 1;
 /** Without its list a machine cannot know which numbers it has given. It counts on from the seconds of the clock, far beyond any of them. */
@@ -25,20 +25,12 @@ interface Kept {
 }
 
 const { record, text, count, whole, orNull, yesOrNo, listOf } = shape;
-const isKept = record<Kept>({
+const isList = record<Kept>({
   version: whole,
   nextNumber: count,
   terminals: listOf(record<KeptTerminal>({ number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo })),
 });
-
-function parsed(written: string): Kept | null {
-  try {
-    const value: unknown = JSON.parse(written);
-    return isKept(value) && value.version === VERSION ? value : null;
-  } catch {
-    return null;
-  }
-}
+const isKept = (value: unknown): value is Kept => isList(value) && value.version === VERSION;
 
 const written = ({ nextNumber, terminals }: Desk): string => {
   const kept: Kept = {
@@ -73,9 +65,7 @@ export class DeskFile {
 
   public read(now: number): Remembered {
     const { id: machine, fresh } = this._machine();
-    const found = existsSync(this._file) ? readFileSync(this._file, 'utf8') : null;
-    const kept = found === null ? null : parsed(found);
-    const putAside = found !== null && kept === null ? this._putAside(now) : null;
+    const { kept, putAside } = readKept(this._file, isKept, now);
     const { nextNumber, terminals } = kept ?? { nextNumber: fresh ? 1 : Math.ceil(now / SECOND), terminals: [] };
     const at = (number: number): Address => ({ machine, number });
     return {
@@ -104,11 +94,5 @@ export class DeskFile {
     const id = randomUUID();
     writeWhole(this._machineFile, `${id}\n`);
     return { id, fresh: true };
-  }
-
-  private _putAside(now: number): string {
-    const aside = path.join(path.dirname(this._file), `desk.unreadable-${now}.json`);
-    renameSync(this._file, aside);
-    return aside;
   }
 }

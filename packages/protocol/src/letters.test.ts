@@ -15,6 +15,8 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'watch', terminal: HOME },
   { kind: 'unwatch', terminal: HOME },
   { kind: 'seen', terminal: HOME, chars: 0 },
+  { kind: 'turn', setting: 'terminalText', way: 'up' },
+  { kind: 'turn', setting: 'rest', way: 'down' },
 ];
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
@@ -27,6 +29,7 @@ const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   { kind: 'screen', terminal: HOME, part: { kind: 'whole', text: 'x', size: SIZE } },
   { kind: 'screen', terminal: HOME, part: { kind: 'more', text: 'x' } },
   { kind: 'screen', terminal: HOME, part: { kind: 'size', size: SIZE } },
+  { kind: 'settings', settings: { terminalText: 10, rest: 200 } },
 ];
 
 describe('a letter arrives as it was written', () => {
@@ -85,6 +88,23 @@ describe('a letter nobody can trust is not read', () => {
     ['a letter of the other side', { kind: 'watch', terminal: HOME }],
   ])('from a program: %s', (_what, letter) => {
     expect(readProgramLetter(JSON.stringify({ v: 1, ...letter }))).toStrictEqual({ ok: false, why: 'unreadable' });
+  });
+
+  it.each([
+    ['those a person can choose', { terminalText: 14, rest: 100 }, true],
+    ['a text nobody can read', { terminalText: 9, rest: 100 }, false],
+    ['a text that fills the screen', { terminalText: 33, rest: 100 }, false],
+    ['a part of a pixel', { terminalText: 14.5, rest: 100 }, false],
+    ['a list that is too small', { terminalText: 14, rest: 79 }, false],
+    ['a list that is too large', { terminalText: 14, rest: 201 }, false],
+    ['one of them alone', { terminalText: 14 }, false],
+  ])('sizes are taken when they are within their limits: %s', (_what, settings, taken) => {
+    expect(readProgramLetter(JSON.stringify({ v: 1, kind: 'settings', settings })).ok).toBe(taken);
+  });
+
+  it('a step is taken for a setting there is, one way or the other, and for nothing else', () => {
+    const taken = (setting: string, way: string): boolean => readPageLetter(JSON.stringify({ v: 1, kind: 'turn', setting, way })).ok;
+    expect([taken('rest', 'down'), taken('terminalText', 'up'), taken('toString', 'up'), taken('rest', 'sideways')]).toStrictEqual([true, true, false, false]);
   });
 
   it('a field it does not know is no reason to refuse: a newer program may say more', () => {

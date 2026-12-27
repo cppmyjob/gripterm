@@ -1,4 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { USUAL_SETTINGS } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { App } from '../app';
 import { CONNECTION } from '../connection/connection';
@@ -17,6 +18,7 @@ export async function openPage(): Promise<void> {
   TestBed.configureTestingModule({ providers: [{ provide: CONNECTION, useValue: program }] });
   page = TestBed.createComponent(App);
   document.body.append(root());
+  program.say({ kind: 'settings', settings: USUAL_SETTINGS });
   await page.whenStable();
 }
 
