@@ -92,7 +92,11 @@ importers:
 
   packages/envelope: {}
 
-  packages/protocol: {}
+  packages/protocol:
+    dependencies:
+      '@gripterm/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/testkit: {}
 

@@ -1,0 +1,149 @@
+import type { Address, Deed, Desk, Machine, TerminalState } from '@gripterm/core';
+import { type Check, between, count, listOf, oneOf, orNull, record, text, whole, word, yesOrNo } from './shape';
+
+/** Machines are not updated together, so every letter says which version it speaks. */
+const LETTER_VERSION = 1;
+
+export interface Size {
+  readonly cols: number;
+  readonly rows: number;
+}
+
+/** From now on, or no longer, the page wants to see this terminal. */
+interface Watching {
+  readonly kind: 'unwatch' | 'watch';
+  readonly terminal: Address;
+}
+
+/** What a page says to a program. */
+export type PageLetter =
+  | { readonly kind: 'command'; readonly id: string; readonly deed: Deed }
+  /** How much room the page has for a terminal. */
+  | { readonly kind: 'room'; readonly size: Size }
+  | Watching
+  /** So many characters of the stream have been drawn. */
+  | { readonly kind: 'seen'; readonly terminal: Address; readonly chars: number };
+
+export interface AgentView {
+  readonly kind: string;
+  readonly title: string;
+  /** Its program is on this computer. */
+  readonly found: boolean;
+}
+
+export interface TerminalView {
+  readonly address: Address;
+  readonly name: string;
+  readonly agent: string;
+  readonly folder: string;
+  readonly state: TerminalState;
+  /** How long the state has lasted. Not when it began: two machines may disagree about the time. */
+  readonly forMs: number;
+}
+
+export type ScreenPart =
+  /** Clear the screen and draw this. */
+  | { readonly kind: 'whole'; readonly text: string; readonly size: Size }
+  | { readonly kind: 'more'; readonly text: string }
+  | { readonly kind: 'size'; readonly size: Size };
+
+export interface DeskLetter {
+  readonly kind: 'desk';
+  readonly machine: Machine;
+  /** Terminals on Windows need to know which one it is; null elsewhere. */
+  readonly windowsBuild: number | null;
+  /** Where a new terminal starts unless the person says otherwise. */
+  readonly folder: string;
+  readonly agents: readonly AgentView[];
+  readonly terminals: readonly TerminalView[];
+}
+
+/** What a program says to a page. The desk and a screen are separate letters, so that one can be shown without the other. */
+export type ProgramLetter =
+  | DeskLetter
+  | { readonly kind: 'answer'; readonly id: string; readonly refused: string | null; readonly opened: Address | null }
+  | { readonly kind: 'screen'; readonly terminal: Address; readonly part: ScreenPart };
+
+export type Reading<Letter> =
+  | { readonly ok: true; readonly letter: Letter }
+  | { readonly ok: false; readonly why: 'unreadable' | 'version' };
+
+/** No screen is that big. A wild number would be given to a real terminal. */
+const MOST_CELLS = 1000;
+
+const address = record<Address>({ machine: text, number: count });
+const size = record<Size>({ cols: between(1, MOST_CELLS), rows: between(1, MOST_CELLS) });
+
+const deed: Check<Deed> = oneOf<Deed>(
+  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text }),
+  record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
+  record<Extract<Deed, { kind: 'rename' }>>({ kind: word('rename'), terminal: address, name: text }),
+  record<Extract<Deed, { kind: 'restart' }>>({ kind: word('restart'), terminal: address, fresh: yesOrNo }),
+  record<Extract<Deed, { kind: 'type' }>>({ kind: word('type'), terminal: address, text }),
+);
+
+const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
+  record<Extract<PageLetter, { kind: 'command' }>>({ kind: word('command'), id: text, deed }),
+  record<Extract<PageLetter, { kind: 'room' }>>({ kind: word('room'), size }),
+  record<Watching>({ kind: word('watch', 'unwatch'), terminal: address }),
+  record<Extract<PageLetter, { kind: 'seen' }>>({ kind: word('seen'), terminal: address, chars: count }),
+);
+
+const state: Check<TerminalState> = oneOf<TerminalState>(
+  record<{ readonly kind: 'idle' | 'starting' | 'unclear' | 'working' }>({ kind: word('starting', 'working', 'idle', 'unclear') }),
+  record<Extract<TerminalState, { kind: 'waiting' }>>({ kind: word('waiting'), about: orNull(text) }),
+  record<Extract<TerminalState, { kind: 'stopped' }>>({ kind: word('stopped'), code: orNull(whole), why: orNull(text) }),
+);
+
+const part: Check<ScreenPart> = oneOf<ScreenPart>(
+  record<Extract<ScreenPart, { kind: 'whole' }>>({ kind: word('whole'), text, size }),
+  record<Extract<ScreenPart, { kind: 'more' }>>({ kind: word('more'), text }),
+  record<Extract<ScreenPart, { kind: 'size' }>>({ kind: word('size'), size }),
+);
+
+const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
+  record<DeskLetter>({
+    kind: word('desk'),
+    machine: record<Machine>({ id: text, name: text }),
+    windowsBuild: orNull(count),
+    folder: text,
+    agents: listOf(record<AgentView>({ kind: text, title: text, found: yesOrNo })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count })),
+  }),
+  record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address) }),
+  record<Extract<ProgramLetter, { kind: 'screen' }>>({ kind: word('screen'), terminal: address, part }),
+);
+
+export const writeLetter = (letter: PageLetter | ProgramLetter): string => JSON.stringify({ v: LETTER_VERSION, ...letter });
+
+function parsed(written: string): unknown {
+  try {
+    return JSON.parse(written);
+  } catch {
+    return null;
+  }
+}
+
+const versioned = record<{ readonly v: number }>({ v: whole });
+
+/** Answers instead of throwing: a broken letter is somebody else's mistake, not a reason to fall. */
+function read<Letter extends object>(written: string, check: Check<Letter>): Reading<Letter> {
+  const value = parsed(written);
+  if (!versioned(value)) return { ok: false, why: 'unreadable' };
+  const { v, ...letter } = value;
+  if (v !== LETTER_VERSION) return { ok: false, why: 'version' };
+  return check(letter) ? { ok: true, letter } : { ok: false, why: 'unreadable' };
+}
+
+export const readPageLetter = (written: string): Reading<PageLetter> => read(written, pageLetter);
+export const readProgramLetter = (written: string): Reading<ProgramLetter> => read(written, programLetter);
+
+/** The desk as a page may see it. The conversation stays at home: nobody else can use its number. */
+export function deskLetter({ machine, terminals }: Desk, { now, ...around }: Pick<DeskLetter, 'agents' | 'folder' | 'windowsBuild'> & { readonly now: number }): DeskLetter {
+  return {
+    kind: 'desk',
+    machine,
+    ...around,
+    terminals: terminals.map(({ since, conversation: _conversation, ...seen }) => ({ ...seen, forMs: Math.max(0, now - since) })),
+  };
+}

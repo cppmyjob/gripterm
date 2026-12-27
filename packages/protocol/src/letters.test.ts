@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import type { Desk } from '@gripterm/core';
+import { type PageLetter, type ProgramLetter, deskLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
+
+const HOME = { machine: 'home', number: 1 };
+const SIZE = { cols: 120, rows: 40 };
+
+const FROM_A_PAGE: readonly PageLetter[] = [
+  { kind: 'command', id: 'a1', deed: { kind: 'open', name: '', agent: 'first-agent', folder: '/work' } },
+  { kind: 'command', id: 'a2', deed: { kind: 'close', terminal: HOME } },
+  { kind: 'command', id: 'a3', deed: { kind: 'rename', terminal: HOME, name: 'x' } },
+  { kind: 'command', id: 'a4', deed: { kind: 'restart', terminal: HOME, fresh: true } },
+  { kind: 'command', id: 'a5', deed: { kind: 'type', terminal: HOME, text: '\u001B[A' } },
+  { kind: 'room', size: SIZE },
+  { kind: 'watch', terminal: HOME },
+  { kind: 'unwatch', terminal: HOME },
+  { kind: 'seen', terminal: HOME, chars: 0 },
+];
+const FROM_A_PROGRAM: readonly ProgramLetter[] = [
+  {
+    kind: 'desk', machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', found: true }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10 }],
+  },
+  { kind: 'desk', machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [] },
+  { kind: 'answer', id: 'a1', refused: null, opened: HOME },
+  { kind: 'answer', id: 'a2', refused: 'no', opened: null },
+  { kind: 'screen', terminal: HOME, part: { kind: 'whole', text: 'x', size: SIZE } },
+  { kind: 'screen', terminal: HOME, part: { kind: 'more', text: 'x' } },
+  { kind: 'screen', terminal: HOME, part: { kind: 'size', size: SIZE } },
+];
+
+describe('a letter arrives as it was written', () => {
+  it.each(FROM_A_PAGE)('from a page: $kind', (letter) => {
+    expect(readPageLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
+  });
+
+  it.each(FROM_A_PROGRAM)('from a program: $kind', (letter) => {
+    expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
+  });
+
+  it.each([
+    { kind: 'starting' }, { kind: 'working' }, { kind: 'waiting', about: 'permission prompt' }, { kind: 'idle' }, { kind: 'unclear' }, { kind: 'stopped', code: 1, why: null }, { kind: 'stopped', code: null, why: 'no such folder' },
+  ] as const)('with the state $kind', (state) => {
+    const letter: ProgramLetter = { kind: 'desk', machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [{ address: HOME, name: 'x', agent: 'a', folder: '/', state, forMs: 0 }] };
+    expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
+  });
+});
+
+describe('a letter nobody can trust is not read', () => {
+  const written = { v: 1, kind: 'command', id: 'a', deed: { kind: 'close', terminal: HOME } };
+
+  it('says when the other side speaks another version', () => {
+    expect(readPageLetter(JSON.stringify({ ...written, v: 2 }))).toStrictEqual({ ok: false, why: 'version' });
+  });
+
+  it.each([
+    ['not JSON', '{'],
+    ['not an object', '7'],
+    ['nothing', 'null'],
+    ['no version', JSON.stringify({ ...written, v: undefined })],
+  ])('%s', (_what, text) => {
+    expect(readPageLetter(text).ok).toBe(false);
+    expect(readProgramLetter(text).ok).toBe(false);
+  });
+
+  it.each([
+    ['an unknown kind', { ...written, kind: 'surprise' }],
+    ['no id', { ...written, id: 7 }],
+    ['an unknown deed', { ...written, deed: { kind: 'format', terminal: HOME } }],
+    ['no terminal', { ...written, deed: { kind: 'close' } }],
+    ['a number that is not one', { ...written, deed: { kind: 'close', terminal: { machine: 'home', number: 1.5 } } }],
+    ['a number below nothing', { ...written, deed: { kind: 'close', terminal: { machine: 'home', number: -1 } } }],
+    ['a list where one thing belongs', { ...written, deed: [] }],
+    ['a word where yes or no belongs', { ...written, deed: { kind: 'restart', terminal: HOME, fresh: 'yes' } }],
+    ['room for nothing', { v: 1, kind: 'room', size: { cols: 0, rows: 40 } }],
+    ['room without an end', { v: 1, kind: 'room', size: { cols: 100_000, rows: 40 } }],
+    ['a letter of the other side', { v: 1, kind: 'answer', id: 'a', refused: null, opened: null }],
+  ])('from a page: %s', (_what, letter) => {
+    expect(readPageLetter(JSON.stringify(letter))).toStrictEqual({ ok: false, why: 'unreadable' });
+  });
+
+  it.each([
+    ['a state nobody knows', { kind: 'desk', machine: { id: 'h', name: 'H' }, windowsBuild: null, folder: '/', agents: [], terminals: [{ address: HOME, name: 'x', agent: 'a', folder: '/', state: { kind: 'dreaming' }, forMs: 0 }] }],
+    ['a part of a screen nobody knows', { kind: 'screen', terminal: HOME, part: { kind: 'half', text: 'x' } }],
+    ['a letter of the other side', { kind: 'watch', terminal: HOME }],
+  ])('from a program: %s', (_what, letter) => {
+    expect(readProgramLetter(JSON.stringify({ v: 1, ...letter }))).toStrictEqual({ ok: false, why: 'unreadable' });
+  });
+
+  it('a field it does not know is no reason to refuse: a newer program may say more', () => {
+    expect(readPageLetter(JSON.stringify({ ...written, colour: 'blue' })).ok).toBe(true);
+  });
+});
+
+describe('the desk in a letter', () => {
+  const desk: Desk = {
+    machine: { id: 'home', name: 'Home' }, nextNumber: 2,
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, since: 4000, conversation: { id: 'secret' } }],
+  };
+  const around = { now: 9000, windowsBuild: null, folder: '/work', agents: [] };
+
+  it('says how long a state has lasted, because two machines may disagree about the time', () => {
+    expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000 }]);
+  });
+
+  it('never says that a state began in the future', () => {
+    expect(deskLetter(desk, { ...around, now: 1000 }).terminals[0]?.forMs).toBe(0);
+  });
+
+  it('carries what the page needs to open another terminal', () => {
+    const agents = [{ kind: 'first-agent', title: 'First Agent', found: false }];
+    expect(deskLetter(desk, { ...around, agents, windowsBuild: 26_300 })).toMatchObject({ kind: 'desk', machine: { id: 'home', name: 'Home' }, folder: '/work', agents, windowsBuild: 26_300 });
+  });
+});
