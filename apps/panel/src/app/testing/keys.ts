@@ -1,5 +1,5 @@
 /** Keys that are not letters or digits, by their place on the keyboard. */
-const NAMED: Readonly<Record<string, number>> = { Enter: 13, Escape: 27, PageUp: 33 };
+const NAMED: Readonly<Record<string, number>> = { Enter: 13, Escape: 27, PageUp: 33, ArrowUp: 38 };
 const LETTER_OR_DIGIT = /^(?:Key|Digit)(.)$/u;
 
 /** A key as it is pressed. The terminal library still finds it by its old number, so it gets one. */

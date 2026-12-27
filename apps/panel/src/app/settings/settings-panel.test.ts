@@ -1,7 +1,7 @@
 import type { Settings } from '@gripterm/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inTheTerminal } from '../testing/look';
-import { ALT, find, inFront, key, lay, openPage, page, press, program, root, write } from '../testing/open-page';
+import { ALT, find, inFront, key, lay, openPage, page, press, program, root, send, write } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
 
 const CTRL = { ctrlKey: true };
@@ -107,11 +107,34 @@ describe('while the settings are open', () => {
     expect([isOpen(), inFront(), inTheTerminal()]).toStrictEqual([false, 'task 2', true]);
   });
 
-  it('an agent that ends does not take the keyboard away', async () => {
+  it('an agent that ends does not take the keyboard away, and gets it when they are closed: Enter goes on with it', async () => {
     await lay([terminal(1)]);
     await key('Comma', CTRL);
     await lay([terminal(1, { kind: 'stopped', code: 0, why: null })]);
     expect(document.activeElement?.closest('g-settings')).not.toBeNull();
+    await key('Escape');
+    expect(document.activeElement?.textContent).toContain('Go on');
+  });
+
+  it('a terminal that was asked for before and comes now does not close them or take the keyboard', async () => {
+    await lay([terminal(1)]);
+    await key('KeyN', ALT);
+    await send();
+    await key('Comma', CTRL);
+    await lay([terminal(1), terminal(2, { kind: 'starting' })]);
+    program.answer(null, 2);
+    await vi.waitFor(() => { expect(inFront()).toBe('task 2'); });
+    await page.whenStable();
+    expect([isOpen(), document.activeElement?.getAttribute('aria-label')]).toStrictEqual([true, 'Terminal text: larger']);
+  });
+
+  it('the terminal cannot be reached with Tab either', async () => {
+    await lay([terminal(1)]);
+    const isOutOfReach = (): boolean => find('g-screen-view').closest('[inert]') !== null;
+    await key('Comma', CTRL);
+    expect(isOutOfReach()).toBe(true);
+    await key('Escape');
+    expect(isOutOfReach()).toBe(false);
   });
 });
 

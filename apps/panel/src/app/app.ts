@@ -40,13 +40,14 @@ export class App {
     return begun?.kind === 'new' || same(begun?.terminal, this.desk.chosen()?.address) ? begun?.kind ?? null : null;
   });
   protected readonly creating = computed(() => this.desk.letter() !== null && (this.doing() === 'new' || this.desk.terminals().length === 0));
-  protected readonly covered = computed(() => this.creating() || this.doing() === 'close');
   protected readonly ended = computed(() => {
     const state = this.desk.chosen()?.state;
     return state?.kind === 'stopped' ? state : null;
   });
   /** The settings are open. They lie over whatever the person is doing, and that stays as it is. */
   protected readonly adjusting = signal(false);
+  /** Neither the mouse nor the keyboard gets into the terminal. */
+  protected readonly covered = computed(() => this.creating() || this.doing() === 'close' || this.adjusting());
   /** Every key is for the agent. */
   protected readonly talking = computed(() => this.doing() === null && !this.adjusting());
   /** How large everything is but the terminals. */
@@ -64,6 +65,11 @@ export class App {
   protected begin(kind: Begun['kind'] | null): void {
     this.adjusting.set(false);
     this._begun.set(kind === null ? null : { kind, terminal: this.desk.chosen()?.address });
+  }
+
+  /** It is over by itself, maybe while the person is at the settings. Those stay. */
+  protected finish(): void {
+    this._begun.set(null);
   }
 
   protected choose(address: Address): void {
@@ -86,10 +92,9 @@ export class App {
     if (sure && terminal !== undefined) void this.desk.ask({ kind: 'close', terminal });
   }
 
-  /** The settings may have taken the person away from the name, so they stay. */
   protected rename(name: string | null): void {
     const terminal = this._begun()?.terminal;
-    this._begun.set(null);
+    this.finish();
     if (name !== null && terminal !== undefined) void this.desk.ask({ kind: 'rename', terminal, name });
   }
 
@@ -116,8 +121,13 @@ export class App {
     // What a key or a click has changed is on the page before the next key comes. Otherwise a name
     // that is typed quickly begins in the terminal and ends in its field.
     const draw = (): void => { app.tick(); };
+    let began: EventTarget | null = null;
     const pressed = (event: KeyboardEvent): void => {
-      if (belongsToTheBrowser(event) || event.key === 'Alt') event.preventDefault();
+      if (!event.repeat) began = event.target;
+      // A key that is held belongs to where it was pressed. The Escape that has closed a form must not go on to the agent behind it.
+      const strays = event.target !== began;
+      if (strays) event.stopPropagation();
+      if (strays || belongsToTheBrowser(event) || event.key === 'Alt') event.preventDefault();
       const action = this.adjusting() && event.key === 'Escape' ? SETTINGS : actionOf(event);
       if (action === null) return;
       event.preventDefault();

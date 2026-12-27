@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { type Address, type Agent, type Desk, type Settings, type Terminal, type Way, keyOf, turned } from '@gripterm/core';
+import { type Address, type Agent, type Desk, type Settings, type Terminal, USUAL_SETTINGS, type Way, keyOf, turned } from '@gripterm/core';
 import { type AgentView, type DeskLetter, type ProgramLetter, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
 import { Journal } from './journal';
@@ -111,14 +111,24 @@ async function openDesk({ env: given, agents, windowsBuild, folder, machineName,
   return { keeper, letter, running };
 }
 
+/** A file that is spoiled or in somebody else's hands costs the sizes, and nobody has to go without the agents for that. */
+function chosenBefore(file: SettingsFile, complain: (words: string) => void): Settings {
+  const usual = 'The settings could not be read, so everything has its usual size';
+  try {
+    const { settings, putAside } = file.read(Date.now());
+    if (putAside !== null) complain(`${usual}. They were put aside: ${putAside}`);
+    return settings;
+  } catch (error) {
+    complain(`${usual}: ${String(error)}`);
+    return USUAL_SETTINGS;
+  }
+}
+
 /** How big things are in the window. It holds for every page, and it is there the next time. */
 function openSettings(data: string, { complain, tell }: Told): { readonly letter: () => ProgramLetter; readonly turn: (setting: keyof Settings, way: Way) => void } {
   const file = new SettingsFile(data);
-  const { settings: found, putAside } = file.read(Date.now());
-  if (putAside !== null) complain(`The settings could not be read, so everything has its usual size. They were put aside: ${putAside}`);
-
   const save = remember('The settings', file, complain);
-  let settings = found;
+  let settings = chosenBefore(file, complain);
   const letter = (): ProgramLetter => ({ kind: 'settings', settings });
   return {
     letter,

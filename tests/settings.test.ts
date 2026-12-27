@@ -93,6 +93,18 @@ it.each([[10, 80], [32, 100], [14, 200], [32, 200], [18, 120]])('text %d and the
   }
 });
 
+it('no key reaches the agent while the settings are open, wherever Tab leads', async () => {
+  const { page } = window;
+  await page.keyboard.press('Control+,');
+  for (const key of [...Array.from({ length: 6 }, () => 'Shift+Tab'), ...Array.from({ length: 12 }, () => 'Tab')]) {
+    await page.keyboard.press(key);
+    await page.keyboard.press('q');
+  }
+  await page.keyboard.press('Escape');
+  await page.keyboard.type(' echo', { delay: 45 });
+  await expect.poll(async () => (await window.screen()).replaceAll(/\s+/gu, ' '), SOON).toContain(`${WORDS} echo`);
+});
+
 /** What the next start of the program shows and says. */
 async function nextStart(): Promise<{ readonly shows: readonly string[]; readonly says: string }> {
   const next = await OpenedWindow.open({ data, folder, env: agents.env });

@@ -24,7 +24,7 @@
     }
   </div>
   @if (creating()) {
-    <g-new-terminal [canLeave]="desk.terminals().length > 0" (done)="begin(null)" />
+    <g-new-terminal [canLeave]="desk.terminals().length > 0" (done)="finish()" />
   } @else if (doing() === 'close') {
     @if (desk.chosen(); as terminal) { <g-close-question [terminal]="terminal" (answer)="close($event)" /> }
   }

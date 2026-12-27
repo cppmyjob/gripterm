@@ -52,6 +52,21 @@ it.each(['keydown', 'keyup'])('Alt alone does not take the keys to the menu of t
   expect(event.defaultPrevented).toBe(true);
 });
 
+it.each([
+  ['the settings', async (): Promise<unknown> => await key('Comma', { ctrlKey: true })],
+  ['a form', async (): Promise<unknown> => await key('KeyN', ALT)],
+])('a key that is held goes on only where it began: the Escape that has closed %s does not interrupt the agent behind', async (_what, open) => {
+  await lay([terminal(1)]);
+  await open();
+  await key('Escape');
+  expect(inTheTerminal()).toBe(true);
+  await key('Escape', { repeat: true });
+  expect(program.deeds).toStrictEqual([]);
+  await key('ArrowUp');
+  await key('ArrowUp', { repeat: true });
+  expect(program.deeds).toHaveLength(2);
+});
+
 it('whoever is chosen gets the keyboard, also when they are in front already', async () => {
   await lay([terminal(1, { kind: 'waiting', about: null })]);
   const chosen = async (how: () => Promise<unknown>): Promise<boolean> => {

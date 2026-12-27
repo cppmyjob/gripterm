@@ -244,6 +244,14 @@ describe('how big things are in the window', () => {
     expect(said.join()).toMatch(/settings could not be read.*settings\.unreadable-\d+\.json/u);
   });
 
+  it('is as usual when somebody else holds the file: that is said, and the window opens all the same', async () => {
+    // A folder in its place refuses to be read in the same way, and on every system.
+    mkdirSync(path.join(home, 'data/settings.json'), { recursive: true });
+    void start();
+    expect(await toldFirst()).toStrictEqual(now(14));
+    expect(said.join()).toMatch(/The settings could not be read, so everything has its usual size: .*EISDIR/u);
+  });
+
   it('holds until the end when it cannot be written, and that is said once', async () => {
     void start();
     await expect.poll(() => windows.length, SOON).toBe(1);
