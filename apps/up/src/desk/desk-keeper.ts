@@ -1,0 +1,203 @@
+import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, find, keyOf, learn, obey } from '@gripterm/core';
+import type { ScreenPart, Size } from '@gripterm/protocol';
+import type { Ready } from '../programs/prepare';
+import type { Place } from '../terminals/place';
+
+/** What a page is told about its command. */
+export interface Answer {
+  readonly refused: string | null;
+  readonly opened: Address | null;
+}
+
+type Stage = Pick<Place, 'close' | 'resize' | 'run' | 'seen' | 'type' | 'unwatch' | 'watch'>;
+
+interface World {
+  readonly agents: readonly Agent[];
+  readonly prepare: (agent: Agent, terminal: Terminal) => Promise<NotNow | Ready>;
+  readonly cannotStart: (agent: Agent, folder: string) => Promise<string | null>;
+  readonly place: (size: Size, learn: (news: News) => void) => Stage;
+  readonly save: (desk: Desk) => void;
+  readonly changed: (desk: Desk) => void;
+}
+
+/** Until a page has said how much room it has. */
+const USUAL_SIZE: Size = { cols: 120, rows: 30 };
+const AT_ONCE = 2;
+/** One that has not said a word by then may be asking something, and the others should not wait for the answer. */
+const LONGEST_START_MS = 10_000;
+const THE_PERSON_HERE: Author = { kind: 'person', at: 'here' };
+
+/**
+ * Holds the desk. The core decides, this does what was decided: starts and stops
+ * programs, remembers the list, tells whoever looks.
+ */
+export class DeskKeeper {
+  private readonly _world: World;
+  private readonly _places = new Map<string, Stage>();
+  /** Which pages look at which terminals, by the page. */
+  private readonly _looking = new Map<string, Set<string>>();
+  private _desk: Desk;
+  private _size: Size | null = null;
+  /** Already "starting" on the desk, and waiting for their turn. */
+  private readonly _queue: Address[] = [];
+  /** Those being started from the queue, and how each of them stops being one. */
+  private readonly _starting = new Map<string, ReturnType<typeof setTimeout>>();
+  private _over = false;
+
+  constructor(desk: Desk, world: World) {
+    this._desk = desk;
+    this._world = world;
+  }
+
+  public get desk(): Desk {
+    return this._desk;
+  }
+
+  public async command(by: Author, deed: Deed): Promise<Answer> {
+    const refused = await this._whyNot(by, deed);
+    if (refused !== null) return { refused, opened: null };
+    // The desk may have changed while the folder was looked at.
+    const outcome = this._obey(by, deed);
+    if (outcome.kind === 'refused') return { refused: outcome.why, opened: null };
+    this._become(outcome.desk);
+    for (const effect of outcome.effects) this._do(effect);
+    return { refused: null, opened: outcome.opened };
+  }
+
+  /**
+   * Starts the programs of these terminals again: a few at a time, and only when it
+   * is known how big they have to be. Until then they count as starting, so they
+   * are not forgotten if the window is closed first.
+   */
+  public raise(terminals: readonly Address[]): void {
+    for (const terminal of terminals) {
+      const outcome = this._obey(THE_PERSON_HERE, { kind: 'restart', terminal, fresh: false });
+      if (outcome.kind === 'refused') continue;
+      this._become(outcome.desk);
+      this._queue.push(terminal);
+    }
+    this._startNext();
+  }
+
+  /** So much room there is for a terminal on the page that shows it. */
+  public room(size: Size): void {
+    this._size = size;
+    for (const key of new Set([...this._looking.values()].flatMap((keys) => [...keys]))) this._places.get(key)?.resize(size);
+    this._startNext();
+  }
+
+  public watch(page: string, address: Address, send: (part: ScreenPart) => void): void {
+    if (find(this._desk, address) === undefined) return;
+    const place = this._placeOf(address);
+    const keys = this._looking.get(page) ?? new Set();
+    this._looking.set(page, keys.add(keyOf(address)));
+    if (this._size !== null) place.resize(this._size);
+    place.watch(page, send);
+  }
+
+  public unwatch(page: string, address: Address): void {
+    this._looking.get(page)?.delete(keyOf(address));
+    this._places.get(keyOf(address))?.unwatch(page);
+  }
+
+  public seen(page: string, address: Address, chars: number): void {
+    this._places.get(keyOf(address))?.seen(page, chars);
+  }
+
+  /** The page is gone. */
+  public leave(page: string): void {
+    for (const key of this._looking.get(page) ?? []) this._places.get(key)?.unwatch(page);
+    this._looking.delete(page);
+  }
+
+  /** Remembers who was running, and only then stops them. */
+  public close(): void {
+    if (this._over) return;
+    this._world.save(this._desk);
+    this._over = true;
+    for (const place of this._places.values()) place.close();
+  }
+
+  private _obey(by: Author, deed: Deed): ReturnType<typeof obey> {
+    return obey(this._desk, { by, deed }, { now: Date.now(), agents: this._world.agents.map(({ kind }) => kind) });
+  }
+
+  /** The rules first and the disk after them: a stranger does not learn which folders there are. */
+  private async _whyNot(by: Author, deed: Deed): Promise<string | null> {
+    if (this._over) return 'Gripterm is closing.';
+    const outcome = this._obey(by, deed);
+    if (outcome.kind === 'refused') return outcome.why;
+    const agent = deed.kind === 'open' ? this._agent(deed.agent) : undefined;
+    return agent === undefined || deed.kind !== 'open' ? null : await this._world.cannotStart(agent, deed.folder);
+  }
+
+  private _agent(kind: string): Agent | undefined {
+    return this._world.agents.find((agent) => agent.kind === kind);
+  }
+
+  private _do(effect: Effect): void {
+    const key = keyOf(effect.terminal);
+    const terminal = find(this._desk, effect.terminal);
+    switch (effect.kind) {
+      case 'start': if (terminal !== undefined) void this._start(terminal); break;
+      case 'type': this._places.get(key)?.type(effect.text); break;
+      case 'stop':
+        this._places.get(key)?.close();
+        this._places.delete(key);
+        this._started(key);
+    }
+  }
+
+  private async _start(terminal: Terminal): Promise<void> {
+    const { address } = terminal;
+    const ready = await this._prepare(terminal).catch((error: unknown): NotNow => ({ refused: error instanceof Error ? error.message : String(error) }));
+    if (this._over || find(this._desk, address) === undefined) return;
+    if ('refused' in ready) { this._learn(address, { kind: 'ended', code: null, why: ready.refused }); return; }
+    if (ready.launch.conversation !== null) this._learn(address, { kind: 'conversation', id: ready.launch.conversation });
+    this._placeOf(address).run(ready.program, { follow: ready.launch.follow, ask: ready.ask });
+  }
+
+  private async _prepare(terminal: Terminal): Promise<NotNow | Ready> {
+    const agent = this._agent(terminal.agent);
+    // The list may come from a newer program.
+    return agent === undefined ? { refused: `This program does not know the agent "${terminal.agent}".` } : await this._world.prepare(agent, terminal);
+  }
+
+  private _placeOf(address: Address): Stage {
+    const key = keyOf(address);
+    const place = this._places.get(key) ?? this._world.place(this._size ?? USUAL_SIZE, (news) => { this._learn(address, news); });
+    this._places.set(key, place);
+    return place;
+  }
+
+  private _learn(address: Address, news: News): void {
+    if (this._over) return;
+    this._become(learn(this._desk, address, news, Date.now()));
+    if (find(this._desk, address)?.state.kind !== 'starting') this._started(keyOf(address));
+  }
+
+  private _become(desk: Desk): void {
+    if (desk === this._desk) return;
+    this._desk = desk;
+    this._world.save(desk);
+    this._world.changed(desk);
+  }
+
+  private _startNext(): void {
+    while (this._size !== null && !this._over && this._starting.size < AT_ONCE) {
+      const next = this._queue.shift();
+      if (next === undefined) return;
+      const terminal = find(this._desk, next);
+      if (terminal === undefined) continue;
+      const key = keyOf(next);
+      this._starting.set(key, setTimeout(() => { this._started(key); }, LONGEST_START_MS));
+      void this._start(terminal);
+    }
+  }
+
+  /** Its place in the queue is free: it has said something, or has gone, or has been silent for too long. */
+  private _started(key: string): void {
+    clearTimeout(this._starting.get(key));
+    if (this._starting.delete(key)) this._startNext();
+  }
+}

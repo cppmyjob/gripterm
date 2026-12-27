@@ -26,6 +26,14 @@ the code that rests on them, and write down what you find.
   is lost.
 - A folder nobody trusted: it asks before it starts, is not in the list at all, and
   the screen stands still.
+- One press of the left arrow on an empty line sends the conversation to the
+  background: another `pid`, another id, and alive after the terminal is closed.
+  `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` prevents it. The same variable switches off
+  `claude agents`, so the listing is asked without it.
+- `/clear` and `/branch` change the id. A refused question is `idle` in the list after
+  about 0.4 s, and the title does not move at all.
+- Full screen: for about 0.7 s after the start the list says `waiting`, `dialog open`,
+  and nobody has asked anything.
 - `CLAUDE_CODE_CHILD_SESSION` in the environment: the conversation is not written
   down and cannot be continued (2.1.228, 2026-08-13).
 
@@ -64,6 +72,9 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   as complete.
 - Ending only the program itself leaves its children alive.
 - `useConptyDll` brought the whole process down with a segmentation fault.
+- The library reads its output in a thread without error handlers, so a broken pipe of
+  one terminal ends the process (sources). In a process of its own for each terminal:
+  first words after 0.17 s, a clean stop in 75 ms, about 44 MB each.
 - `resize` throws after the program has ended.
 - A program that ends by itself is reported about 1 s later.
 - A folder or a program that is not there: `spawn` itself throws.
