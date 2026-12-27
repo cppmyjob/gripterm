@@ -10,9 +10,11 @@
     "build": "node build.mjs"
   },
   "dependencies": {
+    "@gripterm/core": "workspace:*",
     "@gripterm/protocol": "workspace:*",
     "@xterm/addon-serialize": "0.14.0",
     "@xterm/addon-unicode11": "0.9.0",
-    "@xterm/headless": "6.0.0"
+    "@xterm/headless": "6.0.0",
+    "node-pty": "1.1.0"
   }
 }

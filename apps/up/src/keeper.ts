@@ -1,0 +1,53 @@
+import { type IPty, spawn } from 'node-pty';
+import type { FromKeeper, ToKeeper } from './terminals/keeper-messages';
+
+/**
+ * A process of its own for every terminal.
+ *
+ * The terminal library can bring down the process it lives in, and it has done so
+ * to programs with dozens of agents inside. Here it can only bring down one
+ * terminal. It is started by the program and lives no longer than the program.
+ */
+const TERMINAL = 'xterm-256color';
+
+let pty: IPty | null = null;
+let stopped = false;
+
+const leave = (): void => { process.exit(0); };
+const say = (message: FromKeeper, then: () => void = () => undefined): void => { process.send?.(message, then); };
+
+function start({ program, size }: Extract<ToKeeper, { kind: 'start' }>): void {
+  try {
+    pty = spawn(program.file, [...program.args], { name: TERMINAL, cols: size.cols, rows: size.rows, cwd: program.folder, env: program.env });
+  } catch (error) {
+    say({ kind: 'failed', why: error instanceof Error ? error.message : String(error) }, leave);
+    return;
+  }
+  say({ kind: 'started', pid: pty.pid });
+  pty.onData((text) => { say({ kind: 'text', text }); });
+  pty.onExit(({ exitCode }) => {
+    pty = null;
+    say({ kind: 'ended', code: exitCode }, leave);
+  });
+}
+
+function order(terminal: IPty, message: Exclude<ToKeeper, { kind: 'start' }>): void {
+  switch (message.kind) {
+    case 'write': terminal.write(message.text); break;
+    case 'size': terminal.resize(message.size.cols, message.size.rows); break;
+    case 'pause': terminal.pause(); break;
+    case 'resume': terminal.resume(); break;
+    case 'stop':
+      // Twice would corrupt the memory of this process.
+      if (!stopped) terminal.kill();
+      stopped = true;
+  }
+}
+
+function hear(message: ToKeeper): void {
+  if (message.kind === 'start') start(message);
+  else if (pty !== null) order(pty, message);
+}
+
+process.on('message', hear);
+process.on('disconnect', leave);

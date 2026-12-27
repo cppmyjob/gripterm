@@ -1,0 +1,104 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FromKeeper, ToKeeper } from './terminals/keeper-messages';
+
+/** The terminal library, without a terminal. */
+const pty = vi.hoisted(() => {
+  const heard: { text?: (text: string) => void; end?: (end: { exitCode: number }) => void } = {};
+  return {
+    heard,
+    write: vi.fn<(text: string) => void>(), resize: vi.fn<(cols: number, rows: number) => void>(), kill: vi.fn<() => void>(), pause: vi.fn<() => void>(), resume: vi.fn<() => void>(),
+    onData: vi.fn((listener: (text: string) => void) => { heard.text = listener; }), onExit: vi.fn((listener: (end: { exitCode: number }) => void) => { heard.end = listener; }),
+    pid: 77,
+  };
+});
+const spawn = vi.hoisted(() => vi.fn<(...args: readonly unknown[]) => unknown>());
+vi.mock('node-pty', () => ({ spawn }));
+
+const PROGRAM = { file: 'agent', args: ['--name=x'], folder: '/work', env: { A: '1' } };
+const SIZE = { cols: 100, rows: 30 };
+
+interface Keeper { readonly hear: (message: ToKeeper) => void; readonly orphan: () => void; readonly said: FromKeeper[]; readonly left: () => number }
+
+/** Runs the file as a process of its own would, with the ends of that process in our hands. */
+async function keeper(): Promise<Keeper> {
+  const listeners = new Map<string, (message?: unknown) => void>();
+  const said: FromKeeper[] = [];
+  vi.spyOn(process, 'on').mockImplementation((event, listener) => { listeners.set(String(event), listener); return process; });
+  const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+  process.send = ((message: FromKeeper, sent?: () => void) => { said.push(message); sent?.(); return true; }) as NonNullable<typeof process.send>;
+  vi.resetModules();
+  await import('./keeper');
+  return { hear: (message) => { listeners.get('message')?.(message); }, orphan: () => { listeners.get('disconnect')?.(); }, said, left: () => exit.mock.calls.length };
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  spawn.mockReturnValue(pty);
+});
+
+describe('the keeper of one terminal', () => {
+  it('starts the program with its size, folder and environment, and tells its number', async () => {
+    const { hear, said } = await keeper();
+    hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    expect(spawn).toHaveBeenCalledWith('agent', ['--name=x'], { name: 'xterm-256color', cols: 100, rows: 30, cwd: '/work', env: { A: '1' } });
+    expect(said).toStrictEqual([{ kind: 'started', pid: 77 }]);
+  });
+
+  it('says why a program could not start, and leaves', async () => {
+    spawn.mockImplementation(() => { throw new Error('Cannot create process, error code: 267'); });
+    const { hear, said, left } = await keeper();
+    hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    expect(said).toStrictEqual([{ kind: 'failed', why: 'Cannot create process, error code: 267' }]);
+    expect(left()).toBe(1);
+  });
+
+  it('carries what the program prints and what the person types', async () => {
+    const { hear, said } = await keeper();
+    hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    pty.heard.text?.('hello');
+    hear({ kind: 'write', text: 'x' });
+    hear({ kind: 'size', size: { cols: 80, rows: 20 } });
+    hear({ kind: 'pause' });
+    hear({ kind: 'resume' });
+    expect(said.at(-1)).toStrictEqual({ kind: 'text', text: 'hello' });
+    expect(pty.write).toHaveBeenCalledWith('x');
+    expect(pty.resize).toHaveBeenCalledWith(80, 20);
+    expect(pty.pause).toHaveBeenCalledTimes(1);
+    expect(pty.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the end of the program and leaves with it', async () => {
+    const { hear, said, left } = await keeper();
+    hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    pty.heard.end?.({ exitCode: 3 });
+    expect(said.at(-1)).toStrictEqual({ kind: 'ended', code: 3 });
+    expect(left()).toBe(1);
+  });
+
+  it('stops the program once, however often it is asked: the second time would break the library', async () => {
+    const { hear } = await keeper();
+    hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    hear({ kind: 'stop' });
+    hear({ kind: 'stop' });
+    expect(pty.kill).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the ended program alone', async () => {
+    const { hear } = await keeper();
+    hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    pty.heard.end?.({ exitCode: 0 });
+    hear({ kind: 'write', text: 'x' });
+    hear({ kind: 'size', size: SIZE });
+    hear({ kind: 'stop' });
+    expect(pty.write).not.toHaveBeenCalled();
+    expect(pty.resize).not.toHaveBeenCalled();
+    expect(pty.kill).not.toHaveBeenCalled();
+  });
+
+  it('does not outlive the one who started it', async () => {
+    const { orphan, left } = await keeper();
+    orphan();
+    expect(left()).toBe(1);
+  });
+});

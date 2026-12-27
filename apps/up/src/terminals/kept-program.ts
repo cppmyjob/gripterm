@@ -1,0 +1,73 @@
+import { type ChildProcess, fork } from 'node:child_process';
+import type { Size } from '@gripterm/protocol';
+import type { Program } from '../programs/ask';
+import type { FromKeeper, ToKeeper } from './keeper-messages';
+
+/** A program that has not gone by then is taken away together with its keeper. */
+const PATIENCE_MS = 2000;
+
+export interface Hears {
+  readonly started: (pid: number) => void;
+  readonly text: (text: string) => void;
+  /** Told once. `why` is there when the program could not start, or its keeper has fallen. */
+  readonly ended: (code: number | null, why: string | null) => void;
+}
+
+/** A program in a terminal, as this process sees it: through the keeper that holds the terminal. */
+export class KeptProgram {
+  private readonly _keeper: ChildProcess;
+  private readonly _hears: Hears;
+  private _over = false;
+
+  constructor(keeperFile: string, program: Program, size: Size, hears: Hears) {
+    this._hears = hears;
+    this._keeper = fork(keeperFile, [], { execArgv: [], stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
+    this._keeper.on('message', (message) => { this._hear(message as FromKeeper); });
+    this._keeper.on('exit', () => { this._end(null, 'The keeper of this terminal has fallen.'); });
+    this._say({ kind: 'start', program, size });
+  }
+
+  public get keeperPid(): number {
+    return this._keeper.pid ?? 0;
+  }
+
+  public write(text: string): void {
+    this._say({ kind: 'write', text });
+  }
+
+  public resize(size: Size): void {
+    this._say({ kind: 'size', size });
+  }
+
+  /** Holds the output back at its source, or lets it go again. */
+  public hold(on: boolean): void {
+    this._say({ kind: on ? 'pause' : 'resume' });
+  }
+
+  /** Ends the program and everything it has started. */
+  public stop(): void {
+    this._say({ kind: 'stop' });
+    setTimeout(() => { this._keeper.kill(); }, PATIENCE_MS).unref();
+  }
+
+  private _say(message: ToKeeper): void {
+    if (this._over || !this._keeper.connected) return;
+    // It may fall at this very moment. That is heard of through its exit.
+    this._keeper.send(message, () => undefined);
+  }
+
+  private _hear(message: FromKeeper): void {
+    switch (message.kind) {
+      case 'started': this._hears.started(message.pid); break;
+      case 'text': this._hears.text(message.text); break;
+      case 'failed': this._end(null, message.why); break;
+      case 'ended': this._end(message.code, null); break;
+    }
+  }
+
+  private _end(code: number | null, why: string | null): void {
+    if (this._over) return;
+    this._over = true;
+    this._hears.ended(code, why);
+  }
+}
