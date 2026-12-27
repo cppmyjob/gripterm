@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import type { TerminalState } from '../terminal/state';
+import type { Desk } from './desk';
+import { type News, learn } from './learn';
+
+const THEN = 100;
+const NOW = 5000;
+const at = (number: number): { machine: string; number: number } => ({ machine: 'home', number });
+
+const deskWith = (state: TerminalState): Desk => ({
+  machine: { id: 'home', name: 'Home' }, nextNumber: 3,
+  terminals: [1, 2].map((number) => ({ address: at(number), name: `task ${number}`, agent: 'first-agent', folder: '/work', state, since: THEN, conversation: { id: 'old' } })),
+});
+const after = (state: TerminalState, news: News): Desk['terminals'][number] | undefined => learn(deskWith(state), at(1), news, NOW).terminals[0];
+
+describe('news about a terminal', () => {
+  it('a new state starts a new clock and touches nobody else', () => {
+    const desk = learn(deskWith({ kind: 'idle' }), at(1), { kind: 'state', state: { kind: 'working' } }, NOW);
+    expect(desk.terminals.map(({ state, since }) => [state.kind, since])).toStrictEqual([['working', NOW], ['idle', THEN]]);
+  });
+
+  it('the same state again leaves the desk as it was', () => {
+    const before = deskWith({ kind: 'working' });
+    expect(learn(before, at(1), { kind: 'state', state: { kind: 'working' } }, NOW)).toBe(before);
+  });
+
+  it('waiting for something else is still the same waiting', () => {
+    const terminal = after({ kind: 'waiting', about: 'permission' }, { kind: 'state', state: { kind: 'waiting', about: 'an answer' } });
+    expect(terminal).toMatchObject({ state: { kind: 'waiting', about: 'an answer' }, since: THEN });
+  });
+
+  it('another conversation is remembered', () => {
+    expect(after({ kind: 'idle' }, { kind: 'conversation', id: 'new' })?.conversation).toStrictEqual({ id: 'new' });
+  });
+
+  it('the same conversation leaves the desk as it was', () => {
+    const before = deskWith({ kind: 'idle' });
+    expect(learn(before, at(1), { kind: 'conversation', id: 'old' }, NOW)).toBe(before);
+  });
+
+  it('the end of the program is told with its code', () => {
+    expect(after({ kind: 'working' }, { kind: 'ended', code: 1, why: null })).toMatchObject({ state: { kind: 'stopped', code: 1, why: null }, since: NOW, conversation: { id: 'old' } });
+  });
+
+  it.each<News>([
+    { kind: 'state', state: { kind: 'working' } },
+    { kind: 'conversation', id: 'late' },
+    { kind: 'ended', code: 5, why: null },
+  ])('$kind that comes after the end changes nothing', (news) => {
+    const before = deskWith({ kind: 'stopped', code: 0, why: null });
+    expect(learn(before, at(1), news, NOW)).toBe(before);
+  });
+
+  it('about a terminal that is gone changes nothing', () => {
+    const before = deskWith({ kind: 'idle' });
+    expect(learn(before, at(9), { kind: 'state', state: { kind: 'working' } }, NOW)).toBe(before);
+  });
+});
