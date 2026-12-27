@@ -72,23 +72,23 @@ describe('commands', () => {
     const second = desk.ask({ kind: 'close', terminal: at(2) });
     program.answer('no');
     program.say({ kind: 'answer', id: program.sent[0]?.kind === 'command' ? program.sent[0].id : '', refused: null, opened: null });
-    expect([await first, await second]).toStrictEqual([null, 'no']);
+    expect([(await first).refused, (await second).refused]).toStrictEqual([null, 'no']);
   });
 
-  it('a terminal that was opened from here comes to the front', async () => {
+  it('whoever opened a terminal hears which one it is', async () => {
     program.say(deskWith([terminal(1)]));
     const asked = desk.ask({ kind: 'open', name: 'new', agent: 'first', folder: 'C:\\' });
     program.say(deskWith([terminal(1), terminal(2, { kind: 'starting' })]));
     program.answer(null, 2);
-    expect([await asked, chosen()]).toStrictEqual([null, 2]);
+    expect([(await asked).opened, chosen()]).toStrictEqual([at(2), 1]);
   });
 
   it('nobody waits for ever for a program that is gone', async () => {
     const asked = desk.ask({ kind: 'close', terminal: at(1) });
     program.open.set(false);
     TestBed.tick();
-    expect(await asked).toBe('Gripterm does not answer.');
-    expect(await desk.ask({ kind: 'close', terminal: at(1) })).toBe('Gripterm does not answer.');
+    expect((await asked).refused).toBe('Gripterm does not answer.');
+    expect((await desk.ask({ kind: 'close', terminal: at(1) })).refused).toBe('Gripterm does not answer.');
   });
 });
 

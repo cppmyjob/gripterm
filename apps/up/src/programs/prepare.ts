@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
+import path from 'node:path';
 import type { Agent, Ask, Conversation, Launch, NotNow } from '@gripterm/core';
 import { type Program, ask } from './ask';
 import { type FullEnv, changed } from './environment';
@@ -22,6 +23,8 @@ const isFolder = async (folder: string): Promise<boolean> => await stat(folder).
 async function lookFor({ title, command }: Agent, folder: string, { find }: Around): Promise<Found | NotNow> {
   const found = await find(command);
   if (found === null) return { refused: `${title} is not on this computer. Install it, then try again: Gripterm looks for "${command}".` };
+  // Tomorrow the program may be started somewhere else.
+  if (!path.isAbsolute(folder)) return { refused: `Write the whole path of the folder: "${folder}" could be anywhere.` };
   return await isFolder(folder) ? found : { refused: `There is no folder "${folder}".` };
 }
 

@@ -10,12 +10,12 @@
   <p class="gone" role="alert">Gripterm is not running any more. Start it again: it opens a window of its own.</p>
 }
 
-<g-terminal-list (choose)="choose($event); screen.focus()" (startNew)="doing.set('new')" />
+<g-terminal-list (choose)="choose($event); screen.focus()" (startNew)="begin('new')" />
 
 <main>
   <div class="terminal" [attr.inert]="covered() ? '' : null">
     @if (desk.chosen(); as terminal) {
-      <g-terminal-head [terminal]="terminal" [naming]="doing() === 'rename'" (rename)="doing.set('rename')" (closing)="askToClose()" (named)="rename($event)" />
+      <g-terminal-head [terminal]="terminal" [naming]="doing() === 'rename'" (rename)="begin('rename')" (closing)="askToClose()" (named)="rename($event)" />
     }
     <g-screen-view #screen [listens]="doing() === null && ended() === null" />
     @if (ended(); as state) {
@@ -23,7 +23,7 @@
     }
   </div>
   @if (creating()) {
-    <g-new-terminal [canLeave]="desk.terminals().length > 0" (done)="doing.set(null)" />
+    <g-new-terminal [canLeave]="desk.terminals().length > 0" (done)="begin(null)" />
   } @else if (doing() === 'close') {
     @if (desk.chosen(); as terminal) { <g-close-question [terminal]="terminal" (answer)="close($event)" /> }
   }

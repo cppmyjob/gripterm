@@ -63,6 +63,17 @@ describe('a picture of the screen, drawn on another one', () => {
     expect(drawn).toContain(`line ${SCROLLBACK + 499}.`);
   });
 
+  it('has the scroll region of this buffer and of this size, and no old one', async () => {
+    const regions = async (screen: Screen): Promise<readonly string[]> => await new Promise((resolve) => { screen.picture(({ text }) => { resolve([...text.matchAll(/\[(\d+;\d+)r/gu)].map(([, region = '']) => region)); }); });
+    const screen = new Screen(SIZE, null);
+    screen.feed(`${ESC}[2;4r${ESC}[?1049h${ESC}[1;5r`);
+    const inside = await regions(screen);
+    screen.feed(`${ESC}[?1049l`);
+    const outside = await regions(screen);
+    screen.resize({ cols: SIZE.cols, rows: SIZE.rows + 4 });
+    expect([inside, outside, await regions(screen)]).toStrictEqual([['1;5'], ['2;4'], []]);
+  });
+
   it('comes with its size', async () => {
     const screen = screenWith('x');
     screen.resize({ cols: 60, rows: 10 });

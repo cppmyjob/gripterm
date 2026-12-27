@@ -121,6 +121,9 @@ export class LocalLink {
       this._sockets.handleUpgrade(request, socket, head, (open) => { this._sockets.emit('connection', open, request); });
       return;
     }
-    socket.end(`HTTP/1.1 ${NOT_YOU} Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    // From here on nobody else listens to this socket. A caller that slams the door would
+    // bring the program down, and one that stays in it would keep the program from ending.
+    const leave = (): void => { socket.destroy(); };
+    socket.on('error', leave).end(`HTTP/1.1 ${NOT_YOU} Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, leave);
   }
 }

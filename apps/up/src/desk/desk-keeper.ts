@@ -76,6 +76,7 @@ export class DeskKeeper {
       const outcome = this._obey(THE_PERSON_HERE, { kind: 'restart', terminal, fresh: false });
       if (outcome.kind === 'refused') continue;
       this._become(outcome.desk);
+      this._early.set(keyOf(terminal), '');
       this._queue.push(terminal);
     }
     this._startNext();
@@ -160,7 +161,7 @@ export class DeskKeeper {
   private async _start(terminal: Terminal): Promise<void> {
     const { address } = terminal;
     const key = keyOf(address);
-    this._early.set(key, '');
+    if (!this._early.has(key)) this._early.set(key, '');
     const ready = await this._prepare(terminal).catch((error: unknown): NotNow => ({ refused: error instanceof Error ? error.message : String(error) }));
     const early = this._early.get(key) ?? '';
     this._early.delete(key);

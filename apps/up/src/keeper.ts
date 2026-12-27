@@ -1,4 +1,5 @@
 import { type IPty, spawn } from 'node-pty';
+import type { Size } from '@gripterm/protocol';
 import type { FromKeeper, ToKeeper } from './terminals/keeper-messages';
 
 /**
@@ -36,10 +37,18 @@ function start({ program, size }: Extract<ToKeeper, { kind: 'start' }>): void {
   });
 }
 
+function resize(terminal: IPty, { cols, rows }: Size): void {
+  try {
+    terminal.resize(cols, rows);
+  } catch {
+    // It has just ended, and the library tells of that a second later.
+  }
+}
+
 function order(terminal: IPty, message: Exclude<ToKeeper, { kind: 'start' | 'stop' }>): void {
   switch (message.kind) {
     case 'write': terminal.write(message.text); break;
-    case 'size': terminal.resize(message.size.cols, message.size.rows); break;
+    case 'size': resize(terminal, message.size); break;
     case 'pause': terminal.pause(); break;
     case 'resume': terminal.resume(); break;
   }

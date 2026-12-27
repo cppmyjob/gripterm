@@ -59,7 +59,7 @@ describe('an old conversation', () => {
   it('is gone on with when the other one was only saying goodbye', async () => {
     const open = JSON.stringify([{ pid: 7, sessionId: SAID, status: 'idle' }]);
     let looks = 0;
-    const answer = await claudeCode.launch({ ...plan(SAID), ask: async () => { looks += 1; return await Promise.resolve(looks < 3 ? open : '[]'); } });
+    const answer = await claudeCode.launch({ ...plan(SAID), ask: async () => { looks += 1; return await Promise.resolve(looks < 6 ? open : '[]'); } });
     expect(launched(answer).args[0]).toBe('--resume');
   });
 

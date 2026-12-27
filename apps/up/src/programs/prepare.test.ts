@@ -41,6 +41,7 @@ describe('before a program is started', () => {
   it.each([
     ['the program is not on this computer', WANTED, nowhere, 'First Agent is not on this computer. Install it, then try again: Gripterm looks for "first".'],
     ['the folder is gone', { ...WANTED, folder: '/no/such/folder' }, found, 'There is no folder "/no/such/folder".'],
+    ['the folder could be anywhere', { ...WANTED, folder: 'shop' }, found, 'Write the whole path of the folder: "shop" could be anywhere.'],
   ])('a person is told why it cannot be, when %s', async (_why, wanted, find, refused) => {
     expect(await prepare(agent(), wanted, { env: ENV, find })).toStrictEqual({ refused });
     expect(await cannotStart(agent(), wanted.folder, { env: ENV, find })).toBe(refused);

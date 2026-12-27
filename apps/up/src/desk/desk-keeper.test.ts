@@ -237,6 +237,17 @@ describe('raising those who were running', () => {
     expect(states()).toStrictEqual(['waiting', 'starting', 'stopped', 'starting']);
   });
 
+  it('what is typed into one whose turn has not come waits for it too', async () => {
+    keeper = keep(emptyDesk(STOPPED, STOPPED, STOPPED));
+    keeper.raise([at(1), at(2), at(3)]);
+    keeper.room({ cols: 100, rows: 30 });
+    await keeper.command(HERE, { kind: 'type', terminal: at(3), text: 'later' });
+    await settled();
+    places[0]?.learn({ kind: 'state', state: { kind: 'idle' } });
+    await settled();
+    expect(places.at(-1)?.did.slice(1)).toStrictEqual(['run task 3', 'type later']);
+  });
+
   it('one that never says a word does not hold up the others for ever', async () => {
     keeper.room({ cols: 100, rows: 30 });
     keeper.raise([at(1), at(2), at(3)]);

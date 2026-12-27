@@ -1,6 +1,6 @@
 import { ApplicationRef, ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { type Address, inTheMiddle } from '@gripterm/core';
+import { type Address, inTheMiddle, sameAddress } from '@gripterm/core';
 import { CONNECTION } from './connection/connection';
 import { Desk } from './desk/desk';
 import { CloseQuestion } from './terminals/close-question';
@@ -10,6 +10,13 @@ import { ScreenView } from './terminals/screen-view';
 import { StoppedBar } from './terminals/stopped-bar';
 import { TerminalHead } from './terminals/terminal-head';
 import { TerminalList } from './terminals/terminal-list';
+
+/** Something the person has begun, and with which terminal. */
+interface Begun {
+  readonly kind: 'close' | 'new' | 'rename';
+  readonly terminal: Address | undefined;
+}
+const same = (one: Address | undefined, other: Address | undefined): boolean => one !== undefined && other !== undefined && sameAddress(one, other);
 
 /** The whole window: everybody on the left, one terminal on the right. */
 @Component({
@@ -23,8 +30,11 @@ import { TerminalList } from './terminals/terminal-list';
 export class App {
   protected readonly desk = inject(Desk);
   protected readonly connection = inject(CONNECTION);
-  /** What the person is doing instead of talking to an agent. */
-  protected readonly doing = signal<'close' | 'new' | 'rename' | null>(null);
+  /** What the person is doing instead of talking to an agent. It is over when another terminal comes to the front: a question about one must not be answered for another. */
+  protected readonly doing = computed(() => {
+    const begun = this._begun();
+    return begun?.kind === 'new' || same(begun?.terminal, this.desk.chosen()?.address) ? begun?.kind ?? null : null;
+  });
   protected readonly creating = computed(() => this.desk.letter() !== null && (this.doing() === 'new' || this.desk.terminals().length === 0));
   protected readonly covered = computed(() => this.creating() || this.doing() === 'close');
   protected readonly ended = computed(() => {
@@ -32,14 +42,20 @@ export class App {
     return state?.kind === 'stopped' ? state : null;
   });
 
+  private readonly _begun = signal<Begun | null>(null);
+
   constructor() {
     const title = inject(Title);
     effect(() => { title.setTitle(this.desk.waiting() === 0 ? 'Gripterm' : `(${this.desk.waiting()}) Gripterm`); });
     this._listen();
   }
 
+  protected begin(kind: Begun['kind'] | null): void {
+    this._begun.set(kind === null ? null : { kind, terminal: this.desk.chosen()?.address });
+  }
+
   protected choose(address: Address): void {
-    this.doing.set(null);
+    this.begin(null);
     this.desk.choose(address);
   }
 
@@ -48,19 +64,19 @@ export class App {
   }
 
   protected askToClose(): void {
-    if (this.ended() === null) this.doing.set('close');
-    else this.close(true);
+    this.begin('close');
+    if (this.ended() !== null) this.close(true);
   }
 
   protected close(sure: boolean): void {
-    this.doing.set(null);
-    const terminal = this.desk.chosen()?.address;
+    const terminal = this._begun()?.terminal;
+    this.begin(null);
     if (sure && terminal !== undefined) void this.desk.ask({ kind: 'close', terminal });
   }
 
   protected rename(name: string | null): void {
-    this.doing.set(null);
-    const terminal = this.desk.chosen()?.address;
+    const terminal = this._begun()?.terminal;
+    this.begin(null);
     if (name !== null && terminal !== undefined) void this.desk.ask({ kind: 'rename', terminal, name });
   }
 
@@ -70,11 +86,11 @@ export class App {
   }
 
   private _do(action: Action): void {
-    if (action.kind === 'new') { this.doing.set('new'); return; }
+    if (action.kind === 'new') { this.begin('new'); return; }
     if (this.desk.chosen() === null) return;
-    if (action.kind === 'rename') { this.doing.set('rename'); return; }
+    if (action.kind === 'rename') { this.begin('rename'); return; }
     if (action.kind === 'close') { this.askToClose(); return; }
-    this.doing.set(null);
+    this.begin(null);
     if (action.kind === 'go') this.desk.chooseAt(action.place);
     else this.desk.chooseNextWaiting();
   }

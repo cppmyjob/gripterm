@@ -1,59 +1,19 @@
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type { TerminalView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from './app';
-import { CONNECTION } from './connection/connection';
-import { addBrowserParts } from './testing/browser-parts';
 import { keyDown } from './testing/keys';
-import { findIn, inTheTerminal, rowsIn } from './testing/look';
-import { PretendConnection, deskWith, terminal } from './testing/pretend-connection';
+import { inTheTerminal, rowsIn } from './testing/look';
+import { ALT, find, inFront, key, lay, openPage, page, press, program, root, send, write } from './testing/open-page';
+import { terminal } from './testing/pretend-connection';
 
-let program = new PretendConnection();
-let page: ComponentFixture<App>;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'Date'] });
-  addBrowserParts();
-  program = new PretendConnection();
-  TestBed.configureTestingModule({ providers: [{ provide: CONNECTION, useValue: program }] });
-  page = TestBed.createComponent(App);
-  document.body.append(page.nativeElement as HTMLElement);
-  await page.whenStable();
+  await openPage();
 });
 afterEach(() => {
   page.destroy();
   vi.useRealTimers();
 });
 
-const root = (): HTMLElement => page.nativeElement as HTMLElement;
-async function lay(terminals: readonly TerminalView[], over: Parameters<typeof deskWith>[1] = {}): Promise<void> {
-  program.say(deskWith(terminals, over));
-  await page.whenStable();
-}
-/** What a person can press, by what is written on it. */
-const find = (selector: string, words = ''): HTMLElement => findIn(root(), selector, words);
-async function press(words: string): Promise<void> {
-  find('button', words).click();
-  await page.whenStable();
-}
-/** As if it was pressed wherever the person is now. */
-async function key(code: string, held: KeyboardEventInit = {}): Promise<KeyboardEvent> {
-  const event = keyDown(code, held);
-  (document.activeElement ?? document.body).dispatchEvent(event);
-  await page.whenStable();
-  return event;
-}
-async function write(field: string, text: string): Promise<void> {
-  const input = find(`input[name=${field}]`) as HTMLInputElement;
-  input.value = text;
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  await page.whenStable();
-}
-async function send(): Promise<void> {
-  find('form').dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
-  await page.whenStable();
-}
-const ALT = { altKey: true };
-const inFront = (): string => find('h1').textContent.trim();
 const at = (number: number): { readonly machine: string; readonly number: number } => ({ machine: 'home', number });
 
 describe('the list', () => {

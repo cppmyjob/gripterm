@@ -8,6 +8,7 @@ const CURSOR = 25;
 const UPDATE = 2026;
 /** The ways to report the mouse. Without the right one a click means something else to the program. */
 const MOUSE_REPORTS = { utf8: 1005, sgr: 1006, urxvt: 1015, sgrPixels: 1016 };
+const NO_REGIONS = { normal: null, alternate: null };
 const LEFT_OUT = [UPDATE, ...Object.values(MOUSE_REPORTS)];
 
 export interface Picture {
@@ -27,7 +28,8 @@ export class Screen {
   /** Modes that are on and that the library leaves out of a picture. */
   private readonly _modes = new Set<number>();
   private _cursorHidden = false;
-  private _region: string | null = null;
+  /** The ordinary screen and the full one have each their own. */
+  private _regions: Record<'alternate' | 'normal', string | null> = { ...NO_REGIONS };
   private _unread = 0;
   private _over = false;
   private readonly _readers: ((left: number) => void)[] = [];
@@ -69,7 +71,10 @@ export class Screen {
 
   /** After everything that was fed before it: that was written for the old size. */
   public resize({ cols, rows }: Size): void {
-    this._write('', () => { this._terminal.resize(cols, rows); });
+    this._write('', () => {
+      this._terminal.resize(cols, rows);
+      this._regions = { ...NO_REGIONS };
+    });
   }
 
   /** What has been fed so far, as text that draws it again. Taken when all of that has been read and nothing after it. */
@@ -108,9 +113,9 @@ export class Screen {
     const passBy = (see: () => void): boolean => { see(); return false; };
     parser.registerCsiHandler({ prefix: '?', final: 'h' }, (modes) => passBy(() => { this._switch(modes, true); }));
     parser.registerCsiHandler({ prefix: '?', final: 'l' }, (modes) => passBy(() => { this._switch(modes, false); }));
-    parser.registerCsiHandler({ final: 'r' }, (region) => passBy(() => { this._region = region.every((line) => line === 0) ? null : region.join(';'); }));
+    parser.registerCsiHandler({ final: 'r' }, (region) => passBy(() => { this._regions[this._terminal.buffer.active.type] = region.every((line) => line === 0) ? null : region.join(';'); }));
     parser.registerEscHandler({ final: 'c' }, () => passBy(() => { this._reset(); }));
-    parser.registerCsiHandler({ intermediates: '!', final: 'p' }, () => passBy(() => { this._cursorHidden = false; this._region = null; }));
+    parser.registerCsiHandler({ intermediates: '!', final: 'p' }, () => passBy(() => { this._cursorHidden = false; this._regions[this._terminal.buffer.active.type] = null; }));
   }
 
   private _switch(modes: readonly (number | readonly number[])[], on: boolean): void {
@@ -125,13 +130,14 @@ export class Screen {
   private _reset(): void {
     this._modes.clear();
     this._cursorHidden = false;
-    this._region = null;
+    this._regions = { ...NO_REGIONS };
   }
 
   private _leftOut(): string {
-    const { cursorX, cursorY } = this._terminal.buffer.active;
+    const { cursorX, cursorY, type } = this._terminal.buffer.active;
+    const lines = this._regions[type];
     // A new region sends the cursor home, so it is put back.
-    const region = this._region === null ? '' : `${ESC}[${this._region}r${ESC}[${cursorY + 1};${cursorX + 1}H`;
+    const region = lines === null ? '' : `${ESC}[${lines}r${ESC}[${cursorY + 1};${cursorX + 1}H`;
     const modes = [...this._modes].map((mode) => `${ESC}[?${mode}h`).join('');
     return `${region}${this._cursorHidden ? `${ESC}[?${CURSOR}l` : ''}${modes}`;
   }

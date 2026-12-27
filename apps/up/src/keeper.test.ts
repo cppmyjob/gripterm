@@ -84,6 +84,15 @@ describe('the keeper of one terminal', () => {
     expect(pty.kill).not.toHaveBeenCalled();
   });
 
+  it('a size that comes when the program has just ended is no reason to fall', async () => {
+    pty.resize.mockImplementationOnce(() => { throw new Error('Cannot resize a pty that has already exited'); });
+    const { hear, said, left } = await keeper();
+    hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    expect(() => { hear({ kind: 'size', size: { cols: 80, rows: 20 } }); }).not.toThrow();
+    pty.heard.end?.({ exitCode: 0 });
+    expect([said.at(-1), left()]).toStrictEqual([{ kind: 'ended', code: 0 }, 1]);
+  });
+
   it('leaves the ended program alone', async () => {
     const { hear } = await keeper();
     hear({ kind: 'start', program: PROGRAM, size: SIZE });

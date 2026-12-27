@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { Desk } from '../desk/desk';
 import { FocusFirst } from '../look/focus-first';
 
+/** Windows puts a path into quotes when it copies one. */
+const asCopied = (folder: string): string => folder.trim().replace(/^"(.*)"$/u, '$1');
+
 /** Asks for the three things a terminal needs. */
 @Component({
   selector: 'g-new-terminal',
@@ -30,7 +33,7 @@ import { FocusFirst } from '../look/focus-first';
       @if (picked() === null) { <p role="alert">None of these agents is on this computer. Install one and start Gripterm again.</p> }
       @if (refused() !== null) { <p role="alert">{{ refused() }}</p> }
       <footer>
-        <button type="submit" class="main" [disabled]="picked() === null">Start</button>
+        <button type="submit" class="main" [disabled]="picked() === null || pending()">Start</button>
         @if (canLeave()) { <button type="button" (click)="done.emit()">Cancel <kbd>Esc</kbd></button> }
       </footer>
     </form>
@@ -45,6 +48,8 @@ export class NewTerminal {
   protected readonly desk = inject(Desk);
   protected readonly wanted = signal<string | null>(null);
   protected readonly refused = signal<string | null>(null);
+  /** Asked for, and not answered yet. A folder far away may take its time. */
+  protected readonly pending = signal(false);
   protected readonly agents = computed(() => this.desk.letter()?.agents ?? []);
   protected readonly picked = computed(() => this.wanted() ?? this.agents().find(({ found }) => found)?.kind ?? null);
   /** Whoever wants another terminal mostly wants it beside the one in front. */
@@ -59,12 +64,16 @@ export class NewTerminal {
 
   protected async start(name: string, folder: string): Promise<void> {
     const agent = this.picked();
-    if (agent === null) return;
+    if (agent === null || this.pending()) return;
     this.refused.set(null);
-    const refused = await this.desk.ask({ kind: 'open', name, agent, folder });
-    // The first terminal has taken the place of this form already.
+    this.pending.set(true);
+    const { refused, opened } = await this.desk.ask({ kind: 'open', name, agent, folder: asCopied(folder) });
+    // The person has gone on to something else, or the first terminal has taken the place of this form.
     if (this._gone) return;
-    if (refused === null) this.done.emit();
-    else this.refused.set(refused);
+    this.pending.set(false);
+    this.refused.set(refused);
+    if (refused !== null) return;
+    if (opened !== null) this.desk.choose(opened);
+    this.done.emit();
   }
 }

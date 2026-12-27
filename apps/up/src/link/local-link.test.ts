@@ -1,6 +1,7 @@
 import { request } from 'node:http';
+import { type Socket, connect } from 'node:net';
 import type { ProgramLetter } from '@gripterm/protocol';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { LocalLink, type Visitor } from './local-link';
 
@@ -75,6 +76,33 @@ describe('who may write letters', () => {
   ])('nobody %s', async (_who, how) => {
     expect(await knock(how)).toBe(403);
     expect(visitors).toStrictEqual([]);
+  });
+});
+
+describe('somebody who was turned away', () => {
+  /** Has heard the refusal, and does not leave by itself. */
+  const refused = async (at: number): Promise<Socket> => await new Promise((resolve) => {
+    const socket = connect({ host: '127.0.0.1', port: at, allowHalfOpen: true }, () => {
+      socket.write(`GET /letters HTTP/1.1\r\nHost: 127.0.0.1:${at}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`);
+    });
+    socket.on('error', () => undefined).once('end', () => { resolve(socket); }).resume();
+  });
+
+  it('and slams the door brings nothing down', async () => {
+    const fell = vi.fn();
+    process.on('uncaughtException', fell);
+    for (let time = 0; time < 5; time += 1) (await refused(port)).resetAndDestroy();
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    process.off('uncaughtException', fell);
+    expect(fell).not.toHaveBeenCalled();
+    expect((await get('/')).status).toBe(200);
+  });
+
+  it('and stays in the doorway does not keep the program from ending', async () => {
+    const other = new LocalLink(PAGE, KEY, () => undefined);
+    const socket = await refused(await other.open());
+    await expect(Promise.race([other.close().then(() => 'closed'), new Promise((resolve) => { setTimeout(resolve, 2000, 'still open'); })])).resolves.toBe('closed');
+    socket.destroy();
   });
 });
 

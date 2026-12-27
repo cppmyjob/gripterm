@@ -15,16 +15,16 @@ const ENV: EnvChange = {
   CLAUDE_CODE_DISABLE_AGENT_VIEW: '1',
 };
 
-/** One that was closed a moment ago is still in the listing while it puts its things away. */
-const GOODBYE = { afterMs: 1000, looks: 4 };
+/** One that was closed a moment ago is still in the listing while it puts its things away, for up to five seconds. */
+const GOODBYE = { afterMs: 1000, looks: 6 };
 
 async function isOpenSomewhere(id: string, ask: Ask): Promise<boolean> {
-  for (let look = 1; look < GOODBYE.looks; look += 1) {
+  for (let look = 1; ; look += 1) {
     const running = readListing(await ask(LISTING, WITH_THE_VIEW)) ?? [];
     if (!running.some(({ sessionId }) => sessionId === id)) return false;
+    if (look === GOODBYE.looks) return true;
     await new Promise((resolve) => { setTimeout(resolve, GOODBYE.afterMs); });
   }
-  return true;
 }
 
 /** Everything Gripterm knows about Claude Code. How it asks for permission is the person's own setting. */

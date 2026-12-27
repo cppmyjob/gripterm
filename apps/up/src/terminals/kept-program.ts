@@ -24,7 +24,9 @@ export class KeptProgram {
     this._hears = hears;
     this._keeper = fork(keeperFile, [], { execArgv: [], stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
     this._keeper.on('message', (message) => { this._hear(message as FromKeeper); });
-    this._keeper.on('exit', () => { this._end(null, this._stopping ? null : 'The keeper of this terminal has fallen.'); });
+    this._keeper.on('error', (error) => { this._end(null, error.message); });
+    // Not `exit`: its last words may still be on their way then.
+    this._keeper.on('close', () => { this._end(null, this._stopping ? null : 'The keeper of this terminal has fallen.'); });
     this._say({ kind: 'start', program, size });
   }
 
