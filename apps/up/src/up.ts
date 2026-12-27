@@ -154,7 +154,7 @@ export async function up(options: UpOptions): Promise<number> {
   const complain = (words: string): void => { options.say(words); journal.write(words); };
   let showItself: (() => void) | null = null;
   const one = await onlyOne(data, () => { showItself?.(); });
-  if (one === null) { options.say('Gripterm is open already.'); return 0; }
+  if (one === null) { options.say('Gripterm is open already, or it is being updated.'); return 0; }
 
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };

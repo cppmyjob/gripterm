@@ -31,9 +31,22 @@ with another ending:
 `gripterm --version` says which version this is and what it was built from. The settings in
 the window say it too.
 
+## Update
+
+Close the window first.
+
+    gripterm update
+    gripterm up
+
+The list of terminals, the conversations and the settings stay.
+
 ## Go back
 
-Close the window, then install the version you want:
+With the window closed:
+
+    gripterm update 0.1.0
+
+When a version does not start at all, npm brings another one:
 
     npm install -g gripterm@0.1.0
 

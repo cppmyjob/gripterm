@@ -209,5 +209,18 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   ended with a `SyntaxError`.
 - While a terminal of the installed program runs, Windows lets nobody write over the files of
   its library (`EBUSY`) or delete them (`EPERM`).
+- npm remembers what the registry has said for as long as the registry allows, five minutes. A
+  version that came out in that time is not found by `npm install -g`, and without the network
+  the old answer comes with code 0. `--prefer-online` helps against the first only. With an
+  empty memory the version is found, and without the network the code is 1.
+- When nobody answers, npm is silent for more than 45 s. Without repeating it says so after 1.7 s.
+- A package that is spoiled on its way ends with code 1, and the version before stays.
+- An npm that was started without a window hears nothing of a Ctrl+C in the console it came
+  from: pressed three times in the middle of an installation, and it finished its work.
+- npm replaces the files under a window that is open, warns that it could not delete the old
+  ones, and the window goes on. New terminals in it are kept by the new version then.
+- npm looks at a new version before it hands it out: about five minutes, 15 and more at times.
+  `npm view` does not see it until then, and the same number cannot be published again (GitHub,
+  2026-07-28; npm/cli#9889; not seen here).
 - PowerShell with the policy `Restricted`, as a new Windows has it, refuses `npm` and `gripterm`.
   `npm.cmd` and `gripterm.cmd` work there.

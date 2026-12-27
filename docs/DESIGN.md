@@ -25,7 +25,10 @@ It costs nothing now and cannot be added later:
 
 - the address of a terminal is a machine and a number, even with one machine;
 - every command has an author, and the program names the author, not the letter;
-- every letter has a version, because machines are not updated together;
+- every letter has a version, because machines are not updated together, and every desk
+  says which program it comes from;
+- how big things are belongs to the window a person looks into, not to the machine whose
+  terminals are in it: it has a letter of its own and does not travel with the desk;
 - states and screens are separate topics, so that one can be shown without the
   other;
 - a command from another machine starts only what a file on this disk describes.
@@ -34,7 +37,8 @@ The parts and the arrows between them are drawn in `harness/map.ts`.
 
 ## The screen
 
-- The list on the left, one terminal on the right. Nothing else moves.
+- The list on the left, one terminal on the right. Nothing else moves. The settings lie
+  over them while they are open, and stay in their place whatever they change.
 - One warm colour on the whole screen, and it means "waits for you".
 - Keys are found by their place on the keyboard, so they work in every layout.
 - Everything can be done without a mouse and read by a screen reader.

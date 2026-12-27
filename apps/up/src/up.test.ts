@@ -156,7 +156,7 @@ describe('what may go wrong', () => {
     void start();
     await expect.poll(() => windows.length, SOON).toBe(1);
     expect(await start()).toBe(0);
-    expect(said).toContain('Gripterm is open already.');
+    expect(said).toContain('Gripterm is open already, or it is being updated.');
     await expect.poll(() => windows.length, SOON).toBe(2);
     expect(windows[0]?.closed).toBe(true);
   });

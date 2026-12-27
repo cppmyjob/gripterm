@@ -17,7 +17,7 @@ What other programs were seen to do: `docs/MEASURED.md`.
     packages/testkit   stand-ins for tests, and the exam every agent passes
     agents/<name>      everything known about one agent, and nowhere else
     tests/             the whole program, in its window, with the real agents
-    harness/           the guards of the rules below
+    harness/           the guards of the rules below, and how a version comes out
 
 The arrows between the parts are drawn in `harness/map.ts`. A part or an arrow
 that is not there cannot be used.
@@ -32,6 +32,13 @@ that is not there cannot be used.
 4. When it changes what the program does, look at the running program: `/verify`.
 5. Commit. The check takes seconds and is never skipped.
 6. A piece is finished: `/code-review medium` over its commits before the next one.
+
+## How a version comes out
+
+The number is in `apps/up/package.json`. A push to `control-panel` that changes it releases
+that version, any other push is only checked: say before a push which of the two it is. A
+number is good for one release, and whatever is mended after it gets the next one. GitHub
+does the rest by `.github/workflows/check.yml`: check, package, a clean Windows, npm.
 
 ## The rules, and what holds each of them
 
@@ -50,11 +57,11 @@ that is not there cannot be used.
 | None of the agreed lint rules goes missing | `harness/lint-rules.test.ts` |
 | Nothing unused: files, exports, libraries | `harness/tools.ts` |
 | Rules and principles change only with the owner's yes | `harness/rules.ts` |
-| Nothing is sent to GitHub by the agent | `harness/commands.ts` |
+| Nothing is sent to GitHub or npm by the agent | `harness/commands.ts` |
 | The guards themselves are attacked before every show | `harness/check-all.ts` |
 
 A rule without a guard is a wish: a new line here needs its guard and a trial that
-breaks it. Only the owner sends to GitHub and says yes to a changed rule.
+breaks it. Only the owner sends to GitHub, signs in at npm and says yes to a changed rule.
 
 ## Before you say "done"
 

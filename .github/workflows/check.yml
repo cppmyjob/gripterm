@@ -9,12 +9,75 @@ jobs:
         # The terminals need Windows for now. Linux joins with the relay.
         os: [windows-latest]
     runs-on: ${{ matrix.os }}
+    outputs:
+      file: ${{ steps.package.outputs.file }}
+      releases: ${{ steps.package.outputs.releases }}
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
+      # The one action here that is not GitHub's own, so it is held to a commit: v4.4.0.
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: pnpm
+          # What is built here is published, so nothing comes from an earlier run.
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: pnpm build
+      - id: package
+        run: node harness/release/run.ts pack "$ADDRESS" "$BEFORE"
+        shell: bash
+        env:
+          ADDRESS: ${{ github.server_url }}/${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.package.outputs.file }}
+          archive: false
+          if-no-files-found: error
+
+  clean-windows:
+    # What a person has who installs it: the oldest Node we promise, with the npm it brings, and nothing of ours.
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.check.outputs.file }}
+      - run: |
+          npm install --global "./$FILE"
+          version="${FILE#gripterm-}"
+          node tests/clean-machine.ts "${version%.tgz}" "$GITHUB_SHA"
+        shell: bash
+        env:
+          FILE: ${{ needs.check.outputs.file }}
+
+  publish:
+    # The only job npm takes a version from. It builds nothing, has no library, and serves one branch.
+    needs: [check, clean-windows]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/control-panel' && needs.check.outputs.releases == 'true'
+    runs-on: ubuntu-latest
+    # npm looks at a new version for minutes, and at times for much longer.
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          # npm of Node 22 does not know this way of publishing yet.
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.check.outputs.file }}
+      - run: node harness/release/run.ts publish "./$FILE"
+        env:
+          FILE: ${{ needs.check.outputs.file }}

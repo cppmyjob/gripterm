@@ -3,13 +3,17 @@ import { homedir, hostname, release } from 'node:os';
 import path from 'node:path';
 import { AGENTS } from './agents';
 import { ownEnvironment } from './programs/environment';
+import { dataFolder } from './storage/data-folder';
 import { type UpOptions, up } from './up';
+import { Npm } from './update/npm';
+import { update } from './update/update';
 import { VERSION, inWords } from './version';
 import { findBrowser } from './window/browser';
 import { openWindow } from './window/open-window';
 
-const HOW_TO = `gripterm up           opens a window with your coding agents
-gripterm --version    says which version this is and what it was built from
+const HOW_TO = `gripterm up                  opens a window with your coding agents
+gripterm update [version]    installs the newest version, or the one you name
+gripterm --version           says which version this is and what it was built from
 
 Close the window to stop the agents. The next time the list and the
 conversations are there again.`;
@@ -32,19 +36,15 @@ function whenItEnds(stop: (code: number, why?: string) => void): void {
   process.on('unhandledRejection', (reason) => { stop(1, wordsOf(reason)); });
 }
 
+/** Windows tells npm nothing of a Ctrl+C, so it would go on alone and nobody would say what came of it. */
+function letNpmFinish(say: World['say']): void {
+  for (const signal of ['SIGINT', 'SIGBREAK'] as const) process.on(signal, () => { say('npm cannot be stopped halfway. It takes a few seconds.'); });
+}
+
 /** The third number of the version of Windows; null on anything else. */
 const windowsBuild = (): number | null => (process.platform === 'win32' ? Number(release().split('.')[2]) : null);
 
-/** The command line. Answers with the code for the system. */
-export async function main(args: readonly string[], { env, say, exists }: World = REAL): Promise<number> {
-  if (args.length === 1 && args[0] === '--version') {
-    say(inWords(VERSION));
-    return 0;
-  }
-  if (args.length !== 1 || args[0] !== 'up') {
-    say(HOW_TO);
-    return args[0] === '--help' ? 0 : WRONG_USE;
-  }
+async function openTheWindow({ env, say, exists }: World): Promise<number> {
   const browser = findBrowser(env, exists);
   if (browser === null) {
     say('Gripterm needs Microsoft Edge or Google Chrome to draw its window.');
@@ -67,4 +67,20 @@ export async function main(args: readonly string[], { env, say, exists }: World 
     say,
     onStop: whenItEnds,
   });
+}
+
+/** The command line. Answers with the code for the system. */
+export async function main(args: readonly string[], world: World = REAL): Promise<number> {
+  const { env, say } = world;
+  const [command, wanted, more] = args;
+  if (command === 'update' && more === undefined) {
+    return await update({ wanted: wanted ?? null, version: VERSION.number, folder: import.meta.dirname, data: dataFolder(env, homedir()), npm: new Npm(ownEnvironment(env)), say, halfway: () => { letNpmFinish(say); } });
+  }
+  if (command === 'up' && wanted === undefined) return await openTheWindow(world);
+  if (command === '--version' && wanted === undefined) {
+    say(inWords(VERSION));
+    return 0;
+  }
+  say(HOW_TO);
+  return command === '--help' ? 0 : WRONG_USE;
 }

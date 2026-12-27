@@ -20,7 +20,7 @@ let said = '';
 beforeAll(async () => {
   mkdirSync(folder);
   agents = await realAgents(root, [folder]);
-  said = await npm.run('install', '--global', await npm.pack(root));
+  said = await npm.run('install', '--global', await npm.pack());
 });
 afterAll(() => {
   agents.close();

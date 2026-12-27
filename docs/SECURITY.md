@@ -13,6 +13,7 @@ work of the person. Those two things are what this page is about.
 | The relay, or whoever breaks into it | read screens, type, send old letters again | it carries closed envelopes and has neither the key nor the code that opens them |
 | Another machine | start something here | only what a process file on this disk describes |
 | A library | run code while it is installed, bring a fresh surprise | no install scripts, versions fixed in the lock file, nothing younger than a day |
+| Whoever wants to give people another Gripterm | publish a version in its name | npm takes a version only from the check of this repository on GitHub, and only the owner can push there |
 
 ## Not from
 
@@ -30,6 +31,23 @@ agent prints.
 Screens and key presses are not logged. The log has starts, stops, states and the
 complaints of the program itself. A test uses made-up data and an account that does not
 exist.
+
+## When it goes to the network
+
+The program calls nobody. It listens on this computer, and the agents in it do what they
+do anywhere. Only `gripterm update` goes out, when a person types it: npm asks its registry
+for the newest version and fetches it. The words of that command go through a shell, so the
+one thing a person may add, the number of a version, is let in only when it looks like one.
+
+## How a version gets to people
+
+The owner pushes a commit with a new number. GitHub checks it, builds the package, tries it
+on a clean Windows and gives it to npm; the job that may do that builds nothing and has no
+library. There is no key of npm anywhere: npm knows this workflow of this repository. The
+first version is the exception, given by the owner's own hand from the file GitHub has built.
+
+The package brings everything it needs. Installing it fetches nothing else and runs no
+script. Every build says which commit it was made from.
 
 ## Changing this page
 

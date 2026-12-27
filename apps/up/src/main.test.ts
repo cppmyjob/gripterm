@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AGENTS } from './agents';
 import type { UpOptions } from './up';
+import type { update as realUpdate } from './update/update';
 
 const up = vi.hoisted(() => vi.fn<(options: UpOptions) => Promise<number>>());
+const update = vi.hoisted(() => vi.fn<typeof realUpdate>());
 vi.mock('./up', () => ({ up }));
+vi.mock('./update/update', () => ({ update }));
 const { main } = await import('./main');
 
 /** Said to be there, and it is not: no test opens a window in front of somebody. */
@@ -47,15 +50,36 @@ describe('the command line', () => {
     expect((await run(['up'])).options?.folder).toBe(process.cwd());
   });
 
+  it.each([[['update'], null], [['update', '0.1.0'], '0.1.0']])('%j updates this copy, in the data folder of the window', async (args, wanted) => {
+    update.mockResolvedValue(5);
+    const { code } = await run(args, { ...ENV, GRIPTERM_HOME: 'C:\\data' });
+    expect(code).toBe(5);
+    expect(update.mock.lastCall?.[0]).toMatchObject({ wanted, version: '0.0.0', folder: import.meta.dirname, data: 'C:\\data' });
+    expect(up).not.toHaveBeenCalled();
+  });
+
+  it.each(['SIGINT', 'SIGBREAK'])('%s does not stop an update halfway, and the person hears why', async (event) => {
+    const said: string[] = [];
+    const listeners = new Map<string | symbol, () => void>();
+    const on = vi.spyOn(process, 'on').mockImplementation((name, listener) => { listeners.set(name, listener); return process; });
+    update.mockResolvedValue(0);
+    await main(['update'], { env: ENV, say: (line) => { said.push(line); }, exists: () => false });
+    expect(listeners.size).toBe(0);
+    update.mock.lastCall?.[0].halfway();
+    listeners.get(event)?.();
+    expect(said).toStrictEqual(['npm cannot be stopped halfway. It takes a few seconds.']);
+    on.mockRestore();
+  });
+
   it('says which version it is, and what it was built from: here it was not built at all. The window knows it too', async () => {
     expect(await run(['--version'])).toMatchObject({ code: 0, said: 'gripterm 0.0.0 (sources)' });
     expect((await run(['up'])).options?.version).toStrictEqual({ number: '0.0.0', commit: 'sources' });
   });
 
-  it.each([[['--help'], 0], [[], 2], [['down'], 2], [['up', 'more'], 2]])('%j shows how to use it', async (args, code) => {
+  it.each([[['--help'], 0], [[], 2], [['down'], 2], [['up', 'more'], 2], [['--version', 'more'], 2], [['update', '0.1.0', 'more'], 2]])('%j shows how to use it', async (args, code) => {
     const shown = await run(args);
     expect(shown.code).toBe(code);
-    expect(shown.said).toContain('gripterm up');
+    expect(shown.said).toMatch(/gripterm up .*gripterm update /su);
     expect(up).not.toHaveBeenCalled();
   });
 

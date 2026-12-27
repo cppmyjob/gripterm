@@ -2,12 +2,16 @@ import type { Memory } from './memory.ts';
 import { PARTS, RULE_FILES, RULE_FOLDERS } from './map.ts';
 import { type Answer, mayWrite } from './tdd.ts';
 
+/** Everything that changes something at npm, under each name npm knows it by, and our own way to it. */
+const NPM = /\b(?:npm|npx|pnpm|yarn)\b[^|;&\n]*\s["']?(?:pub?|publ\w*|unpu\w*|stage|deprecat\w*|dist-tags?|trust|owner|author|access|login|add-?user|token)\b|\bharness\/release\/run\b[^|;&\n]+\bpublish\b/u;
+
 /** Ways around the checks, and what to do instead. */
 const NEVER: readonly (readonly [RegExp, string])[] = [
   [/\bgit\b[^|;&\n]*\spush\b/u, 'Only the owner sends to GitHub, with "! git push".'],
   [/--no-verify\b|\bgit\b[^|;&\n]*\scommit\b[^|;&\n]*\s-[a-mo-z]*n[a-z]*\b/u, 'The commit check is never skipped. Fix what it says.'],
   [/hooksPath|\bcommit-tree\b|\bfast-import\b|\bfilter-(?:branch|repo)\b/u, 'This goes around the commit check.'],
   [/\bharness\/approve\b/u, 'Only the owner approves a change of the rules.'],
+  [NPM, 'A version goes to npm from GitHub, after a push of the owner. What has to be done at npm by hand is done by the owner.'],
 ];
 
 /** Work that cannot be brought back without a copy: the owner decides. */
