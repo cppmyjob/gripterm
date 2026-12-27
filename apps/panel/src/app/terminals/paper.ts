@@ -11,6 +11,8 @@ const FROM_THE_BEGINNING = '\u001Bc';
 const NEW_LINE = '\u001B\r';
 /** The page is still being laid out when it opens, and somebody who pulls at its edge passes a hundred sizes. A program draws itself anew for each. */
 const SETTLED_MS = 200;
+/** They load the page again and fill the screen. No agent asks for them. */
+const KEYS_OF_THE_WINDOW = /^F(?:5|11)$/u;
 
 /** What a program can ask its terminal: who it is, how it is, where the cursor is, which modes are on. */
 const QUESTIONS: readonly IFunctionIdentifier[] = [
@@ -71,6 +73,7 @@ export class Paper {
     terminal.open(place);
     // It has been copied, so the next Ctrl+C is for the agent again.
     place.addEventListener('copy', () => { terminal.clearSelection(); });
+    place.addEventListener('contextmenu', (event) => { this._rightPressed(event); }, { capture: true });
     this._watcher = new ResizeObserver(() => {
       clearTimeout(this._settled);
       this._settled = setTimeout(() => { this._measure(); }, SETTLED_MS);
@@ -155,13 +158,28 @@ export class Paper {
   private _copies(event: KeyboardEvent): boolean {
     const { type, ctrlKey, shiftKey, altKey } = event;
     if (type !== 'keydown' || letterOf(event) !== 'c' || !ctrlKey || !shiftKey || altKey || !this._terminal.hasSelection()) return false;
+    this._copy();
+    return true;
+  }
+
+  private _copy(): void {
     void navigator.clipboard.writeText(this._terminal.getSelection());
     this._terminal.clearSelection();
-    return true;
+  }
+
+  /** As in the terminal of an editor on Windows: it copies what is marked, and pastes when nothing is. A program that listens to the mouse pastes by itself. */
+  private _rightPressed(event: MouseEvent): void {
+    event.preventDefault();
+    // The library would get its field ready for a menu that never comes.
+    event.stopPropagation();
+    if (this._terminal.modes.mouseTrackingMode !== 'none' && !event.shiftKey) return;
+    if (this._terminal.hasSelection()) this._copy();
+    else void navigator.clipboard.readText().then((text) => { this._terminal.paste(text); }, () => undefined);
   }
 
   /** It knows what was copied, and how to copy. */
   private _isForTheBrowser(event: KeyboardEvent): boolean {
+    if (KEYS_OF_THE_WINDOW.test(event.code)) return true;
     const letter = letterOf(event);
     return event.ctrlKey && !event.altKey && (letter === 'v' || (letter === 'c' && !event.shiftKey && this._terminal.hasSelection()));
   }

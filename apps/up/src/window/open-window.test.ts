@@ -22,6 +22,10 @@ it('is told where to go and which folder is its own', async () => {
   expect(await NODE(`process.exit(process.argv.includes('--app=http://127.0.0.1:1/#key') && process.argv.some((flag) => flag.startsWith('--user-data-dir=')) ? 0 : 1)`)).toBe(0);
 });
 
+it('may paste from the first moment', async () => {
+  expect(await NODE(`process.exit(require('fs').existsSync(${JSON.stringify(path.join(home, 'window/Default/Preferences'))}) ? 0 : 1)`)).toBe(0);
+});
+
 it('a browser may hand its window over to another process of its own: the window ends with that one', async () => {
   const lock = path.join(home, 'window/lockfile');
   const holder = path.join(home, 'holder.ps1');

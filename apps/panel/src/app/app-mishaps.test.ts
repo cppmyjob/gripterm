@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ALT, find, inFront, key, lay, openPage, page, program, root, send, write } from './testing/open-page';
+import { inTheTerminal } from './testing/look';
+import { ALT, find, inFront, key, lay, openPage, page, press, program, root, send, write } from './testing/open-page';
 import { terminal } from './testing/pretend-connection';
 
 beforeEach(openPage);
@@ -41,6 +42,29 @@ it.each(['keydown', 'keyup'])('Alt alone does not take the keys to the menu of t
   const event = new KeyboardEvent(name, { key: 'Alt', code: 'AltLeft', altKey: name === 'keydown', bubbles: true, cancelable: true });
   document.activeElement?.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
+});
+
+it('whoever is chosen gets the keyboard, also when they are in front already', async () => {
+  await lay([terminal(1, { kind: 'waiting', about: null })]);
+  const chosen = async (how: () => Promise<unknown>): Promise<boolean> => {
+    find('button', 'waits for you').focus();
+    await how();
+    return inTheTerminal();
+  };
+  expect(await chosen(async () => { await press('waits for you'); })).toBe(true);
+  expect(await chosen(async () => await key('KeyJ', ALT))).toBe(true);
+  expect(await chosen(async () => await key('Digit1', ALT))).toBe(true);
+});
+
+it('the menu of the browser never opens: what it offers opens another window beside this one', async () => {
+  await lay([terminal(1)]);
+  await key('KeyN', ALT);
+  const refused = ['header', 'g-terminal-list', 'input[name=folder]'].map((place) => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    find(place).dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(refused).toStrictEqual([true, true, true]);
 });
 
 it('a question about one is never answered for another', async () => {

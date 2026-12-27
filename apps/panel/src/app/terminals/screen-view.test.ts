@@ -92,17 +92,15 @@ describe('one terminal of a program', () => {
     expect(program.sent.at(-1)).toStrictEqual({ kind: 'seen', terminal: FIRST, chars: 5 });
   });
 
-  it('what is typed goes to the one in front', async () => {
-    await show(FIRST);
-    view.componentInstance.focus();
-    document.activeElement?.dispatchEvent(keyDown('KeyA'));
-    expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: FIRST, text: 'a' }]);
-  });
-
-  it('nothing is typed when there is none', () => {
-    view.componentInstance.focus();
-    document.activeElement?.dispatchEvent(keyDown('KeyA'));
+  it('what is typed goes to the one that was chosen, also when it was in front already, and to nobody when there is none', async () => {
+    const field = (view.nativeElement as HTMLElement).querySelector('textarea');
+    field?.dispatchEvent(keyDown('KeyA'));
     expect(program.deeds).toStrictEqual([]);
+    await show(FIRST);
+    field?.blur();
+    await show(FIRST);
+    document.activeElement?.dispatchEvent(keyDown('KeyB'));
+    expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: FIRST, text: 'b' }]);
   });
 
   it('the one that goes away hears that nobody looks at it, when it wants to know', async () => {

@@ -115,6 +115,12 @@ describe('what a person does', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([['F5', 116], ['F11', 122]])('%s is left to the browser: it loads the page again or fills the screen', (code, keyCode) => {
+    const event = Object.defineProperty(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true }), 'keyCode', { value: keyCode });
+    place.querySelector('textarea')?.dispatchEvent(event);
+    expect([event.defaultPrevented, typed]).toStrictEqual([false, []]);
+  });
+
   it('Ctrl+C copies what is marked, and the next one goes to the agent', async () => {
     whole('hello');
     await drawn('');
@@ -124,6 +130,46 @@ describe('what a person does', () => {
     place.querySelector('.xterm')?.dispatchEvent(new Event('copy', { bubbles: true }));
     key('KeyC', CTRL);
     expect(typed).toStrictEqual(['\u0003']);
+  });
+});
+
+describe('the right button', () => {
+  let copied = '';
+  beforeEach(() => {
+    copied = 'from elsewhere';
+    vi.stubGlobal('navigator', { clipboard: { writeText: async (text: string) => { copied = text.trim(); await Promise.resolve(); }, readText: async () => await Promise.resolve(copied) } });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  async function pressRight(held: MouseEventInit = {}): Promise<void> {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, ...held });
+    place.querySelector('.xterm-screen')?.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await Promise.resolve();
+  }
+
+  it('pastes, and copies when something is marked', async () => {
+    await pressRight();
+    expect(typed).toStrictEqual(['from elsewhere']);
+    whole('hello');
+    await drawn('');
+    terminal.selectAll();
+    await pressRight();
+    expect([copied, terminal.hasSelection(), typed.length]).toStrictEqual(['hello', false, 1]);
+  });
+
+  it('is left to a program that listens to the mouse: it pastes by itself. With Shift it is ours again', async () => {
+    await drawn('\u001B[?1000h');
+    await pressRight();
+    expect(typed).toStrictEqual([]);
+    await pressRight({ shiftKey: true });
+    expect(typed).toStrictEqual(['from elsewhere']);
+  });
+
+  it('does nothing when the browser does not let us read what was copied', async () => {
+    vi.stubGlobal('navigator', { clipboard: { readText: async () => { await Promise.resolve(); throw new Error('no'); } } });
+    await pressRight();
+    expect(typed).toStrictEqual([]);
   });
 });
 

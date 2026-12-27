@@ -116,7 +116,7 @@ export class App {
     const leaving = (event: Event): void => {
       if (this.connection.open() && this.desk.terminals().some(({ state }) => inTheMiddle(state))) event.preventDefault();
     };
-    // The browser would open a file in a window of its own, and then closing this one ends nothing.
+    // The browser would open a file in a window of its own, and so do some things in its menu. Then closing this one ends nothing.
     const refused = (event: Event): void => { event.preventDefault(); };
     const gone = new AbortController();
     window?.addEventListener('keydown', pressed, { capture: true, signal: gone.signal });
@@ -126,6 +126,7 @@ export class App {
     window?.addEventListener('beforeunload', leaving, { signal: gone.signal });
     window?.addEventListener('dragover', refused, { signal: gone.signal });
     window?.addEventListener('drop', refused, { signal: gone.signal });
+    window?.addEventListener('contextmenu', refused, { signal: gone.signal });
     inject(DestroyRef).onDestroy(() => { gone.abort(); });
   }
 }

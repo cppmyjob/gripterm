@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { findBrowser, freeProfile, windowArguments } from './browser';
+import { findBrowser, freeProfile, letItPaste, windowArguments } from './browser';
 
 let home = '';
 beforeEach(() => { home = mkdtempSync(path.join(tmpdir(), 'gripterm-browser-')); });
@@ -54,6 +54,28 @@ describe('the folder of the window', () => {
     holder.stdin.end('\n');
     await new Promise((resolve) => { holder.once('close', resolve); });
     expect(freeProfile(home).folder).toBe(path.join(home, 'window'));
+  });
+});
+
+describe('what was copied', () => {
+  const written = (): unknown => JSON.parse(readFileSync(path.join(home, 'Default/Preferences'), 'utf8'));
+  const allowed = { 'http://127.0.0.1,*': { setting: 1 } };
+
+  it('may be read by our page on every port: the browser would ask again at every start, because the port is another one', () => {
+    letItPaste(home);
+    expect(written()).toStrictEqual({ profile: { content_settings: { exceptions: { clipboard: allowed } } } });
+  });
+
+  it('and nothing else the browser has written there changes', () => {
+    writeFileSync(put('Default/Preferences'), JSON.stringify({ browser: { width: 1 }, profile: { name: 'x', content_settings: { exceptions: { sound: {} } } } }));
+    letItPaste(home);
+    expect(written()).toStrictEqual({ browser: { width: 1 }, profile: { name: 'x', content_settings: { exceptions: { sound: {}, clipboard: allowed } } } });
+  });
+
+  it('is asked for by the browser when its file cannot be read, and the file stays as it is', () => {
+    writeFileSync(put('Default/Preferences'), 'half a fi');
+    letItPaste(home);
+    expect(readFileSync(path.join(home, 'Default/Preferences'), 'utf8')).toBe('half a fi');
   });
 });
 

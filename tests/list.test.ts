@@ -85,6 +85,19 @@ describe('the list in the real window, with a real agent', () => {
     await expect.poll(async () => await window.screen(), SOON).toContain('hello');
   });
 
+  it('the right button pastes what was copied and copies what is marked, and the browser asks nothing', async () => {
+    const { page } = window;
+    const pressRight = async (): Promise<void> => { await page.locator('.xterm-screen').click({ button: 'right' }); };
+    await page.evaluate("navigator.clipboard.writeText('made-up-words')");
+    await pressRight();
+    await expect.poll(async () => await window.screen(), SOON).toContain('made-up-words');
+    await page.evaluate("navigator.clipboard.writeText('something else')");
+    const word = await page.getByText('made-up-words').boundingBox() ?? { x: 0, y: 0, width: 0, height: 0 };
+    await page.mouse.dblclick(word.x + word.width - 10, word.y + word.height / 2);
+    await pressRight();
+    await expect.poll(async () => await page.evaluate('navigator.clipboard.readText()'), SOON).toContain('made-up-words');
+  });
+
   it('one whose agent is there is closed after a question, and "Keep it" keeps it', async () => {
     const question = window.page.getByRole('alertdialog');
     await window.page.keyboard.press('Alt+x');

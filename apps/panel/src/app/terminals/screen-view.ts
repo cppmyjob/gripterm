@@ -56,15 +56,12 @@ export class ScreenView {
       this._show(untracked(this._chosen));
     });
     effect(() => { this._show(this._chosen()); });
-    // Whoever comes to the front, and whenever a form is done with.
+    // Whoever is chosen or comes to the front, and whenever a form is done with.
     afterRenderEffect(() => {
-      this._paper();
-      if (this._chosen() !== null && this.listens()) this.focus();
+      const paper = this._paper();
+      this._desk.choices();
+      if (this._chosen() !== null && this.listens()) paper?.focus();
     });
-  }
-
-  public focus(): void {
-    this._paper()?.focus();
   }
 
   private _open(): Paper {

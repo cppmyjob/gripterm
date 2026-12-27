@@ -21,9 +21,13 @@ export class Desk {
     return this.terminals().find(({ address }) => wanted !== null && sameAddress(address, wanted)) ?? null;
   });
 
+  /** Grows with every choice of the person, also when that terminal is in front already: they want to talk to it now. */
+  public readonly choices = computed(() => this._choices());
+
   private readonly _connection = inject(CONNECTION);
   private readonly _letter = signal<DeskLetter | null>(null);
   private readonly _wanted = signal<Address | null>(null);
+  private readonly _choices = signal(0);
   private readonly _heardAt = signal(0);
   private readonly _now = signal(0);
   private readonly _asked = new Map<string, (answer: Answer) => void>();
@@ -37,6 +41,7 @@ export class Desk {
 
   public choose(address: Address): void {
     this._wanted.set(address);
+    this._choices.update((times) => times + 1);
   }
 
   public chooseAt(place: number): void {

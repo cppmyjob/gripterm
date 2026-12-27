@@ -1,5 +1,6 @@
-import { closeSync, existsSync, openSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { writeWhole } from '../storage/whole-file';
 
 const BROWSERS = ['Microsoft/Edge/Application/msedge.exe', 'Google/Chrome/Application/chrome.exe'];
 const WHERE_PROGRAMS_ARE = ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'];
@@ -38,6 +39,32 @@ export function freeProfile(home: string): Profile {
   for (let number = 1; ; number += 1) {
     const folder = path.join(home, number === 1 ? 'window' : `window-${number}`);
     if (!inUse(folder)) return { folder, fresh: !existsSync(folder) };
+  }
+}
+
+/** Our page on any port. Nobody else is ever opened with this folder. */
+const OUR_PAGE = 'http://127.0.0.1,*';
+const MAY_READ_WHAT_WAS_COPIED = ['profile', 'content_settings', 'exceptions', 'clipboard', OUR_PAGE];
+const YES = { setting: 1 };
+
+/** The same tree with one more leaf. */
+function grown(tree: unknown, [name, ...rest]: readonly string[], leaf: unknown): unknown {
+  if (name === undefined) return leaf;
+  const branches = (tree ?? {}) as Readonly<Record<string, unknown>>;
+  return { ...branches, [name]: grown(branches[name], rest, leaf) };
+}
+
+/**
+ * Lets our page paste. The browser remembers a yes for an address, and ours has
+ * another port at every start, so without this it would ask every time.
+ */
+export function letItPaste(folder: string): void {
+  const file = path.join(folder, 'Default', 'Preferences');
+  try {
+    const before: unknown = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+    writeWhole(file, JSON.stringify(grown(before, MAY_READ_WHAT_WAS_COPIED, YES)));
+  } catch {
+    // It is the file of the browser. When it cannot be read or written, the browser asks.
   }
 }
 

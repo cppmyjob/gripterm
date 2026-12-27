@@ -153,5 +153,14 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   there so that a window behind another one goes on counting. Not tried by hand yet.
 - `--headless=new` beside `--app` gives the same page without any window. The process
   does not end with its last page then. Tests use it.
+- The page may not read the clipboard until the person says yes, once for every address
+  and port. With `profile.content_settings.exceptions.clipboard` for `http://127.0.0.1,*`
+  in `Default/Preferences` it may on every port, and Edge keeps the entry.
+- A minimised window is not put to sleep: with the limit of Edge set to 30 s, a tab in the
+  background froze after 30 s and our window answered every second for 95 s (without a
+  screen).
+- The menu of the browser offers a search for what is marked and the source of the page.
+  Both open an ordinary window in the same process (sources of Chromium; not tried in
+  Edge), so the page lets no menu open.
 - An app window keeps no keys for itself, so Ctrl+W, Ctrl+N and Ctrl+T reach the
   page (sources of Chromium, `IsReservedCommandOrKey`; not tried by hand yet).
