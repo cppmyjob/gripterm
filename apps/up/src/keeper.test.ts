@@ -79,6 +79,7 @@ describe('the keeper of one terminal', () => {
   it('stops the program by leaving, and kills nobody: with the console gone the program can say goodbye', async () => {
     const { hear, left } = await keeper();
     hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    pty.heard.text?.('hello');
     hear({ kind: 'stop' });
     expect(left()).toBe(1);
     expect(pty.kill).not.toHaveBeenCalled();

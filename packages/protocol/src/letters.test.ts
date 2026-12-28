@@ -108,7 +108,7 @@ describe('a letter nobody can trust is not read', () => {
     ['a list that is too large', { terminalText: 14, rest: 201 }, false],
     ['one of them alone', { terminalText: 14 }, false],
   ])('sizes are taken when they are within their limits: %s', (_what, settings, taken) => {
-    expect(readProgramLetter(JSON.stringify({ v: 1, kind: 'settings', settings })).ok).toBe(taken);
+    expect(readProgramLetter(JSON.stringify({ v: 1, kind: 'settings', settings: { ...settings, files: { open: false, width: 620 } } })).ok).toBe(taken);
   });
 
   it('a step is taken for a setting there is, one way or the other, and for nothing else', () => {

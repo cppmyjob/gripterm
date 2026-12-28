@@ -8,6 +8,7 @@ const PROGRAM = path.join(import.meta.dirname, '../apps/up/dist/gripterm.mjs');
 const TRIES = 200;
 const PAUSE_MS = 50;
 const ANSWERS_WITHIN_MS = 2000;
+const STEP_OF_THE_REST = 10;
 
 interface Where {
   /** The data folder of the program. Never the one of the person. */
@@ -21,11 +22,25 @@ interface Where {
   readonly desktop?: string;
 }
 
+interface Place {
+  readonly x: number;
+  readonly y: number;
+}
+
 interface NewTerminal {
   readonly name: string;
   readonly agent: string;
   readonly folder?: string;
 }
+
+/**
+ * An unseen browser has the clipboard of the computer all the same, and what the person
+ * has copied there is theirs. In a test the page keeps for itself what it copies.
+ */
+const OWN_CLIPBOARD = `(() => {
+  let text = '';
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (words) => { text = words; }, readText: async () => text } });
+})()`;
 
 const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
 
@@ -85,6 +100,8 @@ export class OpenedWindow {
       const [page] = browser.contexts()[0]?.pages() ?? [];
       if (page === undefined) throw new Error('The window has no page.');
       await page.locator('g-terminal-list').waitFor();
+      await page.addInitScript({ content: OWN_CLIPBOARD });
+      await page.evaluate(OWN_CLIPBOARD);
       return new OpenedWindow(program, browser, page, data);
     } catch (error) {
       program.kill();
@@ -115,6 +132,42 @@ export class OpenedWindow {
   /** What is on the terminal in front. */
   public async screen(): Promise<string> {
     return (await this.page.locator('.xterm-rows').innerText()).replaceAll('\u00A0', ' ');
+  }
+
+  /** The middle of these words on the terminal in front, or in another part of the page. */
+  public async middleOf(words: string, part = '.xterm-rows'): Promise<Place> {
+    return await this.page.evaluate<Place>(`(() => {
+      const texts = document.createTreeWalker(document.querySelector(${JSON.stringify(part)}), NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const from = texts.currentNode.data.replaceAll('\\u00A0', ' ').lastIndexOf(${JSON.stringify(words)});
+        if (from < 0) continue;
+        const range = document.createRange();
+        range.setStart(texts.currentNode, from);
+        range.setEnd(texts.currentNode, from + ${words.length});
+        const { x, y, width, height } = range.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+      }
+      throw new Error('It is not there: ' + ${JSON.stringify(words)});
+    })()`);
+  }
+
+  /** How big the text of the terminals is and everything else, by the settings. */
+  public async sizes(): Promise<readonly string[]> {
+    return await this.page.locator('g-settings output').allInnerTexts();
+  }
+
+  /** Turns both sizes with the buttons a person has, from where they stand to where they are wanted. */
+  public async choose(terminalText: number, rest: number): Promise<void> {
+    await this.page.keyboard.press('Control+,');
+    const [text = 0, all = 0] = (await this.sizes()).map((size) => Number.parseInt(size, 10));
+    for (const [name, steps] of [['Terminal text', terminalText - text], ['List and buttons', (rest - all) / STEP_OF_THE_REST]] as const) {
+      const button = this.page.getByRole('button', { name: `${name}: ${steps > 0 ? 'larger' : 'smaller'}` });
+      for (let step = 0; step < Math.abs(steps); step += 1) await button.click();
+    }
+    const wanted = `${terminalText} px ${rest} %`;
+    for (let look = 0; look < TRIES && (await this.sizes()).join(' ') !== wanted; look += 1) await pause(PAUSE_MS);
+    if ((await this.sizes()).join(' ') !== wanted) throw new Error(`The sizes are ${(await this.sizes()).join(' ')} and not ${wanted}.`);
+    await this.page.keyboard.press('Escape');
   }
 
   /** Whether the browser is there. Asked of itself: the news of its end may be late on a busy computer. One that is dying may take the question and never answer: then nobody knows, and it has to be asked again. */

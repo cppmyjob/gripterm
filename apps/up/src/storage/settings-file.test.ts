@@ -19,8 +19,9 @@ it('the first time everything has its usual size, and nothing is written', () =>
 });
 
 it('what was chosen is there the next time', () => {
-  new SettingsFile(folder).write({ terminalText: 18, rest: 120 });
-  expect(read()).toStrictEqual({ settings: { terminalText: 18, rest: 120 }, putAside: null });
+  const chosen = { terminalText: 18, rest: 120, files: { open: true, width: 700 } };
+  new SettingsFile(folder).write(chosen);
+  expect(read()).toStrictEqual({ settings: chosen, putAside: null });
 });
 
 it('a file of another version is good too: what it does not say is as usual, and what we do not know stays in it', () => {

@@ -33,21 +33,6 @@ afterAll(async () => {
   rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
 });
 
-const sizes = async ({ page }: OpenedWindow): Promise<readonly string[]> => await page.locator('g-settings output').allInnerTexts();
-
-/** Turns both sizes with the buttons a person has, from where they stand to where they are wanted. */
-async function choose(terminalText: number, rest: number): Promise<void> {
-  const { page } = window;
-  await page.keyboard.press('Control+,');
-  const [text = 0, all = 0] = (await sizes(window)).map((size) => Number.parseInt(size, 10));
-  for (const [name, steps] of [['Terminal text', terminalText - text], ['List and buttons', (rest - all) / 10]] as const) {
-    const button = page.getByRole('button', { name: `${name}: ${steps > 0 ? 'larger' : 'smaller'}` });
-    for (let step = 0; step < Math.abs(steps); step += 1) await button.click();
-  }
-  await expect.poll(async () => await sizes(window), SOON).toStrictEqual([`${terminalText} px`, `${rest} %`]);
-  await page.keyboard.press('Escape');
-}
-
 /** How many signs fit beside each other, by the place there is and the size of a sign. */
 const columns = async (): Promise<number> => await window.page.evaluate(`(() => {
   const sign = document.querySelector('.xterm-char-measure-element').getBoundingClientRect().width / 32;
@@ -61,24 +46,9 @@ async function standsStill(): Promise<boolean> {
   return await window.screen() === before && before.replaceAll(/\s+/gu, ' ').includes(WORDS);
 }
 
-/** The place of a word on the terminal in front. */
-const middleOf = async (word: string): Promise<{ readonly x: number; readonly y: number }> => await window.page.evaluate(`(() => {
-  const texts = document.createTreeWalker(document.querySelector('.xterm-rows'), NodeFilter.SHOW_TEXT);
-  while (texts.nextNode()) {
-    const from = texts.currentNode.data.indexOf('${word}');
-    if (from < 0) continue;
-    const range = document.createRange();
-    range.setStart(texts.currentNode, from);
-    range.setEnd(texts.currentNode, from + ${word.length});
-    const { x, y, width, height } = range.getBoundingClientRect();
-    return { x: x + width / 2, y: y + height / 2 };
-  }
-  throw new Error('It is not on the screen: ${word}');
-})()`);
-
 it.each([[10, 80], [32, 100], [14, 200], [32, 200], [18, 120]])('text %d and the rest %d: the agent fills its place, and the mouse meets the word it points at', async (terminalText, rest) => {
   const { page } = window;
-  await choose(terminalText, rest);
+  await window.choose(terminalText, rest);
   await page.keyboard.press('Alt+1');
   await expect.poll(async () => Math.max(...[...(await window.screen()).matchAll(RULE)].map(([rule]) => rule.length)), SOON).toBe(await columns());
 
@@ -86,7 +56,7 @@ it.each([[10, 80], [32, 100], [14, 200], [32, 200], [18, 120]])('text %d and the
   await expect.poll(standsStill, SOON).toBe(true);
   for (const word of WORDS.split(' ')) {
     await page.evaluate("navigator.clipboard.writeText('nothing yet')");
-    const { x, y } = await middleOf(word);
+    const { x, y } = await window.middleOf(word);
     await page.mouse.dblclick(x, y);
     await page.mouse.click(x, y, { button: 'right' });
     await expect.poll(async () => await page.evaluate('navigator.clipboard.readText()'), SOON).toBe(word);
@@ -123,14 +93,14 @@ async function nextStart(): Promise<{ readonly shows: readonly string[]; readonl
   try {
     await next.page.keyboard.press('Control+,');
     await next.page.locator('g-settings output').nth(1).waitFor();
-    return { shows: await sizes(next), says: next.said };
+    return { shows: await next.sizes(), says: next.said };
   } finally {
     await next.end();
   }
 }
 
 it('the next window has the same sizes. When their file cannot be read they are the usual ones, and nothing is lost', async () => {
-  await choose(18, 120);
+  await window.choose(18, 120);
   await window.close();
   expect(await nextStart()).toMatchObject({ shows: ['18 px', '120 %'] });
 

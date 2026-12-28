@@ -70,7 +70,7 @@ describe('the list in the real window, with a real agent', () => {
   it('one that is not in front asks: the count and the title say so, and Alt+J leads there', async () => {
     await handsOf(window, CODEX, 'two').say('ask');
     await window.page.keyboard.press('Alt+1');
-    const count = window.page.locator('header button').filter({ hasNotText: 'Settings' });
+    const count = window.page.locator('header .waiting');
     await expect.poll(async () => await count.allInnerTexts(), SOON).toMatchObject([expect.stringContaining('1 waits for you')]);
     expect(await window.page.title()).toBe('(1) Gripterm');
     await window.page.keyboard.press('Alt+j');
@@ -107,6 +107,8 @@ describe('the list in the real window, with a real agent', () => {
   it('the right button pastes what was copied and copies what is marked, and the browser asks nothing', async () => {
     const { page } = window;
     const pressRight = async (): Promise<void> => { await page.locator('.xterm-screen').click({ button: 'right' }); };
+    // The clipboard of this page is a pretended one, so the browser is asked whether it would let the page read the real one.
+    expect(await page.evaluate("navigator.permissions.query({ name: 'clipboard-read' }).then(({ state }) => state)")).toBe('granted');
     await page.evaluate("navigator.clipboard.writeText('made-up-words')");
     await pressRight();
     await expect.poll(async () => await window.screen(), SOON).toContain('made-up-words');
