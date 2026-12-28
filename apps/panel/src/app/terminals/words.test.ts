@@ -17,6 +17,7 @@ describe('a state in words', () => {
     [{ kind: 'waiting', about: null }, 'waits for you'],
     [{ kind: 'waiting', about: 'permission prompt' }, 'waits for you: permission prompt'],
     [{ kind: 'idle' }, 'free'],
+    [{ kind: 'background' }, 'command still running'],
     [{ kind: 'unclear' }, 'unclear, have a look'],
     [{ kind: 'stopped', code: 0, why: null }, 'ended'],
     [{ kind: 'stopped', code: null, why: null }, 'ended'],

@@ -24,8 +24,9 @@ the code that rests on them, and write down what you find.
   permission, it is `✳` and `waiting`.
 - A command in the background, for example a server: when the turn is over the title
   rests, and the list goes on saying `busy` until the command ends. Nothing in the record
-  tells it apart, so the title is what counts then. With the sign in the title switched
-  off the two look the same.
+  tells it apart, but the two together do. With the sign in the title switched off it looks
+  like work. When the command ends by itself, a new turn begins without a person
+  (2026-12-28).
 - The sign needs a moment of work to change. When a scripted model answered at once, it
   stood still at 3 of 4 questions.
 - `/tui` starts the program anew inside the same terminal: another `pid`, the same

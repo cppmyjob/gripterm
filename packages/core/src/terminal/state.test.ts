@@ -6,6 +6,7 @@ it.each([
   [{ kind: 'waiting', about: null }, true],
   // Asking once too often costs a click. Not asking may cost somebody their work.
   [{ kind: 'unclear' }, true],
+  [{ kind: 'background' }, true],
   [{ kind: 'starting' }, false],
   [{ kind: 'idle' }, false],
   [{ kind: 'stopped', code: 0, why: null }, false],

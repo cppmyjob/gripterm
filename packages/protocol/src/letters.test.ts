@@ -50,7 +50,7 @@ describe('a letter arrives as it was written', () => {
   });
 
   it.each([
-    { kind: 'starting' }, { kind: 'working' }, { kind: 'waiting', about: 'permission prompt' }, { kind: 'idle' }, { kind: 'unclear' }, { kind: 'stopped', code: 1, why: null }, { kind: 'stopped', code: null, why: 'no such folder' },
+    { kind: 'starting' }, { kind: 'working' }, { kind: 'waiting', about: 'permission prompt' }, { kind: 'idle' }, { kind: 'background' }, { kind: 'unclear' }, { kind: 'stopped', code: 1, why: null }, { kind: 'stopped', code: null, why: 'no such folder' },
   ] as const)('with the state $kind', (state) => {
     const letter: ProgramLetter = { ...EMPTY, terminals: [{ address: HOME, name: 'x', agent: 'a', folder: '/', state, forMs: 0 }] };
     expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });

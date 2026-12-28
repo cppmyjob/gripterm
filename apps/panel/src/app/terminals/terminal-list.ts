@@ -49,8 +49,9 @@ const A_TERMINAL = 'application/x-gripterm-terminal';
     .agent { grid-area: agent; color: var(--dim); font-size: 12px; }
     .state { grid-area: state; overflow: hidden; color: var(--idle); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
     .time { grid-area: time; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
-    [data-state=working] .state, [data-state=starting] .state { color: var(--work); }
+    [data-state=working] .state, [data-state=starting] .state, [data-state=background] .state { color: var(--work); }
     [data-state=working]::before { border-color: var(--work) !important; background: linear-gradient(90deg, var(--work) 50%, transparent 50%); }
+    [data-state=background]::before { border-color: var(--work) !important; }
     [data-state=starting]::before { border-color: var(--work) !important; border-style: dotted !important; }
     [data-state=waiting] .state { color: var(--wait); font-weight: 600; }
     [data-state=waiting]::before { border-color: var(--wait) !important; background: var(--wait); }

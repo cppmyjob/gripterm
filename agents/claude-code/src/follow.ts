@@ -146,8 +146,8 @@ class Follower {
   /** Null while neither the title nor the listing has said a word: it is still starting, or asks something before it does. */
   private _meantBy(mine: Listed): State | null {
     if (mine.status === null && this._mark === null) return null;
-    // Its turn is over, and a command it has left in the background goes on. That may be a server for the whole day.
-    return mine.status === 'busy' && this._mark === 'rest' && this._hasWorked ? { kind: 'idle' } : stateOf(mine);
+    // Its turn is over, and a command it has left in the background goes on: a build, or a server for the whole day.
+    return mine.status === 'busy' && this._mark === 'rest' && this._hasWorked ? { kind: 'background' } : stateOf(mine);
   }
 
   /** The person can move it with /cd. The first folder is no news: we have started it there. */

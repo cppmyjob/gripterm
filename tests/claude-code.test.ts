@@ -36,6 +36,7 @@ const ORDERS: readonly (readonly [string, () => Use])[] = [
   ['write a file beside', () => ({ name: 'Write', input: { file_path: path.join(folder, `beside-${asked}.txt`), content: 'x' } })],
   ['start something beside', somebody('do the side work')],
   ['start somebody who asks', somebody('write a file beside')],
+  ['build it', () => ({ name: 'Bash', input: { command: `node -e "setTimeout(() => {}, ${SIDE_WORK_MS})"`, description: 'a build', run_in_background: true } })],
   ['leave a server running', () => ({ name: 'Bash', input: { command: 'node -e "setInterval(() => {}, 1000)"', description: 'a server', run_in_background: true } })],
 ];
 
@@ -106,14 +107,30 @@ it('works as long as somebody it has started works, although its own turn is ove
   expect((free ?? 0) - began).toBeGreaterThan(SIDE_WORK_MS - 1000);
 });
 
-it('is free when its turn is over and only a command it has left goes on', async () => {
-  await say('one', 'leave a server running');
-  expect(await list.when('one', 'waiting', SOON_MS)).not.toBeNull();
-  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(CLAUDE.question);
-  await window.page.keyboard.press('1');
-  expect(await list.when('one', 'working', SOON_MS)).not.toBeNull();
-  expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
-  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(/1 (?:bash|shell)/u);
+describe('its turn is over and a command it has started is not', () => {
+  const start = async (words: string): Promise<void> => {
+    await say('one', words);
+    expect(await list.when('one', 'waiting', SOON_MS)).not.toBeNull();
+    await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(CLAUDE.question);
+    await window.page.keyboard.press('1');
+    expect(await list.when('one', 'working', SOON_MS)).not.toBeNull();
+  };
+
+  it('the list says so, and when a build has ended the agent goes on by itself', async () => {
+    await start('build it');
+    const left = await list.when('one', 'background', SOON_MS) ?? 0;
+    expect(left).toBeGreaterThan(0);
+    await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(/1 (?:bash|shell)/u);
+    expect(await list.when('one', 'working', SIDE_WORK_MS + SOON_MS)).toBeGreaterThan(left);
+    expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
+  });
+
+  it('a server runs on and on, and the list goes on saying so', async () => {
+    await start('leave a server running');
+    expect(await list.when('one', 'background', SOON_MS)).not.toBeNull();
+    await pause(SIDE_WORK_MS);
+    expect(await window.kind('one')).toBe('background');
+  });
 });
 
 it('is still known after it has started itself anew to draw in another way', async () => {

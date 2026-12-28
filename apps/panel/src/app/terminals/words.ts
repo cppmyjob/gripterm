@@ -27,6 +27,7 @@ export function wordsFor(state: TerminalState): string {
     case 'working': return 'working';
     case 'waiting': return state.about === null ? 'waits for you' : `waits for you: ${state.about}`;
     case 'idle': return 'free';
+    case 'background': return 'command still running';
     case 'unclear': return 'unclear, have a look';
     case 'stopped': return wordsForTheEnd(state);
   }

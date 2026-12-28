@@ -3,7 +3,8 @@
 One window for many coding agents. `gripterm up` opens a window of its own on your
 computer. The agents in it, Claude Code and Codex, work in real terminals with full
 access to that computer, as if you had started them by hand. The list on the left says
-which one works, which one is free and which one waits for you.
+which one works, which one is free, which one still has a command running and which one
+waits for you.
 
 This is an early version, made to be tried.
 

@@ -5,6 +5,8 @@ export type TerminalState =
   /** It needs a person. `about` is what the agent says it needs, when it says so. */
   | { readonly kind: 'waiting'; readonly about: string | null }
   | { readonly kind: 'idle' }
+  /** Its turn is over, but a command it has started is not. When that ends the agent may go on by itself, so nobody has to look yet. */
+  | { readonly kind: 'background' }
   /** The agent runs and does not say what it is doing. Better than a guess. */
   | { readonly kind: 'unclear' }
   /** There is no program. `why` is there when it could not even start. */
@@ -15,6 +17,7 @@ const LOSES_SOMETHING: Readonly<Record<TerminalState['kind'], boolean>> = {
   working: true,
   waiting: true,
   idle: false,
+  background: true,
   unclear: true,
   stopped: false,
 };
