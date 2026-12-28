@@ -139,6 +139,10 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
 - **After one such event Escape alone does nothing any more**: the console takes it for the
   beginning of the next event and waits. Claude Code could not be stopped then, Codex could.
   Written as an event too (`ESC[27;1;27;1;0;1_`) it reaches both, 0.180.0 as well (2026-12-28).
+- **A console that is closed before its program has come to it leaves the program running**, without
+  a terminal: Claude Code, Codex and a plain Node, whenever the stop came at once after the start.
+  The console says its first word after 0.12 to 0.15 s. Closed from then on it took the program
+  along, 8 of 8 (2026-12-28).
 - When the process that owns the terminal ends, its console is closed, and the programs
   in it can say goodbye first. Children go too. Three Claude Codes were gone after
   1.1 s, one that would not listen after 5.0 s. We stop terminals this way. A server

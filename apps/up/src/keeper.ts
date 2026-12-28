@@ -10,8 +10,13 @@ import type { FromKeeper, ToKeeper } from './terminals/keeper-messages';
  * terminal. It is started by the program and lives no longer than the program.
  */
 const TERMINAL = 'xterm-256color';
+/** Less than the program waits before it takes a keeper away. */
+const LONGEST_WAIT_MS = 1500;
 
 let pty: IPty | null = null;
+/** The console has not said a word yet, so its program has not come to it. */
+let isComing = false;
+let isLeaving = false;
 
 /**
  * The console goes with this process, and Windows lets the programs in it say
@@ -20,6 +25,15 @@ let pty: IPty | null = null;
  * next time it takes that for a crash and changes how it works for the person.
  */
 const leave = (): void => { process.exit(0); };
+/**
+ * A console that goes before its program has come to it takes nobody along: the program
+ * runs on without a terminal, and nobody knows of it.
+ */
+function stop(): void {
+  if (!isComing) { leave(); return; }
+  isLeaving = true;
+  setTimeout(leave, LONGEST_WAIT_MS);
+}
 const say = (message: FromKeeper, then: () => void = () => undefined): void => { process.send?.(message, then); };
 
 function start({ program, size }: Extract<ToKeeper, { kind: 'start' }>): void {
@@ -29,8 +43,13 @@ function start({ program, size }: Extract<ToKeeper, { kind: 'start' }>): void {
     say({ kind: 'failed', why: error instanceof Error ? error.message : String(error) }, leave);
     return;
   }
+  isComing = true;
   say({ kind: 'started', pid: pty.pid });
-  pty.onData((text) => { say({ kind: 'text', text }); });
+  pty.onData((text) => {
+    isComing = false;
+    if (isLeaving) leave();
+    else say({ kind: 'text', text });
+  });
   pty.onExit(({ exitCode }) => {
     pty = null;
     say({ kind: 'ended', code: exitCode }, leave);
@@ -55,10 +74,10 @@ function order(terminal: IPty, message: Exclude<ToKeeper, { kind: 'start' | 'sto
 }
 
 function hear(message: ToKeeper): void {
-  if (message.kind === 'stop') leave();
+  if (message.kind === 'stop') stop();
   else if (message.kind === 'start') start(message);
   else if (pty !== null) order(pty, message);
 }
 
 process.on('message', hear);
-process.on('disconnect', leave);
+process.on('disconnect', stop);

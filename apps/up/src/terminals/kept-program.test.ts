@@ -67,6 +67,13 @@ describe('a real program in a real terminal, behind its keeper', () => {
     await expect.poll(() => [child, heard.pid ?? 0].some(alive), SOON).toBe(false);
   });
 
+  it('is stopped in the very moment it is started, and does not run on without a terminal', async () => {
+    const { kept, heard } = start('setInterval(() => {}, 1000);');
+    kept.stop();
+    await expect.poll(() => heard.pid, SOON).not.toBeNull();
+    await expect.poll(() => alive(heard.pid ?? 0), SOON).toBe(false);
+  });
+
   it('can put its things away before it goes: whoever is killed by number cannot', async () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'gripterm-goodbye-'));
     const { kept, heard } = start("process.on('SIGHUP', () => { setTimeout(() => { require('fs').writeFileSync('goodbye', ''); process.exit(0); }, 300); }); process.stdout.write('ready.'); setInterval(() => {}, 1000);", { folder });

@@ -85,6 +85,24 @@ describe('the keeper of one terminal', () => {
     expect(pty.kill).not.toHaveBeenCalled();
   });
 
+  it('waits with that until the program has come to its console, or it would run on without one. But not for ever', async () => {
+    vi.useFakeTimers();
+    const { hear, orphan, said, left } = await keeper();
+    hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    hear({ kind: 'stop' });
+    orphan();
+    expect(left()).toBe(0);
+    pty.heard.text?.('hello');
+    expect([left(), said.at(-1)]).toStrictEqual([1, { kind: 'started', pid: 77 }]);
+    const silent = await keeper();
+    silent.hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    silent.hear({ kind: 'stop' });
+    const before = silent.left();
+    vi.advanceTimersByTime(1500);
+    expect(silent.left()).toBeGreaterThan(before);
+    vi.useRealTimers();
+  });
+
   it('a size that comes when the program has just ended is no reason to fall', async () => {
     pty.resize.mockImplementationOnce(() => { throw new Error('Cannot resize a pty that has already exited'); });
     const { hear, said, left } = await keeper();
