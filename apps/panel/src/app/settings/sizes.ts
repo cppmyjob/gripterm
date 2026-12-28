@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { DIALS, Settings, Way } from '@gripterm/core';
+import { type Arrangement, type DIALS, FILES_WIDTH, type Settings, USUAL_SETTINGS, type Way } from '@gripterm/core';
 import { CONNECTION } from '../connection/connection';
 
 /** How big things are in this window. The program counts and remembers: the page asks for a step and draws what it is told. */
@@ -7,15 +7,36 @@ import { CONNECTION } from '../connection/connection';
 export class Sizes {
   /** Null until the program has said it. */
   public readonly now = computed(() => this._now());
+  /** Where the files are. While somebody pulls at their edge the program does not know it yet. */
+  public readonly files = computed<Arrangement>(() => {
+    const { files } = this._now() ?? USUAL_SETTINGS;
+    return { ...files, width: this._pulled() ?? files.width };
+  });
+  /** Somebody looks at the files, however wide they are. */
+  public readonly areFilesOpen = computed(() => this.files().open);
 
   private readonly _connection = inject(CONNECTION);
   private readonly _now = signal<Settings | null>(null);
+  private readonly _pulled = signal<number | null>(null);
 
   constructor() {
-    this._connection.onLetter((letter) => { if (letter.kind === 'settings') this._now.set(letter.settings); });
+    this._connection.onLetter((letter) => {
+      if (letter.kind !== 'settings') return;
+      this._now.set(letter.settings);
+      this._pulled.set(null);
+    });
   }
 
   public turn(setting: keyof typeof DIALS, way: Way): void {
     this._connection.send({ kind: 'turn', setting, way });
+  }
+
+  /** The files are that wide for now. The program hears of it when somebody lets go. */
+  public pull(width: number): void {
+    this._pulled.set(Math.round(Math.min(FILES_WIDTH.most, Math.max(FILES_WIDTH.least, width))));
+  }
+
+  public arrange(change: Partial<Arrangement>): void {
+    this._connection.send({ kind: 'arrange', files: { ...this.files(), ...change } });
   }
 }

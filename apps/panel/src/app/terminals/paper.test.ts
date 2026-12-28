@@ -4,8 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addBrowserParts, resizeWindow } from '../testing/browser-parts';
 import { keyDown } from '../testing/keys';
 import { Paper, newTerminal } from './paper';
+import type { Follower } from './pointing';
 
 const SIZE = { cols: 40, rows: 5 };
+/** Where words lead has tests of its own. */
+const NOWHERE: Follower = { find: async () => await Promise.resolve([]), over: () => undefined, pressed: () => undefined };
 
 let place = document.createElement('div');
 let typed: string[] = [];
@@ -22,7 +25,7 @@ beforeEach(() => {
   rooms = [];
   terminal = newTerminal();
   front = { number: 1 };
-  paper = new Paper(place, { typed: (text) => { typed.push(text); }, room: (size) => { rooms.push(size); }, whose: () => front }, terminal);
+  paper = new Paper(place, { typed: (text) => { typed.push(text); }, room: (size) => { rooms.push(size); }, whose: () => front, ...NOWHERE }, terminal);
 });
 afterEach(() => {
   paper.dispose();
@@ -212,7 +215,7 @@ describe('room', () => {
     vi.useFakeTimers();
     const measured = vi.spyOn(FitAddon.prototype, 'proposeDimensions').mockReturnValue({ cols: 100, rows: 30 });
     paper.dispose();
-    paper = new Paper(place, { typed: () => undefined, room: (room) => { rooms.push(room); }, whose: () => null });
+    paper = new Paper(place, { typed: () => undefined, room: (room) => { rooms.push(room); }, whose: () => null, ...NOWHERE });
     paper.writeIn(14);
     vi.advanceTimersByTime(150);
     measured.mockReturnValue({ cols: 80, rows: 10 });

@@ -1,0 +1,203 @@
+import { defaultKeymap, history, historyField, historyKeymap, indentWithTab, isolateHistory } from '@codemirror/commands';
+import { HighlightStyle, LanguageDescription, bracketMatching, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { languages } from '@codemirror/language-data';
+import { unifiedMergeView } from '@codemirror/merge';
+import { search, searchKeymap } from '@codemirror/search';
+import { Compartment, EditorSelection, EditorState, type Extension, Transaction } from '@codemirror/state';
+import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
+import { byLines } from './by-lines';
+
+const LOOK = EditorView.theme({
+  '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--ink)' },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.5' },
+  '.cm-content': { userSelect: 'text', caretColor: 'var(--ink)' },
+  '.cm-cursor': { borderLeftColor: 'var(--ink)' },
+  '.cm-gutters': { backgroundColor: 'var(--base)', color: 'var(--dim)', border: '0' },
+  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#ffffff0d' },
+  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: '#2e6f8e99 !important' },
+  '.cm-searchMatch': { backgroundColor: '#e2c27a44' },
+  '.cm-searchMatch-selected': { backgroundColor: '#e2c27a88' },
+  '.cm-panels': { backgroundColor: 'var(--side)', color: 'var(--ink)' },
+  '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--field)' },
+  '.cm-panel.cm-search': { padding: '8px 28px 8px 10px', fontFamily: 'var(--text)' },
+  '.cm-panel.cm-search label': { fontSize: '12px' },
+  '.cm-panel.cm-search .cm-textfield': { height: '28px', margin: '2px 6px 2px 0', fontSize: '13px' },
+  '.cm-panel.cm-search .cm-button': { minHeight: '28px', margin: '2px 6px 2px 0', border: '0', backgroundImage: 'none', backgroundColor: 'var(--field)', fontSize: '12px' },
+  '.cm-panel.cm-search [name=close]': { top: '4px', right: '8px', fontSize: '16px' },
+  '.cm-changedLine': { backgroundColor: '#2f6b4a40 !important' },
+  '.cm-changedText': { background: '#3f8f6266 !important' },
+  '.cm-deletedChunk': { backgroundColor: '#8a3a3433 !important' },
+  '.cm-deletedText, .cm-deletedLine del': { background: '#a5483f55 !important', textDecoration: 'none' },
+  '.cm-changeGutter .cm-changedLineGutter': { backgroundColor: 'var(--plus)' },
+  '.cm-changeGutter .cm-deletedLineGutter': { backgroundColor: 'var(--minus)' },
+  '.cm-collapsedLines': { background: 'var(--side)', color: 'var(--dim)' },
+}, { dark: true });
+
+const INKS = HighlightStyle.define([
+  { tag: [tags.keyword, tags.modifier, tags.operatorKeyword], color: '#8fc7e8' },
+  { tag: [tags.string, tags.regexp], color: '#c9d98f' },
+  { tag: [tags.number, tags.bool, tags.atom], color: '#e2c27a' },
+  { tag: [tags.comment, tags.meta], color: '#8ba0aa', fontStyle: 'italic' },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: '#f0d9a8' },
+  { tag: [tags.typeName, tags.className, tags.tagName], color: '#a9d8c2' },
+  { tag: [tags.attributeName, tags.propertyName], color: '#bcd3de' },
+  { tag: tags.heading, fontWeight: '600' },
+  { tag: tags.link, textDecoration: 'underline' },
+]);
+
+/** Files that hold a language the editor knows under another ending. */
+const ALSO: readonly (readonly [RegExp, string])[] = [
+  [/\.(?:\w+proj|props|targets|config|resx|xaml|nuspec|manifest)$/iu, 'XML'],
+  [/\.(?:aspx|ascx|cshtml|razor|vue|svelte)$/iu, 'HTML'],
+  [/\.(?:jsonc|jsonl)$/iu, 'JSON'],
+  [/^\.(?:env|editorconfig|gitconfig|npmrc)/iu, 'Properties files'],
+];
+/** Colours cost time for every sign, and nobody reads the colours of a file that long. */
+const LONGEST_IN_COLOUR = 2_000_000;
+const TAB_SIZE = 4;
+/** So many files are remembered with their cursor and what can be undone in them. */
+const MOST_REMEMBERED = 20;
+const KEPT = { history: historyField };
+
+export function languageOf(name: string): LanguageDescription | null {
+  const known = ALSO.find(([pattern]) => pattern.test(name))?.[1];
+  return known === undefined ? LanguageDescription.matchFilename(languages, name) : LanguageDescription.matchLanguageName(languages, known);
+}
+
+/** How the first line that is indented does it, so that a new one does the same. */
+export function indentOf(text: string): string {
+  const [, indent = '  '] = /^(\t| {2,8})(?=\S)/mu.exec(text) ?? [];
+  return indent;
+}
+
+/** One place of the text goes back to what it was. There is no button for the opposite: what stays needs none. */
+function putBack(type: 'accept' | 'reject', action: (event: MouseEvent) => void): HTMLElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'quiet';
+  button.textContent = 'Put back';
+  button.hidden = type === 'accept';
+  button.addEventListener('mousedown', action);
+  return button;
+}
+
+/** Nothing changes the text, whatever is pressed. "Put back" would do it otherwise. */
+const lock = (locked: boolean): Extension => (locked ? [EditorState.readOnly.of(true), EditorState.changeFilter.of(() => false)] : []);
+
+const comparison = (other: string | null): Extension => (other === null ? [] : unifiedMergeView({
+  original: other, mergeControls: putBack, diffConfig: { override: (before, now) => byLines(before, now) }, collapseUnchanged: { margin: 3, minSize: 8 },
+}));
+
+export interface EditorOptions {
+  readonly place: HTMLElement;
+  /** Tells files apart. Its last part says in which language it is. */
+  readonly path: string;
+  readonly name: string;
+  readonly text: string;
+  /** Shows what differs from this text, and lets it be put back. */
+  readonly against: string | null;
+  readonly locked: boolean;
+  /** The person has written it, and nobody has saved it yet. */
+  readonly isOwn: boolean;
+  /** The first line in sight. */
+  readonly top: number;
+  readonly written: (text: string) => void;
+  readonly moved: (top: number) => void;
+}
+
+/** Where a text is written: the library, told how to behave in this window. It is large, so it is fetched when the first file is opened. */
+export class Editor {
+  /** Whoever comes back to a file goes on where they were, and can take back what they have written. */
+  private static readonly _LEFT = new Map<string, unknown>();
+
+  private readonly _view: EditorView;
+  private readonly _path: string;
+  private readonly _against = new Compartment();
+  private readonly _lock = new Compartment();
+  private _other: string | null;
+  private _locked: boolean;
+  /** It is given a text and does not write it. */
+  private _given = false;
+  private _isOwn: boolean;
+  private _over = false;
+
+  constructor({ place, path, name, text, against, locked, isOwn, top, written, moved }: EditorOptions) {
+    const language = new Compartment();
+    this._path = path;
+    this._other = against;
+    this._locked = locked;
+    this._isOwn = isOwn;
+    const extensions = [
+      lineNumbers(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(), highlightActiveLine(), search({ top: true }), EditorView.lineWrapping,
+      this._lock.of(lock(locked)), EditorState.tabSize.of(TAB_SIZE), indentUnit.of(indentOf(text)), LOOK, syntaxHighlighting(INKS), language.of([]), this._against.of(comparison(against)),
+      EditorView.contentAttributes.of({ 'aria-label': name, spellcheck: 'false' }),
+      keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+      EditorView.updateListener.of(({ docChanged, state }) => { if (docChanged && !this._given) written(state.doc.toString()); }),
+    ];
+    this._view = new EditorView({ parent: place, state: this._begin(text, extensions) });
+    if (top > 1) this._show(top, 'start');
+    this._view.scrollDOM.addEventListener('scroll', () => { moved(this._top()); }, { passive: true });
+    const known = text.length > LONGEST_IN_COLOUR ? null : languageOf(name);
+    void known?.load().then((support) => { if (!this._over) this._view.dispatch({ effects: language.reconfigure(support) }); });
+  }
+
+  /**
+   * The text is another one now. Only what differs is replaced, so the person stays where they
+   * are. What somebody else has written they cannot take back: it was not theirs. But when
+   * they give up what they have written themselves, that can be had again.
+   */
+  public become({ text, against, locked, isOwn }: Pick<EditorOptions, 'against' | 'isOwn' | 'locked' | 'text'>): void {
+    const now = this._view.state.doc.toString();
+    if (now !== text) {
+      const shorter = Math.min(now.length, text.length);
+      let above = 0;
+      while (above < shorter && now[above] === text[above]) above += 1;
+      let below = 0;
+      while (below < shorter - above && now.at(-1 - below) === text.at(-1 - below)) below += 1;
+      this._given = true;
+      this._view.dispatch({ changes: { from: above, to: now.length - below, insert: text.slice(above, text.length - below) }, annotations: [Transaction.addToHistory.of(this._isOwn), isolateHistory.of('full')], filter: false });
+      this._given = false;
+    }
+    if (against !== this._other) this._view.dispatch({ effects: this._against.reconfigure(comparison(against)) });
+    if (locked !== this._locked) this._view.dispatch({ effects: this._lock.reconfigure(lock(locked)) });
+    [this._other, this._locked, this._isOwn] = [against, locked, isOwn];
+  }
+
+  /** Goes to a line somebody has named, and the keyboard goes with it. */
+  public goTo(line: number): void {
+    this._show(line, 'center');
+    this._view.dispatch({ selection: EditorSelection.cursor(this._lineAt(line)) });
+    this._view.focus();
+  }
+
+  public dispose(): void {
+    this._over = true;
+    Editor._LEFT.delete(this._path);
+    Editor._LEFT.set(this._path, this._view.state.toJSON(KEPT));
+    for (const oldest of [...Editor._LEFT.keys()].slice(0, Math.max(0, Editor._LEFT.size - MOST_REMEMBERED))) Editor._LEFT.delete(oldest);
+    this._view.destroy();
+  }
+
+  private _begin(text: string, extensions: Extension): EditorState {
+    const left = Editor._LEFT.get(this._path);
+    const again = left === undefined ? null : EditorState.fromJSON(left, { extensions }, KEPT);
+    // Somebody may have written into the file meanwhile, and then nobody knows what there is to undo.
+    return again?.doc.toString() === text ? again : EditorState.create({ doc: text, extensions });
+  }
+
+  private _lineAt(line: number): number {
+    const { doc } = this._view.state;
+    return doc.line(Math.max(1, Math.min(line, doc.lines))).from;
+  }
+
+  private _show(line: number, where: 'center' | 'start'): void {
+    this._view.dispatch({ effects: EditorView.scrollIntoView(this._lineAt(line), { y: where }) });
+  }
+
+  private _top(): number {
+    const { doc } = this._view.state;
+    return doc.lineAt(this._view.lineBlockAtHeight(this._view.scrollDOM.scrollTop).from).number;
+  }
+}

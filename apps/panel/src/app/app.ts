@@ -2,12 +2,25 @@ import { ApplicationRef, ChangeDetectionStrategy, Component, DOCUMENT, DestroyRe
 import { Title } from '@angular/platform-browser';
 import { type Address, USUAL_SETTINGS, inTheMiddle, sameAddress } from '@gripterm/core';
 import { CONNECTION } from './connection/connection';
+import { Questions } from './connection/questions';
 import { Desk } from './desk/desk';
+import { asWords, carried, carries } from './files/carried';
+import { FileMenu, FileMenuList } from './files/file-menu';
+import { FilesPanel } from './files/files-panel';
+import { Sheets } from './files/sheets';
+import { Tree } from './files/tree';
+import { FolderWork } from './files/work';
+import { Attention } from './look/attention';
+import { Notice } from './look/notice';
+import { WhichFile, WhichFileList } from './look/which-file';
 import { SettingsPanel } from './settings/settings-panel';
 import { Sizes } from './settings/sizes';
 import { CloseQuestion } from './terminals/close-question';
+import { HandOver } from './terminals/hand-over';
 import { type Action, actionOf, belongsToTheBrowser } from './terminals/keys';
+import { Leads } from './terminals/leads';
 import { NewTerminal } from './terminals/new-terminal';
+import { Replies } from './terminals/replies';
 import { ScreenView } from './terminals/screen-view';
 import { StoppedBar } from './terminals/stopped-bar';
 import { TerminalHead } from './terminals/terminal-head';
@@ -19,6 +32,8 @@ interface Begun {
   readonly terminal: Address | undefined;
 }
 const SETTINGS: Action = { kind: 'settings' };
+/** Where somebody writes a text. The keys of an editor are its own, also those a browser would take. */
+const writes = (target: EventTarget | null): boolean => target instanceof Element && target.closest('.cm-editor') !== null;
 /** Keys that press something or leave it. */
 const ACTS: ReadonlySet<string> = new Set(['Enter', 'Escape', ' ']);
 /**
@@ -28,19 +43,26 @@ const ACTS: ReadonlySet<string> = new Set(['Enter', 'Escape', ' ']);
 const hasStrayed = ({ key, target }: KeyboardEvent, began: EventTarget | null): boolean => target !== began && (ACTS.has(key) || (target instanceof Element && target.closest('g-screen-view') !== null));
 const same = (one: Address | undefined, other: Address | undefined): boolean => one !== undefined && other !== undefined && sameAddress(one, other);
 
-/** The whole window: everybody on the left, one terminal on the right. */
+/** The whole window: everybody on the left, one terminal beside them, and its files on the right when somebody wants them. */
 @Component({
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CloseQuestion, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList],
-  providers: [Desk, Sizes],
+  imports: [CloseQuestion, FileMenuList, FilesPanel, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList],
+  providers: [Attention, Desk, FileMenu, FolderWork, HandOver, Leads, Notice, Questions, Replies, Sheets, Sizes, Tree, WhichFile],
   templateUrl: './app.html',
   styleUrl: './app.css',
-  host: { '[style.--rest]': 'rest()' },
+  host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'files().open && desk.chosen() !== null ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
 })
 export class App {
   protected readonly desk = inject(Desk);
   protected readonly connection = inject(CONNECTION);
+  protected readonly sizes = inject(Sizes);
+  protected readonly sheets = inject(Sheets);
+  protected readonly attention = inject(Attention);
+  protected readonly which = inject(WhichFile);
+  protected readonly menu = inject(FileMenu);
+  protected readonly leads = inject(Leads);
+  protected readonly notice = inject(Notice);
   /** What the person is doing instead of talking to an agent. It is over when another terminal comes to the front: a question about one must not be answered for another. */
   protected readonly doing = computed(() => {
     const begun = this._begun();
@@ -53,15 +75,32 @@ export class App {
   });
   /** The settings are open. They lie over whatever the person is doing, and that stays as it is. */
   protected readonly adjusting = signal(false);
+  /** The file lies over the terminal, unless the person is doing something there. */
+  protected readonly wide = computed(() => this.sheets.wide() && this.doing() === null && !this.creating());
   /** Neither the mouse nor the keyboard gets into the terminal. */
-  protected readonly covered = computed(() => this.creating() || this.doing() === 'close' || this.adjusting());
+  protected readonly covered = computed(() => this.creating() || this.doing() === 'close' || this.adjusting() || this.wide());
   /** Every key is for the agent. */
-  protected readonly talking = computed(() => this.doing() === null && !this.adjusting());
+  protected readonly talking = computed(() => this.doing() === null && !this.adjusting() && !this.attention.amongFiles() && !this.wide());
+  protected readonly files = computed(() => this.sizes.files());
   /** How large everything is but the terminals. */
-  protected readonly rest = computed(() => (this._sizes.now() ?? USUAL_SETTINGS).rest / 100);
+  protected readonly rest = computed(() => (this.sizes.now() ?? USUAL_SETTINGS).rest / 100);
 
-  private readonly _sizes = inject(Sizes);
+  private readonly _handOver = inject(HandOver);
+  private readonly _replies = inject(Replies);
   private readonly _begun = signal<Begun | null>(null);
+  private readonly _deeds: { readonly [Kind in Action['kind']]: (action: Extract<Action, { kind: Kind }>) => void } = {
+    settings: () => { this.adjusting.update((open) => !open); },
+    new: () => { this.begin('new'); },
+    rename: () => { this.begin('rename'); },
+    close: () => { this.askToClose(); },
+    move: ({ way }) => { this.desk.step(way); },
+    files: () => { this.showFiles(!this.files().open); },
+    'full-width': () => { this._turnWidth(); },
+    'give-path': () => { this._givePath(); },
+    'next-part': () => { this.attention.goOn(); },
+    go: ({ place }) => { this.begin(null); this.desk.chooseAt(place); this._uncover(); },
+    'next-waiting': () => { this.begin(null); this.desk.chooseNextWaiting(); this._uncover(); },
+  };
 
   constructor() {
     const title = inject(Title);
@@ -71,6 +110,7 @@ export class App {
 
   protected begin(kind: Begun['kind'] | null): void {
     this.adjusting.set(false);
+    this.attention.toTheTerminal();
     this._begun.set(kind === null ? null : { kind, terminal: this.desk.chosen()?.address });
   }
 
@@ -82,6 +122,19 @@ export class App {
   protected choose(address: Address): void {
     this.begin(null);
     this.desk.choose(address);
+    this._uncover();
+  }
+
+  protected showFiles(open: boolean): void {
+    if (!open) this.attention.toTheTerminal();
+    this.sizes.arrange({ open });
+  }
+
+  /** The files with something that is not saved, one after the other. */
+  protected showUnsaved(): void {
+    const unsaved = this.sheets.unsaved();
+    const next = unsaved[(unsaved.indexOf(this.sheets.front()?.path ?? '') + 1) % unsaved.length];
+    if (next !== undefined) this.sheets.open(next);
   }
 
   protected goToTheOneWhoWaits(): void {
@@ -110,16 +163,36 @@ export class App {
     if (terminal !== undefined) void this.desk.ask({ kind: 'restart', terminal, fresh });
   }
 
+  protected over(event: DragEvent): void {
+    if (carries(event) && this.desk.chosen() !== null) event.preventDefault();
+  }
+
+  /** A file from one of the lists. */
+  protected take(event: DragEvent): void {
+    if (carries(event)) void this._handOver.give(carried(event));
+  }
+
+  /** What an agent asks is answered in its terminal. A file that lies over it steps aside. */
+  private _uncover(): void {
+    if (this.desk.chosen()?.state.kind === 'waiting') this.sheets.widen(false);
+  }
+
+  private _turnWidth(): void {
+    const isWide = this.wide();
+    if (!this.files().open) this.showFiles(true);
+    this.sheets.widen(!isWide);
+  }
+
+  private _givePath(): void {
+    const path = this.attention.row() ?? (this.files().open ? this.sheets.front()?.path ?? null : null);
+    if (path === null) this.notice.words.set('Which file? Open one, or go to it in the list of files.');
+    else void this._handOver.give(asWords(path));
+  }
+
   private _do(action: Action): void {
-    if (action.kind === 'settings') { this.adjusting.update((open) => !open); return; }
-    if (action.kind === 'new') { this.begin('new'); return; }
-    if (this.desk.chosen() === null) return;
-    if (action.kind === 'rename') { this.begin('rename'); return; }
-    if (action.kind === 'close') { this.askToClose(); return; }
-    if (action.kind === 'move') { this.desk.step(action.way); return; }
-    this.begin(null);
-    if (action.kind === 'go') this.desk.chooseAt(action.place);
-    else this.desk.chooseNextWaiting();
+    // The others are about the terminal in front.
+    if (this.desk.chosen() === null && action.kind !== 'settings' && action.kind !== 'new') return;
+    (this._deeds[action.kind] as (action: Action) => void)(action);
   }
 
   /** Before anything on the page hears a key, the terminal above all: it would give it to the agent. */
@@ -135,7 +208,7 @@ export class App {
     const pressed = (event: KeyboardEvent): void => {
       if (!event.repeat) began = event.target;
       if (hasStrayed(event, began)) { take(event); return; }
-      if (belongsToTheBrowser(event) || event.key === 'Alt') event.preventDefault();
+      if ((belongsToTheBrowser(event) && !writes(event.target)) || event.key === 'Alt') event.preventDefault();
       const action = this.adjusting() && event.key === 'Escape' ? SETTINGS : actionOf(event);
       if (action === null) return;
       take(event);
@@ -145,20 +218,26 @@ export class App {
     // Alt that is let go would take the keys to the menu of the browser.
     const released = (event: KeyboardEvent): void => { if (event.key === 'Alt') event.preventDefault(); };
     const leaving = (event: Event): void => {
-      if (this.connection.open() && this.desk.terminals().some(({ state }) => inTheMiddle(state))) event.preventDefault();
+      const isLost = this.sheets.unsaved().length > 0 || this._replies.begun() || this.desk.terminals().some(({ state }) => inTheMiddle(state));
+      if (this.connection.open() && isLost) event.preventDefault();
+    };
+    // What the editor has not taken for itself.
+    const left = (event: KeyboardEvent): void => {
+      if (belongsToTheBrowser(event)) event.preventDefault();
+      draw();
     };
     // The browser would open a file in a window of its own, and so do some things in its menu. Then closing this one ends nothing.
     const refused = (event: Event): void => { event.preventDefault(); };
     // Whoever takes what is dragged has said so by now. The mouse shows that nobody else does.
     const dragged = (event: DragEvent): void => {
-      const carried = event.defaultPrevented ? null : event.dataTransfer;
+      const given = event.defaultPrevented ? null : event.dataTransfer;
       refused(event);
-      if (carried) carried.dropEffect = 'none';
+      if (given) given.dropEffect = 'none';
     };
     const gone = new AbortController();
     window?.addEventListener('keydown', pressed, { capture: true, signal: gone.signal });
     window?.addEventListener('keyup', released, { capture: true, signal: gone.signal });
-    window?.addEventListener('keydown', draw, { signal: gone.signal });
+    window?.addEventListener('keydown', left, { signal: gone.signal });
     window?.addEventListener('click', draw, { signal: gone.signal });
     window?.addEventListener('beforeunload', leaving, { signal: gone.signal });
     window?.addEventListener('dragover', dragged, { signal: gone.signal });

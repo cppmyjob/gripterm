@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import type { TerminalState } from '@gripterm/core';
-import type { DeskLetter, PageLetter, ProgramLetter, TerminalView } from '@gripterm/protocol';
+import type { DeskLetter, PageLetter, ProgramLetter, Question, Subject, TerminalView, Told } from '@gripterm/protocol';
 import type { Connection } from '../connection/connection';
 
 /** A program whose words are written by the test. */
@@ -35,6 +35,18 @@ export class PretendConnection implements Connection {
   public answer(refused: string | null = null, opened: number | null = null): void {
     const last = this.sent.findLast((letter) => letter.kind === 'command');
     this.say({ kind: 'answer', id: last?.id ?? '', refused, opened: opened === null ? null : { machine: 'home', number: opened } });
+  }
+
+  /** The questions of this kind, without their numbers. */
+  public questions<Kind extends Subject>(kind: Kind): readonly Question<Kind>[] {
+    return this.sent.flatMap((letter) => (letter.kind === 'question' && letter.question.kind === kind ? [letter.question as Question<Kind>] : []));
+  }
+
+  /** Answers the last question of this kind, or says why not. */
+  public tell<Kind extends Subject>(kind: Kind, answer: Omit<Told<Kind>, 'kind'> | string): void {
+    const last = this.sent.findLast((letter) => letter.kind === 'question' && letter.question.kind === kind);
+    const id = last?.kind === 'question' ? last.id : 'nobody has asked';
+    this.say(typeof answer === 'string' ? { kind: 'told', id, refused: answer, told: null } : { kind: 'told', id, refused: null, told: { kind, ...answer } as unknown as Told });
   }
 }
 

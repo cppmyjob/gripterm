@@ -1,16 +1,19 @@
 /** What a person can ask the window for without a mouse. */
 export type Action =
-  | { readonly kind: 'close' | 'new' | 'next-waiting' | 'rename' | 'settings' }
+  | { readonly kind: 'close' | 'files' | 'full-width' | 'give-path' | 'new' | 'next-part' | 'next-waiting' | 'rename' | 'settings' }
   | { readonly kind: 'go'; readonly place: number }
   /** The terminal in front changes its place in the list. */
   | { readonly kind: 'move'; readonly way: 'down' | 'up' };
 
-/** Alt with R and with W are taken: the agents use them themselves. */
+/** Alt with B, D, F, H, L, M, O, P, R, T, V, W and Y is taken: the agents use it themselves. */
 const NAMED: Readonly<Record<string, Action>> = {
   KeyJ: { kind: 'next-waiting' },
   KeyN: { kind: 'new' },
   KeyE: { kind: 'rename' },
   KeyX: { kind: 'close' },
+  KeyG: { kind: 'files' },
+  KeyK: { kind: 'full-width' },
+  KeyI: { kind: 'give-path' },
   PageUp: { kind: 'move', way: 'up' },
   PageDown: { kind: 'move', way: 'down' },
 };
@@ -35,15 +38,19 @@ export function letterOf({ code, key }: KeyboardEvent): string | null {
 /** Some keyboards have a letter there, and Ctrl with a letter is for the agent. */
 const withCtrl = (event: KeyboardEvent): Action | null => (event.code === 'Comma' && letterOf(event) === null ? { kind: 'settings' } : null);
 
-/** Null when the key is not ours and goes to the agent. */
-export function actionOf(event: KeyboardEvent): Action | null {
-  const { code, altKey, ctrlKey } = event;
-  // Ctrl with Alt is AltGr, and that types letters on many keyboards.
-  if (altKey === ctrlKey || event.shiftKey || event.metaKey) return null;
-  if (ctrlKey) return withCtrl(event);
+function withAlt(code: string): Action | null {
   const place = PLACE.exec(code)?.[1];
   if (place === undefined) return NAMED[code] ?? null;
   return { kind: 'go', place: place === '0' ? TENTH : Number(place) - 1 };
+}
+
+/** Null when the key is not ours and goes to the agent. */
+export function actionOf(event: KeyboardEvent): Action | null {
+  const { code, altKey, ctrlKey } = event;
+  if (event.shiftKey || event.metaKey) return null;
+  // Ctrl with Alt is AltGr, and that types letters on many keyboards. F6 goes round as in many programs.
+  if (altKey === ctrlKey) return code === 'F6' && !altKey ? { kind: 'next-part' } : null;
+  return ctrlKey ? withCtrl(event) : withAlt(code);
 }
 
 /**

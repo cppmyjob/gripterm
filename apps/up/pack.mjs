@@ -7,6 +7,9 @@ const BUILT = ['gripterm.mjs', 'program.mjs', 'keeper.mjs', 'gripterm.ico', 'pag
 const OF_WINDOWS = 'prebuilds/win32-x64';
 /** Two parts of xterm.js come without the words of their licence. They are those of the library itself. */
 const XTERM_LICENCE = '../panel/node_modules/@xterm/xterm/LICENSE';
+/** Those who have drawn the icons of the files. They come from no package. */
+const ICONS_LICENCE = '../panel/src/app/files/seti.LICENSE.txt';
+const BETWEEN = `\n${'-'.repeat(80)}\n\n`;
 
 const manifest = ({ number, terminals }) => ({
   name: 'gripterm',
@@ -49,7 +52,7 @@ function licences(sources) {
     const { name, version, license } = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'));
     const own = path.join(folder, 'LICENSE');
     return `${name} ${version}, ${license}\n\n${readFileSync(existsSync(own) || !name.startsWith('@xterm/') ? own : XTERM_LICENCE, 'utf8').trim()}\n`;
-  }).join(`\n${'-'.repeat(80)}\n\n`);
+  }).join(BETWEEN);
 }
 
 /**
@@ -64,6 +67,6 @@ export function pack({ number, terminals, sources }) {
   cpSync('README.md', path.join(TO, 'README.md'));
   const library = createRequire(import.meta.url).resolve('node-pty/package.json');
   putTerminals(path.dirname(library));
-  write('LICENSES.txt', licences([...sources, library.replaceAll('\\', '/')]));
+  write('LICENSES.txt', [licences([...sources, library.replaceAll('\\', '/')]), readFileSync(ICONS_LICENCE, 'utf8')].join(BETWEEN));
   write('package.json', json(manifest({ number, terminals })));
 }

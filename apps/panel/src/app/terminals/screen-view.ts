@@ -4,6 +4,7 @@ import type { ScreenPart } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
 import { Sizes } from '../settings/sizes';
+import { Leads } from './leads';
 import { Paper } from './paper';
 
 const NOBODY_LOOKS = '\u001B[O';
@@ -29,6 +30,7 @@ export class ScreenView {
   private readonly _connection = inject(CONNECTION);
   private readonly _desk = inject(Desk);
   private readonly _sizes = inject(Sizes);
+  private readonly _leads = inject(Leads);
   private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly _paper = signal<Paper | null>(null);
   private readonly _chosen = computed(() => this._desk.chosen()?.address ?? null, { equal: same });
@@ -75,6 +77,9 @@ export class ScreenView {
       typed: (text) => { this._type(untracked(this._chosen), text); },
       room: (size) => { this._connection.send({ kind: 'room', size }); },
       whose: () => untracked(this._chosen),
+      find: async (words) => await this._leads.find(words),
+      over: (pointed) => { void this._leads.point(pointed); },
+      pressed: (pointed, at) => { void this._leads.follow(pointed, at); },
     });
   }
 

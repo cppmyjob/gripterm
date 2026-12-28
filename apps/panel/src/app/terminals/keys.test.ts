@@ -7,9 +7,13 @@ describe('keys of the window', () => {
   it.each([
     ['Digit1', { kind: 'go', place: 0 }], ['Digit9', { kind: 'go', place: 8 }], ['Digit0', { kind: 'go', place: 9 }],
     ['KeyJ', { kind: 'next-waiting' }], ['KeyN', { kind: 'new' }], ['KeyE', { kind: 'rename' }], ['KeyX', { kind: 'close' }],
-    ['PageUp', { kind: 'move', way: 'up' }], ['PageDown', { kind: 'move', way: 'down' }],
+    ['KeyG', { kind: 'files' }], ['PageUp', { kind: 'move', way: 'up' }], ['PageDown', { kind: 'move', way: 'down' }],
   ])('Alt and %s', (code, action) => {
     expect(actionOf(press(code, ['alt']))).toStrictEqual(action);
+  });
+
+  it('F6 goes to the next part of the window, and only by itself', () => {
+    expect([press('F6'), press('F6', ['ctrl']), press('F6', ['alt'])].map(actionOf)).toStrictEqual([{ kind: 'next-part' }, null, null]);
   });
 
   it('Ctrl and the comma open the settings, by the place of the key. Where it types a letter, that letter is for the agent', () => {

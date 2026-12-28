@@ -1,4 +1,4 @@
-:host { display: grid; grid-template: "top top" 40px "gone gone" auto "list terminal" minmax(0, 1fr) "keys keys" 30px / 312px minmax(0, 1fr); height: calc(100vh / var(--rest)); zoom: var(--rest); }
+:host { display: grid; grid-template: "top top top" 40px "gone gone gone" auto "list terminal files" minmax(0, 1fr) "keys keys keys" 30px / 312px minmax(420px, 1fr) minmax(0, var(--files)); height: calc(100vh / var(--rest)); zoom: var(--rest); }
 /* A terminal has a size of its own: the mouse has to meet the sign it points at. And the settings stay under the mouse while they are changed. */
 g-screen-view, g-settings { zoom: calc(1 / var(--rest)); }
 
@@ -10,7 +10,8 @@ header button { flex: none; }
 .waiting kbd { border-color: var(--base); color: inherit; }
 .settings { background: none; color: inherit; }
 .settings kbd { border-color: currentcolor; color: inherit; }
-g-settings { position: fixed; top: 48px; right: 12px; }
+.unsaved { background: var(--field); }
+g-settings { position: fixed; z-index: 2; top: 48px; right: 12px; }
 
 .gone { grid-area: gone; margin: 0; padding: 10px 16px; background: var(--field); }
 
@@ -23,6 +24,11 @@ g-terminal-head { grid-row: 1; }
 /* Until the program has given it another size a terminal may be too high for its place. */
 g-screen-view { grid-row: 2; margin: 8px 0 8px 12px; overflow: hidden; }
 g-stopped-bar { grid-row: 3; }
+.notice { position: absolute; z-index: 1; top: 54px; left: 12px; right: 12px; margin: 0; padding: 8px 12px; border-left: 3px solid var(--ink); background: var(--field); user-select: text; }
+g-files { grid-area: files; isolation: isolate; }
+/* The terminal stays as it is under the file. Another size would make its program draw itself anew. */
+g-files.wide { grid-column: terminal / files; z-index: 1; }
 g-new-terminal, g-close-question { position: absolute; inset: 0; padding: 28px 32px; overflow: auto; background: var(--base); }
 
 footer { grid-area: keys; display: flex; align-items: center; gap: 20px; padding: 0 16px; overflow: hidden; background: var(--side); color: var(--dim); font-size: 12px; white-space: nowrap; }
+footer p { margin: 0; overflow: hidden; color: var(--ink); text-overflow: ellipsis; }

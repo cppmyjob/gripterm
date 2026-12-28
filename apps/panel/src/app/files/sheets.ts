@@ -1,0 +1,268 @@
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { type LettersName, keyOf, samePath, ticked, wayTo } from '@gripterm/core';
+import type { Draft, TextFile } from '@gripterm/protocol';
+import { CONNECTION } from '../connection/connection';
+import { Questions } from '../connection/questions';
+import { Desk } from '../desk/desk';
+import { Sizes } from '../settings/sizes';
+import { type Mode, type Sheet, insisted, lost, met, modesOf, newSheet, saved, textOf, undone, written } from './sheet';
+import { FolderWork } from './work';
+
+/** An agent writes while a person reads. So often the page looks whether the file in front is still the same. */
+const LOOK_EVERY_MS = 2000;
+/** What is written goes to the program that often: it outlives the page, which may be loaded again at any moment. */
+const KEEP_AFTER_MS = 500;
+
+/** An agent may write into the file again and again while a box is ticked in it. */
+const TRIES = 3;
+
+/** The line with these words: where it was, or somewhere else when it is there alone. */
+function lineOf(text: string, words: string, line: number): number | null {
+  const lines = text.split('\n');
+  if (lines[line] === words) return line;
+  const place = lines.indexOf(words);
+  return place !== -1 && place === lines.lastIndexOf(words) ? place : null;
+}
+
+/** A line somebody has named, and which wish that was: the same line may be wanted again. */
+interface Goal {
+  readonly line: number;
+  readonly wish: number;
+}
+
+/** The file a person looks at beside a terminal. */
+interface Front {
+  readonly path: string;
+  readonly goal: Goal | null;
+  /** Null while the person has not chosen one. */
+  readonly mode: Mode | null;
+  /** It lies over the terminal. */
+  readonly wide: boolean;
+}
+
+/**
+ * The files that are open. Each terminal has one in front, and it is there again when
+ * the person comes back to that terminal.
+ *
+ * What somebody has written and not saved stays until it is saved or taken back, whatever
+ * else is opened meanwhile.
+ */
+@Injectable()
+export class Sheets {
+  public readonly front = computed(() => this._fronts().get(this._key()) ?? null);
+  /** Where to go in the file in front. It stays the same one until somebody names a line again. */
+  public readonly goal = computed(() => this.front()?.goal ?? null);
+  /** The file in front takes the whole width, over its terminal. */
+  public readonly wide = computed(() => (this.front()?.wide ?? false) && this._sizes.areFilesOpen());
+  public readonly sheet = computed(() => this._sheets().get(this.front()?.path ?? '') ?? null);
+  public readonly modes = computed(() => { const sheet = this.sheet(); return sheet === null ? [] : modesOf(sheet, this.goal()?.line ?? null); });
+  public readonly mode = computed(() => this.modes().find((mode) => mode === this.front()?.mode) ?? this.modes()[0] ?? 'edit');
+  /** Paths of those with something that is not saved. */
+  public readonly unsaved = computed<readonly string[]>(() => [...this._sheets().values()].filter(({ draft }) => draft !== null).map(({ path }) => path));
+
+  private readonly _desk = inject(Desk);
+  private readonly _questions = inject(Questions);
+  private readonly _connection = inject(CONNECTION);
+  private readonly _sizes = inject(Sizes);
+  private readonly _work = inject(FolderWork);
+  private readonly _sheets = signal<ReadonlyMap<string, Sheet>>(new Map());
+  private readonly _fronts = signal<ReadonlyMap<string, Front>>(new Map());
+  private readonly _key = computed(() => { const terminal = this._desk.chosen(); return terminal === null ? '' : keyOf(terminal.address); });
+  /** Which text the last commit may have: another one after another commit. */
+  private readonly _comparison = computed(() => { const path = this.front()?.path; return path === undefined ? null : `${this._work.folderOf(path)?.head ?? ''} ${path}`; });
+  /** The first line in sight, for whoever comes back to a file. */
+  private readonly _tops = new Map<string, number>();
+  private readonly _looking = new Set<string>();
+  /** One file is saved one time after the other: each needs the stamp of the one before. */
+  private readonly _saving = new Map<string, Promise<void>>();
+  private readonly _keeping = new Map<string, ReturnType<typeof setTimeout>>();
+  private _wishes = 0;
+
+  constructor() {
+    const clock = setInterval(() => { this._lookAgain(); }, LOOK_EVERY_MS);
+    const leaving = (): void => { for (const path of [...this._keeping.keys()]) this._keep(path); };
+    globalThis.addEventListener('pagehide', leaving);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(clock);
+      globalThis.removeEventListener('pagehide', leaving);
+    });
+    effect(() => { if (this._connection.open()) untracked(() => { void this._findDrafts(); }); });
+    effect(() => {
+      if (this._comparison() !== null) untracked(() => { void this._compare(this.front()?.path ?? ''); });
+    });
+  }
+
+  public open(named: string, line: number | null = null): void {
+    // An agent may write the name of a file with other large and small letters, and it is the same file.
+    const path = [...this._sheets().keys()].find((known) => samePath(known, named)) ?? named;
+    this._wishes += 1;
+    const goal = line === null ? null : { line, wish: this._wishes };
+    this._fronts.update((before) => new Map(before).set(this._key(), { path, goal, mode: null, wide: before.get(this._key())?.wide ?? false }));
+    if (!this._sheets().has(path)) this._sheets.update((before) => new Map(before).set(path, newSheet(path)));
+    if (!this._sizes.areFilesOpen()) this._sizes.arrange({ open: true });
+    void this._look(path);
+    this._work.touch(path);
+  }
+
+  /** Takes the file away. What is not saved stays, and is there when it is opened again. */
+  public shut(): void {
+    const path = this.front()?.path ?? '';
+    this._fronts.update((before) => new Map([...before].filter(([key]) => key !== this._key())));
+    const isStillThere = this.unsaved().includes(path) || [...this._fronts().values()].some((front) => front.path === path);
+    if (!isStillThere) this._sheets.update((before) => new Map([...before].filter(([key]) => key !== path)));
+  }
+
+  /** A file has another name now, or a folder it lies in. What was not saved goes with it. */
+  public move(from: string, to: string): void {
+    const now = (path: string): string => (wayTo(from, path) === null ? path : `${to}${path.slice(from.length)}`);
+    const drafts = this.unsaved().filter((path) => now(path) !== path);
+    this._sheets.update((before) => new Map([...before].map(([path, sheet]) => [now(path), { ...sheet, path: now(path), file: sheet.file === null ? null : { ...sheet.file, path: now(path) } }])));
+    this._fronts.update((before) => new Map([...before].map(([key, front]) => [key, { ...front, path: now(front.path) }])));
+    for (const path of drafts.flatMap((one) => [one, now(one)])) this._keep(path);
+  }
+
+  public show(mode: Mode): void {
+    const front = this.front();
+    if (front !== null) this._fronts.update((before) => new Map(before).set(this._key(), { ...front, goal: null, mode }));
+  }
+
+  /** The file in front lies over its terminal from now on, or stands beside it. */
+  public widen(wide: boolean): void {
+    const front = this.front();
+    if (front !== null) this._fronts.update((before) => new Map(before).set(this._key(), { ...front, wide }));
+  }
+
+  /** The first line of the file that is in sight now. */
+  public stay(path: string, top: number): void {
+    this._tops.set(path, top);
+  }
+
+  public topOf(path: string): number {
+    return this._tops.get(path) ?? 1;
+  }
+
+  /** The person knows better in which letters it is written. */
+  public readIn(path: string, letters: LettersName): void {
+    this._change(path, (sheet) => ({ ...sheet, letters, file: null, before: undefined, note: null }));
+    void this._look(path);
+    void this._compare(path);
+  }
+
+  public write(path: string, text: string): void {
+    this._change(path, (sheet) => written(sheet, text));
+    clearTimeout(this._keeping.get(path));
+    this._keeping.set(path, setTimeout(() => { this._keep(path); }, KEEP_AFTER_MS));
+  }
+
+  /** Everything that was not saved is taken back. */
+  public undo(path: string): void {
+    this._change(path, undone);
+    this._keep(path);
+  }
+
+  /** A box in a document. It is saved at once, unless there is more that is not saved. */
+  public async tick(path: string, line: number, on: boolean): Promise<void> {
+    const sheet = this._sheets().get(path) ?? newSheet(path);
+    const next = ticked(textOf(sheet), line, on);
+    const why = sheet.file?.locked ?? (next === null ? 'This box is not found in the file.' : null);
+    if (next === null || why !== null) this._change(path, (now) => ({ ...now, note: why }));
+    else if (sheet.draft !== null) this.write(path, next);
+    else if (sheet.file !== null) await this._tickOnDisk(sheet.file, { words: textOf(sheet).split('\n')[line] ?? '', line, on });
+  }
+
+  /** Somebody else has written into the file meanwhile, and what the person has written is to stand there all the same. */
+  public async keepMine(path: string): Promise<void> {
+    this._change(path, insisted);
+    await this.save(path);
+  }
+
+  public async save(path: string): Promise<void> {
+    const next = (this._saving.get(path) ?? Promise.resolve()).then(async () => { await this._save(path); });
+    this._saving.set(path, next);
+    await next;
+  }
+
+  /** When the agent has written into the file meanwhile the box is ticked in its text, as long as that line is still there. */
+  private async _tickOnDisk(file: TextFile, { words, line, on }: { readonly words: string; readonly line: number; readonly on: boolean }): Promise<void> {
+    const { path } = file;
+    let now: TextFile = file;
+    for (let attempt = 0; attempt < TRIES; attempt += 1) {
+      const place = lineOf(now.text, words, line);
+      const text = place === null ? null : ticked(now.text, place, on);
+      if (text === null) break;
+      const { told, refused } = await this._questions.ask({ kind: 'save', path, text, stamp: now.stamp, letters: now.letters });
+      if (told === null) { this._change(path, (sheet) => ({ ...sheet, note: refused })); return; }
+      const [{ letters }, { stamp, now: theirs }] = [now, told];
+      if (stamp !== null) this._change(path, (sheet) => saved(sheet, { text, letters }, stamp));
+      if (stamp !== null) { this._work.touch(path); return; }
+      if (theirs === null) { this._change(path, lost); return; }
+      this._change(path, (sheet) => met(sheet, theirs));
+      now = theirs;
+    }
+    this._change(path, (sheet) => ({ ...sheet, note: 'The file has changed meanwhile. Look at it and tick the box again.' }));
+  }
+
+  private async _save(path: string): Promise<void> {
+    const { draft, theirs } = this._sheets().get(path) ?? newSheet(path);
+    // They have to see both first.
+    if (draft === null || theirs !== null) return;
+    const { told, refused } = await this._questions.ask({ kind: 'save', path, ...draft });
+    this._change(path, (sheet) => {
+      if (told === null) return { ...sheet, note: refused };
+      if (told.stamp !== null) return saved(sheet, draft, told.stamp);
+      return told.now === null ? lost(sheet) : met(sheet, told.now);
+    });
+    this._keep(path);
+    this._work.touch(path);
+  }
+
+  private _keep(path: string): void {
+    clearTimeout(this._keeping.get(path));
+    this._keeping.delete(path);
+    const draft = this._sheets().get(path)?.draft ?? null;
+    void this._questions.ask({ kind: 'draft', path, draft: draft === null ? null : { ...draft, path } });
+  }
+
+  /** What was not saved before this page was loaded. */
+  private async _findDrafts(): Promise<void> {
+    const { told } = await this._questions.ask({ kind: 'drafts' });
+    const isNew = ({ path }: Draft): boolean => (this._sheets().get(path)?.draft ?? null) === null;
+    for (const { path, ...draft } of told?.drafts.filter(isNew) ?? []) this._sheets.update((before) => new Map(before).set(path, { ...before.get(path) ?? newSheet(path), draft }));
+  }
+
+  private _lookAgain(): void {
+    const path = this.front()?.path;
+    if (path !== undefined && this._sizes.areFilesOpen() && document.visibilityState === 'visible') void this._look(path);
+  }
+
+  private async _look(path: string): Promise<void> {
+    if (this._looking.has(path)) return;
+    this._looking.add(path);
+    const { file, theirs, picture, letters } = this._sheets().get(path) ?? newSheet(path);
+    // When it was gone, it is a new one for the person even if it is the old one again.
+    const seen = theirs === null ? file ?? picture : theirs.file;
+    const { told, refused } = await this._questions.ask({ kind: 'file', path, letters, known: seen?.stamp ?? null });
+    this._looking.delete(path);
+    this._change(path, (sheet) => {
+      // The person has chosen other letters meanwhile, and that question is on its way.
+      if (sheet.letters !== letters) return sheet;
+      if (told === null) return { ...sheet, trouble: refused };
+      if (!told.isThere) return lost(sheet);
+      if (told.picture !== null) return { ...sheet, picture: told.picture, file: null, trouble: null };
+      return told.file === null ? { ...sheet, trouble: null } : met(sheet, told.file);
+    });
+    if (this._sheets().get(path)?.letters !== letters) await this._look(path);
+  }
+
+  private async _compare(path: string): Promise<void> {
+    const letters = this._sheets().get(path)?.letters ?? null;
+    const { told } = await this._questions.ask({ kind: 'before', path, letters });
+    this._change(path, (sheet) => (sheet.letters === letters ? { ...sheet, before: told?.text ?? null } : sheet));
+  }
+
+  private _change(path: string, how: (sheet: Sheet) => Sheet): void {
+    const sheet = this._sheets().get(path);
+    if (sheet === undefined) return;
+    this._sheets.update((before) => new Map(before).set(path, how(sheet)));
+  }
+}

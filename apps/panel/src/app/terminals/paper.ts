@@ -4,6 +4,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { type IFunctionIdentifier, Terminal } from '@xterm/xterm';
 import { THEME } from '../look/theme';
 import { letterOf } from './keys';
+import { type Follower, Pointing } from './pointing';
 
 /** Clears everything: the text, the colours and the modes a program has switched on. */
 const FROM_THE_BEGINNING = '\u001Bc';
@@ -30,7 +31,7 @@ const PAPER = 11;
 const CURSOR = 12;
 const COLOURS = [ONE_OF_THE_PALETTE, INK, PAPER, CURSOR];
 
-interface Listeners {
+interface Listeners extends Follower {
   readonly typed: (text: string) => void;
   /** There is so much room for a terminal here. */
   readonly room: (size: Size) => void;
@@ -44,7 +45,6 @@ export const newTerminal = (): Terminal => new Terminal({
   fontFamily: '"Signs", "Cascadia Mono", Consolas, monospace',
   theme: THEME,
   minimumContrastRatio: 4.5,
-  linkHandler: { activate: () => undefined },
 });
 
 /**
@@ -59,6 +59,7 @@ export class Paper {
   private readonly _fit = new FitAddon();
   private readonly _listeners: Listeners;
   private readonly _watcher: ResizeObserver;
+  private readonly _pointing: Pointing;
   private _settled: ReturnType<typeof setTimeout> | undefined;
   private _knowsItsText = false;
   private _told: Size | null = null;
@@ -72,6 +73,7 @@ export class Paper {
     terminal.loadAddon(new Unicode11Addon());
     terminal.unicode.activeVersion = '11';
     this._keepSilent();
+    this._pointing = new Pointing(terminal, place, listeners);
     terminal.onData(listeners.typed);
     terminal.attachCustomKeyEventHandler((event) => !this._isForTheBrowser(event) && !this._beginsALine(event) && !this._copies(event));
     terminal.open(place);
@@ -109,7 +111,9 @@ export class Paper {
   public draw(part: ScreenPart, drawn: (chars: number) => void, scrolledUp = 0): void {
     if (part.kind === 'more') this._write(part.text, () => { drawn(part.text.length); });
     else this._resize(part.kind === 'whole' ? FROM_THE_BEGINNING : '', part.size);
-    if (part.kind === 'whole') this._write(part.text, () => { this._terminal.scrollLines(-scrolledUp); });
+    if (part.kind !== 'whole') return;
+    this._pointing.begin(part.links);
+    this._write(part.text, () => { this._terminal.scrollLines(-scrolledUp); });
   }
 
   public focus(): void {

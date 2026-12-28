@@ -8,6 +8,7 @@ import { Sizes } from '../settings/sizes';
 import { addBrowserParts } from '../testing/browser-parts';
 import { keyDown } from '../testing/keys';
 import { PretendConnection, deskWith, terminal } from '../testing/pretend-connection';
+import { Leads } from './leads';
 import { ScreenView } from './screen-view';
 
 const FIRST = { machine: 'home', number: 1 };
@@ -15,6 +16,8 @@ const SECOND = { machine: 'home', number: 2 };
 const SIZE = { cols: 40, rows: 5 };
 const ROOM = { kind: 'room', size: { cols: 100, rows: 30 } };
 
+/** Where words lead has tests of its own. */
+const leads = { find: vi.fn(async (words: readonly string[]) => await Promise.resolve(words.map(() => []))), point: vi.fn(async () => { await Promise.resolve(); }), follow: vi.fn(async () => { await Promise.resolve(); }) };
 let program = new PretendConnection();
 let view: ComponentFixture<ScreenView>;
 let desk: Desk;
@@ -22,7 +25,7 @@ beforeEach(async () => {
   addBrowserParts();
   vi.spyOn(FitAddon.prototype, 'proposeDimensions').mockReturnValue({ cols: 100, rows: 30 });
   program = new PretendConnection();
-  TestBed.configureTestingModule({ providers: [Desk, Sizes, { provide: CONNECTION, useValue: program }] });
+  TestBed.configureTestingModule({ providers: [Desk, Sizes, { provide: Leads, useValue: leads }, { provide: CONNECTION, useValue: program }] });
   desk = TestBed.inject(Desk);
   view = TestBed.createComponent(ScreenView);
   view.componentRef.setInput('listens', true);
@@ -64,6 +67,17 @@ describe('one terminal of a program', () => {
     await expect.poll(text).toBe(before);
     program.say({ kind: 'screen', terminal: FIRST, part: picture });
     await expect.poll(text).toBe(before);
+  });
+
+  it('what is pressed with Ctrl leads somewhere', async () => {
+    await show(FIRST);
+    program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'src/a.ts', size: SIZE, links: [] } });
+    await expect.poll(text).toContain('src/a.ts');
+    const screen = (view.nativeElement as HTMLElement).querySelector('.xterm-screen');
+    if (screen !== null) vi.spyOn(screen, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 50));
+    screen?.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true, clientX: 15, clientY: 5 }));
+    await expect.poll(() => leads.follow.mock.calls).toMatchObject([[{ words: 'src/a.ts', line: null, files: [], addresses: [] }, { x: 15, y: 5 }]]);
+    expect(leads.find).toHaveBeenCalledWith(['src/a.ts']);
   });
 
   it('the program is asked for the one in front and for no other', async () => {

@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { DIALS } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { FocusFirst } from '../look/focus-first';
+import { givesTheKeyboardBack } from '../look/gives-back';
 import { Sizes } from './sizes';
 
 interface Row {
@@ -60,9 +61,6 @@ export class SettingsPanel {
   protected readonly dials = DIALS;
 
   constructor() {
-    const document = inject(DOCUMENT);
-    const before = document.activeElement;
-    // Back to where the person was, unless they have gone somewhere else by themselves.
-    inject(DestroyRef).onDestroy(() => { if (document.activeElement === document.body && before instanceof HTMLElement) before.focus(); });
+    givesTheKeyboardBack();
   }
 }

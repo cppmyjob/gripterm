@@ -13,7 +13,8 @@ This is an early version, made to be tried.
 - Windows 11 on an ordinary 64-bit processor (x64);
 - Node 22 or newer;
 - Microsoft Edge or Google Chrome, which draws the window;
-- the agents themselves: Claude Code, Codex or both.
+- the agents themselves: Claude Code, Codex or both;
+- git, for what has changed in a file. Without it the files are there all the same.
 
 ## Install
 
@@ -31,6 +32,25 @@ with another ending:
 
 `gripterm --version` says which version this is and what it was built from. The settings in
 the window say it too.
+
+## Files
+
+`Alt+G` opens the files of the terminal in front, on the right.
+
+- **Recent** has what was written last: by the agent, also in other projects it has worked in,
+  and what you have committed yourself.
+- **All files** has the whole project, with the marks git has in an editor, and finds a file by a
+  part of its name. The right button of the mouse or `Shift+F10` makes a file, gives it another
+  name or moves it to the Recycle Bin.
+
+A file opens below the list. Code shows what has changed since the last commit, and every such
+place can be put back. Markdown is there to be read, and its boxes can be ticked. `Ctrl+S` saves.
+When the agent has written into the same file meanwhile, nothing is written over: you see both
+texts and say which one counts.
+
+`Alt+K` gives a file the whole width, with a line below it to write to the agent. `Alt+I` or the
+mouse puts the path of a file into the line of the agent. `Ctrl` and a click on a path in the
+terminal opens that file. `F6` goes from the terminal to the list, to the file and back.
 
 ## On the desktop
 
