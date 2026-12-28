@@ -89,10 +89,10 @@ describe('where the agent of a terminal works', () => {
     expect(told).toStrictEqual([[1, { kind: 'folder-gone', folder: at('lost') }]]);
   });
 
-  it('one git does not like says why', async () => {
+  it('one git does not like says why, in whatever words this git has for it', async () => {
     put('broken/.git', 'gitdir: nowhere');
     terminals = [terminal(1, 'broken')];
-    expect((await wholeWork()).folders).toMatchObject([{ keeper: 'git', changed: [], trouble: expect.stringContaining('not a git repository') as string }]);
+    expect((await wholeWork()).folders).toMatchObject([{ keeper: 'git', changed: [], trouble: expect.stringMatching(/^fatal: /u) as string }]);
   });
 
   it('a terminal that is not there has none, and nobody hears it', async () => {
