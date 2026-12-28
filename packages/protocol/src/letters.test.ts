@@ -13,6 +13,8 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'command', id: 'a3', deed: { kind: 'rename', terminal: HOME, name: 'x' } },
   { kind: 'command', id: 'a4', deed: { kind: 'restart', terminal: HOME, fresh: true } },
   { kind: 'command', id: 'a5', deed: { kind: 'type', terminal: HOME, text: '\u001B[A' } },
+  { kind: 'command', id: 'a6', deed: { kind: 'move', terminal: HOME, before: { machine: 'home', number: 2 } } },
+  { kind: 'command', id: 'a7', deed: { kind: 'move', terminal: HOME, before: null } },
   { kind: 'room', size: SIZE },
   { kind: 'watch', terminal: HOME },
   { kind: 'unwatch', terminal: HOME },

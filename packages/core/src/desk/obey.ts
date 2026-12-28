@@ -20,6 +20,7 @@ export interface Now {
   readonly agents: readonly string[];
 }
 
+const NOT_HERE = 'This terminal is not here any more.';
 const refused = (why: string): Outcome => ({ kind: 'refused', why });
 const done = (desk: Desk, ...effects: readonly Effect[]): Outcome => ({ kind: 'done', desk, effects, opened: null });
 
@@ -48,6 +49,14 @@ function rename(desk: Desk, terminal: Terminal, wanted: string): Outcome {
   return done(change(desk, terminal.address, { name: nameFor(wanted, terminal.folder, others.map(({ name }) => name)) }));
 }
 
+/** The place is named by the neighbour and not by a number: while the person was dragging, somebody else may have come or gone. */
+function move(desk: Desk, terminal: Terminal, before: Address | null): Outcome {
+  if (before !== null && sameAddress(before, terminal.address)) return done(desk);
+  const others = desk.terminals.filter((other) => other !== terminal);
+  const place = before === null ? others.length : others.findIndex(({ address }) => sameAddress(address, before));
+  return place === -1 ? refused(NOT_HERE) : done({ ...desk, terminals: others.toSpliced(place, 0, terminal) });
+}
+
 function restart(desk: Desk, by: Author, terminal: Terminal, { fresh, now }: { readonly fresh: boolean; readonly now: number }): Outcome {
   if (!mayStart(by)) return refused('Only a person at this computer can start this.');
   if (terminal.state.kind !== 'stopped') return refused('It is running already.');
@@ -64,10 +73,11 @@ function type(desk: Desk, terminal: Terminal, text: string): Outcome {
 export function obey(desk: Desk, { by, deed }: Command, now: Now): Outcome {
   if (deed.kind === 'open') return open(desk, by, deed, now);
   const terminal = find(desk, deed.terminal);
-  if (terminal === undefined) return refused('This terminal is not here any more.');
+  if (terminal === undefined) return refused(NOT_HERE);
   switch (deed.kind) {
     case 'close': return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, { kind: 'stop', terminal: terminal.address });
     case 'rename': return rename(desk, terminal, deed.name);
+    case 'move': return move(desk, terminal, deed.before);
     case 'restart': return restart(desk, by, terminal, { fresh: deed.fresh, now: now.now });
     case 'type': return type(desk, terminal, deed.text);
   }

@@ -116,6 +116,7 @@ export class App {
     if (this.desk.chosen() === null) return;
     if (action.kind === 'rename') { this.begin('rename'); return; }
     if (action.kind === 'close') { this.askToClose(); return; }
+    if (action.kind === 'move') { this.desk.step(action.way); return; }
     this.begin(null);
     if (action.kind === 'go') this.desk.chooseAt(action.place);
     else this.desk.chooseNextWaiting();
@@ -148,13 +149,19 @@ export class App {
     };
     // The browser would open a file in a window of its own, and so do some things in its menu. Then closing this one ends nothing.
     const refused = (event: Event): void => { event.preventDefault(); };
+    // Whoever takes what is dragged has said so by now. The mouse shows that nobody else does.
+    const dragged = (event: DragEvent): void => {
+      const carried = event.defaultPrevented ? null : event.dataTransfer;
+      refused(event);
+      if (carried) carried.dropEffect = 'none';
+    };
     const gone = new AbortController();
     window?.addEventListener('keydown', pressed, { capture: true, signal: gone.signal });
     window?.addEventListener('keyup', released, { capture: true, signal: gone.signal });
     window?.addEventListener('keydown', draw, { signal: gone.signal });
     window?.addEventListener('click', draw, { signal: gone.signal });
     window?.addEventListener('beforeunload', leaving, { signal: gone.signal });
-    window?.addEventListener('dragover', refused, { signal: gone.signal });
+    window?.addEventListener('dragover', dragged, { signal: gone.signal });
     window?.addEventListener('drop', refused, { signal: gone.signal });
     window?.addEventListener('contextmenu', refused, { signal: gone.signal });
     inject(DestroyRef).onDestroy(() => { gone.abort(); });

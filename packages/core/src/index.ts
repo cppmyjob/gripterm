@@ -4,6 +4,7 @@ export { type Desk, type Machine, find } from './desk/desk';
 export { type News, learn } from './desk/learn';
 export { nextWaiting } from './desk/next-waiting';
 export { type Effect, type Outcome, obey } from './desk/obey';
+export { stepFrom } from './desk/step';
 export { DIALS, type Settings, USUAL_SETTINGS, type Way, turned } from './settings/settings';
 export { type Address, keyOf, sameAddress } from './terminal/address';
 export { type TerminalState, inTheMiddle } from './terminal/state';

@@ -1,14 +1,18 @@
 /** What a person can ask the window for without a mouse. */
 export type Action =
   | { readonly kind: 'close' | 'new' | 'next-waiting' | 'rename' | 'settings' }
-  | { readonly kind: 'go'; readonly place: number };
+  | { readonly kind: 'go'; readonly place: number }
+  /** The terminal in front changes its place in the list. */
+  | { readonly kind: 'move'; readonly way: 'down' | 'up' };
 
 /** Alt with R and with W are taken: the agents use them themselves. */
-const LETTERS: Readonly<Record<string, Action>> = {
+const NAMED: Readonly<Record<string, Action>> = {
   KeyJ: { kind: 'next-waiting' },
   KeyN: { kind: 'new' },
   KeyE: { kind: 'rename' },
   KeyX: { kind: 'close' },
+  PageUp: { kind: 'move', way: 'up' },
+  PageDown: { kind: 'move', way: 'down' },
 };
 /** Not the numbers on the right: with Alt they type a sign by its code. */
 const PLACE = /^Digit(\d)$/u;
@@ -38,7 +42,7 @@ export function actionOf(event: KeyboardEvent): Action | null {
   if (altKey === ctrlKey || event.shiftKey || event.metaKey) return null;
   if (ctrlKey) return withCtrl(event);
   const place = PLACE.exec(code)?.[1];
-  if (place === undefined) return LETTERS[code] ?? null;
+  if (place === undefined) return NAMED[code] ?? null;
   return { kind: 'go', place: place === '0' ? TENTH : Number(place) - 1 };
 }
 

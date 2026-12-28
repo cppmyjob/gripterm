@@ -94,6 +94,31 @@ describe('another name', () => {
   });
 });
 
+describe('another place in the list', () => {
+  const three = desk(terminal(1), terminal(2), terminal(3));
+  const orderAfter = (number: number, before: number | null): readonly number[] =>
+    done(command(three, { kind: 'move', terminal: at(number), before: before === null ? null : at(before) })).desk.terminals.map(({ address }) => address.number);
+
+  it.each<[string, number, number | null, readonly number[]]>([
+    ['up', 3, 1, [3, 1, 2]],
+    ['down', 1, 3, [2, 1, 3]],
+    ['to the end', 1, null, [2, 3, 1]],
+    ['where it is already', 2, 3, [1, 2, 3]],
+    ['before itself', 2, 2, [1, 2, 3]],
+  ])('%s', (_where, number, before, order) => {
+    expect(orderAfter(number, before)).toStrictEqual(order);
+  });
+
+  it('changes nothing else, and nobody is started or stopped', () => {
+    const { desk: after, effects } = done(command(three, { kind: 'move', terminal: at(3), before: at(1) }));
+    expect([after, effects]).toStrictEqual([desk(terminal(3), terminal(1), terminal(2)), []]);
+  });
+
+  it('is refused when the neighbour was closed meanwhile: nobody knows any more where the person meant', () => {
+    expect(why(command(three, { kind: 'move', terminal: at(1), before: at(7) }))).toBe('This terminal is not here any more.');
+  });
+});
+
 describe('starting again', () => {
   const stopped = desk(terminal(1, { state: STOPPED }));
 

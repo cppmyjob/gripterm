@@ -13,6 +13,8 @@ export type Deed =
   | { readonly kind: 'open'; readonly name: string; readonly agent: string; readonly folder: string }
   | { readonly kind: 'close'; readonly terminal: Address }
   | { readonly kind: 'rename'; readonly terminal: Address; readonly name: string }
+  /** To another place in the list: before this one, or to the end. */
+  | { readonly kind: 'move'; readonly terminal: Address; readonly before: Address | null }
   /** Starts the program of a stopped terminal again: in its conversation, or in a fresh one. */
   | { readonly kind: 'restart'; readonly terminal: Address; readonly fresh: boolean }
   | { readonly kind: 'type'; readonly terminal: Address; readonly text: string };

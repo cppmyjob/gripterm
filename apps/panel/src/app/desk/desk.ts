@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
-import { type Address, type Deed, nextWaiting, sameAddress } from '@gripterm/core';
+import { type Address, type Deed, nextWaiting, sameAddress, stepFrom } from '@gripterm/core';
 import type { DeskLetter, FolderChoice, ProgramLetter, TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 
@@ -55,6 +55,13 @@ export class Desk {
   public chooseNextWaiting(): void {
     const next = nextWaiting(this.terminals(), this._wanted());
     if (next !== null) this.choose(next);
+  }
+
+  /** The terminal in front goes a step up or down the list. */
+  public step(way: 'down' | 'up'): void {
+    const terminal = this.chosen()?.address;
+    const step = terminal === undefined ? null : stepFrom(this.terminals(), terminal, way);
+    if (terminal !== undefined && step !== null) void this.ask({ kind: 'move', terminal, ...step });
   }
 
   public async ask(deed: Deed): Promise<Answer> {

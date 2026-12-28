@@ -80,6 +80,21 @@ describe('the list in the real window, with a real agent', () => {
     expect(await window.page.title()).toBe('Gripterm');
   });
 
+  it('a terminal is dragged above another one, and a key brings it back', async () => {
+    const { page } = window;
+    const boxOf = async (name: string): Promise<{ readonly x: number; readonly y: number; readonly height: number }> => await page.locator('g-terminal-list li', { has: page.getByText(name, { exact: true }) }).boundingBox() ?? { x: 0, y: 0, height: 0 };
+    const [from, to] = [await boxOf('two'), await boxOf('one')];
+    await page.mouse.move(from.x + 99, from.y + from.height / 2);
+    await page.mouse.down();
+    // The first move over a row only says that it is entered.
+    for (const x of [99, 100, 101]) await page.mouse.move(to.x + x, to.y + 4);
+    await page.mouse.up();
+    await expect.poll(async () => await window.names(), SOON).toStrictEqual(['two', 'one']);
+    await page.keyboard.press('Alt+1');
+    await page.keyboard.press('Alt+PageDown');
+    await expect.poll(async () => await window.names(), SOON).toStrictEqual(['one', 'two']);
+  });
+
   it('a name is changed in its place, and typing goes on in the terminal', async () => {
     await window.page.keyboard.press('Alt+e');
     await window.page.keyboard.type('sales report');

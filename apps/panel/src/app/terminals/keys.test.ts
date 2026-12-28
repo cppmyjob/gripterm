@@ -7,6 +7,7 @@ describe('keys of the window', () => {
   it.each([
     ['Digit1', { kind: 'go', place: 0 }], ['Digit9', { kind: 'go', place: 8 }], ['Digit0', { kind: 'go', place: 9 }],
     ['KeyJ', { kind: 'next-waiting' }], ['KeyN', { kind: 'new' }], ['KeyE', { kind: 'rename' }], ['KeyX', { kind: 'close' }],
+    ['PageUp', { kind: 'move', way: 'up' }], ['PageDown', { kind: 'move', way: 'down' }],
   ])('Alt and %s', (code, action) => {
     expect(actionOf(press(code, ['alt']))).toStrictEqual(action);
   });
