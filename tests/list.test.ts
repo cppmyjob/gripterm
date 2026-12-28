@@ -102,6 +102,15 @@ describe('the list in the real window, with a real agent', () => {
     await expect.poll(async () => await page.evaluate('navigator.clipboard.readText()'), SOON).toContain('made-up-words');
   });
 
+  it('every sign reaches the agent, typed and pasted, also one that is on no key of the keyboard', async () => {
+    const { page } = window;
+    await page.keyboard.type(' \u2116 \u2014 \u20AC5 \u{1F642}', { delay: 45 });
+    await expect.poll(async () => await window.screen(), SOON).toContain(' \u2116 \u2014 \u20AC5 \u{1F642}');
+    await page.evaluate("navigator.clipboard.writeText('\u00ABone\u00BB \u2026 \u2116 2')");
+    await page.locator('.xterm-screen').click({ button: 'right' });
+    await expect.poll(async () => await window.screen(), SOON).toContain('\u00ABone\u00BB \u2026 \u2116 2');
+  });
+
   it('one whose agent is there is closed after a question, and "Keep it" keeps it', async () => {
     const question = window.page.getByRole('alertdialog');
     await window.page.keyboard.press('Alt+x');

@@ -130,6 +130,11 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   whatever has got the number of our program by then. Without the helper the stop is
   as complete.
 - Ending only the program itself leaves its children alive.
+- A sign that is on no key (a dash, `U+2116`, `U+20AC`, quotation marks) the console turns into Alt and
+  a number. Codex 0.129.0 throws that away, typed and pasted, Claude Code 2.1.358 does not. Written
+  as a key event (`ESC[0;0;<code>;1;0;1_` and the same with `0` for its end) it reaches both. A sign
+  of two places (`U+1F642`) is the other way round: it comes through as text and is lost as
+  events. Letters of any language come through as text (2026-12-28).
 - When the process that owns the terminal ends, its console is closed, and the programs
   in it can say goodbye first. Children go too. Three Claude Codes were gone after
   1.1 s, one that would not listen after 5.0 s. We stop terminals this way. A server

@@ -1,6 +1,7 @@
 import { type ChildProcess, fork } from 'node:child_process';
 import type { Size } from '@gripterm/protocol';
 import type { Program } from '../programs/ask';
+import { asKeys } from './as-keys';
 import type { FromKeeper, ToKeeper } from './keeper-messages';
 
 /** A keeper that has not gone by then is taken away, and its terminal with it. */
@@ -35,7 +36,7 @@ export class KeptProgram {
   }
 
   public write(text: string): void {
-    this._say({ kind: 'write', text });
+    this._say({ kind: 'write', text: process.platform === 'win32' ? asKeys(text) : text });
   }
 
   public resize(size: Size): void {
