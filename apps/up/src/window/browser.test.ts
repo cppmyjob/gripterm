@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { findBrowser, freeProfile, letItPaste, windowArguments } from './browser';
+import { findBrowser, forgetTheAccount, freeProfile, letItPaste, windowArguments } from './browser';
 
 let home = '';
 beforeEach(() => { home = mkdtempSync(path.join(tmpdir(), 'gripterm-browser-')); });
@@ -35,25 +35,63 @@ describe('the browser that draws the window', () => {
 
 describe('the folder of the window', () => {
   it('is the same every time, so the window remembers its place', () => {
-    expect(freeProfile(home)).toStrictEqual({ folder: path.join(home, 'window'), fresh: true });
-    put('window/Preferences');
-    expect(freeProfile(home)).toStrictEqual({ folder: path.join(home, 'window'), fresh: false });
+    expect(freeProfile(home)).toStrictEqual({ folder: path.join(home, 'browser'), fresh: true });
+    put('browser/Preferences');
+    expect(freeProfile(home)).toStrictEqual({ folder: path.join(home, 'browser'), fresh: false });
   });
 
   it('is free again when the browser has left its file behind', () => {
-    put('window/lockfile');
-    expect(freeProfile(home).folder).toBe(path.join(home, 'window'));
+    put('browser/lockfile');
+    expect(freeProfile(home).folder).toBe(path.join(home, 'browser'));
   });
 
   it('is another one while a window of an earlier program still has it', async () => {
-    // The browser holds this file for itself alone. Node cannot do that, so somebody else does it here.
-    const lock = put('window/lockfile');
-    const holder = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${lock}', 'Open', 'ReadWrite', 'None'); 'held'; [Console]::ReadLine(); $f.Close()`], { windowsHide: true });
-    await new Promise((resolve) => { holder.stdout.once('data', resolve); });
-    expect(freeProfile(home)).toStrictEqual({ folder: path.join(home, 'window-2'), fresh: true });
-    holder.stdin.end('\n');
-    await new Promise((resolve) => { holder.once('close', resolve); });
-    expect(freeProfile(home).folder).toBe(path.join(home, 'window'));
+    const { letGo } = await hold(put('browser/lockfile'));
+    expect(freeProfile(home)).toStrictEqual({ folder: path.join(home, 'browser-2'), fresh: true });
+    await letGo();
+    expect(freeProfile(home).folder).toBe(path.join(home, 'browser'));
+  });
+});
+
+/** The browser holds this file for itself alone. Node cannot do that, so somebody else does it here. */
+async function hold(lock: string): Promise<{ readonly letGo: () => Promise<void> }> {
+  const holder = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${lock}', 'Open', 'ReadWrite', 'None'); 'held'; [Console]::ReadLine(); $f.Close()`], { windowsHide: true });
+  await new Promise((resolve) => { holder.stdout.once('data', resolve); });
+  return {
+    letGo: async () => {
+      holder.stdin.end('\n');
+      await new Promise((resolve) => { holder.once('close', resolve); });
+    },
+  };
+}
+
+describe('the folders of the first windows, where the browser had signed in by itself', () => {
+  it('are thrown away, and nothing beside them is', async () => {
+    for (const file of ['window/Default/Preferences', 'window-2/Default/Login Data', 'browser/Default/Preferences', 'desk.json', 'window.txt', 'windows/mine']) put(file);
+    await forgetTheAccount(home);
+    expect(readdirSync(home).toSorted()).toStrictEqual(['browser', 'desk.json', 'window.txt', 'windows']);
+  });
+
+  it('stay whole while a window still has them, and go the next time', async () => {
+    put('window/Default/Preferences');
+    const { letGo } = await hold(put('window/lockfile'));
+    await forgetTheAccount(home);
+    expect(readdirSync(path.join(home, 'window')).toSorted()).toStrictEqual(['Default', 'lockfile']);
+    await letGo();
+    await forgetTheAccount(home);
+    expect(readdirSync(home)).toStrictEqual([]);
+  });
+
+  it('are no reason to fall when something in them cannot be deleted yet', async () => {
+    const { letGo } = await hold(put('window/Default/History'));
+    await expect(forgetTheAccount(home)).resolves.toBeUndefined();
+    await letGo();
+    await forgetTheAccount(home);
+    expect(readdirSync(home)).toStrictEqual([]);
+  });
+
+  it('are no reason to fall when there is nothing to look into', async () => {
+    await expect(forgetTheAccount(path.join(home, 'nowhere'))).resolves.toBeUndefined();
   });
 });
 
@@ -85,6 +123,13 @@ describe('how the window is opened', () => {
     expect(args).toContain('--app=http://127.0.0.1:1/#key');
     expect(args).toContain('--user-data-dir=/data/window');
     for (const flag of ['--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--lang=en-US']) expect(args).toContain(flag);
+  });
+
+  it('never with the account of the person: a browser with a new folder would sign in by itself, and fetch what it knows of them', () => {
+    const args = windowArguments('x', { folder: '/', fresh: true });
+    expect(args).toContain('--disable-sync');
+    // The browser reads only the last list of this kind.
+    expect(args.filter((flag) => flag.startsWith('--disable-features='))).toStrictEqual(['--disable-features=Translate,msImplicitSignin']);
   });
 
   it('gets a size only the first time: later it remembers its own', () => {

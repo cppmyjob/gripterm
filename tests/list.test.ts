@@ -63,6 +63,10 @@ it.each([[CLAUDE, ['ArrowDown', 'Enter']], [CODEX, ['Enter']]] as const)('a ques
 });
 
 describe('the list in the real window, with a real agent', () => {
+  it('the browser keeps out of what is typed: it does not offer to write it', async () => {
+    expect(await window.page.evaluate("document.querySelector('.xterm-helper-textarea').writingSuggestions")).toBe('false');
+  });
+
   it('one that is not in front asks: the count and the title say so, and Alt+J leads there', async () => {
     await handsOf(window, CODEX, 'two').say('ask');
     await window.page.keyboard.press('Alt+1');

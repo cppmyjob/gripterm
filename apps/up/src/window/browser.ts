@@ -1,4 +1,5 @@
 import { closeSync, existsSync, openSync, readFileSync } from 'node:fs';
+import { readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { writeWhole } from '../storage/whole-file';
 
@@ -37,9 +38,24 @@ export function inUse(folder: string): boolean {
  */
 export function freeProfile(home: string): Profile {
   for (let number = 1; ; number += 1) {
-    const folder = path.join(home, number === 1 ? 'window' : `window-${number}`);
+    const folder = path.join(home, number === 1 ? 'browser' : `browser-${number}`);
     if (!inUse(folder)) return { folder, fresh: !existsSync(folder) };
   }
+}
+
+/** Where the first windows were. */
+const FIRST_FOLDERS = /^window(?:-\d+)?$/u;
+
+/**
+ * Throws away the folders where the browser had signed in by itself. It never leaves an
+ * account again, whatever it is told later, and beside it lies what it fetched of the person.
+ */
+// WORKAROUND(until 2027-03-31): by then nobody has a window from before 2026-12-28.
+export async function forgetTheAccount(home: string): Promise<void> {
+  const names = await readdir(home).catch(() => []);
+  const left = names.filter((name) => FIRST_FOLDERS.test(name)).map((name) => path.join(home, name)).filter((folder) => !inUse(folder));
+  // What cannot go now goes the next time.
+  await Promise.all(left.map(async (folder) => { await rm(folder, { recursive: true, force: true }).catch(() => undefined); }));
 }
 
 /** Our page on any port. Nobody else is ever opened with this folder. */
@@ -77,7 +93,9 @@ export const windowArguments = (address: string, { folder, fresh }: Profile): re
   '--disable-background-mode',
   // The whole screen is in English, so is the question before closing.
   '--lang=en-US',
-  '--disable-features=Translate',
+  // A new folder is a new person to the browser: it would sign in with the account of Windows and fetch what it knows of them.
+  '--disable-features=Translate,msImplicitSignin',
+  '--disable-sync',
   // A window behind another one goes on counting those who wait.
   '--disable-renderer-backgrounding',
   '--disable-backgrounding-occluded-windows',

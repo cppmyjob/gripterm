@@ -192,6 +192,14 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
 - With `zoom` on the whole page and the reverse of it on the terminal the page fills the
   window to the pixel, and a double click marks the word it points at: text of 10 to 32
   pixels, all the rest at 80 to 200 percent (Edge 159).
+- A new profile folder signs in by itself with the Microsoft account of Windows, and begins to
+  fetch what it knows of the person: 2 of 2. With `--disable-features=msImplicitSignin` it does
+  not: 3 of 3, with the network and without. `--allow-browser-signin=false` changes nothing,
+  `--disable-sync` leaves the account in, and a folder that is signed in stays so (Edge 159,
+  2026-12-28).
+- Edge hangs a blue dot on the cursor of a terminal, its offer to help with the writing.
+  `writingsuggestions="false"` on the page takes it away, being signed out does not (Edge 159,
+  2026-12-28).
 - The browser remembers a zoom of its own for `127.0.0.1` whatever the port, so it is still
   there at the next start. It was written into the profile; the keys were not tried by hand.
 

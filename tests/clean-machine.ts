@@ -78,7 +78,7 @@ async function opensItsWindow(): Promise<void> {
   const env = { ...process.env, GRIPTERM_HOME: data, GRIPTERM_WINDOW_ARGS: '--headless=new --remote-debugging-port=0' };
   const program = spawn('gripterm up', { shell: true, cwd: root, env, stdio: 'inherit' });
   const ended = new Promise((resolve) => { program.once('exit', resolve); });
-  const port = await until('the window', async () => await Promise.resolve(readFileSync(path.join(data, 'window/DevToolsActivePort'), 'utf8').split('\n')[0] ?? null));
+  const port = await until('the window', async () => await Promise.resolve(readFileSync(path.join(data, 'browser/DevToolsActivePort'), 'utf8').split('\n')[0] ?? null));
   const browser = async (what: string): Promise<unknown> => await (await fetch(`http://127.0.0.1:${port}/json/${what}`)).json();
   const page = await until('the page', async () => (await browser('list') as readonly { readonly type: string; readonly webSocketDebuggerUrl: string }[]).find(({ type }) => type === 'page') ?? null);
   // The form for the first terminal is there only when the program has told the page that there is none yet.

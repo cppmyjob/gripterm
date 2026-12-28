@@ -28,7 +28,7 @@ const pause = async (ms: number): Promise<void> => { await new Promise((resolve)
 
 /** The browser writes down where it listens. */
 function addressOf(data: string): string {
-  const [port] = readFileSync(path.join(data, 'window/DevToolsActivePort'), 'utf8').split('\n');
+  const [port] = readFileSync(path.join(data, 'browser/DevToolsActivePort'), 'utf8').split('\n');
   return `http://127.0.0.1:${port}`;
 }
 
