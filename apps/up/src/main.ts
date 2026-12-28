@@ -4,6 +4,8 @@ import path from 'node:path';
 import { AGENTS } from './agents';
 import { ownEnvironment } from './programs/environment';
 import { dataFolder } from './storage/data-folder';
+import { showMessage } from './system/message';
+import { shortcut } from './system/shortcut';
 import { type UpOptions, up } from './up';
 import { Npm } from './update/npm';
 import { update } from './update/update';
@@ -12,12 +14,16 @@ import { findBrowser } from './window/browser';
 import { openWindow } from './window/open-window';
 
 const HOW_TO = `gripterm up                  opens a window with your coding agents
+gripterm shortcut            puts Gripterm on the desktop: from there it opens without a console
 gripterm update [version]    installs the newest version, or the one you name
 gripterm --version           says which version this is and what it was built from
 
 Close the window to stop the agents. The next time the list and the
 conversations are there again.`;
+const HELLO = 'Gripterm opens in a window of its own. Close the window to stop the agents.\nThey end with this console too, and then nobody asks.';
 const WRONG_USE = 2;
+/** The shortcut says so: there is a console, and nobody sees it. */
+const UNSEEN = '--no-console';
 
 interface World {
   readonly env: UpOptions['env'];
@@ -41,24 +47,26 @@ function letNpmFinish(say: World['say']): void {
   for (const signal of ['SIGINT', 'SIGBREAK'] as const) process.on(signal, () => { say('npm cannot be stopped halfway. It takes a few seconds.'); });
 }
 
+/** pnpm starts a script from its own folder and says here where the person was. */
+const whereThePersonWas = (env: World['env']): string => env.INIT_CWD ?? process.cwd();
+
 /** The third number of the version of Windows; null on anything else. */
 const windowsBuild = (): number | null => (process.platform === 'win32' ? Number(release().split('.')[2]) : null);
 
-async function openTheWindow({ env, say, exists }: World): Promise<number> {
+async function openTheWindow({ env, say, exists }: World, hello: () => void): Promise<number> {
   const browser = findBrowser(env, exists);
   if (browser === null) {
     say('Gripterm needs Microsoft Edge or Google Chrome to draw its window.');
     return 1;
   }
-  say('Gripterm opens in a window of its own. Close the window to stop the agents.\nThey end with this console too, and then nobody asks.');
+  hello();
   const extra = (env.GRIPTERM_WINDOW_ARGS ?? '').split(' ').filter((flag) => flag !== '');
   return await up({
     env,
     home: homedir(),
     machineName: hostname(),
     version: VERSION,
-    // pnpm starts a script from its own folder and says here where the person was.
-    folder: env.INIT_CWD ?? process.cwd(),
+    folder: whereThePersonWas(env),
     windowsBuild: windowsBuild(),
     agents: AGENTS,
     keeperFile: path.join(import.meta.dirname, 'keeper.mjs'),
@@ -69,18 +77,38 @@ async function openTheWindow({ env, say, exists }: World): Promise<number> {
   });
 }
 
-/** The command line. Answers with the code for the system. */
-export async function main(args: readonly string[], world: World = REAL): Promise<number> {
-  const { env, say } = world;
-  const [command, wanted, more] = args;
-  if (command === 'update' && more === undefined) {
-    return await update({ wanted: wanted ?? null, version: VERSION.number, folder: import.meta.dirname, data: dataFolder(env, homedir()), npm: new Npm(ownEnvironment(env)), say, halfway: () => { letNpmFinish(say); } });
-  }
-  if (command === 'up' && wanted === undefined) return await openTheWindow(world);
-  if (command === '--version' && wanted === undefined) {
+/** For somebody who has clicked and sees no console: every word is a message, and the last one has to be read before the program goes. */
+async function withoutConsole(world: World): Promise<number> {
+  const shown: Promise<void>[] = [];
+  const say = (line: string): void => { shown.push(showMessage(line, ownEnvironment(world.env))); };
+  const code = await openTheWindow({ ...world, say }, () => undefined).catch((error: unknown) => {
+    say(wordsOf(error));
+    return 1;
+  });
+  await Promise.all(shown);
+  return code;
+}
+
+/** What each command does with the one word that may follow it. Null when it does not know that word. */
+const COMMANDS: Readonly<Record<string, (world: World, word: string | undefined) => Promise<number | null>>> = {
+  up: async (world, how) => {
+    if (how === UNSEEN) return await withoutConsole(world);
+    return how === undefined ? await openTheWindow(world, () => { world.say(HELLO); }) : null;
+  },
+  shortcut: async ({ env, say }, more) => (more === undefined ? await shortcut({ env: ownEnvironment(env), folder: whereThePersonWas(env), program: import.meta.dirname, say }) : null),
+  update: async ({ env, say }, wanted) => await update({ wanted: wanted ?? null, version: VERSION.number, folder: import.meta.dirname, data: dataFolder(env, homedir()), npm: new Npm(ownEnvironment(env)), say, halfway: () => { letNpmFinish(say); } }),
+  '--version': async ({ say }, more) => {
+    if (more !== undefined) return null;
     say(inWords(VERSION));
-    return 0;
-  }
-  say(HOW_TO);
+    return await Promise.resolve(0);
+  },
+};
+
+/** The command line. Answers with the code for the system. */
+export async function main([command = '', word, ...more]: readonly string[], world: World = REAL): Promise<number> {
+  const does = Object.hasOwn(COMMANDS, command) && more.length === 0 ? COMMANDS[command] : undefined;
+  const code = await does?.(world, word) ?? null;
+  if (code !== null) return code;
+  world.say(HOW_TO);
   return command === '--help' ? 0 : WRONG_USE;
 }

@@ -38,6 +38,20 @@ it('the command npm has made says which version it is', () => {
   expect(execFileSync(`${command} --version`, { shell: true, encoding: 'utf8' })).toMatch(new RegExp(String.raw`^gripterm \d+\.\d+\.\d+ \(${commit}\+?\)\r?\n$`, 'u'));
 });
 
+it('puts itself on the desktop, and from there the window opens too', async () => {
+  const desktop = path.join(root, 'desktop');
+  mkdirSync(desktop);
+  expect(execFileSync(`${command} shortcut`, { shell: true, encoding: 'utf8', cwd: folder, env: { ...process.env, GRIPTERM_DESKTOP: desktop } })).toContain('Gripterm is on your desktop now');
+  const clicked = `start "" /wait "${path.join(desktop, 'Gripterm.lnk')}" & rem`;
+  const window = await OpenedWindow.open({ data: path.join(root, 'from the desktop'), folder, env: agents.env, command: clicked });
+  try {
+    expect(await window.page.locator('g-new-terminal [name=folder]').inputValue()).toBe(folder);
+    expect(await window.close()).toStrictEqual({ asked: false, code: 0 });
+  } finally {
+    await window.end();
+  }
+});
+
 it('and opens the window with a real agent in it', async () => {
   const window = await OpenedWindow.open({ data: path.join(root, 'data'), folder, env: agents.env, command });
   try {

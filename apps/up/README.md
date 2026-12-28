@@ -31,6 +31,14 @@ with another ending:
 `gripterm --version` says which version this is and what it was built from. The settings in
 the window say it too.
 
+## On the desktop
+
+    gripterm shortcut
+
+puts Gripterm on your desktop. From there it opens its window and no console beside it. New
+terminals start in the folder where you have typed this, unless you say otherwise. An update
+leaves the shortcut as it is.
+
 ## Update
 
 Close the window first.

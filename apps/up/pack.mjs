@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const TO = 'dist/package';
-const BUILT = ['gripterm.mjs', 'program.mjs', 'keeper.mjs', 'page'];
+const BUILT = ['gripterm.mjs', 'program.mjs', 'keeper.mjs', 'gripterm.ico', 'page'];
 const OF_WINDOWS = 'prebuilds/win32-x64';
 /** Two parts of xterm.js come without the words of their licence. They are those of the library itself. */
 const XTERM_LICENCE = '../panel/node_modules/@xterm/xterm/LICENSE';

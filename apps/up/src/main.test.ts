@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AGENTS } from './agents';
+import type { showMessage as realMessage } from './system/message';
+import type { shortcut as realShortcut } from './system/shortcut';
 import type { UpOptions } from './up';
 import type { update as realUpdate } from './update/update';
 
 const up = vi.hoisted(() => vi.fn<(options: UpOptions) => Promise<number>>());
 const update = vi.hoisted(() => vi.fn<typeof realUpdate>());
+/** No test puts anything on the desktop of somebody, or a message in front of them. */
+const shortcut = vi.hoisted(() => vi.fn<typeof realShortcut>());
+const showMessage = vi.hoisted(() => vi.fn<typeof realMessage>());
+vi.mock('./system/shortcut', () => ({ shortcut }));
+vi.mock('./system/message', () => ({ showMessage }));
 vi.mock('./up', () => ({ up }));
 vi.mock('./update/update', () => ({ update }));
 const { main } = await import('./main');
@@ -30,6 +37,41 @@ describe('the command line', () => {
     expect(options?.agents).toBe(AGENTS);
     expect(options?.keeperFile).toMatch(/keeper\.mjs$/u);
     expect(options?.pageFolder).toMatch(/page$/u);
+  });
+
+  it('without a console nothing is said into it: what the person has to know comes as a message, and is read before the program ends', async () => {
+    const said: string[] = [];
+    let read = (): void => undefined;
+    showMessage.mockReturnValue(new Promise((resolve) => { read = resolve; }));
+    up.mockImplementation(async ({ say }) => { say('The list could not be read.'); return await Promise.resolve(3); });
+    let code: number | null = null;
+    const over = main(['up', '--no-console'], { env: ENV, say: (line) => { said.push(line); }, exists: () => true }).then((answer) => { code = answer; });
+    await vi.waitFor(() => { expect(showMessage).toHaveBeenCalled(); });
+    expect(showMessage.mock.calls).toStrictEqual([['The list could not be read.', expect.objectContaining(ENV)]]);
+    expect([said, code]).toStrictEqual([[], null]);
+    read();
+    await over;
+    expect(code).toBe(3);
+  });
+
+  it('without a console and without a browser the reason comes as a message too', async () => {
+    showMessage.mockResolvedValue();
+    expect(await run(['up', '--no-console'], {})).toMatchObject({ code: 1, said: '' });
+    expect(showMessage.mock.lastCall?.[0]).toContain('Gripterm needs Microsoft Edge or Google Chrome');
+  });
+
+  it('without a console a fall at the very start is a message, and not a click that did nothing', async () => {
+    showMessage.mockResolvedValue();
+    up.mockRejectedValue(new Error('The page of Gripterm is not there.'));
+    expect(await main(['up', '--no-console'], { env: ENV, say: () => undefined, exists: () => true })).toBe(1);
+    expect(showMessage.mock.calls.map(([words]) => words)).toStrictEqual(['The page of Gripterm is not there.']);
+  });
+
+  it('shortcut puts this copy on the desktop, and terminals start where the person was', async () => {
+    shortcut.mockResolvedValue(4);
+    expect((await run(['shortcut'], { ...ENV, INIT_CWD: 'C:\\work' })).code).toBe(4);
+    expect(shortcut.mock.lastCall?.[0]).toMatchObject({ folder: 'C:\\work', program: import.meta.dirname });
+    expect(up).not.toHaveBeenCalled();
   });
 
   it('the window is drawn by the browser that was found', async () => {
@@ -76,10 +118,10 @@ describe('the command line', () => {
     expect((await run(['up'])).options?.version).toStrictEqual({ number: '0.0.0', commit: 'sources' });
   });
 
-  it.each([[['--help'], 0], [[], 2], [['down'], 2], [['up', 'more'], 2], [['--version', 'more'], 2], [['update', '0.1.0', 'more'], 2]])('%j shows how to use it', async (args, code) => {
+  it.each([[['--help'], 0], [[], 2], [['down'], 2], [['up', 'more'], 2], [['up', '--no-console', 'more'], 2], [['shortcut', 'more'], 2], [['--version', 'more'], 2], [['update', '0.1.0', 'more'], 2]])('%j shows how to use it', async (args, code) => {
     const shown = await run(args);
     expect(shown.code).toBe(code);
-    expect(shown.said).toMatch(/gripterm up .*gripterm update /su);
+    expect(shown.said).toMatch(/gripterm up .*gripterm shortcut .*gripterm update /su);
     expect(up).not.toHaveBeenCalled();
   });
 

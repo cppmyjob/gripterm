@@ -211,6 +211,16 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
 - The browser remembers a zoom of its own for `127.0.0.1` whatever the port, so it is still
   there at the next start. It was written into the profile; the keys were not tried by hand.
 
+## Starting without a console, Windows 11 build 26300, 2026-12-28
+
+- `conhost.exe --headless <command>` runs a program of the console, and no console is seen. From a
+  shortcut with that the window was there after 1.1 to 1.4 s, both agents worked in it, and nothing
+  was left when it was closed. What the program prints is seen by nobody.
+- `WScript.Shell`, the usual way to make a shortcut, writes a question mark for every letter that
+  is not in the alphabet of this Windows, and cannot save into a folder with such a name. The link
+  object of `Shell.Application` keeps them all, but only changes a file that is there. An empty one
+  is enough.
+
 ## Installing with npm 10.9.9, 11.19.1 and 12.2.3, Windows 11, 2026-12-27
 
 - With the library of terminals inside, the package is 0.5 MB to fetch and 1.7 MB on the disk.

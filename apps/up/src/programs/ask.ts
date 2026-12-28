@@ -12,9 +12,9 @@ export interface Program {
 const LONGEST_MS = 5000;
 const LONGEST_ANSWER = 1_048_576;
 
-/** Starts a program out of sight and brings back what it printed; null when there is no whole answer, whatever the reason. */
-export async function ask({ file, args, folder, env }: Program, longestMs = LONGEST_MS): Promise<string | null> {
+/** Starts a program out of sight and brings back what it printed; null when there is no whole answer, whatever the reason. A question that is taken back ends its program. */
+export async function ask({ file, args, folder, env }: Program, longestMs = LONGEST_MS, taken?: AbortSignal): Promise<string | null> {
   return await new Promise((resolve) => {
-    execFile(file, [...args], { cwd: folder, env, timeout: longestMs, maxBuffer: LONGEST_ANSWER, windowsHide: true }, (error, printed) => { resolve(error === null ? printed : null); });
+    execFile(file, [...args], { cwd: folder, env, timeout: longestMs, maxBuffer: LONGEST_ANSWER, windowsHide: true, signal: taken }, (error, printed) => { resolve(error === null ? printed : null); });
   });
 }

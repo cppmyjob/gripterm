@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { cpSync, readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { pack } from './pack.mjs';
 
@@ -29,4 +29,5 @@ const { metafile } = await build({
   metafile: true,
 });
 
+cpSync('gripterm.ico', 'dist/gripterm.ico');
 pack({ number: own.version, terminals: own.dependencies['node-pty'], sources: Object.keys(metafile.inputs) });
