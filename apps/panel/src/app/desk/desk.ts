@@ -76,6 +76,11 @@ export class Desk {
     });
   }
 
+  /** Closes that window, when there is one: nobody is there any more to hear what is chosen. */
+  public stopBrowsing(): void {
+    if (this._browsing.size > 0) this._connection.send({ kind: 'unbrowse' });
+  }
+
   /** What people call this agent. */
   public titleOf(agent: string): string {
     return this._letter()?.agents.find(({ kind }) => kind === agent)?.title ?? agent;

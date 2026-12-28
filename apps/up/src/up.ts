@@ -16,6 +16,7 @@ import { SettingsFile } from './storage/settings-file';
 import { KeptProgram } from './terminals/kept-program';
 import { Place } from './terminals/place';
 import { inWords } from './version';
+import { forgetTheAccount } from './window/browser';
 import { type AppWindow, WindowKeeper } from './window/window-keeper';
 
 const KEY_BYTES = 32;
@@ -186,6 +187,7 @@ export async function up(options: UpOptions): Promise<number> {
   });
   journal.write(`${inWords(options.version)} started, ${keeper.desk.terminals.length} terminals on the list`);
   window.start();
+  void forgetTheAccount(data).then((gone) => { for (const name of gone) journal.write(`an old folder of the window was thrown away, the browser had signed in there: ${name}`); });
   keeper.raise(running);
 
   const code = await ended;

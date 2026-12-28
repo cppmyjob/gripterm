@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -20,13 +20,6 @@ it('a window is a program with its own end', async () => {
 
 it('is told where to go and which folder is its own', async () => {
   expect(await NODE(`process.exit(process.argv.includes('--app=http://127.0.0.1:1/#key') && process.argv.some((flag) => flag.startsWith('--user-data-dir=')) ? 0 : 1)`)).toBe(0);
-});
-
-it('throws away the folder where the browser had signed in', async () => {
-  const old = path.join(home, 'window');
-  mkdirSync(old);
-  expect(await NODE('process.exit(0)')).toBe(0);
-  await expect.poll(() => existsSync(old)).toBe(false);
 });
 
 it('may paste from the first moment', async () => {

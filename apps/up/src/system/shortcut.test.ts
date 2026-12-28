@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { shortcut } from './shortcut';
 import { askWindows } from './windows';
 
@@ -20,7 +20,10 @@ beforeEach(() => {
   mkdirSync(desktop);
   said = [];
 });
-afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  rmSync(root, { recursive: true, force: true });
+});
 
 const env = (): Record<string, string> => ({ ...process.env as Record<string, string>, GRIPTERM_DESKTOP: desktop });
 const make = async (folder: string): Promise<number> => await shortcut({ env: env(), folder, program: path.join(root, 'installed'), say: (line) => { said.push(line); } });
@@ -34,6 +37,16 @@ it('opens the window without a console, by the very Node and the very program th
   ]);
   expect(said.join('\n')).toContain(path.join(desktop, 'Gripterm.lnk'));
   expect(said.join('\n')).toContain(`New terminals start in ${desktop}`);
+});
+
+it('names Node by its own place: the link it was started by may lead to another one tomorrow, or nowhere', async () => {
+  const [real, link] = [path.join(root, 'version 24'), path.join(root, 'current')];
+  mkdirSync(real);
+  writeFileSync(path.join(real, 'node.exe'), '');
+  symlinkSync(real, link, 'junction');
+  vi.spyOn(process, 'execPath', 'get').mockReturnValue(path.join(link, 'node.exe'));
+  expect(await make(desktop)).toBe(0);
+  expect((await askWindows({ words: READ, given: { AT: desktop }, env: env() }))?.split('|')[1]).toContain(`--headless "${path.join(real, 'node.exe')}" `);
 });
 
 it('made once more takes the place of the first one', async () => {

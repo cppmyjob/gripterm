@@ -67,31 +67,39 @@ async function hold(lock: string): Promise<{ readonly letGo: () => Promise<void>
 
 describe('the folders of the first windows, where the browser had signed in by itself', () => {
   it('are thrown away, and nothing beside them is', async () => {
-    for (const file of ['window/Default/Preferences', 'window-2/Default/Login Data', 'browser/Default/Preferences', 'desk.json', 'window.txt', 'windows/mine']) put(file);
-    await forgetTheAccount(home);
+    for (const file of ['window/Local State', 'window/Default/Preferences', 'window-2/Local State', 'browser/Local State', 'desk.json', 'window.txt', 'windows/Local State']) put(file);
+    expect((await forgetTheAccount(home)).toSorted()).toStrictEqual(['window', 'window-2']);
     expect(readdirSync(home).toSorted()).toStrictEqual(['browser', 'desk.json', 'window.txt', 'windows']);
   });
 
+  it('a folder of the person that only has the same name stays: no browser has left its mark there', async () => {
+    put('window/letter to my landlord.txt');
+    expect(await forgetTheAccount(home)).toStrictEqual([]);
+    expect(readdirSync(path.join(home, 'window'))).toStrictEqual(['letter to my landlord.txt']);
+  });
+
   it('stay whole while a window still has them, and go the next time', async () => {
-    put('window/Default/Preferences');
+    put('window/Local State');
     const { letGo } = await hold(put('window/lockfile'));
-    await forgetTheAccount(home);
-    expect(readdirSync(path.join(home, 'window')).toSorted()).toStrictEqual(['Default', 'lockfile']);
+    expect(await forgetTheAccount(home)).toStrictEqual([]);
+    expect(readdirSync(path.join(home, 'window')).toSorted()).toStrictEqual(['Local State', 'lockfile']);
     await letGo();
-    await forgetTheAccount(home);
+    expect(await forgetTheAccount(home)).toStrictEqual(['window']);
     expect(readdirSync(home)).toStrictEqual([]);
   });
 
   it('are no reason to fall when something in them cannot be deleted yet', async () => {
+    put('window/Local State');
     const { letGo } = await hold(put('window/Default/History'));
-    await expect(forgetTheAccount(home)).resolves.toBeUndefined();
+    expect(await forgetTheAccount(home)).toStrictEqual([]);
     await letGo();
-    await forgetTheAccount(home);
+    // What was left is still known for what it is.
+    expect(await forgetTheAccount(home)).toStrictEqual(['window']);
     expect(readdirSync(home)).toStrictEqual([]);
   });
 
   it('are no reason to fall when there is nothing to look into', async () => {
-    await expect(forgetTheAccount(path.join(home, 'nowhere'))).resolves.toBeUndefined();
+    expect(await forgetTheAccount(path.join(home, 'nowhere'))).toStrictEqual([]);
   });
 });
 

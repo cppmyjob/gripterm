@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { forgetTheAccount, freeProfile, inUse, letItPaste, windowArguments } from './browser';
+import { freeProfile, inUse, letItPaste, windowArguments } from './browser';
 import type { AppWindow } from './window-keeper';
 
 /** A browser that hands its window over does it at its very start. */
@@ -32,7 +32,6 @@ function whenNobodyHasIt(folder: string, bornAt: number, then: () => void): void
 export function openWindow({ browser, extra, env }: Browser, address: string, dataFolder: string): AppWindow {
   const profile = freeProfile(dataFolder);
   letItPaste(profile.folder);
-  void forgetTheAccount(dataFolder);
   const bornAt = Date.now();
   const process = spawn(browser, [...extra, ...windowArguments(address, profile)], { stdio: 'ignore', env });
   return {

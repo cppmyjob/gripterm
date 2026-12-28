@@ -27,6 +27,8 @@ export type PageLetter =
   | { readonly kind: 'turn'; readonly setting: keyof Settings; readonly way: Way }
   /** The person wants to choose a folder in a window of the system. It opens at this one. */
   | { readonly kind: 'browse'; readonly id: string; readonly folder: string }
+  /** Nobody waits for that any more. */
+  | { readonly kind: 'unbrowse' }
   | Watching
   /** So many characters of the stream have been drawn. */
   | { readonly kind: 'seen'; readonly terminal: Address; readonly chars: number };
@@ -115,6 +117,7 @@ const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'room' }>>({ kind: word('room'), size }),
   record<Extract<PageLetter, { kind: 'turn' }>>({ kind: word('turn'), setting, way: word('down', 'up') }),
   record<Extract<PageLetter, { kind: 'browse' }>>({ kind: word('browse'), id: text, folder: text }),
+  record<Extract<PageLetter, { kind: 'unbrowse' }>>({ kind: word('unbrowse') }),
   record<Watching>({ kind: word('watch', 'unwatch'), terminal: address }),
   record<Extract<PageLetter, { kind: 'seen' }>>({ kind: word('seen'), terminal: address, chars: count }),
 );

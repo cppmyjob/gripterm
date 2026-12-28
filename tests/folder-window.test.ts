@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -38,7 +38,17 @@ it('Browse opens the window of Windows at the folder that is written, and what i
   await expect.poll(written, SOON).toBe(folder);
 });
 
+it.each([['a file', path.join(root, 'a file.txt')], ['nothing that is there', path.join(root, 'nowhere')], ['no path at all', '?:*|']])('opens too when %s is written there', async (_what, place) => {
+  writeFileSync(path.join(root, 'a file.txt'), '');
+  await window.page.locator('[name=folder]').fill(place);
+  await browse();
+  await see(desktop, 'cancel');
+  await expect.poll(async () => await see(desktop), SOON).toStrictEqual(['Gripterm']);
+  expect(await written()).toBe(place);
+});
+
 it('nothing changes when the person thinks better of it', async () => {
+  await window.page.locator('[name=folder]').fill(folder);
   await browse();
   await see(desktop, 'cancel');
   await expect.poll(async () => await see(desktop), SOON).toStrictEqual(['Gripterm']);

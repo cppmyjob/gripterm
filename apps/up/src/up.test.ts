@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -267,6 +267,15 @@ describe('how big things are in the window', () => {
     await expect.poll(() => page.heard.at(-1), SOON).toStrictEqual(now(16));
     expect(said.filter((line) => line.includes('The settings could not be written'))).toHaveLength(1);
   });
+});
+
+it('the folder where the browser had signed in is thrown away, and the log says so', async () => {
+  const old = path.join(home, 'data/window');
+  mkdirSync(old, { recursive: true });
+  writeFileSync(path.join(old, 'Local State'), '{}');
+  void start();
+  await expect.poll(() => readFileSync(path.join(home, 'data/log.txt'), 'utf8'), SOON).toContain('an old folder of the window was thrown away, the browser had signed in there: window');
+  expect(existsSync(old)).toBe(false);
 });
 
 it('a folder is chosen in a window of the system, and that window does not outlive the program', async () => {

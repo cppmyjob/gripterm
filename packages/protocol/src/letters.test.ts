@@ -20,6 +20,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'turn', setting: 'terminalText', way: 'up' },
   { kind: 'turn', setting: 'rest', way: 'down' },
   { kind: 'browse', id: 'a6', folder: '/work' },
+  { kind: 'unbrowse' },
 ];
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {

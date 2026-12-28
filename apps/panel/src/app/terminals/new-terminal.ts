@@ -62,7 +62,10 @@ export class NewTerminal {
   private _gone = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this._gone = true; });
+    inject(DestroyRef).onDestroy(() => {
+      this._gone = true;
+      this.desk.stopBrowsing();
+    });
   }
 
   /** Pressed again it opens anew: the program closes the window of the first time, and that brings back nothing. */

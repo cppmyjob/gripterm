@@ -51,6 +51,21 @@ describe('the folder of a new terminal can be chosen in the window of the system
     await vi.waitFor(() => { expect(field().value).toBe('D:\\second'); });
   });
 
+  it('goes with the form: nobody would hear any more what is chosen there', async () => {
+    await press('Browse');
+    await press('Cancel');
+    expect(program.sent.at(-1)).toStrictEqual({ kind: 'unbrowse' });
+  });
+
+  it('and nobody is told to close it when it is not there', async () => {
+    await press('Cancel');
+    await press('New terminal');
+    await press('Browse');
+    await choose(null);
+    await press('Cancel');
+    expect(program.sent.filter(({ kind }) => kind === 'unbrowse')).toStrictEqual([]);
+  });
+
   it('and an answer that comes when the form is gone is for nobody', async () => {
     await press('Browse');
     await press('Cancel');

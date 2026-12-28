@@ -32,6 +32,7 @@ export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, { settin
     command: ({ id, deed }) => { void keeper.command(THE_PERSON_HERE, deed).then((answer) => { visitor.send({ kind: 'answer', id, ...answer }); }); },
     turn: ({ setting, way }) => { settings.turn(setting, way); },
     browse: ({ id, folder }) => { void folders.ask(folder).then((choice) => { visitor.send({ kind: 'browsed', id, ...choice }); }); },
+    unbrowse: () => { folders.close(); },
     room: ({ size }) => { keeper.room(size); },
     watch: ({ terminal }) => { keeper.watch(visitor.id, terminal, (part) => { visitor.send({ kind: 'screen', terminal, part }); }); },
     unwatch: ({ terminal }) => { keeper.unwatch(visitor.id, terminal); },

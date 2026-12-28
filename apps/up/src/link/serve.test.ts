@@ -36,11 +36,12 @@ it('letters become commands of the person here, and what happens becomes letters
   write({ kind: 'unwatch', terminal: TERMINAL });
   write({ kind: 'turn', setting: 'rest', way: 'up' });
   write({ kind: 'browse', id: 'b', folder: '/work' });
+  write({ kind: 'unbrowse' });
   leave();
   await vi.waitFor(() => { expect(sent.slice(-2)).toStrictEqual([{ kind: 'answer', id: 'a', refused: 'no', opened: null }, { kind: 'browsed', id: 'b', folder: '/other', refused: null }]); });
   expect(did).toStrictEqual([
     ['command', { kind: 'person', at: 'here' }, deed], ['room', SIZE], ['watch', 'page', TERMINAL], ['seen', 'page', TERMINAL, 5], ['unwatch', 'page', TERMINAL], ['turn', 'rest', 'up'],
-    ['browse', '/work'], ['leave', 'page'], ['nobody chooses'],
+    ['browse', '/work'], ['nobody chooses'], ['leave', 'page'], ['nobody chooses'],
   ]);
   expect(sent).toContainEqual({ kind: 'screen', terminal: TERMINAL, part: { kind: 'more', text: 'x' } });
 });

@@ -45,17 +45,28 @@ export function freeProfile(home: string): Profile {
 
 /** Where the first windows were. */
 const FIRST_FOLDERS = /^window(?:-\d+)?$/u;
+/** Every browser of this family writes it into its folder. A folder of the person may have the same name, and nothing like this inside. */
+const MARK_OF_THE_BROWSER = 'Local State';
+
+/** The mark goes last. What could not go this time is found again by it. */
+async function throwAway(folder: string): Promise<void> {
+  const inside = (await readdir(folder)).filter((name) => name !== MARK_OF_THE_BROWSER);
+  await Promise.all(inside.map(async (name) => { await rm(path.join(folder, name), { recursive: true, force: true }); }));
+  await rm(folder, { recursive: true, force: true });
+}
 
 /**
- * Throws away the folders where the browser had signed in by itself. It never leaves an
- * account again, whatever it is told later, and beside it lies what it fetched of the person.
+ * Throws away the folders where the browser had signed in by itself, and tells which. It never
+ * leaves an account again, whatever it is told later, and beside it lies what it fetched of the
+ * person.
  */
 // WORKAROUND(until 2027-03-31): by then nobody has a window from before 2026-12-28.
-export async function forgetTheAccount(home: string): Promise<void> {
+export async function forgetTheAccount(home: string): Promise<readonly string[]> {
   const names = await readdir(home).catch(() => []);
-  const left = names.filter((name) => FIRST_FOLDERS.test(name)).map((name) => path.join(home, name)).filter((folder) => !inUse(folder));
+  const left = names.filter((name) => FIRST_FOLDERS.test(name) && existsSync(path.join(home, name, MARK_OF_THE_BROWSER)) && !inUse(path.join(home, name)));
   // What cannot go now goes the next time.
-  await Promise.all(left.map(async (folder) => { await rm(folder, { recursive: true, force: true }).catch(() => undefined); }));
+  const gone = await Promise.all(left.map(async (name) => await throwAway(path.join(home, name)).then(() => [name], () => [])));
+  return gone.flat();
 }
 
 /** Our page on any port. Nobody else is ever opened with this folder. */
