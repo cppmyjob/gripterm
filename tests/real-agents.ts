@@ -34,8 +34,8 @@ export interface Agents {
   readonly close: () => void;
 }
 
-/** `home` becomes the whole memory of both programs. */
-export async function realAgents(home: string, folders: readonly string[], claudeSettings: Readonly<Record<string, unknown>> = {}): Promise<Agents> {
+/** `home` becomes the whole memory of both programs. After `order:tell` the models say what `told` is. */
+export async function realAgents(home: string, folders: readonly string[], claudeSettings: Readonly<Record<string, unknown>> = {}, told = ''): Promise<Agents> {
   let spokeAt = 0;
   let asked = 0;
   const think = async (text: string, hasResult: boolean): Promise<{ readonly order: string; readonly name: string }> => {
@@ -45,13 +45,14 @@ export async function realAgents(home: string, folders: readonly string[], claud
     asked += 1;
     return said;
   };
+  const wordsFor = (order: string, name: string): string => (order === 'tell' ? told : answerFor(name));
   const anthropic = await scriptedAnthropic(async ({ text, results }) => {
     const { order, name } = await think(text, results.length > 0);
     if (order === 'think') return null;
     if (order === 'fail') return { type: 'error', text: 'The service does not like this.' };
     return order === 'ask'
       ? { type: 'tool_use', id: `tool_${asked}`, name: 'Write', input: { file_path: path.join(folders[0] ?? home, `file-${asked}.txt`), content: 'hello\n' } }
-      : { type: 'text', text: answerFor(name) };
+      : { type: 'text', text: wordsFor(order, name) };
   });
   const openAi = await scriptedOpenAi(async ({ text, results }) => {
     const { order, name } = await think(text, results.length > 0);
@@ -59,7 +60,7 @@ export async function realAgents(home: string, folders: readonly string[], claud
     if (order === 'fail') return { type: 'error', text: 'The service does not like this.' };
     // Not in the folder itself: a newer Codex asks in a repository which copy of it a new conversation is to work in.
     if (order === 'ask') return { type: 'command', command: ['git', 'init', 'made'] };
-    return { type: 'text', text: answerFor(name) };
+    return { type: 'text', text: wordsFor(order, name) };
   });
   return {
     env: {

@@ -1,0 +1,181 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { Locator } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type Agents, CLAUDE, CODEX, handsOf, realAgents } from './real-agents.ts';
+import { OpenedWindow } from './window.ts';
+
+const SOON = { timeout: 20_000 };
+/** How a terminal tells a program of a button of the mouse, after the first sign: one that is pressed, alone or with Ctrl. */
+const CLICK = /^\[<(?:[012]|1[678]);/u;
+const PLAN = 'my \u043F\u043B\u0430\u043D \u2116 2.md';
+const BOTH = [[CLAUDE.title, CLAUDE], [CODEX.title, CODEX]] as const;
+
+const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-files-')));
+const at = (way: string): string => path.join(root, ...way.split('/'));
+const FAR = at('other-shop/source/code/web/delivery.ts');
+let agents: Agents;
+let window: OpenedWindow;
+
+function put(way: string, text: string): void {
+  mkdirSync(path.dirname(at(way)), { recursive: true });
+  writeFileSync(at(way), text);
+}
+
+beforeAll(async () => {
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Ann', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'Ann', GIT_COMMITTER_EMAIL: 'a@example.com' };
+  put('work/src/a.ts', 'one\ntwo\nthree\nfour\n');
+  put(`work/docs/${PLAN}`, '# Plan\n');
+  put('other-shop/source/code/web/delivery.ts', 'export const free = 50;\n');
+  for (const project of ['work', 'other-shop']) for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-qm', 'First']]) execFileSync('git', args, { cwd: at(project), env, windowsHide: true });
+  mkdirSync(at('trace'));
+  mkdirSync(at('temp'));
+  agents = await realAgents(root, [at('work')], { tui: 'fullscreen' }, `Look at src/a.ts:3 and at ${FAR} please.`);
+  // What lies in the folder for things nobody needs tomorrow is no work, and this test lies there: so it moves that folder. Every git writes down what it was asked.
+  window = await OpenedWindow.open({ data: at('data'), folder: at('work'), env: { ...agents.env, TEMP: at('temp'), TMP: at('temp'), GIT_TRACE2_EVENT: at('trace') } });
+  await window.page.setViewportSize({ width: 1536, height: 900 });
+});
+afterAll(async () => {
+  // As a person does it: then the agents have gone when it is over, and hold no file any more.
+  await window.close();
+  await window.end();
+  agents.close();
+  rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+});
+
+/** How often the program has started git. The agents have a git of their own, and ask it in another way. */
+const asksOfGit = (): number => readdirSync(at('trace')).flatMap((name) => readFileSync(at(`trace/${name}`), 'utf8').split('\n')).filter((line) => line.includes('"event":"start"') && line.includes('"core.fsmonitor=false","-c","log.showSignature=false","-c","core.longpaths=true"')).length;
+const rows = async (): Promise<readonly string[]> => await window.page.locator('g-recent-files .name').allInnerTexts();
+const inTree = (name: string): Locator => window.page.locator('g-all-files li button', { hasText: name }).first();
+const openFile = async (): Promise<string | null> => (await window.page.locator('g-file-view h3').count() === 0 ? null : await window.page.locator('g-file-view h3').getAttribute('title'));
+const plain = (words: string): string => words.replaceAll(/\s/gu, '');
+/** What stands on the screen since the person has written the last time. */
+const lastWords = async (): Promise<string> => { const all = plain(await window.screen()); return all.slice(Math.max(all.lastIndexOf('\u276F'), all.lastIndexOf('\u203A'))); };
+const becomes = async (name: string, kind: string): Promise<void> => { await expect.poll(async () => await window.kind(name), SOON).toBe(kind); };
+/** Whatever the page has typed for an agent from here on. */
+const listen = async (): Promise<void> => {
+  await window.page.evaluate(`(() => {
+    window.typed = [];
+    const { send } = WebSocket.prototype;
+    WebSocket.prototype.send = function (words) {
+      const { kind, deed } = JSON.parse(words);
+      if (kind === 'command' && deed.kind === 'type') window.typed.push(deed.text);
+      return send.call(this, words);
+    };
+  })()`);
+};
+/** Only a click, and Escape. That somebody looks at it or does not any more, and where the mouse is, an agent may hear. */
+const clicksAndEscape = async (): Promise<readonly string[]> => (await window.page.evaluate<readonly string[]>('window.typed')).filter((text) => text === '\u001B' || CLICK.test(text.slice(1)));
+const wipe = async (): Promise<void> => { for (let sign = 0; sign < 200; sign += 1) await window.page.keyboard.press('Backspace'); };
+/** Where the words lead that the mouse is over. */
+async function over(words: string): Promise<string> {
+  const { x, y } = await window.middleOf(words);
+  // It comes from somewhere: a mouse that stands still points at nothing new.
+  await window.page.mouse.move(x - 40, y);
+  await window.page.mouse.move(x, y);
+  return await window.page.locator('g-app > footer').innerText();
+}
+
+describe.each(BOTH)('%s', (name, agent) => {
+  it('works in two repositories: what it names is found when the panel is opened, and until then nobody has asked git', async () => {
+    const { page } = window;
+    await window.newTerminal({ name, agent: agent.title });
+    await becomes(name, 'idle');
+    const before = asksOfGit();
+    await handsOf(window, agent, name).write(`order:tell for:${agent.title.slice(0, 5)} message:1`);
+    await expect.poll(async () => plain(await window.screen()), SOON).toContain('delivery.tsplease.');
+    await becomes(name, 'idle');
+    // So long it takes until the names are read off the screen.
+    await new Promise((resolve) => { setTimeout(resolve, 1500); });
+    expect(asksOfGit() - before).toBe(0);
+    await page.keyboard.press('Alt+g');
+    await expect.poll(async () => await page.locator('g-works-in').innerText(), SOON).toContain('other-shop');
+    await expect.poll(rows, SOON).toContain('delivery.ts');
+  });
+
+  it('a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The agent hears nothing of it', async () => {
+    const { page } = window;
+    await expect.poll(async () => await over('src/a.ts:3'), SOON).toContain(`Ctrl+click opens ${at('work/src/a.ts')}, line 3`);
+    await window.newTerminal({ name: 'second', agent: agent.title });
+    await page.keyboard.press('Alt+x');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Close' }).first().click();
+    await expect.poll(async () => await window.names(), SOON).not.toContain('second');
+    await expect.poll(async () => await over('src/a.ts:3'), SOON).toContain('line 3');
+    await listen();
+    const { x, y } = await window.middleOf('src/a.ts:3');
+    await page.keyboard.down('Control');
+    await page.mouse.click(x, y);
+    await page.keyboard.up('Control');
+    await expect.poll(openFile, SOON).toBe(at('work/src/a.ts'));
+    await expect.poll(async () => await page.evaluate("document.activeElement.className.includes('cm-content')"), SOON).toBe(true);
+    await page.keyboard.press('Escape');
+    expect([await openFile(), await page.evaluate("document.activeElement.classList.contains('xterm-helper-textarea')"), await clicksAndEscape()]).toStrictEqual([null, true, []]);
+  });
+
+  it('a path gets into its line with the keys and with the mouse, and nobody has pressed Enter', async () => {
+    const { page } = window;
+    await page.getByRole('tab', { name: 'All files' }).click();
+    if (await inTree(PLAN).count() === 0) await inTree('docs').click();
+    await inTree(PLAN).focus();
+    await page.keyboard.press('Alt+i');
+    await expect.poll(lastWords, SOON).toContain(plain(`"${at(`work/docs/${PLAN}`)}"`));
+    await wipe();
+    if (await inTree('a.ts').count() === 0) await inTree('src').click();
+    await inTree('a.ts').dragTo(page.locator('g-screen-view'));
+    await expect.poll(lastWords, SOON).toContain(plain(at('work/src/a.ts')));
+    await wipe();
+    expect(await window.kind(name)).toBe('idle');
+  });
+
+  it('beside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question', async () => {
+    const { page } = window;
+    const reply = page.locator('g-reply input');
+    const say = async (words: string): Promise<void> => { await reply.fill(words); await reply.press('Enter'); };
+    await inTree('a.ts').click();
+    await page.keyboard.press('Alt+k');
+    // The order stands at the end: a reply that is cut brings no answer.
+    await say(` order:answer for:${agent.title.slice(0, 5)} message:200`.padStart(500, 'word and '));
+    await expect.poll(async () => await reply.inputValue(), SOON).toBe('');
+    await page.keyboard.press('Alt+k');
+    await expect.poll(async () => await window.screen(), SOON).toContain(`This is the answer for ${agent.title.slice(0, 5)}`);
+    await becomes(name, 'idle');
+    await page.keyboard.press('Alt+k');
+    await say('order:ask for:one message:201');
+    await becomes(name, 'waiting');
+    await say('y yes 1');
+    await expect.poll(async () => await page.locator('g-reply [role=alert]').innerText(), SOON).toBe('The agent asks something. Answer it in its terminal first.');
+    await page.keyboard.press('Alt+j');
+    expect(await page.locator('g-files.wide').count()).toBe(0);
+    await expect.poll(async () => await window.screen(), SOON).toMatch(agent.question);
+    await page.keyboard.press('Alt+i');
+    await expect.poll(async () => await page.locator('.notice').innerText(), SOON).toBe('The agent asks something. Answer it in its terminal first.');
+    await handsOf(window, agent, name).refuse();
+    await becomes(name, 'idle');
+    expect([existsSync(at('work/made')), readdirSync(at('work'))]).toStrictEqual([false, ['.git', 'docs', 'src']]);
+    // The words that were not sent are still there. They would keep the window from closing.
+    await page.keyboard.press('Alt+k');
+    expect(await reply.inputValue()).toBe('y yes 1');
+    await reply.fill('');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Alt+g');
+  });
+});
+
+it.each([[10, 80], [18, 120]])('text %d and the rest %d: a click in the editor meets the word it points at', async (terminalText, rest) => {
+  const { page } = window;
+  await window.choose(terminalText, rest);
+  await page.keyboard.press('Alt+g');
+  await page.getByRole('tab', { name: 'All files' }).click();
+  if (await inTree('a.ts').count() === 0) await inTree('src').click();
+  await inTree('a.ts').click();
+  await page.locator('.cm-content').waitFor();
+  for (const word of ['three', 'one', 'four']) {
+    const { x, y } = await window.middleOf(word, '.cm-content');
+    await page.mouse.dblclick(x, y);
+    expect(await page.evaluate('document.getSelection().toString()')).toBe(word);
+  }
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Alt+g');
+});
