@@ -226,6 +226,10 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   is not in the alphabet of this Windows, and cannot save into a folder with such a name. The link
   object of `Shell.Application` keeps them all, but only changes a file that is there. An empty one
   is enough.
+- Rules that look for malware know `conhost.exe --headless`. One of Sigma, for hunting, takes any
+  program that was started so, one of Elastic only when a shell or a script is named beside it. The
+  shortcut names Node and `gripterm.mjs`, which the second one lets pass (the rules were read, not
+  tried).
 
 ## Installing with npm 10.9.9, 11.19.1 and 12.2.3, Windows 11, 2026-12-27
 

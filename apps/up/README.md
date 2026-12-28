@@ -39,6 +39,9 @@ puts Gripterm on your desktop. From there it opens its window and no console bes
 terminals start in the folder where you have typed this, unless you say otherwise. An update
 leaves the shortcut as it is.
 
+It starts Gripterm through `conhost.exe --headless`, so that no console is seen. Malware hides
+in the same way, and what guards a computer of a company may ask about it.
+
 ## Update
 
 Close the window first.
