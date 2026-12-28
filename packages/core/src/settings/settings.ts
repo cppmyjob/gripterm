@@ -6,28 +6,43 @@ interface Dial {
   readonly usual: number;
 }
 
-/**
- * How big things are in a window. That belongs to whoever looks into it, not to the
- * machine the agents work on.
- */
-export interface Settings {
+/** Where the files are in a window. */
+export interface Arrangement {
+  readonly open: boolean;
+  /** Beside a terminal, in pixels. */
+  readonly width: number;
+}
+
+/** What can be turned step by step. */
+interface Sizes {
   /** The text of a terminal, in pixels. */
   readonly terminalText: number;
   /** The list, the buttons and all the rest, in percent. */
   readonly rest: number;
 }
 
+/**
+ * How big things are in a window and where they are. That belongs to whoever looks
+ * into it, not to the machine the agents work on.
+ */
+export interface Settings extends Sizes {
+  readonly files: Arrangement;
+}
+
 export type Way = 'down' | 'up';
 
-export const DIALS: Readonly<Record<keyof Settings, Dial>> = {
+export const DIALS: Readonly<Record<keyof Sizes, Dial>> = {
   terminalText: { least: 10, most: 32, step: 1, usual: 14 },
   rest: { least: 80, most: 200, step: 10, usual: 100 },
 };
 
-export const USUAL_SETTINGS: Settings = { terminalText: DIALS.terminalText.usual, rest: DIALS.rest.usual };
+/** Narrower than that nobody can read a file, and no screen is wider. */
+export const FILES_WIDTH = { least: 320, most: 4000, usual: 620 };
+
+export const USUAL_SETTINGS: Settings = { terminalText: DIALS.terminalText.usual, rest: DIALS.rest.usual, files: { open: false, width: FILES_WIDTH.usual } };
 
 /** The same settings with one of them a step up or down. At its end it stays. */
-export function turned(settings: Settings, name: keyof Settings, way: Way): Settings {
+export function turned(settings: Settings, name: keyof Sizes, way: Way): Settings {
   const { least, most, step } = DIALS[name];
   const next = settings[name] + (way === 'up' ? step : -step);
   return { ...settings, [name]: Math.min(most, Math.max(least, next)) };

@@ -1,4 +1,4 @@
-import type { Agent, Author, Desk, News, TerminalState } from '@gripterm/core';
+import type { Address, Agent, Author, Desk, News, Seen, TerminalState } from '@gripterm/core';
 import type { ScreenPart, Size } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ready } from '../programs/prepare';
@@ -12,14 +12,18 @@ const STOPPED: TerminalState = { kind: 'stopped', code: null, why: null };
 class PretendPlace {
   public readonly did: string[] = [];
   public readonly learn: (news: News) => void;
+  public readonly whose: number;
 
-  constructor(size: Size, learn: (news: News) => void) {
+  constructor(size: Size, learn: (news: News) => void, { number }: Address) {
     this.did.push(`born ${size.cols}x${size.rows}`);
     this.learn = learn;
+    this.whose = number;
   }
 
   public run(program: { args: readonly string[] }): void { this.did.push(`run ${program.args.join(' ')}`); }
   public type(text: string): void { this.did.push(`type ${text}`); }
+  public paste(text: string): void { this.did.push(`paste ${text}`); line = text; }
+  public async look(): Promise<Seen> { return await Promise.resolve({ rows: line === null ? [] : [line], written: [], cursor: null }); }
   public resize({ cols, rows }: Size): void { this.did.push(`size ${cols}x${rows}`); }
   public watch(page: string, _send: (part: ScreenPart) => void): void { this.did.push(`watch ${page}`); }
   public unwatch(page: string): void { this.did.push(`unwatch ${page}`); }
@@ -27,7 +31,9 @@ class PretendPlace {
   public close(): void { this.did.push('close'); }
 }
 
-const AGENT: Agent = { kind: 'first-agent', title: 'First Agent', command: 'first', launch: async () => await Promise.resolve({ refused: 'not used here' }) };
+const AGENT: Agent = { kind: 'first-agent', title: 'First Agent', command: 'first', launch: async () => await Promise.resolve({ refused: 'not used here' }), line: ({ rows: [first = null] }) => first };
+/** What stands in the line of every agent here; null when there is none. */
+let line: string | null = '';
 
 let places: PretendPlace[] = [];
 let desks: Desk[] = [];
@@ -48,17 +54,41 @@ const keep = (desk = emptyDesk()): DeskKeeper => new DeskKeeper(desk, {
   agents: [AGENT],
   prepare: async (_agent, { name }) => { await looking; return ready(name); },
   cannotStart: async () => await Promise.resolve(cannot),
-  place: (size, learn) => { const place = new PretendPlace(size, learn); places.push(place); return place; },
+  place: (size, learn, whose) => { const place = new PretendPlace(size, learn, whose); places.push(place); return place; },
   save: (one) => { saved.push(one); },
   changed: (one) => { desks.push(one); },
 });
 let keeper = keep();
-beforeEach(() => { places = []; desks = []; saved = []; ready = usual; cannot = null; looking = Promise.resolve(); keeper = keep(); });
+beforeEach(() => { places = []; desks = []; saved = []; ready = usual; cannot = null; line = ''; looking = Promise.resolve(); keeper = keep(); });
 afterEach(() => { vi.useRealTimers(); });
 
 const open = async (name = 'shop'): ReturnType<DeskKeeper['command']> => await keeper.command(HERE, { kind: 'open', name, agent: 'first-agent', folder: '/' });
 const settled = async (): Promise<void> => { for (let turn = 0; turn < 10; turn += 1) await Promise.resolve(); };
 const states = (desk = keeper.desk): readonly string[] => desk.terminals.map(({ state }) => state.kind);
+
+it('what becomes known from elsewhere is remembered like the rest, and a place knows whose it is', async () => {
+  await open('shop');
+  await open('api');
+  await settled();
+  expect(places.map(({ whose }) => whose)).toStrictEqual([1, 2]);
+  keeper.learn(at(2), { kind: 'works-in', folders: ['/web'] });
+  expect(saved.at(-1)?.terminals.map(({ places: where }) => where?.found)).toStrictEqual([undefined, ['/web']]);
+});
+
+it('words for the line of an agent are put there when its screen allows it, and the person hears why not', async () => {
+  await open();
+  await settled();
+  const put = async (text: string): Promise<string | null> => (await keeper.command(HERE, { kind: 'put', terminal: at(1), text, send: text === 'go on' })).refused;
+  expect(await put('a.md')).toBe('The agent is only starting. Wait a moment.');
+  places[0]?.learn({ kind: 'state', state: { kind: 'idle' } });
+  expect([await put('a.md'), places[0]?.did.at(-1)]).toStrictEqual([null, 'paste a.md']);
+  expect(await put('go on')).toBe('Something is begun in the line of the agent already. Send it or take it away in its terminal.');
+  line = '';
+  const sent = put('go on');
+  await vi.waitFor(() => { expect(places[0]?.did.slice(-2)).toStrictEqual(['paste go on', 'type \r']); });
+  line = null;
+  expect([await sent, await put('b.md')]).toStrictEqual([null, 'The agent shows no line to write in now. Have a look at its terminal.']);
+});
 
 describe('opening a terminal', () => {
   it('puts it on the desk, starts its program and tells everybody', async () => {

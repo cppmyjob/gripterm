@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { type PageLetter, type ProgramLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
+import type { Question, Told } from './questions';
+
+const LETTERS = { name: 'utf-8', marked: false } as const;
+const DRAFT = { path: 'C:\\shop\\a.ts', text: 'b\n', stamp: '1', letters: LETTERS } as const;
+const FILE = { path: 'C:\\shop\\a.ts', text: 'a\n', stamp: '1', letters: LETTERS, guessed: false, locked: null } as const;
+const PICTURE = { type: 'image/png', data: 'AAAA', stamp: '2' } as const;
+
+const HERE = { machine: 'home', number: 1 };
+const QUESTIONS: readonly Question[] = [
+  { kind: 'work', terminal: HERE, anew: true, touched: null, opened: [] },
+  { kind: 'work', terminal: HERE, anew: false, touched: 'C:\\shop\\a.ts', opened: ['C:\\shop\\vendor'] },
+  { kind: 'folders', paths: ['C:\\shop'] },
+  { kind: 'names', folders: ['C:\\shop'] },
+  { kind: 'make', folder: 'C:\\shop', name: 'docs/a.md', what: 'file' },
+  { kind: 'rename', path: 'C:\\shop\\a.ts', name: 'b.ts' },
+  { kind: 'recycle', path: 'C:\\shop\\a.ts' },
+  { kind: 'file', path: 'C:\\shop\\a.ts', known: null, letters: null },
+  { kind: 'file', path: 'C:\\shop\\a.ts', known: '1', letters: 'koi8-r' },
+  { kind: 'before', path: 'C:\\shop\\a.ts', letters: null },
+  { kind: 'find', terminal: HERE, document: null, words: ['a.ts', 'b.ts'], everywhere: true },
+  { kind: 'find', terminal: HERE, document: 'C:\\shop\\a.md', words: [], everywhere: false },
+  { kind: 'picture', document: 'C:\\shop\\a.md', address: 'img/a.png' },
+  { kind: 'elsewhere', what: 'editor', path: 'C:\\shop\\a.ts', line: 7 },
+  { kind: 'elsewhere', what: 'browser', path: 'https://example.com', line: null },
+  { kind: 'save', ...DRAFT },
+  { kind: 'save', ...DRAFT, stamp: null },
+  { kind: 'draft', path: 'C:\\shop\\a.ts', draft: DRAFT },
+  { kind: 'draft', path: 'C:\\shop\\a.ts', draft: null },
+  { kind: 'drafts' },
+];
+const ANSWERS: readonly Told[] = [
+  {
+    kind: 'work', again: 5000,
+    folders: [{ path: 'C:\\shop', why: 'own', keeper: 'git', head: '1a2b', changed: [{ path: 'C:\\shop\\a.ts', mark: 'new' }], changedInAll: 7, trouble: null }, { path: 'C:\\old', why: 'added', keeper: 'svn', head: null, changed: [], changedInAll: 0, trouble: 'It is gone.' }],
+    recent: [{ path: 'C:\\shop\\a.ts', agoMs: 10, mark: 'added', lines: { more: 1, fewer: 0 }, boxes: null }, { path: 'C:\\plan.md', agoMs: 0, mark: null, lines: null, boxes: { ticked: 1, all: 2 } }],
+  },
+  { kind: 'work', folders: [], recent: [], again: null },
+  { kind: 'folders', folders: [{ path: 'C:\\shop', entries: [{ name: 'src', isFolder: true, isIgnored: false, isRepository: false }], inAll: 1, trouble: null }] },
+  { kind: 'names', folders: [{ path: 'C:\\shop', files: ['src/a.ts'] }] },
+  { kind: 'make', path: 'C:\\shop\\docs\\a.md' },
+  { kind: 'rename', path: 'C:\\shop\\b.ts' },
+  { kind: 'recycle' },
+  { kind: 'file', isThere: true, file: FILE, picture: null },
+  { kind: 'file', isThere: true, file: null, picture: PICTURE },
+  { kind: 'file', isThere: false, file: null, picture: null },
+  { kind: 'before', text: 'a\n' },
+  { kind: 'before', text: null },
+  { kind: 'find', files: [['C:\\shop\\a.ts'], [], ['C:\\shop\\b.ts', 'C:\\api\\b.ts']] },
+  { kind: 'picture', picture: PICTURE },
+  { kind: 'elsewhere' },
+  { kind: 'save', stamp: '3', now: null },
+  { kind: 'save', stamp: null, now: FILE },
+  { kind: 'draft' },
+  { kind: 'drafts', drafts: [DRAFT] },
+];
+
+describe('questions about files', () => {
+  it.each(QUESTIONS)('a question comes through as it was asked: %o', (question) => {
+    const letter: PageLetter = { kind: 'question', id: '1', question };
+    expect(readPageLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
+  });
+
+  it.each(ANSWERS)('so does an answer: %o', (told) => {
+    const letter: ProgramLetter = { kind: 'told', id: '1', refused: null, told };
+    expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
+  });
+
+  it('there may be a reason instead of an answer', () => {
+    const letter: ProgramLetter = { kind: 'told', id: '1', refused: 'This is a folder.', told: null };
+    expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
+  });
+
+  it.each([
+    ['nobody knows what it asks', { kind: 'everything' }, { kind: 'drafts' }],
+    ['it does not say which file', { kind: 'file', known: null, letters: null }, { kind: 'file', path: 'a', known: null, letters: null }],
+    ['there are no such letters', { kind: 'file', path: 'a', known: null, letters: 'runes' }, { kind: 'file', path: 'a', known: null, letters: 'koi8-r' }],
+    ['a draft without its text', { kind: 'draft', path: 'a', draft: { path: 'a', stamp: null, letters: LETTERS } }, { kind: 'draft', path: 'a', draft: { path: 'a', text: '', stamp: null, letters: LETTERS, insists: true } }],
+    ['nobody insists in a half-hearted way', { kind: 'save', path: 'a', text: '', stamp: null, letters: LETTERS, insists: false }, { kind: 'save', path: 'a', text: '', stamp: null, letters: { ...LETTERS, ends: '\r\n' } }],
+  ])('a question is not taken when %s, and is when it says that rightly', (_when, wrong, right) => {
+    const taken = (question: object): boolean => readPageLetter(JSON.stringify({ v: 1, kind: 'question', id: '1', question })).ok;
+    expect([taken(wrong), taken(right)]).toStrictEqual([false, true]);
+  });
+});

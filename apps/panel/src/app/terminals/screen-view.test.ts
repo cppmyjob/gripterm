@@ -49,7 +49,7 @@ describe('one terminal of a program', () => {
 
   it('who comes back to a terminal finds it where it was scrolled to', async () => {
     const LINES = Array.from({ length: 30 }, (_, number) => `line ${number}`).join('\r\n');
-    const picture = { kind: 'whole', text: LINES, size: SIZE } as const;
+    const picture = { kind: 'whole', text: LINES, size: SIZE, links: [] } as const;
     await show(FIRST);
     program.say({ kind: 'screen', terminal: FIRST, part: picture });
     await expect.poll(text).toContain('line 29');
@@ -87,7 +87,7 @@ describe('one terminal of a program', () => {
 
   it('shows what it hears of it, and says how much it has drawn', async () => {
     await show(FIRST);
-    program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'hello ', size: SIZE } });
+    program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'hello ', size: SIZE, links: [] } });
     program.say({ kind: 'screen', terminal: SECOND, part: { kind: 'more', text: 'a stranger' } });
     program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'more', text: 'world' } });
     await expect.poll(text).toBe('hello world');
@@ -123,7 +123,7 @@ describe('one terminal of a program', () => {
 
   it('the one that goes away hears that nobody looks at it, when it wants to know', async () => {
     await show(FIRST);
-    program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'hello\u001B[?1004h', size: SIZE } });
+    program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'hello\u001B[?1004h', size: SIZE, links: [] } });
     await expect.poll(text).toBe('hello');
     program.forget();
     await show(SECOND);

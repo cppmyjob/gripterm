@@ -41,6 +41,16 @@ describe('the next time', () => {
     expect(running).toStrictEqual([{ machine, number: 1 }, { machine, number: 3 }]);
   });
 
+  it('where the agents work is there too, and a terminal without that says nothing of it', () => {
+    const machine = open().read(NOW).desk.machine.id;
+    const [first, second] = deskOf(machine, STOPPED, STOPPED).terminals;
+    if (first === undefined || second === undefined) throw new Error('nobody is there');
+    const places = { added: ['/api'], found: ['/web'], dropped: ['/old'] };
+    open().write({ ...deskOf(machine), terminals: [{ ...first, places }, { ...second, places: { added: [], found: [], dropped: [] } }] });
+    expect(open().read(NOW).desk.terminals.map((terminal) => terminal.places)).toStrictEqual([places, undefined]);
+    expect(readFileSync(file(), 'utf8').match(/places/gu)).toHaveLength(1);
+  });
+
   it('a change that is nothing to remember is not written', () => {
     const keeper = open();
     const machine = keeper.read(NOW).desk.machine.id;

@@ -15,6 +15,7 @@ const agent = (over: Partial<Agent> = {}): Agent => {
       plans.push(plan);
       return await Promise.resolve({ args: ['--go'], env: { OLD: null, NEW: '1' }, conversation: 'c1', follow: () => () => undefined });
     },
+    line: () => null,
     ...over,
   };
 };

@@ -64,10 +64,10 @@ export class Feed {
   private _draw(): void {
     this._state = 'drawing';
     this._behind = 0;
-    this._screen.picture(({ text, size }) => {
+    this._screen.picture((picture) => {
       if (this._state === 'over') return;
       this._state = 'live';
-      this._send({ kind: 'whole', text, size });
+      this._send({ kind: 'whole', ...picture });
       const after = this._afterPicture;
       this._afterPicture = [];
       for (const part of after) {

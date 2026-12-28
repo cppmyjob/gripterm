@@ -1,6 +1,7 @@
-import type { Author, Settings, Way } from '@gripterm/core';
-import type { DeskLetter, FolderChoice, PageLetter, ProgramLetter } from '@gripterm/protocol';
+import type { Arrangement, Author, DIALS, Way } from '@gripterm/core';
+import type { DeskLetter, FolderChoice, PageLetter, ProgramLetter, Question } from '@gripterm/protocol';
 import type { DeskKeeper } from '../desk/desk-keeper';
+import type { Answered } from './answers';
 import type { Visitor } from './local-link';
 
 /** Whoever comes through the door of this computer is the person at it. The letter itself is not asked. */
@@ -15,9 +16,12 @@ interface Desk {
 interface Around {
   readonly settings: {
     readonly letter: () => ProgramLetter;
-    readonly turn: (setting: keyof Settings, way: Way) => void;
+    readonly turn: (setting: keyof typeof DIALS, way: Way) => void;
+    readonly arrange: (files: Arrangement) => void;
   };
   readonly folders: Folders;
+  /** About the files of this computer. Only this door hears such questions: a relay has none for them. */
+  readonly answer: (question: Question) => Promise<Answered>;
 }
 
 /** Where a person chooses a folder of this computer. */
@@ -27,12 +31,14 @@ export interface Folders {
 }
 
 /** One page and the program behind it: its letters become commands, and what happens becomes letters. */
-export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, { settings, folders }: Around): void {
+export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, { settings, folders, answer }: Around): void {
   const does: { readonly [Kind in PageLetter['kind']]: (letter: Extract<PageLetter, { kind: Kind }>) => void } = {
-    command: ({ id, deed }) => { void keeper.command(THE_PERSON_HERE, deed).then((answer) => { visitor.send({ kind: 'answer', id, ...answer }); }); },
+    command: ({ id, deed }) => { void keeper.command(THE_PERSON_HERE, deed).then((done) => { visitor.send({ kind: 'answer', id, ...done }); }); },
     turn: ({ setting, way }) => { settings.turn(setting, way); },
+    arrange: ({ files }) => { settings.arrange(files); },
     browse: ({ id, folder }) => { void folders.ask(folder).then((choice) => { visitor.send({ kind: 'browsed', id, ...choice }); }); },
     unbrowse: () => { folders.close(); },
+    question: ({ id, question }) => { void answer(question).then((answered) => { visitor.send({ kind: 'told', id, ...answered }); }); },
     room: ({ size }) => { keeper.room(size); },
     watch: ({ terminal }) => { keeper.watch(visitor.id, terminal, (part) => { visitor.send({ kind: 'screen', terminal, part }); }); },
     unwatch: ({ terminal }) => { keeper.unwatch(visitor.id, terminal); },

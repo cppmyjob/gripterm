@@ -1,3 +1,4 @@
+import type { Seen } from '@gripterm/core';
 import { SCROLLBACK } from '@gripterm/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { Screen } from './screen';
@@ -48,6 +49,27 @@ describe('a picture of the screen, drawn on another one', () => {
     expect(drawn).not.toMatch(/\d+;\d+r/u);
   });
 
+  it('is read line by line, and one that was too long for it is one line', async () => {
+    const screen = screenWith(`${'a'.repeat(50)}\r\nsecond\r\n`);
+    await picture(screen);
+    expect(screen.lines(200).slice(0, 2)).toStrictEqual(['a'.repeat(50), 'second']);
+    expect([screen.lines(6)[0], screen.lines(5)[0]]).toStrictEqual(['second', '']);
+  });
+
+  it('tells where the links in it lead', async () => {
+    const screen = new Screen(SIZE, null);
+    const addresses: string[] = [];
+    screen.onLink((address) => { addresses.push(address); });
+    screen.feed(`${ESC}]8;;file:///work/a.ts\u0007a.ts${ESC}]8;;\u0007 ${ESC}]8;id=1;docs/a;b.md${ESC}\\b${ESC}]8;;${ESC}\\`);
+    await picture(screen);
+    expect(addresses).toStrictEqual(['file:///work/a.ts', 'docs/a;b.md']);
+  });
+
+  it('says where the links lead, which its text does not', async () => {
+    const screen = screenWith(`${ESC}]8;;docs/plan.md\u0007the plan${ESC}]8;;\u0007`);
+    expect(await new Promise((resolve) => { screen.picture(({ links }) => { resolve(links); }); })).toStrictEqual([{ words: 'the plan', address: 'docs/plan.md' }]);
+  });
+
   it('is taken between two pieces and not in the middle of one', async () => {
     const screen = new Screen(SIZE, null);
     screen.feed('first');
@@ -82,6 +104,28 @@ describe('a picture of the screen, drawn on another one', () => {
     const screen = screenWith('x');
     screen.resize({ cols: 60, rows: 10 });
     expect(await new Promise((resolve) => { screen.picture(({ size }) => { resolve(size); }); })).toStrictEqual({ cols: 60, rows: 10 });
+  });
+});
+
+describe('what somebody sees who looks for the line to write in', () => {
+  const look = async (screen: Screen): Promise<Seen> => await new Promise((resolve) => { screen.look(resolve); });
+
+  it('is the part in front, once with what is pale and once without', async () => {
+    const lines = Array.from({ length: 20 }, (_, line) => `line ${line}\r\n`).join('');
+    const { rows, written, cursor } = await look(screenWith(lines, `> ${ESC}[2mTry this${ESC}[0m\r\n> half ${ESC}[2ma phrase`));
+    expect([rows.length, rows.slice(-2), written.slice(-3), cursor]).toStrictEqual([SIZE.rows, ['> Try this', '> half a phrase'], ['line 19', '>', '> half'], 7]);
+  });
+
+  it('a cursor that the program draws over its hint belongs to that. One over a word does not', async () => {
+    const drawn = (sign: string, rest: string): string => `\r\n> ${ESC}[7m${sign}${ESC}[0m${rest}${ESC}[?25l`;
+    const { written, cursor } = await look(screenWith(drawn('T', `${ESC}[2mry this${ESC}[0m`), drawn('T', ''), drawn('\u4E2D', '\u6587 x'), drawn(' ', '')));
+    expect([written.slice(1, 5), cursor]).toStrictEqual([['>', '> T', '> \u4E2D\u6587 x', '>'], null]);
+  });
+
+  it('knows whether the program tells pastes from keys', async () => {
+    const [one, other] = [screenWith(`${ESC}[?2004h`), screenWith('x')];
+    await Promise.all([look(one), look(other)]);
+    expect([one.knowsPastes, other.knowsPastes]).toStrictEqual([true, false]);
   });
 });
 

@@ -15,12 +15,15 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'command', id: 'a5', deed: { kind: 'type', terminal: HOME, text: '\u001B[A' } },
   { kind: 'command', id: 'a6', deed: { kind: 'move', terminal: HOME, before: { machine: 'home', number: 2 } } },
   { kind: 'command', id: 'a7', deed: { kind: 'move', terminal: HOME, before: null } },
+  { kind: 'command', id: 'a8', deed: { kind: 'add-folder', terminal: HOME, folder: '/api' } },
+  { kind: 'command', id: 'a9', deed: { kind: 'drop-folder', terminal: HOME, folder: '/api' } },
   { kind: 'room', size: SIZE },
   { kind: 'watch', terminal: HOME },
   { kind: 'unwatch', terminal: HOME },
   { kind: 'seen', terminal: HOME, chars: 0 },
   { kind: 'turn', setting: 'terminalText', way: 'up' },
   { kind: 'turn', setting: 'rest', way: 'down' },
+  { kind: 'arrange', files: { open: true, width: 700 } },
   { kind: 'browse', id: 'a6', folder: '/work' },
   { kind: 'unbrowse' },
 ];
@@ -32,12 +35,13 @@ const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   EMPTY,
   { kind: 'answer', id: 'a1', refused: null, opened: HOME },
   { kind: 'answer', id: 'a2', refused: 'no', opened: null },
-  { kind: 'screen', terminal: HOME, part: { kind: 'whole', text: 'x', size: SIZE } },
+  { kind: 'screen', terminal: HOME, part: { kind: 'whole', text: 'x', size: SIZE, links: [{ words: 'the plan', address: 'docs/plan.md' }] } },
   { kind: 'screen', terminal: HOME, part: { kind: 'more', text: 'x' } },
   { kind: 'screen', terminal: HOME, part: { kind: 'size', size: SIZE } },
-  { kind: 'settings', settings: { terminalText: 10, rest: 200 } },
+  { kind: 'settings', settings: { terminalText: 10, rest: 200, files: { open: true, width: 320 } } },
   { kind: 'browsed', id: 'a6', folder: '/other', refused: null },
   { kind: 'browsed', id: 'a7', folder: null, refused: 'no' },
+  { kind: 'stirred', terminal: HOME },
 ];
 
 describe('a letter arrives as it was written', () => {
@@ -111,6 +115,10 @@ describe('a letter nobody can trust is not read', () => {
     expect(readProgramLetter(JSON.stringify({ v: 1, kind: 'settings', settings: { ...settings, files: { open: false, width: 620 } } })).ok).toBe(taken);
   });
 
+  it.each([[319, false], [320, true], [4000, true], [4001, false], [500.5, false]])('so is the width of the files: %s', (width, taken) => {
+    expect(readPageLetter(JSON.stringify({ v: 1, kind: 'arrange', files: { open: true, width } })).ok).toBe(taken);
+  });
+
   it('a step is taken for a setting there is, one way or the other, and for nothing else', () => {
     const taken = (setting: string, way: string): boolean => readPageLetter(JSON.stringify({ v: 1, kind: 'turn', setting, way })).ok;
     expect([taken('rest', 'down'), taken('terminalText', 'up'), taken('toString', 'up'), taken('rest', 'sideways')]).toStrictEqual([true, true, false, false]);
@@ -124,11 +132,11 @@ describe('a letter nobody can trust is not read', () => {
 describe('the desk in a letter', () => {
   const desk: Desk = {
     machine: { id: 'home', name: 'Home' }, nextNumber: 2,
-    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, since: 4000, conversation: { id: 'secret' } }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, since: 4000, conversation: { id: 'secret' }, places: { added: ['/secret'], found: [], dropped: [] } }],
   };
   const around = { now: 9000, version: VERSION, windowsBuild: null, folder: '/work', agents: [] };
 
-  it('says how long a state has lasted, because two machines may disagree about the time', () => {
+  it('says how long a state has lasted, because two machines may disagree about the time, and keeps the rest at home', () => {
     expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000 }]);
   });
 

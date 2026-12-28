@@ -53,6 +53,16 @@ export interface LaunchPlan {
   readonly ask: Ask;
 }
 
+/** The screen of an agent, as somebody sees it who looks for the line to write in. */
+export interface Seen {
+  /** Row by row. */
+  readonly rows: readonly string[];
+  /** The same without what is pale: that is a hint, and nobody has written it. */
+  readonly written: readonly string[];
+  /** The row of the cursor; null when the program hides it. */
+  readonly cursor: number | null;
+}
+
 /** Why it is better not to start now, for the person who reads it. */
 export interface NotNow {
   readonly refused: string;
@@ -67,4 +77,14 @@ export interface Agent {
   /** The program to look for on this computer. */
   readonly command: string;
   readonly launch: (plan: LaunchPlan) => Promise<Launch | NotNow>;
+  /**
+   * What stands in the line where one writes to it, and nothing when it is empty. Null when
+   * that line is not there: it asks something, or shows something else. What it says of its
+   * state may be a second old, so its screen is looked at before anything is put there.
+   */
+  readonly line: (seen: Seen) => string | null;
+  /** The folder of the texts it writes for the person outside their projects, plans for example. It may show no more than the end of their names. */
+  readonly papers?: (where: Pick<LaunchPlan, 'env' | 'folder'>) => Promise<string>;
+  /** Where in a repository it puts the copies it makes of it to work in. Such a copy is no other place: it counts as the repository. */
+  readonly copies?: string;
 }

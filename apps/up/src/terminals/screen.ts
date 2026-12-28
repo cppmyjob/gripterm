@@ -1,11 +1,14 @@
-import { SCROLLBACK, type Size } from '@gripterm/protocol';
+import type { Seen } from '@gripterm/core';
+import { type Link, SCROLLBACK, type Size } from '@gripterm/protocol';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import headless from '@xterm/headless';
+import { Links } from './links';
 
 const ESC = '\u001B';
 const CURSOR = 25;
 const UPDATE = 2026;
+const LINK = 8;
 /** Three ways to leave the full screen, from the oldest to the one that is used today. */
 const FULL_SCREEN = { first: 47, second: 1047, third: 1049 };
 /** The ways to report the mouse. Without the right one a click means something else to the program. */
@@ -16,6 +19,14 @@ const LEFT_OUT = [UPDATE, ...Object.values(MOUSE_REPORTS)];
 export interface Picture {
   readonly text: string;
   readonly size: Size;
+  readonly links: readonly Link[];
+}
+
+/** A line without what is pale. An agent that draws its cursor itself lays it over the first sign of its hint. */
+function withoutHints(line: headless.IBufferLine): string {
+  const cells = Array.from({ length: line.length }, (_, column) => line.getCell(column)).filter((cell) => cell !== undefined && cell.getWidth() > 0) as readonly headless.IBufferCell[];
+  const isPale = (cell: headless.IBufferCell | undefined): boolean => cell !== undefined && cell.isDim() !== 0;
+  return cells.map((cell, place) => (isPale(cell) || (cell.isInverse() !== 0 && isPale(cells[place + 1])) ? ' ' : cell.getChars() || ' ')).join('').trimEnd();
 }
 
 /**
@@ -27,6 +38,7 @@ export interface Picture {
 export class Screen {
   private readonly _terminal: headless.Terminal;
   private readonly _serialize = new SerializeAddon();
+  private readonly _links: Links;
   /** Modes that are on and that the library leaves out of a picture. */
   private readonly _modes = new Set<number>();
   private _cursorHidden = false;
@@ -48,6 +60,7 @@ export class Screen {
     // Without it some signs are one cell wide here and two in the program, and every line after them is off.
     this._terminal.loadAddon(new Unicode11Addon());
     this._terminal.unicode.activeVersion = '11';
+    this._links = new Links(this._terminal);
     this._watchModes();
   }
 
@@ -56,10 +69,38 @@ export class Screen {
     return this._unread;
   }
 
+  /** The program tells a text that is pasted from keys that are pressed. */
+  public get knowsPastes(): boolean {
+    return this._terminal.modes.bracketedPasteMode;
+  }
+
   /** There is something to read. */
   public get shows(): boolean {
     const { active } = this._terminal.buffer;
     return Array.from({ length: active.length }, (_, line) => active.getLine(line)?.translateToString(true) ?? '').some((text) => text !== '');
+  }
+
+  /** The last lines, as somebody reads them. One that was too long for the screen is one line again. */
+  public lines(most: number): readonly string[] {
+    const { active } = this._terminal.buffer;
+    const lines: string[] = [];
+    for (let row = Math.max(0, active.length - most); row < active.length; row += 1) {
+      const line = active.getLine(row);
+      const text = line?.translateToString(true) ?? '';
+      if (line?.isWrapped === true && lines.length > 0) lines.push(`${lines.pop() ?? ''}${text}`);
+      else lines.push(text);
+    }
+    return lines;
+  }
+
+  /** The program has written a link, and this is where it leads. */
+  public onLink(listener: (address: string) => void): void {
+    // Before the address there may be a number, and the end of a link is one without an address.
+    this._terminal.parser.registerOscHandler(LINK, (data) => {
+      const address = data.slice(data.indexOf(';') + 1);
+      if (address !== '') listener(address);
+      return false;
+    });
   }
 
   /** Only whole pieces, see `Pieces`. */
@@ -82,7 +123,16 @@ export class Screen {
   /** What has been fed so far, as text that draws it again. Taken when all of that has been read and nothing after it. */
   public picture(then: (picture: Picture) => void): void {
     this._write('', () => {
-      then({ text: this._serialize.serialize() + this._leftOut(), size: { cols: this._terminal.cols, rows: this._terminal.rows } });
+      then({ text: this._serialize.serialize() + this._leftOut(), size: { cols: this._terminal.cols, rows: this._terminal.rows }, links: this._links.all });
+    });
+  }
+
+  /** What somebody sees who looks at it now, when all that has been fed so far has been read. */
+  public look(then: (seen: Seen) => void): void {
+    this._write('', () => {
+      const { active } = this._terminal.buffer;
+      const lines = Array.from({ length: this._terminal.rows }, (_, row) => active.getLine(active.baseY + row)).filter((line) => line !== undefined);
+      then({ rows: lines.map((line) => line.translateToString(true)), written: lines.map(withoutHints), cursor: this._cursorHidden ? null : active.cursorY });
     });
   }
 

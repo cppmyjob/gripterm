@@ -1,8 +1,20 @@
 import { randomBytes } from 'node:crypto';
-import { type Address, type Agent, type Desk, type Settings, type Terminal, USUAL_SETTINGS, type Way, keyOf, turned } from '@gripterm/core';
+import { realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { type Address, type Agent, type Arrangement, type DIALS, type Desk, type Settings, type Terminal, USUAL_SETTINGS, type Way, keyOf, turned } from '@gripterm/core';
 import { type AgentView, type DeskLetter, type ProgramLetter, type Version, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
+import { deeds } from './files/deeds';
+import { Folders as Listing } from './files/folders';
+import { Keepers } from './files/keepers';
+import type { Knows } from './files/knows';
+import { allNames } from './files/names';
+import { Reach } from './files/reach';
+import { texts } from './files/texts';
+import { Works } from './files/works';
+import { Git } from './git/git';
 import { Journal } from './journal';
+import { answersFrom } from './link/answers';
 import { LocalLink, type Visitor } from './link/local-link';
 import { readPage } from './link/page-files';
 import { type Folders, serve } from './link/serve';
@@ -13,6 +25,7 @@ import { dataFolder } from './storage/data-folder';
 import { DeskFile } from './storage/desk-file';
 import { onlyOne } from './storage/only-one';
 import { SettingsFile } from './storage/settings-file';
+import type { Elsewhere } from './system/elsewhere';
 import { KeptProgram } from './terminals/kept-program';
 import { Place } from './terminals/place';
 import { inWords } from './version';
@@ -34,6 +47,8 @@ export interface UpOptions {
   readonly pageFolder: string;
   readonly openWindow: (address: string, dataFolder: string) => AppWindow;
   readonly folders: Folders;
+  /** Whoever opens a file or a page of the web in another program of the person. */
+  readonly programs: Pick<Elsewhere, 'open'>;
   /** For the person who started the program in a console. */
   readonly say: (line: string) => void;
   /** Gives away how to stop the program from outside. */
@@ -85,13 +100,48 @@ interface Told {
 }
 interface OpenDesk {
   readonly keeper: DeskKeeper;
+  /** Answers what a page asks about the files of this computer. */
+  readonly answer: ReturnType<typeof answersFrom>;
   readonly letter: () => DeskLetter;
   /** Those who were running when it was left. */
   readonly running: readonly Address[];
 }
 
+/** Windows may give a folder with a short name, and an agent writes the long one. It may also name one that is not there. */
+function longName(folder: string): string {
+  try {
+    return realpathSync.native(folder);
+  } catch {
+    return folder;
+  }
+}
+
+/** The files of this computer, as they are seen from the terminals. */
+function filesAround(keeper: DeskKeeper, { env: given, home, agents, programs }: UpOptions, tell: Told['tell']): { readonly works: Works; readonly answer: OpenDesk['answer'] } {
+  const env = ownEnvironment(given);
+  const { locale } = Intl.DateTimeFormat().resolvedOptions();
+  const reach = new Reach(() => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? [])]));
+  const git = new Git({ find: async () => (await lookIn(env)('git'))?.file ?? null, env });
+  const listing = new Listing(git, reach);
+  const works = new Works({
+    git, reach, home, env, agents, locale,
+    temp: longName(tmpdir()),
+    desk: () => keeper.desk,
+    learn: (terminal, news) => { keeper.learn(terminal, news); },
+    stirred: (terminal) => { tell({ kind: 'stirred', terminal }); },
+  });
+  const elsewhere: Knows['elsewhere'] = async (wanted) => (wanted.what === 'browser' ? await programs.open(wanted) : await reach.to(wanted.path, async () => await programs.open(wanted)));
+  const roots = (): readonly string[] => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? []), ...(places?.found ?? [])]);
+  return { works, answer: answersFrom({
+    ...texts({ reach, home, locale }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere,
+    folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
+    names: async ({ folders }) => ({ folders: await allNames(folders, { git, reach, keepers: new Keepers(home) }) }),
+  }) };
+}
+
 /** The desk as it was left, and everything it needs to start its terminals. */
-async function openDesk({ env: given, agents, version, windowsBuild, folder, machineName, keeperFile }: UpOptions, data: string, { journal, complain, tell }: Told): Promise<OpenDesk> {
+async function openDesk(options: UpOptions, data: string, { journal, complain, tell }: Told): Promise<OpenDesk> {
+  const { env: given, agents, version, windowsBuild, folder, machineName, keeperFile } = options;
   const env = ownEnvironment(given);
   const around = { env, find: lookIn(env) };
   const views = await viewsOf(agents, around.find);
@@ -105,14 +155,16 @@ async function openDesk({ env: given, agents, version, windowsBuild, folder, mac
     agents,
     prepare: async (agent, terminal) => await prepare(agent, terminal, around),
     cannotStart: async (agent, where) => await cannotStart(agent, where, around),
-    place: (size, learn) => new Place({ size, windowsBuild, learn, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
+    place: (size, learn, whose) => new Place({ size, windowsBuild, learn, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
     save: remember('The list of terminals', file, complain),
     changed: (now) => {
       for (const line of linesFor(now)) journal.write(line);
+      works.changed(now);
       tell(letter());
     },
   });
-  return { keeper, letter, running };
+  const { works, answer } = filesAround(keeper, options, tell);
+  return { keeper, letter, running, answer };
 }
 
 /** What was chosen the last time; null when somebody else holds the file. That costs the sizes, and nobody has to go without the agents for it. */
@@ -128,21 +180,29 @@ function chosenBefore(file: SettingsFile, complain: (words: string) => void): Se
   }
 }
 
-/** How big things are in the window. It holds for every page, and it is there the next time. */
-function openSettings(data: string, { complain, tell }: Told): { readonly letter: () => ProgramLetter; readonly turn: (setting: keyof Settings, way: Way) => void } {
+interface OpenSettings {
+  readonly letter: () => ProgramLetter;
+  readonly turn: (setting: keyof typeof DIALS, way: Way) => void;
+  readonly arrange: (files: Arrangement) => void;
+}
+
+/** How big things are in the window and where. It holds for every page, and it is there the next time. */
+function openSettings(data: string, { complain, tell }: Told): OpenSettings {
   const file = new SettingsFile(data);
   const before = chosenBefore(file, complain);
   // What could not be read is still there, and nobody writes over it.
   const save = before === null ? (): void => undefined : remember('The settings', file, complain);
   let settings = before ?? USUAL_SETTINGS;
   const letter = (): ProgramLetter => ({ kind: 'settings', settings });
+  const become = (next: Settings): void => {
+    settings = next;
+    save(settings);
+    tell(letter());
+  };
   return {
     letter,
-    turn: (setting, way) => {
-      settings = turned(settings, setting, way);
-      save(settings);
-      tell(letter());
-    },
+    turn: (setting, way) => { become(turned(settings, setting, way)); },
+    arrange: (files) => { become({ ...settings, files }); },
   };
 }
 
@@ -161,12 +221,12 @@ export async function up(options: UpOptions): Promise<number> {
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
   const settings = openSettings(data, told);
-  const { keeper, letter, running } = await openDesk(options, data, told);
+  const { keeper, letter, running, answer } = await openDesk(options, data, told);
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
     visitor.onLeave(() => { visitors.delete(visitor.id); });
-    serve(visitor, { keeper, letter }, { settings, folders: options.folders });
+    serve(visitor, { keeper, letter }, { settings, folders: options.folders, answer });
     window.connected();
   });
   await link.open();

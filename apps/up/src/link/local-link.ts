@@ -10,8 +10,8 @@ const THIS_COMPUTER = '127.0.0.1';
 const LETTERS = '/letters';
 /** The first word of the page, before its key. */
 const GREETING = 'gripterm';
-/** A long paste fits. */
-const LONGEST_LETTER = 4_194_304;
+/** The largest text that is opened fits, also in letters that take more room here than on the disk. */
+const LONGEST_LETTER = 16_777_216;
 
 const OK = 200;
 const NOT_YOU = 403;

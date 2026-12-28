@@ -1,5 +1,6 @@
 import type { Agent } from '@gripterm/core';
 import { wholeId } from './conversation-file';
+import { lineOnScreen } from './line';
 import { SAY_IT_IN_THE_TITLE, readTitle } from './title';
 
 /** Everything Gripterm knows about Codex. Its title says all there is to say. */
@@ -30,4 +31,5 @@ export const codex: Agent = {
       },
     };
   }),
+  line: lineOnScreen,
 };

@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, inject, output } from '@angular/core';
-import { DIALS, type Settings } from '@gripterm/core';
+import { DIALS } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { FocusFirst } from '../look/focus-first';
 import { Sizes } from './sizes';
 
 interface Row {
-  readonly name: keyof Settings;
+  readonly name: keyof typeof DIALS;
   readonly words: string;
   readonly unit: string;
 }

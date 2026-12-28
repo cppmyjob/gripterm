@@ -1,17 +1,23 @@
-import type { News } from '@gripterm/core';
+import type { News, Seen } from '@gripterm/core';
 import type { ScreenPart, Size } from '@gripterm/protocol';
 import type { Program } from '../programs/ask';
 import { Feed } from './feed';
+import { NameReader } from './name-reader';
 import { type Following, Run, type Start } from './run';
 import { Screen } from './screen';
 
 type Send = (part: ScreenPart) => void;
+
+/** What a terminal puts around a text that is pasted. */
+const PASTE = { begins: '\u001B[200~', ends: '\u001B[201~' };
 
 interface Options {
   readonly size: Size;
   readonly windowsBuild: number | null;
   readonly start: Start;
   readonly learn: (news: News) => void;
+  /** What stands on the screen that may be the name of a file, while an agent works or asks. */
+  readonly named: (words: readonly string[]) => void;
 }
 
 /**
@@ -24,11 +30,13 @@ export class Place {
   private _size: Size;
   private _screen: Screen;
   private _run: Run | null = null;
+  private readonly _names: NameReader;
 
   constructor(options: Options) {
     this._options = options;
     this._size = options.size;
     this._screen = this._newScreen();
+    this._names = new NameReader((most) => this._screen.lines(most), options.named);
   }
 
   /** Starts a program here, on a clean screen. Whoever is looking sees the new one from its first word. */
@@ -36,19 +44,35 @@ export class Place {
     this._run?.stop();
     this._screen.dispose();
     this._screen = this._newScreen();
+    this._screen.onLink((address) => { this._names.link(address); });
     for (const [page, { send }] of this._viewers) this._look(page, send);
     this._run = new Run(program, {
       ...following,
       start: this._options.start,
-      learn: this._options.learn,
+      learn: (news) => {
+        this._names.hear(news);
+        this._options.learn(news);
+      },
       size: this._size,
       screen: this._screen,
-      more: (piece) => { for (const { feed } of this._viewers.values()) feed.more(piece); },
+      more: (piece) => {
+        for (const { feed } of this._viewers.values()) feed.more(piece);
+        this._names.moved();
+      },
     });
   }
 
   public type(text: string): void {
     this._run?.type(text);
+  }
+
+  public paste(text: string): void {
+    this.type(this._screen.knowsPastes ? `${PASTE.begins}${text}${PASTE.ends}` : text);
+  }
+
+  /** What stands on the screen now. */
+  public async look(): Promise<Seen> {
+    return await new Promise((resolve) => { this._screen.look(resolve); });
   }
 
   public resize(size: Size): void {
@@ -74,6 +98,7 @@ export class Place {
 
   /** Ends the program, if there is one, and everything around it. Nothing is told any more. */
   public close(): void {
+    this._names.stop();
     this._run?.stop();
     for (const page of [...this._viewers.keys()]) this.unwatch(page);
     this._screen.dispose();

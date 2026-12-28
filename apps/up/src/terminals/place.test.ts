@@ -39,16 +39,19 @@ class PretendAgent {
 let programs: PretendProgram[] = [];
 let news: News[] = [];
 let agent = new PretendAgent();
+/** What was on the screen that may be the name of a file. */
+let named: (readonly string[])[] = [];
 const ask = vi.fn(async () => await Promise.resolve('asked'));
 
 const newPlace = (): Place => new Place({
-  size: SIZE, windowsBuild: null, learn: (one) => { news.push(one); },
+  size: SIZE, windowsBuild: null, learn: (one) => { news.push(one); }, named: (words) => { named.push(words); },
   start: (_program, _size, hears) => { const program = new PretendProgram(hears); programs.push(program); return program; },
 });
 let place = newPlace();
 beforeEach(() => {
   programs = [];
   news = [];
+  named = [];
   agent = new PretendAgent();
   place = newPlace();
 });
@@ -71,6 +74,19 @@ function viewer(): { readonly parts: ScreenPart[]; readonly words: () => string 
   const parts: ScreenPart[] = [];
   return { parts, words: () => parts.map((part) => (part.kind === 'size' ? `[${part.size.cols}]` : part.text)).join('|') };
 }
+
+describe('names of files', () => {
+  it('are read off the screen while an agent works, with those that are only in a link', async () => {
+    const program = run();
+    program.hears.text('old.ts ');
+    agent.tell({ kind: 'state', state: { kind: 'working' } });
+    program.hears.text(`wrote src/a.ts ${ESC}]8;;file:///work/b.ts\u0007b${ESC}]8;;\u0007`);
+    await expect.poll(() => named, { timeout: 5000 }).toStrictEqual([['/work/b.ts', 'old.ts', 'src/a.ts']]);
+    program.hears.ended(0, null);
+    expect(named).toHaveLength(2);
+    expect(news.map(({ kind }) => kind)).toStrictEqual(['state', 'ended']);
+  });
+});
 
 describe('a page that looks at a terminal', () => {
   it('sees what was there and what comes', async () => {
@@ -248,6 +264,19 @@ describe('a program that prints faster than anybody can read', () => {
     for (let piece = 0; piece < 5; piece += 1) program.hears.text('x'.repeat(500_000));
     expect(program.did).toStrictEqual(['hold']);
     await vi.waitFor(() => { expect(program.did).toStrictEqual(['hold', 'let go']); }, 10_000);
+  });
+});
+
+describe('a text that is pasted', () => {
+  it('is told from keys to a program that knows the difference, and what is on the screen can be seen', async () => {
+    const program = run();
+    program.hears.text('> ');
+    expect((await place.look()).written[0]).toBe('>');
+    place.paste('one');
+    program.hears.text(`${ESC}[?2004h`);
+    await place.look();
+    place.paste('two');
+    expect(program.did).toStrictEqual(['write "one"', `write ${JSON.stringify(`${ESC}[200~two${ESC}[201~`)}`]);
   });
 });
 

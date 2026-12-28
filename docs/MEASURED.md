@@ -80,6 +80,23 @@ the code that rests on them, and write down what you find.
 - In full screen it copies by itself what is marked with the mouse, into the real clipboard
   of the computer, also when the browser has no window. A test that marks something does it
   in a terminal of Codex.
+- It shortens a long path on the screen (`~\AppData\…\Controller.cs`). With `FORCE_HYPERLINK=1`
+  in its environment the whole address is behind the words as a link, also of a file outside
+  its folder; the programs it starts see the variable too. The plan it has written it names
+  only below the question about it, by the end of its name, and without a link
+  (2026-12-28).
+- In full screen nothing that has gone by is kept: 27 of 150 lines were left. In its ordinary
+  look all of them.
+- The line where one writes to it begins with `❯` at the left edge and stands between two lines
+  from edge to edge; the upper one may end with the name of the conversation. What it suggests
+  is pale, and its own cursor lies over the first sign of that. Before an answer that can be
+  chosen the same sign stands further to the right. Seen in both looks, at a permission, at the
+  end of the plan mode and at a question with choices (2026-12-28).
+- What is pasted into a question about a permission is no answer. It lands in the line behind
+  the question. 500 signs were seen in the line after 30 to 40 ms, and Enter sent them.
+- It hears a click with Ctrl like any other (`ESC[<16;…M`).
+- It asks git by itself, also with `-c log.showSignature=false`: whoever counts what we start
+  has to look closer.
 
 ## Codex 0.129.0 and 0.180.0, Windows 11, 2026-12-27
 
@@ -116,11 +133,24 @@ newer one on its first screen, and "Update now" is chosen already.
 - 0.180.0 fetches its plugins with git when it starts, and that goes on after the window
   is closed. `[features] plugins = false` in `config.toml` prevents it.
 - 0.180.0 does not start with `approval_policy = "untrusted"`.
+- The line where one writes to it begins with `›`, with `»` when it is told to try as hard as it
+  can (sources of 0.180.0). The same sign stands before what was said earlier and before an
+  answer that can be chosen, but only in the line the cursor is seen: at a question it is hidden.
+  What it suggests is pale (0.129.0 and 0.180.0, 2026-12-28).
+- **A letter that is pasted into a question about a command counts as a key**: after `y yes 1` the
+  command ran, in both versions. Nothing may be put there while it asks.
+- 500 signs were seen in its line after 250 to 360 ms, and Enter sent them.
+- It breaks a long path into rows by itself, also before the edge, at a hyphen, and nothing says
+  that they belong together. What it has read it may name by the last part of the path only
+  (sources, `short_display_path`).
+- 0.129.0 does nothing at Ctrl with a letter while the keyboard of the person is set to a language
+  without Latin letters. 0.180.0 does. The bytes that reach the console are the same.
 
 ## Keys the agents use with Alt, 2026-12-27
 
 Claude Code: B, D, F, M, O, P, T, V, W, Y, Up, Down, Enter. Codex: B, D, F, R, comma,
-point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these.
+point, Up, Left, Right, Enter, Backspace, Delete, and L and H from 0.181 on (sources). The
+window takes none of these.
 
 ## Terminals: node-pty 1.1.0, Windows 11 build 26300, 2026-12-27
 
@@ -175,6 +205,12 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   two, and everything after them is off by one. Both sides need it.
 - It answers `ESC[c`, `ESC[6n`, `ESC[>c` and `ESC[?…$p` by itself.
 - It reads about 9 million characters a second. A terminal gave about 3.5.
+- A picture has the words of a link and not its address. The parser shows the address on the way
+  in (OSC 8), and between its beginning and its end stand the words (2026-12-28).
+- Reading the names of files off 43 rows takes 0.7 ms, off 200 rows 2.9 ms (2026-12-28).
+- In the browser a link that is looked for by a provider is shown only when the mouse stands at the
+  same sign as when it was asked. Another sign of the same row does not ask again (sources of
+  @xterm/xterm 6.0.0, `Linkifier`; seen with Codex 0.180.0, 2026-12-28).
 
 ## The window: Edge with `--app`, 2026-12-27
 
@@ -224,6 +260,32 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
   takes a screen (2026-12-28).
 - The browser remembers a zoom of its own for `127.0.0.1` whatever the port, so it is still
   there at the next start. It was written into the profile; the keys were not tried by hand.
+
+## Files and git: Node 24, git 2.45.1, Windows 11 build 26300, 2026-12-28
+
+- Two writes in a row may give a file the same time: 1353 of 2000. So a file is told from another
+  by its content.
+- `fs.rename` lets a folder take the place of a file without a word. `MoveFileExW` without any flag
+  refuses every name that is taken, and lets a name change only its large and small letters.
+  Asked through PowerShell it takes about a second.
+- The usual way to delete into the Recycle Bin (`IFileOperation`) promises the bin for a file that
+  is too large for it and then destroys it (reports of others). `ITransferSource::RecycleItem` moves
+  it there or refuses: `0x80270037` for a file of a terabyte, `0x8027003A` for a share of another
+  computer. A file and a folder went there in 0.7 to 0.9 s and were whole. A bin that is switched
+  off and a USB stick were not tried.
+- `git status` writes the index anew and locks it for that moment: then half of the commands of an
+  agent beside it failed. With `GIT_OPTIONAL_LOCKS=0` it does not, and `git diff` does all the same
+  unless `diff.autoRefreshIndex` is false. With both, 79 commits beside an open panel, none failed.
+- What git starts by the settings of a repository when somebody only looks: `core.fsmonitor`, the
+  filters, `diff.external`, `textconv`, `gpg.program`. A submodule brings its own unless its
+  changes are ignored.
+- A copy without all its content fetches what is missing by itself. `GIT_ALLOW_PROTOCOL=none`
+  prevents that.
+- When git is ended, what it has started goes on. Its children have to be found by the number of
+  the parent and by the time: numbers are given again.
+- A file that is being saved is held for that moment, and whoever reads it just then gets `EBUSY`.
+- The window was there after 789 ms before it had files and after 727 ms with them, the middle of 24
+  starts each. One start took 0.6 to 2.1 s.
 
 ## Starting without a console, Windows 11 build 26300, 2026-12-28
 

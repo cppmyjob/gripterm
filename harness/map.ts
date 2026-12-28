@@ -27,6 +27,9 @@ function agent(name: string): Part {
 /** `up` keeps a terminal without a screen for every agent: it answers the program and draws a page that comes late. */
 const TERMINAL_WITHOUT_SCREEN = ['@xterm/headless', '@xterm/addon-serialize', '@xterm/addon-unicode11'];
 
+/** The page shows files: an editor with the colours of its languages, what has changed between two texts, and documents. */
+const FILES_ON_THE_PAGE = ['@codemirror/*', '@lezer/highlight', 'diff', 'markdown-it'];
+
 export const PARTS: Readonly<Record<string, Part>> = {
   core: { folder: 'packages/core', mayUse: [], pure: true, namesAgents: false, libraries: [] },
   envelope: { folder: 'packages/envelope', mayUse: [], pure: true, namesAgents: false, libraries: [] },
@@ -35,7 +38,7 @@ export const PARTS: Readonly<Record<string, Part>> = {
   // For tests only: stand-ins, and the exam every agent has to pass.
   testkit: { folder: 'packages/testkit', mayUse: ['core', 'envelope', 'protocol'], pure: false, namesAgents: false, libraries: ['vitest'] },
   up: { folder: 'apps/up', mayUse: ['core', 'envelope', 'protocol', ...AGENTS], pure: false, namesAgents: false, libraries: ['node-pty', 'ws', ...TERMINAL_WITHOUT_SCREEN] },
-  panel: { folder: 'apps/panel', mayUse: ['core', 'envelope', 'protocol'], pure: false, namesAgents: false, libraries: ['@angular/*', '@xterm/*', 'rxjs', 'tslib'] },
+  panel: { folder: 'apps/panel', mayUse: ['core', 'envelope', 'protocol'], pure: false, namesAgents: false, libraries: ['@angular/*', '@xterm/*', 'rxjs', 'tslib', ...FILES_ON_THE_PAGE] },
   // The relay sees envelopes and nothing else: it has neither the key nor the code that opens a letter.
   relay: { folder: 'apps/relay', mayUse: ['envelope'], pure: false, namesAgents: false, libraries: ['ws'] },
 };

@@ -1,4 +1,4 @@
-import type { Settings } from '@gripterm/core';
+import { type Settings, USUAL_SETTINGS } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inTheTerminal } from '../testing/look';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root, send, write } from '../testing/open-page';
@@ -14,8 +14,8 @@ const rest = (): string => root().style.getPropertyValue('--rest');
 const wanted = (): readonly string[] => program.sent.flatMap((letter) => (letter.kind === 'turn' ? [`${letter.setting} ${letter.way}`] : []));
 const row = (words: string): string => [...find('g-settings [role=group]', words).children].map((part) => part.textContent.trim()).join(' ');
 
-async function say(settings: Settings): Promise<void> {
-  program.say({ kind: 'settings', settings });
+async function say(sizes: Omit<Settings, 'files'>): Promise<void> {
+  program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, ...sizes } });
   await page.whenStable();
 }
 

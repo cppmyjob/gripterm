@@ -18,7 +18,7 @@ class PretendScreen {
   }
 
   public give(text: string): void {
-    this._asked.shift()?.({ text, size: SIZE });
+    this._asked.shift()?.({ text, size: SIZE, links: [] });
   }
 }
 

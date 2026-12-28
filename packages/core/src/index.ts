@@ -1,11 +1,16 @@
-export type { Agent, AgentNews, Ask, EnvChange, Launch, LaunchPlan, NotNow, Running } from './agent/agent';
+export type { Agent, AgentNews, Ask, EnvChange, Launch, LaunchPlan, NotNow, Running, Seen } from './agent/agent';
 export type { Author, Command, Deed } from './command/command';
 export { type Desk, type Machine, find } from './desk/desk';
 export { type News, learn } from './desk/learn';
 export { nextWaiting } from './desk/next-waiting';
 export { type Effect, type Outcome, obey } from './desk/obey';
 export { stepFrom } from './desk/step';
-export { DIALS, type Settings, USUAL_SETTINGS, type Way, turned } from './settings/settings';
+export { eachOnce, lastPart, samePath, wayTo } from './files/paths';
+export { boxesIn, ticked } from './files/boxes';
+export { LETTERS, type Letters, type LettersName, likelyLetters } from './files/letters';
+export { type Shown, looksLikeAFile, mentionsIn, mentionsOn, placeIn } from './files/mentions';
+export { type Arrangement, DIALS, FILES_WIDTH, type Settings, USUAL_SETTINGS, type Way, turned } from './settings/settings';
 export { type Address, keyOf, sameAddress } from './terminal/address';
+export { NO_PLACES, type Places } from './terminal/places';
 export { type TerminalState, inTheMiddle } from './terminal/state';
 export type { Conversation, Terminal } from './terminal/terminal';

@@ -27,9 +27,9 @@ it('what was chosen is there the next time', () => {
 it('a file of another version is good too: what it does not say is as usual, and what we do not know stays in it', () => {
   writeFileSync(file(), '{"terminalText":18,"colour":"blue"}');
   const settings = new SettingsFile(folder);
-  expect(settings.read(NOW)).toMatchObject({ settings: { terminalText: 18, rest: 100 }, putAside: null });
-  settings.write({ terminalText: 19, rest: 100 });
-  expect(JSON.parse(readFileSync(file(), 'utf8'))).toStrictEqual({ terminalText: 19, rest: 100, colour: 'blue' });
+  expect(settings.read(NOW)).toMatchObject({ settings: { terminalText: 18, rest: 100, files: { open: false, width: 620 } }, putAside: null });
+  settings.write({ ...USUAL_SETTINGS, terminalText: 19 });
+  expect(JSON.parse(readFileSync(file(), 'utf8'))).toStrictEqual({ ...USUAL_SETTINGS, terminalText: 19, colour: 'blue' });
 });
 
 describe('a file nobody can read', () => {

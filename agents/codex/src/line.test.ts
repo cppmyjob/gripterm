@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { codex } from './codex';
+
+const FOOT = '  gpt-5 default';
+/** As it was seen in the real program. What is between two waves is pale. */
+const seen = (cursor: number | null, ...rows: readonly string[]): string | null => codex.line({ rows: rows.map((row) => row.replaceAll('~', '')), written: rows.map((row) => row.replaceAll(/~.*?~/gu, '')), cursor });
+
+describe('the line where one writes to Codex', () => {
+  it.each<[string, number, readonly string[], string]>([
+    ['is empty, and shows a hint', 2, ['\u203A do it', '', '\u203A ~Explain this codebase~', '', FOOT], ''],
+    ['has something in it', 1, ['', '\u203A half a phrase', '', FOOT], 'half a phrase'],
+    ['has more than one row, with an empty one between them', 3, ['\u203A one', '  two', '', '  three', '  four', '', FOOT], 'one\n  two\n\n  three\n  four'],
+    ['stands between two edges in a newer one', 1, ['\u2500'.repeat(30), '\u00BB ~Ask Codex to do anything~', '\u2500'.repeat(30), FOOT], ''],
+    ['ends with the screen', 0, ['\u203A word'], 'word'],
+  ])('%s', (_how, cursor, rows, line) => {
+    expect(seen(cursor, ...rows)).toBe(line);
+  });
+
+  it('is not there when it asks something: then no cursor is seen', () => {
+    expect(seen(null, '\u203A do it', '', '  Would you like to run the following command?', '', '\u203A 1. Yes, proceed (y)', '  2. No')).toBeNull();
+  });
+
+  it('is not there before the cursor has come to it', () => {
+    expect(seen(0, '', '\u203A ~Explain this codebase~')).toBeNull();
+  });
+});

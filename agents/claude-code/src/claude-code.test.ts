@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Launch, LaunchPlan, NotNow } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,6 +75,11 @@ describe('its environment', () => {
     expect(env).toMatchObject({ CLAUDECODE: null, CLAUDE_CODE_CHILD_SESSION: null, CLAUDE_CODE_SESSION_ID: null, CLAUDE_CODE_SSE_PORT: null });
   });
 
+  it('asks for the whole address of every file it names, unless the person has chosen about that', async () => {
+    expect(launched(await claudeCode.launch(plan(null))).env.FORCE_HYPERLINK).toBe('1');
+    expect(launched(await claudeCode.launch({ ...plan(null), env: { CLAUDE_CONFIG_DIR: home, Force_Hyperlink: '0' } })).env).not.toHaveProperty('FORCE_HYPERLINK');
+  });
+
   it('keeps what the person chose', async () => {
     const { env } = launched(await claudeCode.launch(plan(null)));
     expect(Object.keys(env).filter((name) => /CONFIG_DIR|EFFORT|MODEL|^ANTHROPIC/u.test(name))).toStrictEqual([]);
@@ -83,4 +88,29 @@ describe('its environment', () => {
 
 it('has a name for people and a program to look for', () => {
   expect([claudeCode.kind, claudeCode.title, claudeCode.command]).toStrictEqual(['claude-code', 'Claude Code', 'claude']);
+});
+
+describe('what it writes beside the project', () => {
+  const folderOf = async (settings: Readonly<Record<string, string>>): Promise<string | undefined> => {
+    for (const [file, text] of Object.entries(settings)) {
+      mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
+      writeFileSync(path.join(home, file), text);
+    }
+    return await claudeCode.papers?.({ env: { CLAUDE_CONFIG_DIR: home }, folder: path.join(home, 'shop') });
+  };
+
+  it('plans lie in its own folder', async () => {
+    expect(await folderOf({})).toBe(path.join(home, 'plans'));
+    expect(await folderOf({ 'settings.json': 'no settings at all' })).toBe(path.join(home, 'plans'));
+  });
+
+  it('or where the person wants them, and the settings nearest to the project count', async () => {
+    expect(await folderOf({ 'settings.json': '{ "plansDirectory": "~/plans" }' })).toBe(path.join(homedir(), 'plans'));
+    expect(await folderOf({ 'shop/.claude/settings.json': '{ "plansDirectory": "./docs/plans" }' })).toBe(path.join(home, 'shop/docs/plans'));
+    expect(await folderOf({ 'shop/.claude/settings.local.json': `{ "plansDirectory": ${JSON.stringify(path.join(home, 'elsewhere'))} }` })).toBe(path.join(home, 'elsewhere'));
+  });
+
+  it('copies of a repository it works in lie inside of it', () => {
+    expect(claudeCode.copies).toBe('.claude/worktrees');
+  });
 });

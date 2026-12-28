@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { Settings, Way } from '@gripterm/core';
+import type { DIALS, Settings, Way } from '@gripterm/core';
 import { CONNECTION } from '../connection/connection';
 
 /** How big things are in this window. The program counts and remembers: the page asks for a step and draws what it is told. */
@@ -15,7 +15,7 @@ export class Sizes {
     this._connection.onLetter((letter) => { if (letter.kind === 'settings') this._now.set(letter.settings); });
   }
 
-  public turn(setting: keyof Settings, way: Way): void {
+  public turn(setting: keyof typeof DIALS, way: Way): void {
     this._connection.send({ kind: 'turn', setting, way });
   }
 }

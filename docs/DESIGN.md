@@ -5,13 +5,16 @@
 1. **Core decides, the program does, the page shows.** Core takes the desk of
    terminals and a command and answers with a new desk and what has to be done. It
    sees no files, no network and no clock. Whoever gives commands later, a person,
-   a rule or another agent, comes in through the same door.
+   a rule or another agent, comes in through the same door. A question about files or git
+   is no command: nothing on the desk changes, so the program answers it by itself.
 2. **An agent knows how to learn its own state.** Common code offers it the title,
    the silence of the screen and a way to ask its own program. It never asks which
-   agent this is.
+   agent this is. The agent also finds on its screen the line where one writes to it, or
+   says that there is none now.
 3. **The screen lives in the program.** A page that opens, reloads or falls behind
    gets a picture of the screen and then goes on with the stream. So a page keeps
-   nothing it cannot lose.
+   nothing it cannot lose. What somebody has written into a file and not saved lies with
+   the program too.
 4. **The page does not know where the letters come from.** Its own program or a
    relay, it is one interface.
 5. **A broken letter, a missing program, a full disk are answers, not crashes.** One
@@ -37,8 +40,14 @@ The parts and the arrows between them are drawn in `harness/map.ts`.
 
 ## The screen
 
-- The list on the left, one terminal on the right. Nothing else moves. The settings lie
-  over them while they are open, and stay in their place whatever they change.
-- One warm colour on the whole screen, and it means "waits for you".
+- The list on the left, one terminal beside it, and on the right the files of that
+  terminal when somebody wants them. Nothing else moves. The settings lie over them while
+  they are open, and stay in their place whatever they change.
+- A file can take the whole width. The terminal stays under it as it is, and a line below
+  the file says what the agent does and takes words for it.
+- What changes by itself waits while the mouse is over a list, and is counted above it: a
+  row that slips away is another file.
+- One warm colour on the whole screen, and it means "waits for you". The names of files
+  have the colours git has in an editor. They call nobody.
 - Keys are found by their place on the keyboard, so they work in every layout.
 - Everything can be done without a mouse and read by a screen reader.

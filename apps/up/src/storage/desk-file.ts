@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Address, Desk } from '@gripterm/core';
+import { type Address, type Desk, NO_PLACES, type Places } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
 import { readKept, writeWhole } from './whole-file';
 
@@ -17,6 +17,8 @@ interface KeptTerminal {
   readonly conversation: string | null;
   /** Its program was running, so it is started again the next time. */
   readonly running: boolean;
+  /** Left out when there are none, and by every program that did not know them. */
+  readonly places?: Places | undefined;
 }
 interface Kept {
   readonly version: number;
@@ -24,19 +26,24 @@ interface Kept {
   readonly terminals: readonly KeptTerminal[];
 }
 
-const { record, text, count, whole, orNull, yesOrNo, listOf } = shape;
+const { record, text, count, whole, orNull, orMissing, yesOrNo, listOf } = shape;
+const isPlaces = record<Places>({ added: listOf(text), found: listOf(text), dropped: listOf(text) });
 const isList = record<Kept>({
   version: whole,
   nextNumber: count,
-  terminals: listOf(record<KeptTerminal>({ number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo })),
+  terminals: listOf(record<KeptTerminal>({ number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo, places: orMissing(isPlaces) })),
 });
 const isKept = (value: unknown): value is Kept => isList(value) && value.version === VERSION;
+
+const isEmpty = ({ added, found, dropped }: Places = NO_PLACES): boolean => added.length + found.length + dropped.length === 0;
 
 const written = ({ nextNumber, terminals }: Desk): string => {
   const kept: Kept = {
     version: VERSION,
     nextNumber,
-    terminals: terminals.map(({ address, name, agent, folder, conversation, state }) => ({ number: address.number, name, agent, folder, conversation: conversation?.id ?? null, running: state.kind !== 'stopped' })),
+    terminals: terminals.map(({ address, name, agent, folder, places, conversation, state }) => ({
+      number: address.number, name, agent, folder, conversation: conversation?.id ?? null, running: state.kind !== 'stopped', ...(isEmpty(places) ? {} : { places }),
+    })),
   };
   return `${JSON.stringify(kept, null, 2)}\n`;
 };
@@ -72,8 +79,8 @@ export class DeskFile {
       desk: {
         machine: { id: machine, name: this._machineName },
         nextNumber,
-        terminals: terminals.map(({ number, name, agent, folder, conversation }) => ({
-          address: at(number), name, agent, folder, state: { kind: 'stopped', code: null, why: null }, since: now, conversation: conversation === null ? null : { id: conversation },
+        terminals: terminals.map(({ number, name, agent, folder, places, conversation }) => ({
+          address: at(number), name, agent, folder, state: { kind: 'stopped', code: null, why: null }, since: now, conversation: conversation === null ? null : { id: conversation }, ...(places === undefined ? {} : { places }),
         })),
       },
       running: terminals.filter(({ running }) => running).map(({ number }) => at(number)),

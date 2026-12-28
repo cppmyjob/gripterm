@@ -1,0 +1,64 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { putIn } from './put-in';
+
+const LONG = 'word and '.repeat(20).trim();
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+/** An agent whose line is drawn by the test: `after` tells what stands in it after a paste and after Enter. */
+function line(before: string | null, after: { readonly paste?: (text: string) => string | null; readonly enter?: () => string | null } = {}): { readonly did: string[]; readonly put: (text: string, send?: boolean) => Promise<string | null> } {
+  let now = before;
+  const did: string[] = [];
+  const put = async (text: string, send = true): Promise<string | null> => {
+    const answer = putIn({
+      look: async () => await Promise.resolve(now),
+      paste: (words) => { did.push(`paste ${words}`); now = (after.paste ?? ((same): string => same))(words); },
+      enter: () => { did.push('enter'); now = (after.enter ?? ((): string => ''))(); },
+    }, text, send);
+    await vi.advanceTimersByTimeAsync(10_000);
+    return await answer;
+  };
+  return { did, put };
+}
+
+describe('words that are to be sent', () => {
+  it('are pasted, and Enter is pressed when they are seen, however they are broken into rows', async () => {
+    const { did, put } = line('', { paste: (text) => text.replace('and fix', '\n  and fi\n  x') });
+    expect([await put('look and fix it'), did]).toStrictEqual([null, ['paste look and fix it', 'enter']]);
+  });
+
+  it('may be seen with their end only, when they are long', async () => {
+    expect(await line('', { paste: (text) => text.slice(-60) }).put(LONG)).toBeNull();
+    expect(await line('', { paste: (text) => text.slice(-10) }).put(LONG)).toContain('were not sent');
+  });
+
+  it('do not go where something is begun, and not where there is no line', async () => {
+    const [begun, none] = [line('half a'), line(null)];
+    expect([await begun.put('x'), begun.did]).toStrictEqual(['Something is begun in the line of the agent already. Send it or take it away in its terminal.', []]);
+    expect([await none.put('x'), none.did]).toStrictEqual(['The agent shows no line to write in now. Have a look at its terminal.', []]);
+  });
+
+  it('a question that comes up before Enter stays without an answer', async () => {
+    const { did, put } = line('', { paste: () => null });
+    expect([await put('yes'), did]).toStrictEqual(['Your words are not seen in the line of the agent, so they were not sent. Have a look at its terminal.', ['paste yes']]);
+  });
+
+  it('that are still there after Enter have not left, and the person hears it. A line that goes away has taken them', async () => {
+    expect(await line('', { enter: () => 'yes' }).put('yes')).toBe('Your words stand in the line of the agent and have not left it. Have a look at its terminal.');
+    expect(await line('', { enter: () => null }).put('/model')).toBeNull();
+  });
+});
+
+describe('a path', () => {
+  it('is put there and not sent, also after what is begun, and then with a space between them', async () => {
+    const [empty, begun] = [line(''), line('look at')];
+    expect([await empty.put('C:\\a.md', false), empty.did]).toStrictEqual([null, ['paste C:\\a.md']]);
+    expect([await begun.put('C:\\a.md', false), begun.did]).toStrictEqual([null, ['paste  C:\\a.md']]);
+  });
+
+  it('answers no question', async () => {
+    const { did, put } = line(null);
+    expect([await put('C:\\yes.md', false), did]).toStrictEqual(['The agent shows no line to write in now. Have a look at its terminal.', []]);
+  });
+});

@@ -15,9 +15,13 @@ export type Deed =
   | { readonly kind: 'rename'; readonly terminal: Address; readonly name: string }
   /** To another place in the list: before this one, or to the end. */
   | { readonly kind: 'move'; readonly terminal: Address; readonly before: Address | null }
+  /** The person wants to see this folder beside the one the terminal was opened in, or does not want to any more. */
+  | { readonly kind: 'add-folder' | 'drop-folder'; readonly terminal: Address; readonly folder: string }
   /** Starts the program of a stopped terminal again: in its conversation, or in a fresh one. */
   | { readonly kind: 'restart'; readonly terminal: Address; readonly fresh: boolean }
-  | { readonly kind: 'type'; readonly terminal: Address; readonly text: string };
+  | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }
+  /** Puts these words into the line where one writes to the agent, and sends them if that is wanted. */
+  | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean };
 
 export interface Command {
   readonly by: Author;

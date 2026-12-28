@@ -1,4 +1,6 @@
-import { type Address, DIALS, type Deed, type Desk, type Machine, type Settings, type TerminalState, type Way } from '@gripterm/core';
+import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, type Machine, type Settings, type TerminalState, type Way } from '@gripterm/core';
+import { address } from './address';
+import { type Question, type Told, isQuestion, isTold } from './questions';
 import { type Check, between, count, listOf, oneOf, orNull, record, text, whole, word, yesOrNo } from './shape';
 
 /** Machines are not updated together, so every letter says which version it speaks. */
@@ -24,11 +26,15 @@ export type PageLetter =
   /** How much room the page has for a terminal. */
   | { readonly kind: 'room'; readonly size: Size }
   /** A setting shall go a step up or down. The program counts, or a press that comes before its answer would be lost. */
-  | { readonly kind: 'turn'; readonly setting: keyof Settings; readonly way: Way }
+  | { readonly kind: 'turn'; readonly setting: keyof typeof DIALS; readonly way: Way }
+  /** The files are to be there from now on, also the next time. */
+  | { readonly kind: 'arrange'; readonly files: Arrangement }
   /** The person wants to choose a folder in a window of the system. It opens at this one. */
   | { readonly kind: 'browse'; readonly id: string; readonly folder: string }
   /** Nobody waits for that any more. */
   | { readonly kind: 'unbrowse' }
+  /** About the files of this machine. */
+  | { readonly kind: 'question'; readonly id: string; readonly question: Question }
   | Watching
   /** So many characters of the stream have been drawn. */
   | { readonly kind: 'seen'; readonly terminal: Address; readonly chars: number };
@@ -50,9 +56,16 @@ export interface TerminalView {
   readonly forMs: number;
 }
 
+/** Words on a screen that a program has made a link. */
+export interface Link {
+  readonly words: string;
+  /** As the program has written it. */
+  readonly address: string;
+}
+
 export type ScreenPart =
-  /** Clear the screen and draw this. */
-  | { readonly kind: 'whole'; readonly text: string; readonly size: Size }
+  /** Clear the screen and draw this. Where the links in it lead the text does not say. */
+  | { readonly kind: 'whole'; readonly text: string; readonly size: Size; readonly links: readonly Link[] }
   | { readonly kind: 'more'; readonly text: string }
   | { readonly kind: 'size'; readonly size: Size };
 
@@ -87,6 +100,10 @@ export type ProgramLetter =
   | { readonly kind: 'settings'; readonly settings: Settings }
   | { readonly kind: 'answer'; readonly id: string; readonly refused: string | null; readonly opened: Address | null }
   | { readonly kind: 'browsed'; readonly id: string } & FolderChoice
+  /** The answer to a question, or why there is none. */
+  | { readonly kind: 'told'; readonly id: string; readonly refused: string | null; readonly told: Told | null }
+  /** There is something new about the files of this terminal. Whoever wants to know asks. */
+  | { readonly kind: 'stirred'; readonly terminal: Address }
   | { readonly kind: 'screen'; readonly terminal: Address; readonly part: ScreenPart };
 
 export type Reading<Letter> =
@@ -96,29 +113,33 @@ export type Reading<Letter> =
 /** No screen is that big. A wild number would be given to a real terminal. */
 const MOST_CELLS = 1000;
 
-const address = record<Address>({ machine: text, number: count });
 const size = record<Size>({ cols: between(1, MOST_CELLS), rows: between(1, MOST_CELLS) });
 
-const within = ({ least, most }: typeof DIALS[keyof Settings]): Check<number> => between(least, most);
+const within = ({ least, most }: { readonly least: number; readonly most: number }): Check<number> => between(least, most);
+const files = record<Arrangement>({ open: yesOrNo, width: within(FILES_WIDTH) });
 /** Every setting is there and stands where a person can turn it. */
-export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest) });
-const setting: Check<keyof Settings> = (value): value is keyof Settings => text(value) && Object.hasOwn(DIALS, value);
+export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files });
+const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
 const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text }),
   record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
   record<Extract<Deed, { kind: 'rename' }>>({ kind: word('rename'), terminal: address, name: text }),
   record<Extract<Deed, { kind: 'move' }>>({ kind: word('move'), terminal: address, before: orNull(address) }),
+  record<Extract<Deed, { kind: 'add-folder' | 'drop-folder' }>>({ kind: word('add-folder', 'drop-folder'), terminal: address, folder: text }),
   record<Extract<Deed, { kind: 'restart' }>>({ kind: word('restart'), terminal: address, fresh: yesOrNo }),
   record<Extract<Deed, { kind: 'type' }>>({ kind: word('type'), terminal: address, text }),
+  record<Extract<Deed, { kind: 'put' }>>({ kind: word('put'), terminal: address, text, send: yesOrNo }),
 );
 
 const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'command' }>>({ kind: word('command'), id: text, deed }),
   record<Extract<PageLetter, { kind: 'room' }>>({ kind: word('room'), size }),
   record<Extract<PageLetter, { kind: 'turn' }>>({ kind: word('turn'), setting, way: word('down', 'up') }),
+  record<Extract<PageLetter, { kind: 'arrange' }>>({ kind: word('arrange'), files }),
   record<Extract<PageLetter, { kind: 'browse' }>>({ kind: word('browse'), id: text, folder: text }),
   record<Extract<PageLetter, { kind: 'unbrowse' }>>({ kind: word('unbrowse') }),
+  record<Extract<PageLetter, { kind: 'question' }>>({ kind: word('question'), id: text, question: isQuestion }),
   record<Watching>({ kind: word('watch', 'unwatch'), terminal: address }),
   record<Extract<PageLetter, { kind: 'seen' }>>({ kind: word('seen'), terminal: address, chars: count }),
 );
@@ -130,7 +151,7 @@ const state: Check<TerminalState> = oneOf<TerminalState>(
 );
 
 const part: Check<ScreenPart> = oneOf<ScreenPart>(
-  record<Extract<ScreenPart, { kind: 'whole' }>>({ kind: word('whole'), text, size }),
+  record<Extract<ScreenPart, { kind: 'whole' }>>({ kind: word('whole'), text, size, links: listOf(record<Link>({ words: text, address: text })) }),
   record<Extract<ScreenPart, { kind: 'more' }>>({ kind: word('more'), text }),
   record<Extract<ScreenPart, { kind: 'size' }>>({ kind: word('size'), size }),
 );
@@ -148,6 +169,8 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<Extract<ProgramLetter, { kind: 'settings' }>>({ kind: word('settings'), settings: isSettings }),
   record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address) }),
   record<Extract<ProgramLetter, { kind: 'browsed' }>>({ kind: word('browsed'), id: text, folder: orNull(text), refused: orNull(text) }),
+  record<Extract<ProgramLetter, { kind: 'told' }>>({ kind: word('told'), id: text, refused: orNull(text), told: orNull(isTold) }),
+  record<Extract<ProgramLetter, { kind: 'stirred' }>>({ kind: word('stirred'), terminal: address }),
   record<Extract<ProgramLetter, { kind: 'screen' }>>({ kind: word('screen'), terminal: address, part }),
 );
 
@@ -175,12 +198,12 @@ function read<Letter extends object>(written: string, check: Check<Letter>): Rea
 export const readPageLetter = (written: string): Reading<PageLetter> => read(written, pageLetter);
 export const readProgramLetter = (written: string): Reading<ProgramLetter> => read(written, programLetter);
 
-/** The desk as a page may see it. The conversation stays at home: nobody else can use its number. */
+/** The desk as a page may see it. The conversation stays at home: nobody else can use its number. Whoever wants to know about folders asks. */
 export function deskLetter({ machine, terminals }: Desk, { now, ...around }: Pick<DeskLetter, 'agents' | 'folder' | 'version' | 'windowsBuild'> & { readonly now: number }): DeskLetter {
   return {
     kind: 'desk',
     machine,
     ...around,
-    terminals: terminals.map(({ since, conversation: _conversation, ...seen }) => ({ ...seen, forMs: Math.max(0, now - since) })),
+    terminals: terminals.map(({ since, conversation: _conversation, places: _places, ...seen }) => ({ ...seen, forMs: Math.max(0, now - since) })),
   };
 }

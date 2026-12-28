@@ -131,7 +131,12 @@ describe('letters', () => {
     const socket = await inside();
     let left = false;
     visitors[0]?.onLeave(() => { left = true; });
-    socket.send('x'.repeat(5_000_000));
+    // The text of a whole file is not too long.
+    const kinds: string[] = [];
+    visitors[0]?.onLetter(({ kind }) => { kinds.push(kind); });
+    socket.send(JSON.stringify({ v: 1, kind: 'browse', id: 'a', folder: 'x'.repeat(5_000_000) }));
+    await expect.poll(() => kinds).toStrictEqual(['browse']);
+    socket.send('x'.repeat(17_000_000));
     await expect.poll(() => left).toBe(true);
     expect((await get('/')).status).toBe(200);
   });

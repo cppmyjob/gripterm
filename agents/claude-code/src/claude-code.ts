@@ -1,7 +1,9 @@
 import type { Agent, Ask, EnvChange } from '@gripterm/core';
 import { hasSomethingToGoOnWith } from './conversation-file';
 import { follow } from './follow';
+import { lineOnScreen } from './line';
 import { LISTING, WITH_THE_VIEW, readListing } from './listing';
+import { plansFolder } from './plans-folder';
 
 /** What a running Claude Code tells the programs it starts about itself. A terminal of ours is not one of them. */
 const NAMES_OF_ANOTHER_RUN = [
@@ -14,6 +16,14 @@ const ENV: EnvChange = {
   // One key would send the conversation to the background: out of this window, and alive after it is closed.
   CLAUDE_CODE_DISABLE_AGENT_VIEW: '1',
 };
+
+/**
+ * With this it prints the whole address behind every file it names. Without it a long
+ * path is cut in the middle, and nobody knows which file that was. Somebody who has
+ * chosen a value of their own keeps it.
+ */
+const LINKS = 'FORCE_HYPERLINK';
+const hasChosen = (name: string, env: Readonly<Record<string, string | undefined>>): boolean => Object.keys(env).some((other) => other.toUpperCase() === name);
 
 /** One that was closed a moment ago is still in the listing while it puts its things away, for up to five seconds. */
 const GOODBYE = { afterMs: 1000, looks: 6 };
@@ -37,9 +47,12 @@ export const claudeCode: Agent = {
     if (goOnWith !== null && await isOpenSomewhere(goOnWith, ask)) return { refused: 'This conversation is open in another terminal. Close it there first.' };
     return {
       args: [...(goOnWith === null ? ['--session-id', freshId] : ['--resume', goOnWith]), `--name=${name}`],
-      env: ENV,
+      env: hasChosen(LINKS, env) ? ENV : { ...ENV, [LINKS]: '1' },
       conversation: goOnWith ?? freshId,
       follow,
     };
   },
+  line: lineOnScreen,
+  papers: plansFolder,
+  copies: '.claude/worktrees',
 };

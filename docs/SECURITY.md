@@ -10,6 +10,7 @@ work of the person. Those two things are what this page is about.
 | A web page in another browser of the person | talk to the program on this computer | listens on 127.0.0.1 only; letters need a key, the right `Host` and the right `Origin` |
 | Another user of the same computer | the same | the key is new at every start and never travels in an address a server sees |
 | Text an agent prints | steer the page or the terminal | it is drawn by a terminal, never as a page; the program answers its questions, the page does not |
+| Whoever has written a file: a document, a picture, a repository | run something in the window, start a program, learn who reads it | a document is drawn piece by piece and never as a page, a picture is known by its content and only drawn, neither fetches anything; git starts nothing that a repository names |
 | The relay, or whoever breaks into it | read screens, type, send old letters again | it carries closed envelopes and has neither the key nor the code that opens them |
 | Another machine | start something here | only what a process file on this disk describes |
 | A library | run code while it is installed, bring a fresh surprise | no install scripts, versions fixed in the lock file, nothing younger than a day |
@@ -25,6 +26,25 @@ work of the person. Those two things are what this page is about.
 So these are **not worth the code**: hiding the key from the same user, encrypting
 the list on the disk, limiting how often this computer may ask, cleaning what an
 agent prints.
+
+## Files and git
+
+The page reads and changes files of this computer through the program: whoever is at the
+window could do all of it by hand. Only the door of this computer hears such questions, and
+a relay has none for them.
+
+- Nothing is written over that the person has not seen, and nothing is deleted: it goes to
+  the Recycle Bin of Windows, or it stays where it is.
+- Paths come out of texts anybody may have written. The program does not look at a share of
+  another computer, which would hear who asks, unless the person has opened a terminal there
+  or has added the folder. Nor at devices, pipes and what hides behind the name of a file.
+- Git is the one of the person, and it only looks. It takes no lock, asks for no password,
+  does not go to a server, and what does not answer in 20 seconds is ended.
+- Another program is opened only when somebody presses for it: their browser for `http` and
+  `https`, their editor or a folder of Windows for a file. The file itself is never started.
+- A path or a reply for an agent is put into its line only when the screen shows that line
+  and no question. Enter is pressed only for a reply, and only when it is seen there.
+- Names of files are read off the screens, and only the folders they lead to are kept.
 
 ## What never leaves
 

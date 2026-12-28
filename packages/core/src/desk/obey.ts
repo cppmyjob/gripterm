@@ -1,5 +1,8 @@
 import type { Author, Command, Deed } from '../command/command';
+import { wayTo } from '../files/paths';
 import { type Address, sameAddress } from '../terminal/address';
+import { NO_PLACES, withAdded, withDropped } from '../terminal/places';
+import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
 import { nameFor } from './names';
@@ -7,7 +10,8 @@ import { nameFor } from './names';
 /** What has to be done in the world. The program does it and decides nothing. */
 export type Effect =
   | { readonly kind: 'start' | 'stop'; readonly terminal: Address }
-  | { readonly kind: 'type'; readonly terminal: Address; readonly text: string };
+  | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }
+  | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean };
 
 export type Outcome =
   | { readonly kind: 'done'; readonly desk: Desk; readonly effects: readonly Effect[]; readonly opened: Address | null }
@@ -20,7 +24,19 @@ export interface Now {
   readonly agents: readonly string[];
 }
 
+/** Each of them is looked at whenever the agent has done something. */
+const MOST_ADDED = 20;
+/** One line of a person. An agent takes a longer one for something that was pasted, and shows only that. */
+const MOST_SENT = 500;
 const NOT_HERE = 'This terminal is not here any more.';
+const NOTHING_RUNS = 'Nothing is running here. Start it again first.';
+/** Whatever is put into the line of one that asks may be taken for the answer. */
+const TAKES_NOTHING: Readonly<Partial<Record<TerminalState['kind'], string>>> = {
+  stopped: NOTHING_RUNS,
+  starting: 'The agent is only starting. Wait a moment.',
+  waiting: 'The agent asks something. Answer it in its terminal first.',
+  unclear: 'Nobody can say what the agent is doing now. Have a look at its terminal.',
+};
 const refused = (why: string): Outcome => ({ kind: 'refused', why });
 const done = (desk: Desk, ...effects: readonly Effect[]): Outcome => ({ kind: 'done', desk, effects, opened: null });
 
@@ -57,6 +73,16 @@ function move(desk: Desk, terminal: Terminal, before: Address | null): Outcome {
   return place === -1 ? refused(NOT_HERE) : done({ ...desk, terminals: others.toSpliced(place, 0, terminal) });
 }
 
+function addFolder(desk: Desk, { address, places = NO_PLACES }: Terminal, folder: string): Outcome {
+  if (places.added.length >= MOST_ADDED) return refused(`You have added ${MOST_ADDED} folders here. Take one away first.`);
+  return done(change(desk, address, { places: withAdded(places, folder) }));
+}
+
+function dropFolder(desk: Desk, { address, folder: own, places = NO_PLACES }: Terminal, folder: string): Outcome {
+  if (wayTo(folder, own) !== null) return refused('The terminal was opened in this folder, so it stays.');
+  return done(change(desk, address, { places: withDropped(places, folder) }));
+}
+
 function restart(desk: Desk, by: Author, terminal: Terminal, { fresh, now }: { readonly fresh: boolean; readonly now: number }): Outcome {
   if (!mayStart(by)) return refused('Only a person at this computer can start this.');
   if (terminal.state.kind !== 'stopped') return refused('It is running already.');
@@ -65,20 +91,35 @@ function restart(desk: Desk, by: Author, terminal: Terminal, { fresh, now }: { r
 }
 
 function type(desk: Desk, terminal: Terminal, text: string): Outcome {
-  if (terminal.state.kind === 'stopped') return refused('Nothing is running here. Start it again first.');
+  if (terminal.state.kind === 'stopped') return refused(NOTHING_RUNS);
   return done(desk, { kind: 'type', terminal: terminal.address, text });
+}
+
+function put(desk: Desk, { address, state }: Terminal, { text, send }: { readonly text: string; readonly send: boolean }): Outcome {
+  const why = TAKES_NOTHING[state.kind] ?? (send && state.kind === 'working' ? 'The agent is still working. Send it when its turn is over.' : null);
+  if (why !== null) return refused(why);
+  // A sign that is a key would do something there.
+  if (/^\s*$|\p{Cc}/u.test(text)) return refused('Only a line of text can be put there.');
+  if (send && text.length > MOST_SENT) return refused(`At most ${MOST_SENT} signs can be sent from here. Write longer ones in the terminal.`);
+  return done(desk, { kind: 'put', terminal: address, text, send });
+}
+
+function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, { kind: 'open' }> }, now: Now): Outcome {
+  switch (deed.kind) {
+    case 'close': return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, { kind: 'stop', terminal: terminal.address });
+    case 'rename': return rename(desk, terminal, deed.name);
+    case 'move': return move(desk, terminal, deed.before);
+    case 'add-folder': return addFolder(desk, terminal, deed.folder);
+    case 'drop-folder': return dropFolder(desk, terminal, deed.folder);
+    case 'restart': return restart(desk, by, terminal, { fresh: deed.fresh, now: now.now });
+    case 'type': return type(desk, terminal, deed.text);
+    case 'put': return put(desk, terminal, deed);
+  }
 }
 
 /** A command and the desk before it: the desk after it and what has to be done, or why not. */
 export function obey(desk: Desk, { by, deed }: Command, now: Now): Outcome {
   if (deed.kind === 'open') return open(desk, by, deed, now);
   const terminal = find(desk, deed.terminal);
-  if (terminal === undefined) return refused(NOT_HERE);
-  switch (deed.kind) {
-    case 'close': return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, { kind: 'stop', terminal: terminal.address });
-    case 'rename': return rename(desk, terminal, deed.name);
-    case 'move': return move(desk, terminal, deed.before);
-    case 'restart': return restart(desk, by, terminal, { fresh: deed.fresh, now: now.now });
-    case 'type': return type(desk, terminal, deed.text);
-  }
+  return terminal === undefined ? refused(NOT_HERE) : obeyFor(desk, terminal, { by, deed }, now);
 }

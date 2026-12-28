@@ -8,7 +8,7 @@ What other programs were seen to do: `docs/MEASURED.md`.
 
 ## Where things live
 
-    apps/up            the program on each machine: terminals, states, task files
+    apps/up            the program on each machine: terminals, states, files, git, task files
     apps/panel         the page: in the window of `gripterm up` and in a browser
     apps/relay         the server between machines: carries closed envelopes
     packages/core      the rules: terminal, task, stage, command. No files, no network

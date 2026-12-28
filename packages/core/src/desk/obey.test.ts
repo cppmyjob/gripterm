@@ -74,6 +74,25 @@ describe('closing', () => {
   });
 });
 
+describe('folders beside the one a terminal was opened in', () => {
+  const folder = (kind: 'add-folder' | 'drop-folder', where: string, before = desk(terminal(1))): Outcome => command(before, { kind, terminal: at(1), folder: where });
+
+  it('are added and taken away, and nothing is started for that', () => {
+    const added = done(folder('add-folder', '/api'));
+    expect([added.effects, added.desk.terminals[0]?.places]).toStrictEqual([[], { added: ['/api'], found: [], dropped: [] }]);
+    expect(done(folder('drop-folder', '/api', added.desk)).desk.terminals[0]?.places).toStrictEqual({ added: [], found: [], dropped: ['/api'] });
+  });
+
+  it('the one it was opened in stays, and so does the project around it', () => {
+    expect([why(folder('drop-folder', '/work')), why(folder('drop-folder', '/'))]).toStrictEqual(Array.from({ length: 2 }, () => 'The terminal was opened in this folder, so it stays.'));
+  });
+
+  it('there is an end to how many can be added', () => {
+    const added = Array.from({ length: 20 }, (_, number) => `/${number}`);
+    expect(why(folder('add-folder', '/one-more', desk(terminal(1, { places: { added, found: [], dropped: [] } }))))).toBe('You have added 20 folders here. Take one away first.');
+  });
+});
+
 describe('another name', () => {
   it('is trimmed and does not touch anything else', () => {
     const { desk: after, effects } = done(command(desk(terminal(1), terminal(2)), { kind: 'rename', terminal: at(2), name: '  checkout ' }));
@@ -134,6 +153,30 @@ describe('starting again', () => {
 
   it('is refused while the program runs', () => {
     expect(why(command(desk(terminal(1)), { kind: 'restart', terminal: at(1), fresh: false }))).toBe('It is running already.');
+  });
+});
+
+describe('words for the line of an agent', () => {
+  const put = (state: TerminalState, text = 'go on', send = true): Outcome => command(desk(terminal(1, { state })), { kind: 'put', terminal: at(1), text, send });
+
+  it.each<[TerminalState['kind'], boolean, boolean]>([['idle', true, true], ['background', true, true], ['working', false, true], ['waiting', false, false], ['starting', false, false], ['unclear', false, false], ['stopped', false, false]])('while it is %s: they can be sent %s, and only put there %s', (kind, sent, there) => {
+    const state = { kind, about: null, code: null, why: null } as TerminalState;
+    expect([put(state).kind, put(state, 'C:\\a.md', false).kind]).toStrictEqual([sent ? 'done' : 'refused', there ? 'done' : 'refused']);
+  });
+
+  it('are put there as they are, and nothing on the desk changes', () => {
+    const { desk: after, effects } = done(put({ kind: 'idle' }));
+    expect([after, effects]).toStrictEqual([desk(terminal(1)), [{ kind: 'put', terminal: at(1), text: 'go on', send: true }]]);
+    expect(why(put({ kind: 'working' }))).toBe('The agent is still working. Send it when its turn is over.');
+    expect(why(put({ kind: 'waiting', about: null }, 'x', false))).toBe('The agent asks something. Answer it in its terminal first.');
+  });
+
+  it.each(['', '  ', 'one\ntwo', 'a\u001B[A'])('are one line, and no key hides in them: %j', (text) => {
+    expect(why(put({ kind: 'idle' }, text, false))).toBe('Only a line of text can be put there.');
+  });
+
+  it('are not too long to be shown as they are. A path can be longer', () => {
+    expect([put({ kind: 'idle' }, 'a'.repeat(500)).kind, why(put({ kind: 'idle' }, 'a'.repeat(501))), put({ kind: 'idle' }, 'a'.repeat(501), false).kind]).toStrictEqual(['done', 'At most 500 signs can be sent from here. Write longer ones in the terminal.', 'done']);
   });
 });
 

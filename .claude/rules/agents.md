@@ -12,6 +12,9 @@ paths:
 - An agent tells its state by what its own program offers: its title, its listing, the
   silence of its screen. No hooks, no reading of undocumented files for a state.
 - What cannot be read is `unclear`. Never guess a state.
+- A state may be a second older than the screen. So before anything is put into the line of
+  an agent, its module looks there: is the line on the screen, is it empty, or does the agent
+  ask something? What is put into a question may be taken for the answer.
 - The exam in `packages/testkit` is the same for every agent. An agent that needs a
   question of its own there has leaked into the common part.
 - Try it on the real program with a scripted model: `tests/models/`. No account, no

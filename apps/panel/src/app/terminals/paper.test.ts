@@ -34,7 +34,7 @@ afterEach(() => {
 const drawn = async (text: string): Promise<number> => await new Promise((resolve) => { paper.draw({ kind: 'more', text }, resolve); });
 const line = (number: number): string => terminal.buffer.active.getLine(number)?.translateToString(true) ?? '';
 const sizeNow = (): Size => ({ cols: terminal.cols, rows: terminal.rows });
-const whole = (text: string, size: Size = SIZE): void => { paper.draw({ kind: 'whole', text, size }, () => undefined); };
+const whole = (text: string, size: Size = SIZE): void => { paper.draw({ kind: 'whole', text, size, links: [] }, () => undefined); };
 function key(code: string, held: KeyboardEventInit = {}): KeyboardEvent {
   const event = keyDown(code, held);
   place.querySelector('textarea')?.dispatchEvent(event);
@@ -63,7 +63,7 @@ describe('drawing', () => {
     expect(paper.scrolledUp).toBe(0);
     terminal.scrollLines(-7);
     expect(paper.scrolledUp).toBe(7);
-    paper.draw({ kind: 'whole', text: LINES, size: SIZE }, () => undefined, 7);
+    paper.draw({ kind: 'whole', text: LINES, size: SIZE, links: [] }, () => undefined, 7);
     await drawn('');
     expect(paper.scrolledUp).toBe(7);
     whole(LINES);
