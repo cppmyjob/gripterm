@@ -31,6 +31,8 @@ input[type=radio] { accent-color: var(--work); }
 kbd { margin-left: 4px; padding: 1px 5px; border: 1px solid var(--dim); border-radius: 4px; color: var(--ink); font: 600 11px/1.4 var(--text); white-space: nowrap; }
 
 g-new-terminal form, g-close-question section { display: grid; gap: 8px; max-width: 460px; }
+g-new-terminal form { max-width: 560px; }
+g-new-terminal .folder { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 g-new-terminal h2, g-close-question h2 { margin: 0 0 8px; font: 600 20px/1.3 var(--text); }
 g-new-terminal label { font-weight: 600; }
 g-new-terminal fieldset { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 8px 0; padding: 0; border: 0; }

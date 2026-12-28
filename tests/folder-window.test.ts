@@ -1,0 +1,52 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { see } from './unseen-desktop.ts';
+import { OpenedWindow } from './window.ts';
+
+const SOON = { timeout: 20_000 };
+const TITLE = 'Folder for the new terminal';
+
+/** By its full name, as Windows tells it. The folder for such things may be known by a short one. */
+const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-folder-')));
+/** With everything in its name that could be taken for something else on the way. */
+const folder = path.join(root, "\u043F\u0430\u043F\u043A\u0430 \u4F60 & it's $(1)");
+const desktop = `gripterm-${process.pid}`;
+let window: OpenedWindow;
+
+beforeAll(async () => {
+  mkdirSync(folder);
+  window = await OpenedWindow.open({ data: path.join(root, 'data'), folder: root, env: process.env as Record<string, string>, desktop });
+});
+afterAll(async () => {
+  await window.end();
+  rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+});
+
+const written = async (): Promise<string> => await window.page.locator('[name=folder]').inputValue();
+async function browse(): Promise<void> {
+  await window.page.getByRole('button', { name: 'Browse' }).click();
+  // It lies over Gripterm, and Gripterm can be used meanwhile.
+  await expect.poll(async () => await see(desktop), SOON).toStrictEqual([TITLE, 'Gripterm']);
+}
+
+it('Browse opens the window of Windows at the folder that is written, and what is chosen there is written then', async () => {
+  await window.page.locator('[name=folder]').fill(`"${folder}"`);
+  await browse();
+  await see(desktop, 'ok');
+  await expect.poll(written, SOON).toBe(folder);
+});
+
+it('nothing changes when the person thinks better of it', async () => {
+  await browse();
+  await see(desktop, 'cancel');
+  await expect.poll(async () => await see(desktop), SOON).toStrictEqual(['Gripterm']);
+  expect([await written(), await window.page.locator('form [role=alert]').count()]).toStrictEqual([folder, 0]);
+});
+
+it('goes with the window of Gripterm', async () => {
+  await browse();
+  expect(await window.close()).toMatchObject({ code: 0 });
+  await expect.poll(async () => await see(desktop), SOON).toStrictEqual([]);
+});

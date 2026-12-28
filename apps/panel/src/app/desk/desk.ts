@@ -1,13 +1,15 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { type Address, type Deed, nextWaiting, sameAddress } from '@gripterm/core';
-import type { DeskLetter, ProgramLetter, TerminalView } from '@gripterm/protocol';
+import type { DeskLetter, FolderChoice, ProgramLetter, TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 
 const TICK_MS = 1000;
 
 /** `refused` is the reason, or null when it was done. */
 type Answer = Pick<Extract<ProgramLetter, { kind: 'answer' }>, 'opened' | 'refused'>;
-const NO_ANSWER: Answer = { refused: 'Gripterm does not answer.', opened: null };
+const NOBODY_THERE = 'Gripterm does not answer.';
+const NO_ANSWER: Answer = { refused: NOBODY_THERE, opened: null };
+const NO_CHOICE: FolderChoice = { refused: NOBODY_THERE, folder: null };
 
 /** What the page knows about one program, and what it can ask of it. */
 @Injectable()
@@ -31,6 +33,7 @@ export class Desk {
   private readonly _heardAt = signal(0);
   private readonly _now = signal(0);
   private readonly _asked = new Map<string, (answer: Answer) => void>();
+  private readonly _browsing = new Map<string, (choice: FolderChoice) => void>();
 
   constructor() {
     this._connection.onLetter((letter) => { this._hear(letter); });
@@ -63,6 +66,16 @@ export class Desk {
     });
   }
 
+  /** Lets the person choose a folder in a window of the system, on the computer of the program. */
+  public async browse(folder: string): Promise<FolderChoice> {
+    if (!this._connection.open()) return NO_CHOICE;
+    const id = crypto.randomUUID();
+    return await new Promise((resolve) => {
+      this._browsing.set(id, resolve);
+      this._connection.send({ kind: 'browse', id, folder });
+    });
+  }
+
   /** What people call this agent. */
   public titleOf(agent: string): string {
     return this._letter()?.agents.find(({ kind }) => kind === agent)?.title ?? agent;
@@ -75,9 +88,14 @@ export class Desk {
 
   private _hear(letter: ProgramLetter): void {
     if (letter.kind === 'desk') this._lay(letter);
-    if (letter.kind !== 'answer') return;
-    this._asked.get(letter.id)?.(letter);
-    this._asked.delete(letter.id);
+    if (letter.kind === 'answer') {
+      this._asked.get(letter.id)?.(letter);
+      this._asked.delete(letter.id);
+    }
+    if (letter.kind === 'browsed') {
+      this._browsing.get(letter.id)?.(letter);
+      this._browsing.delete(letter.id);
+    }
   }
 
   private _lay(letter: DeskLetter): void {
@@ -92,6 +110,8 @@ export class Desk {
 
   private _giveUp(): void {
     for (const answer of this._asked.values()) answer(NO_ANSWER);
+    for (const choose of this._browsing.values()) choose(NO_CHOICE);
     this._asked.clear();
+    this._browsing.clear();
   }
 }

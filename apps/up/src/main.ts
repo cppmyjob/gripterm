@@ -4,6 +4,7 @@ import path from 'node:path';
 import { AGENTS } from './agents';
 import { ownEnvironment } from './programs/environment';
 import { dataFolder } from './storage/data-folder';
+import { FolderWindow } from './system/folder-window';
 import { showMessage } from './system/message';
 import { shortcut } from './system/shortcut';
 import { type UpOptions, up } from './up';
@@ -72,6 +73,7 @@ async function openTheWindow({ env, say, exists }: World, hello: () => void): Pr
     keeperFile: path.join(import.meta.dirname, 'keeper.mjs'),
     pageFolder: path.join(import.meta.dirname, 'page'),
     openWindow: (address, data) => openWindow({ browser, extra, env: ownEnvironment(env) }, address, data),
+    folders: new FolderWindow(ownEnvironment(env), path.join(import.meta.dirname, 'gripterm.ico')),
     say,
     onStop: whenItEnds,
   });

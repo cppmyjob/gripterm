@@ -1,0 +1,41 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { FolderWindow } from './folder-window';
+import type { askWindows as realAsk } from './windows';
+
+/** No test opens a window in front of somebody. The real one is tried in tests/folder-window.test.ts, where nobody sees it. */
+const askWindows = vi.hoisted(() => vi.fn<typeof realAsk>());
+vi.mock('./windows', () => ({ askWindows }));
+
+let folders = new FolderWindow({}, '');
+beforeEach(() => {
+  askWindows.mockReset();
+  folders = new FolderWindow({ A: '1' }, '/gripterm.ico');
+});
+
+it('opens at the folder that was named, and brings back the one the person has chosen', async () => {
+  askWindows.mockResolvedValue('/other');
+  expect(await folders.ask('/work')).toStrictEqual({ folder: '/other', refused: null });
+  expect(askWindows.mock.lastCall?.[0]).toMatchObject({ given: { GRIPTERM_NEAR: '/work', GRIPTERM_ICON: '/gripterm.ico' }, env: { A: '1' } });
+});
+
+it('somebody who thinks better of it has chosen nothing, and nobody complains', async () => {
+  askWindows.mockResolvedValue('');
+  expect(await folders.ask('/work')).toStrictEqual({ folder: null, refused: null });
+});
+
+it('says what to do when Windows does not open it', async () => {
+  askWindows.mockResolvedValue(null);
+  expect(await folders.ask('/work')).toStrictEqual({ folder: null, refused: 'Windows did not open its window for folders. Write the folder here instead.' });
+});
+
+it('there is one at a time: the next question closes the window of the one before, and that is no failure', async () => {
+  const closed: string[] = [];
+  askWindows.mockImplementation(async ({ given, taken }) => await new Promise((resolve) => {
+    taken?.addEventListener('abort', () => { closed.push(given.GRIPTERM_NEAR ?? ''); resolve(null); });
+  }));
+  const [first, second] = [folders.ask('/one'), folders.ask('/two')];
+  expect(await first).toStrictEqual({ folder: null, refused: null });
+  expect(closed).toStrictEqual(['/one']);
+  folders.close();
+  expect(await second).toStrictEqual({ folder: null, refused: null });
+});

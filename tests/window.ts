@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, type Page, chromium } from 'playwright-core';
+import { onDesktop } from './unseen-desktop.ts';
 
 const PROGRAM = path.join(import.meta.dirname, '../apps/up/dist/gripterm.mjs');
 const TRIES = 200;
@@ -16,6 +17,8 @@ interface Where {
   readonly env: Readonly<Record<string, string>>;
   /** Another copy of the program than the one that was built here, as a person would write it in a console. */
   readonly command?: string;
+  /** The name of a desktop nobody sees. The window is a real one there. */
+  readonly desktop?: string;
 }
 
 interface NewTerminal {
@@ -73,9 +76,10 @@ export class OpenedWindow {
     return this._program.pid ?? 0;
   }
 
-  public static async open({ data, folder, env, command }: Where): Promise<OpenedWindow> {
-    const around = { cwd: folder, windowsHide: true, env: { ...env, INIT_CWD: folder, GRIPTERM_HOME: data, GRIPTERM_WINDOW_ARGS: '--headless=new --remote-debugging-port=0' } };
-    const program = command === undefined ? spawn(process.execPath, [PROGRAM, 'up'], around) : spawn(`${command} up`, { ...around, shell: true });
+  public static async open({ data, folder, env, command, desktop }: Where): Promise<OpenedWindow> {
+    const around = { cwd: folder, windowsHide: true, env: { ...env, INIT_CWD: folder, GRIPTERM_HOME: data, GRIPTERM_WINDOW_ARGS: `${desktop === undefined ? '--headless=new ' : ''}--remote-debugging-port=0` } };
+    const here = desktop === undefined ? { file: process.execPath, args: [PROGRAM, 'up'] } : onDesktop(desktop, `"${process.execPath}" "${PROGRAM}" up`);
+    const program = command === undefined ? spawn(here.file, here.args, around) : spawn(`${command} up`, { ...around, shell: true });
     try {
       const browser = await browserOf(data);
       const [page] = browser.contexts()[0]?.pages() ?? [];

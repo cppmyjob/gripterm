@@ -19,6 +19,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'seen', terminal: HOME, chars: 0 },
   { kind: 'turn', setting: 'terminalText', way: 'up' },
   { kind: 'turn', setting: 'rest', way: 'down' },
+  { kind: 'browse', id: 'a6', folder: '/work' },
 ];
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
@@ -32,6 +33,8 @@ const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   { kind: 'screen', terminal: HOME, part: { kind: 'more', text: 'x' } },
   { kind: 'screen', terminal: HOME, part: { kind: 'size', size: SIZE } },
   { kind: 'settings', settings: { terminalText: 10, rest: 200 } },
+  { kind: 'browsed', id: 'a6', folder: '/other', refused: null },
+  { kind: 'browsed', id: 'a7', folder: null, refused: 'no' },
 ];
 
 describe('a letter arrives as it was written', () => {

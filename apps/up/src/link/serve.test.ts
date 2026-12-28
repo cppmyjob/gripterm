@@ -22,8 +22,9 @@ it('letters become commands of the person here, and what happens becomes letters
     seen: (...all: readonly unknown[]) => { did.push(['seen', ...all]); },
     leave: (page: string) => { did.push(['leave', page]); },
   };
+  const folders = { ask: async (near: string) => { did.push(['browse', near]); return await Promise.resolve({ folder: '/other', refused: null }); }, close: () => { did.push(['nobody chooses']); } };
   const settings = { letter: (): ProgramLetter => USUAL, turn: (...all: readonly unknown[]) => { did.push(['turn', ...all]); } };
-  serve({ id: 'page', send: (letter) => { sent.push(letter); }, onLetter: (listener) => { write = listener; }, onLeave: (listener) => { leave = listener; } }, { keeper: keeper as unknown as DeskKeeper, letter: () => DESK }, settings);
+  serve({ id: 'page', send: (letter) => { sent.push(letter); }, onLetter: (listener) => { write = listener; }, onLeave: (listener) => { leave = listener; } }, { keeper: keeper as unknown as DeskKeeper, letter: () => DESK }, { settings, folders });
   // How big things are comes first: the page measures its room for a terminal by it.
   expect(sent).toStrictEqual([USUAL, DESK]);
 
@@ -34,10 +35,12 @@ it('letters become commands of the person here, and what happens becomes letters
   write({ kind: 'seen', terminal: TERMINAL, chars: 5 });
   write({ kind: 'unwatch', terminal: TERMINAL });
   write({ kind: 'turn', setting: 'rest', way: 'up' });
+  write({ kind: 'browse', id: 'b', folder: '/work' });
   leave();
-  await vi.waitFor(() => { expect(sent.at(-1)).toStrictEqual({ kind: 'answer', id: 'a', refused: 'no', opened: null }); });
+  await vi.waitFor(() => { expect(sent.slice(-2)).toStrictEqual([{ kind: 'answer', id: 'a', refused: 'no', opened: null }, { kind: 'browsed', id: 'b', folder: '/other', refused: null }]); });
   expect(did).toStrictEqual([
-    ['command', { kind: 'person', at: 'here' }, deed], ['room', SIZE], ['watch', 'page', TERMINAL], ['seen', 'page', TERMINAL, 5], ['unwatch', 'page', TERMINAL], ['turn', 'rest', 'up'], ['leave', 'page'],
+    ['command', { kind: 'person', at: 'here' }, deed], ['room', SIZE], ['watch', 'page', TERMINAL], ['seen', 'page', TERMINAL, 5], ['unwatch', 'page', TERMINAL], ['turn', 'rest', 'up'],
+    ['browse', '/work'], ['leave', 'page'], ['nobody chooses'],
   ]);
   expect(sent).toContainEqual({ kind: 'screen', terminal: TERMINAL, part: { kind: 'more', text: 'x' } });
 });

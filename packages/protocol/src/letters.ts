@@ -25,6 +25,8 @@ export type PageLetter =
   | { readonly kind: 'room'; readonly size: Size }
   /** A setting shall go a step up or down. The program counts, or a press that comes before its answer would be lost. */
   | { readonly kind: 'turn'; readonly setting: keyof Settings; readonly way: Way }
+  /** The person wants to choose a folder in a window of the system. It opens at this one. */
+  | { readonly kind: 'browse'; readonly id: string; readonly folder: string }
   | Watching
   /** So many characters of the stream have been drawn. */
   | { readonly kind: 'seen'; readonly terminal: Address; readonly chars: number };
@@ -70,12 +72,19 @@ export interface DeskLetter {
   readonly terminals: readonly TerminalView[];
 }
 
+/** What came of the window for folders: nothing when the person has thought better of it, and the reason when it could not open. */
+export interface FolderChoice {
+  readonly folder: string | null;
+  readonly refused: string | null;
+}
+
 /** What a program says to a page. The desk and a screen are separate letters, so that one can be shown without the other. */
 export type ProgramLetter =
   | DeskLetter
   /** How big things are in the window, now that somebody has come or has changed it. */
   | { readonly kind: 'settings'; readonly settings: Settings }
   | { readonly kind: 'answer'; readonly id: string; readonly refused: string | null; readonly opened: Address | null }
+  | { readonly kind: 'browsed'; readonly id: string } & FolderChoice
   | { readonly kind: 'screen'; readonly terminal: Address; readonly part: ScreenPart };
 
 export type Reading<Letter> =
@@ -105,6 +114,7 @@ const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'command' }>>({ kind: word('command'), id: text, deed }),
   record<Extract<PageLetter, { kind: 'room' }>>({ kind: word('room'), size }),
   record<Extract<PageLetter, { kind: 'turn' }>>({ kind: word('turn'), setting, way: word('down', 'up') }),
+  record<Extract<PageLetter, { kind: 'browse' }>>({ kind: word('browse'), id: text, folder: text }),
   record<Watching>({ kind: word('watch', 'unwatch'), terminal: address }),
   record<Extract<PageLetter, { kind: 'seen' }>>({ kind: word('seen'), terminal: address, chars: count }),
 );
@@ -133,6 +143,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   }),
   record<Extract<ProgramLetter, { kind: 'settings' }>>({ kind: word('settings'), settings: isSettings }),
   record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address) }),
+  record<Extract<ProgramLetter, { kind: 'browsed' }>>({ kind: word('browsed'), id: text, folder: orNull(text), refused: orNull(text) }),
   record<Extract<ProgramLetter, { kind: 'screen' }>>({ kind: word('screen'), terminal: address, part }),
 );
 

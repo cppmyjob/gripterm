@@ -5,7 +5,7 @@ import { DeskKeeper } from './desk/desk-keeper';
 import { Journal } from './journal';
 import { LocalLink, type Visitor } from './link/local-link';
 import { readPage } from './link/page-files';
-import { serve } from './link/serve';
+import { type Folders, serve } from './link/serve';
 import { type FullEnv, ownEnvironment } from './programs/environment';
 import { type Found, findProgram } from './programs/find-program';
 import { cannotStart, prepare } from './programs/prepare';
@@ -32,6 +32,7 @@ export interface UpOptions {
   readonly keeperFile: string;
   readonly pageFolder: string;
   readonly openWindow: (address: string, dataFolder: string) => AppWindow;
+  readonly folders: Folders;
   /** For the person who started the program in a console. */
   readonly say: (line: string) => void;
   /** Gives away how to stop the program from outside. */
@@ -164,7 +165,7 @@ export async function up(options: UpOptions): Promise<number> {
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
     visitor.onLeave(() => { visitors.delete(visitor.id); });
-    serve(visitor, { keeper, letter }, settings);
+    serve(visitor, { keeper, letter }, { settings, folders: options.folders });
     window.connected();
   });
   await link.open();
@@ -190,6 +191,7 @@ export async function up(options: UpOptions): Promise<number> {
   const code = await ended;
   one.goes();
   keeper.close();
+  options.folders.close();
   window.close();
   await link.close();
   await one.leave();

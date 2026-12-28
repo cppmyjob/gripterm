@@ -29,6 +29,8 @@ const STAND_IN: Agent = {
 let home = '';
 let windows: { readonly address: string; readonly end: (code: number) => void; closed: boolean }[] = [];
 let said: string[] = [];
+/** Where the window for folders was opened, and when it was closed. */
+let chooses: string[] = [];
 const pages: WebSocket[] = [];
 const stops: ((code: number, why?: string) => void)[] = [];
 const runs: Promise<number>[] = [];
@@ -39,6 +41,7 @@ beforeEach(() => {
   writeFileSync(path.join(home, 'page/index.html'), '<html></html>');
   windows = [];
   said = [];
+  chooses = [];
 });
 afterEach(async () => {
   for (const page of pages.splice(0)) page.terminate();
@@ -57,6 +60,7 @@ async function start(over: Partial<UpOptions> = {}): Promise<number> {
       windows.push(window);
       return { onEnd: (listener) => { end = listener; }, close: () => { window.closed = true; } };
     },
+    folders: { ask: async (near) => { chooses.push(near); return await Promise.resolve({ folder: `${near}/chosen`, refused: null }); }, close: () => { chooses.push('nobody'); } },
     say: (line) => { said.push(line); },
     onStop: (stop) => { stops.push(stop); },
     ...over,
@@ -263,6 +267,19 @@ describe('how big things are in the window', () => {
     await expect.poll(() => page.heard.at(-1), SOON).toStrictEqual(now(16));
     expect(said.filter((line) => line.includes('The settings could not be written'))).toHaveLength(1);
   });
+});
+
+it('a folder is chosen in a window of the system, and that window does not outlive the program', async () => {
+  const run = start();
+  const page = await openPage();
+  page.write({ kind: 'browse', id: 'b', folder: '/work' });
+  await expect.poll(() => page.heard.at(-1), SOON).toStrictEqual({ kind: 'browsed', id: 'b', folder: '/work/chosen', refused: null });
+  // A page of the test before may have gone only now.
+  const since = chooses.indexOf('/work');
+  expect(since).not.toBe(-1);
+  windows[0]?.end(0);
+  await run;
+  expect(chooses.slice(since)).toContain('nobody');
 });
 
 it('the log says what happened and nothing that was on a screen or typed', async () => {

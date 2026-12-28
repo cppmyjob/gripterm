@@ -11,7 +11,7 @@ const asCopied = (folder: string): string => folder.trim().replace(/^"(.*)"$/u, 
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FocusFirst],
   template: `
-    <form aria-labelledby="new" (submit)="$event.preventDefault(); start(name.value, folder.value)">
+    <form aria-labelledby="new" (submit)="$event.preventDefault(); start(name.value)">
       <h2 id="new">New terminal</h2>
       <label for="name">Name</label>
       <input id="name" name="name" #name gFocusFirst autocomplete="off" maxlength="60" placeholder="Empty: the name of the folder">
@@ -26,7 +26,10 @@ const asCopied = (folder: string): string => folder.trim().replace(/^"(.*)"$/u, 
         }
       </fieldset>
       <label for="folder">Folder</label>
-      <input id="folder" name="folder" #folder autocomplete="off" spellcheck="false" list="folders" [value]="nearby">
+      <div class="folder">
+        <input id="folder" name="folder" #folder autocomplete="off" spellcheck="false" list="folders" [value]="place()" (input)="place.set(folder.value)">
+        <button type="button" (click)="browse(folder)">Browse…</button>
+      </div>
       <datalist id="folders">
         @for (known of folders(); track known) { <option [value]="known"></option> }
       </datalist>
@@ -53,7 +56,7 @@ export class NewTerminal {
   protected readonly agents = computed(() => this.desk.letter()?.agents ?? []);
   protected readonly picked = computed(() => this.wanted() ?? this.agents().find(({ found }) => found)?.kind ?? null);
   /** Whoever wants another terminal mostly wants it beside the one in front. Taken once: the agent there may move, and the person is writing here. */
-  protected readonly nearby = this.desk.chosen()?.folder ?? this.desk.letter()?.folder ?? '';
+  protected readonly place = signal(this.desk.chosen()?.folder ?? this.desk.letter()?.folder ?? '');
   protected readonly folders = computed(() => [...new Set(this.desk.terminals().map(({ folder }) => folder))]);
 
   private _gone = false;
@@ -62,12 +65,23 @@ export class NewTerminal {
     inject(DestroyRef).onDestroy(() => { this._gone = true; });
   }
 
-  protected async start(name: string, folder: string): Promise<void> {
+  /** Pressed again it opens anew: the program closes the window of the first time, and that brings back nothing. */
+  protected async browse(field: HTMLInputElement): Promise<void> {
+    this.refused.set(null);
+    const { folder, refused } = await this.desk.browse(asCopied(this.place()));
+    if (this._gone) return;
+    this.refused.set(refused);
+    if (folder === null) return;
+    this.place.set(folder);
+    field.focus();
+  }
+
+  protected async start(name: string): Promise<void> {
     const agent = this.picked();
     if (agent === null || this.pending()) return;
     this.refused.set(null);
     this.pending.set(true);
-    const { refused, opened } = await this.desk.ask({ kind: 'open', name, agent, folder: asCopied(folder) });
+    const { refused, opened } = await this.desk.ask({ kind: 'open', name, agent, folder: asCopied(this.place()) });
     // The person has gone on to something else, or the first terminal has taken the place of this form.
     if (this._gone) return;
     this.pending.set(false);

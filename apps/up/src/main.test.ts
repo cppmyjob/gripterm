@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AGENTS } from './agents';
+import { FolderWindow } from './system/folder-window';
 import type { showMessage as realMessage } from './system/message';
 import type { shortcut as realShortcut } from './system/shortcut';
 import type { UpOptions } from './up';
@@ -37,6 +38,10 @@ describe('the command line', () => {
     expect(options?.agents).toBe(AGENTS);
     expect(options?.keeperFile).toMatch(/keeper\.mjs$/u);
     expect(options?.pageFolder).toMatch(/page$/u);
+  });
+
+  it('a folder is chosen in the window of Windows', async () => {
+    expect((await run(['up'])).options?.folders).toBeInstanceOf(FolderWindow);
   });
 
   it('without a console nothing is said into it: what the person has to know comes as a message, and is read before the program ends', async () => {

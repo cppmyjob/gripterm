@@ -1,5 +1,5 @@
 import type { Author, Settings, Way } from '@gripterm/core';
-import type { DeskLetter, PageLetter, ProgramLetter } from '@gripterm/protocol';
+import type { DeskLetter, FolderChoice, PageLetter, ProgramLetter } from '@gripterm/protocol';
 import type { DeskKeeper } from '../desk/desk-keeper';
 import type { Visitor } from './local-link';
 
@@ -11,24 +11,39 @@ interface Desk {
   readonly letter: () => DeskLetter;
 }
 
-interface Look {
-  readonly letter: () => ProgramLetter;
-  readonly turn: (setting: keyof Settings, way: Way) => void;
+/** What belongs to the window the person looks into, and not to the desk. */
+interface Around {
+  readonly settings: {
+    readonly letter: () => ProgramLetter;
+    readonly turn: (setting: keyof Settings, way: Way) => void;
+  };
+  readonly folders: Folders;
+}
+
+/** Where a person chooses a folder of this computer. */
+export interface Folders {
+  readonly ask: (near: string) => Promise<FolderChoice>;
+  readonly close: () => void;
 }
 
 /** One page and the program behind it: its letters become commands, and what happens becomes letters. */
-export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, look: Look): void {
+export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, { settings, folders }: Around): void {
   const does: { readonly [Kind in PageLetter['kind']]: (letter: Extract<PageLetter, { kind: Kind }>) => void } = {
     command: ({ id, deed }) => { void keeper.command(THE_PERSON_HERE, deed).then((answer) => { visitor.send({ kind: 'answer', id, ...answer }); }); },
-    turn: ({ setting, way }) => { look.turn(setting, way); },
+    turn: ({ setting, way }) => { settings.turn(setting, way); },
+    browse: ({ id, folder }) => { void folders.ask(folder).then((choice) => { visitor.send({ kind: 'browsed', id, ...choice }); }); },
     room: ({ size }) => { keeper.room(size); },
     watch: ({ terminal }) => { keeper.watch(visitor.id, terminal, (part) => { visitor.send({ kind: 'screen', terminal, part }); }); },
     unwatch: ({ terminal }) => { keeper.unwatch(visitor.id, terminal); },
     seen: ({ terminal, chars }) => { keeper.seen(visitor.id, terminal, chars); },
   };
   visitor.onLetter((letter) => { (does[letter.kind] as (letter: PageLetter) => void)(letter); });
-  visitor.onLeave(() => { keeper.leave(visitor.id); });
+  visitor.onLeave(() => {
+    keeper.leave(visitor.id);
+    // Nobody is there any more to hear what is chosen.
+    folders.close();
+  });
   // The page measures its room for a terminal by how big the text is, so it has to know that first.
-  visitor.send(look.letter());
+  visitor.send(settings.letter());
   visitor.send(desk());
 }
