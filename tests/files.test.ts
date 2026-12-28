@@ -114,6 +114,22 @@ describe.each(BOTH)('%s', (name, agent) => {
     expect([await openFile(), await page.evaluate("document.activeElement.classList.contains('xterm-helper-textarea')"), await clicksAndEscape()]).toStrictEqual([null, true, []]);
   });
 
+  it('a path that is written where the mouse stands already is found as soon as the mouse moves', async () => {
+    const { page } = window;
+    await page.keyboard.type('src/a.ts:2');
+    await expect.poll(lastWords, SOON).toContain('src/a.ts:2');
+    const { x, y } = await window.middleOf('src/a.ts:2');
+    await wipe();
+    await expect.poll(lastWords, SOON).not.toContain('src/a.ts:2');
+    await page.mouse.move(x, y - 60);
+    await page.mouse.move(x, y);
+    // By then it is known that nothing stands there.
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    await page.keyboard.type('src/a.ts:2');
+    await expect.poll(async () => await over('src/a.ts:2'), SOON).toContain(`Ctrl+click opens ${at('work/src/a.ts')}, line 2`);
+    await wipe();
+  });
+
   it('a path gets into its line with the keys and with the mouse, and nobody has pressed Enter', async () => {
     const { page } = window;
     await page.getByRole('tab', { name: 'All files' }).click();

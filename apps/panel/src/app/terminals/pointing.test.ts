@@ -22,6 +22,8 @@ beforeEach(() => {
   document.body.append(place);
   over = [];
   pressed = [];
+  // Only the tests ask here. The library does it when it knows how large a sign is, and that goes by what other tests have left behind.
+  vi.spyOn(terminal, 'registerLinkProvider').mockReturnValue({ dispose: () => undefined });
   pointing = new Pointing(terminal, place, {
     find: async (words) => await Promise.resolve(words.map((one) => ON_THE_DISK[one] ?? [])),
     over: (pointed) => { over.push(pointed); },
@@ -129,6 +131,33 @@ describe('the mouse', () => {
     const before = library?.length;
     await linksIn(1);
     expect(library).toHaveLength(before ?? 0);
+  });
+
+  it('stands where something else is written now: the library forgets what it was told about that row', async () => {
+    const heard: string[] = [];
+    // As the library does it: it asks about a row it has not been in the last time.
+    let row = 0;
+    const screen = place.querySelector('.xterm-screen');
+    screen?.addEventListener('mousemove', (event) => {
+      const now = Math.floor((event as MouseEvent).clientY / 10) + 1;
+      if (now !== row) pointing.provideLinks(now, (links) => { heard.push(`row ${now}: ${links?.map(({ text }) => text).join(' ') ?? 'nothing yet'}`); });
+      row = now;
+    });
+    const move = async (clientX: number, clientY = 5): Promise<readonly string[]> => {
+      screen?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX, clientY }));
+      await settled();
+      return heard.splice(0);
+    };
+    expect(await move(55)).toStrictEqual(['row 1: ']);
+    await write('see src/a.ts now');
+    expect([await move(65), await move(75)]).toStrictEqual([['row 2: nothing yet', 'row 1: src/a.ts'], []]);
+    // The same words of another picture may lead somewhere else.
+    pointing.begin([]);
+    expect(await move(65)).toStrictEqual(['row 2: nothing yet', 'row 1: src/a.ts']);
+    await write('\r\n\r\nb.ts');
+    expect([await move(5, 25), await move(5, 45)]).toStrictEqual([['row 3: b.ts'], ['row 5: ']]);
+    await write('\r\n\r\nb.ts');
+    expect(await move(15, 45)).toStrictEqual(['row 4: nothing yet', 'row 5: b.ts']);
   });
 
   it('over a link that was written while somebody looked: the library knows the address', () => {

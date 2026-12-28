@@ -80,6 +80,10 @@ export class Pointing implements ILinkProvider {
   private _over: Pointed | null = null;
   /** Where the mouse is on the page; null when it is somewhere else. */
   private _mouse: Pick<MouseEvent, 'clientX' | 'clientY'> | null = null;
+  /** The row the library has asked about, and what stood there then. */
+  private _asked: { readonly row: number; readonly text: string | null } | null = null;
+  /** The library is made to forget that row. */
+  private _forgets = false;
 
   constructor(terminal: Terminal, place: HTMLElement, follower: Follower) {
     this._terminal = terminal;
@@ -93,17 +97,20 @@ export class Pointing implements ILinkProvider {
     };
     terminal.registerLinkProvider(this);
     for (const kind of ['mousedown', 'mouseup', 'click'] as const) place.addEventListener(kind, (event) => { this._take(event); }, { capture: true });
-    place.addEventListener('mousemove', (event) => { this._mouse = event; }, { capture: true });
+    place.addEventListener('mousemove', (event) => { this._move(event); }, { capture: true });
     place.addEventListener('mouseleave', () => { this._mouse = null; });
   }
 
   /** A whole picture is drawn, and these are the links in it: its text does not say where they lead. */
   public begin(links: readonly Link[]): void {
     this._links = links;
+    this._asked &&= { ...this._asked, text: null };
     this._point(null);
   }
 
   public provideLinks(row: number, callback: (links: ILink[] | undefined) => void): void {
+    if (this._forgets) { callback(undefined); return; }
+    this._asked = { row: row - 1, text: this._around(row - 1) };
     void this._leadsIn(row - 1).then((leads) => {
       callback(leads.map((lead) => this._asLink(lead)));
       this._moveAgain();
@@ -120,6 +127,23 @@ export class Pointing implements ILinkProvider {
     event.preventDefault();
     event.stopPropagation();
     if (event.type === 'click') void this._press(event);
+  }
+
+  /**
+   * The library asks about a row when the mouse comes to it, and goes by that answer until the
+   * mouse leaves it. When something else is written there meanwhile it has to leave the row for
+   * a moment, before it hears where the mouse is now.
+   */
+  private _move(event: MouseEvent): void {
+    if (this._forgets) return;
+    this._mouse = event;
+    const { row } = this._cellUnder(event);
+    if (this._asked?.row !== row || this._asked.text === this._around(row)) return;
+    const { top, height } = this._screen().getBoundingClientRect();
+    const step = height / this._terminal.rows;
+    this._forgets = true;
+    this._screen().dispatchEvent(new MouseEvent('mousemove', { clientX: event.clientX, clientY: event.clientY - top < step ? event.clientY + step : event.clientY - step }));
+    this._forgets = false;
   }
 
   /** Somebody may be quicker than the answer to what is under their mouse. */
@@ -171,6 +195,11 @@ export class Pointing implements ILinkProvider {
     const known = named.map((lead, place) => ({ ...lead, files: files[place] ?? [] }));
     const all = [...this._linked(row), ...known.filter((lead) => lead.files.length > 0), ...known.filter((lead) => lead.files.length === 0 && looksLikeAFile(lead.words) && lead.from.row === lead.to.row)];
     return all.reduce<readonly Lead[]>((before, lead) => (before.some((other) => meet(lead, other)) ? before : [...before, lead]), []);
+  }
+
+  /** What stands in a row and in those that may belong to it. */
+  private _around(row: number): string {
+    return Array.from({ length: AROUND + AROUND + 1 }, (_, place) => this._terminal.buffer.active.getLine(row - AROUND + place)?.translateToString(true) ?? '').join('\n');
   }
 
   /** The names of files that stand in this row, or begin above it or end below. */
