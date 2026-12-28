@@ -200,6 +200,9 @@ point, Up, Left, Right, Enter, Backspace, Delete. The window takes none of these
 - Edge hangs a blue dot on the cursor of a terminal, its offer to help with the writing.
   `writingsuggestions="false"` on the page takes it away, being signed out does not (Edge 159,
   2026-12-28).
+- Cascadia Mono draws `U+2116` so small that nobody can read it. In Consolas it can be read, and
+  it is one cell wide too: with that one sign from there the columns stay where they were, to
+  0.03 of a pixel (Edge 159, 2026-12-28).
 - The browser remembers a zoom of its own for `127.0.0.1` whatever the port, so it is still
   there at the next start. It was written into the profile; the keys were not tried by hand.
 

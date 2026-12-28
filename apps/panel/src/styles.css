@@ -8,6 +8,10 @@
   color-scheme: dark;
 }
 
+/* The font of the terminals draws the numero sign so small that nobody can read it. This one is as wide and can be read. */
+@font-face { font-family: "Signs"; src: local("Consolas"); unicode-range: U+2116; }
+@font-face { font-family: "Signs"; src: local("Consolas Bold"); font-weight: 700; unicode-range: U+2116; }
+
 * { box-sizing: border-box; }
 body { margin: 0; overflow: hidden; background: var(--base); color: var(--ink); font: 14px/1.4 var(--text); user-select: none; }
 :focus-visible { outline: 2px solid var(--work); outline-offset: 2px; }

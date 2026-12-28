@@ -105,6 +105,18 @@ it('no key reaches the agent while the settings are open, wherever Tab leads', a
   await expect.poll(async () => (await window.screen()).replaceAll(/\s+/gu, ' '), SOON).toContain(`${WORDS} echo`);
 });
 
+it('the numero sign comes from a font that draws it large enough to be read', async () => {
+  const { page } = window;
+  await page.keyboard.press('Alt+1');
+  await page.keyboard.type('\u2116');
+  await expect.poll(async () => await window.screen(), SOON).toContain('\u2116');
+  const talk = await page.context().newCDPSession(page);
+  for (const part of ['DOM.enable', 'CSS.enable', 'DOM.getDocument'] as const) await talk.send(part);
+  const { searchId } = await talk.send('DOM.performSearch', { query: "//span[contains(., '\u2116')]" });
+  const { nodeIds: [nodeId = 0] } = await talk.send('DOM.getSearchResults', { searchId, fromIndex: 0, toIndex: 1 });
+  expect((await talk.send('CSS.getPlatformFontsForNode', { nodeId })).fonts).toMatchObject([{ familyName: 'Consolas' }]);
+});
+
 /** What the next start of the program shows and says. */
 async function nextStart(): Promise<{ readonly shows: readonly string[]; readonly says: string }> {
   const next = await OpenedWindow.open({ data, folder, env: agents.env });

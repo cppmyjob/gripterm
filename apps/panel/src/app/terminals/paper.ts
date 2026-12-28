@@ -41,7 +41,7 @@ interface Listeners {
 export const newTerminal = (): Terminal => new Terminal({
   allowProposedApi: true,
   scrollback: SCROLLBACK,
-  fontFamily: '"Cascadia Mono", Consolas, monospace',
+  fontFamily: '"Signs", "Cascadia Mono", Consolas, monospace',
   theme: THEME,
   minimumContrastRatio: 4.5,
   linkHandler: { activate: () => undefined },

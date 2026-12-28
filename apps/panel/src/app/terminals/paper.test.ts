@@ -254,3 +254,7 @@ describe('room', () => {
     expect(rooms).toStrictEqual([]);
   });
 });
+
+it('looks for a sign that its own font draws too small in another one first', () => {
+  expect(terminal.options.fontFamily).toBe('"Signs", "Cascadia Mono", Consolas, monospace');
+});
