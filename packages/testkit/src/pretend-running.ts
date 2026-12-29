@@ -1,4 +1,4 @@
-import type { AgentNews, EnvChange, Launch, Running } from '@gripterm/core';
+import type { AgentNews, EnvChange, Launch, Running, Talk } from '@gripterm/core';
 
 interface Question {
   readonly args: readonly string[];
@@ -13,6 +13,9 @@ export class PretendRunning implements Running {
   /** Everything the agent told about itself, in order. */
   public readonly told: AgentNews[] = [];
 
+  /** What its program was told in the last talk. */
+  public said: readonly string[] = [];
+
   private _answer: string | null = null;
   private _thinks: (() => Promise<void>) | null = null;
   private readonly _title: ((title: string) => void)[] = [];
@@ -24,9 +27,10 @@ export class PretendRunning implements Running {
     return this.told.findLast((news) => news.kind === 'state')?.state ?? null;
   }
 
-  public readonly ask = async (args: readonly string[], change?: EnvChange): Promise<string | null> => {
+  public readonly ask = async (args: readonly string[], change?: EnvChange, talk?: Talk): Promise<string | null> => {
     this.questions.push({ args, change });
     await this._thinks?.();
+    if (talk !== undefined && this._answer !== null) this.said = this._talkedTo(talk, this._answer.split('\n'));
     return this._answer;
   };
 
@@ -59,5 +63,16 @@ export class PretendRunning implements Running {
 
   public typed(): void {
     for (const listener of this._typed) listener();
+  }
+
+  /** It prints one line of its answer after the other, whenever somebody has said something. */
+  private _talkedTo(talk: Talk, lines: readonly string[]): readonly string[] {
+    const said: string[] = [];
+    for (let place = 0; place <= lines.length; place += 1) {
+      const words = talk(lines.slice(0, place).map((line) => `${line}\n`).join(''));
+      if (words === null) return said;
+      if (words !== '') said.push(words);
+    }
+    throw new Error('It is still waiting for an answer.');
   }
 }

@@ -178,6 +178,29 @@ newer one on its first screen, and "Update now" is chosen already.
 - 0.129.0 does nothing at Ctrl with a letter while the keyboard of the person is set to a language
   without Latin letters. 0.180.0 does. The bytes that reach the console are the same.
 
+### What it calls a conversation, 2026-12-29
+
+- `thread-title` in `tui.terminal_title` shows the name at the end of the title, cut to 48 signs.
+  Without a name 0.129.0 shows nothing there. 0.180.0 shows the id, then the first words, then a
+  title the model has made up.
+- As long as there is no name 0.180.0 gives the first words in its place, one line of 60 signs with
+  `…` at the end; 0.129.0 gives nothing.
+- `/rename`: the name at once. `/fork`: a new id, in 0.180.0 with the name of the one before.
+  `/new`: a new id and no name. `/resume`: id and name together.
+- Nothing says who has given a name, neither the title nor its server.
+- `codex app-server` answers `thread/list` in 0.2 to 0.9 s with the whole name, the first words
+  (`preview`), the folder and the times in seconds, also while a window of it is open, and also for a
+  conversation that is 1.5 s old. It answers with 25 when no number is said and with 100 at most.
+- `thread/read` with the whole id says the same of one conversation, however old it is, and refuses
+  when there is no such one (`thread not loaded`).
+- It has to be talked to: when its input is closed at once it answers nothing. It says its own
+  version in the answer to `initialize` (`gripterm/0.180.0 (…)`), and is gone 20 to 26 ms after its
+  input is closed.
+- The newer one lists the conversations of all models and of the account that is signed in only
+  when it is asked so (`modelProviders: []`, `currentAccountOnly: true`), as its own list does.
+- At its start it calls github.com and chatgpt.com. With a proxy nobody listens at it answers as
+  fast, and nothing goes out.
+
 ## Keys the agents use with Alt, 2026-12-27
 
 Claude Code: B, D, F, M, O, P, T, V, W, Y, Up, Down, Enter. Codex: B, D, F, R, comma,

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { type Agent, wayTo } from '@gripterm/core';
+import { Called } from './called';
 import { homeOf, wholeId } from './conversation-file';
 import { lineOnScreen } from './line';
 import { SAY_IT_IN_THE_TITLE, readTitle } from './title';
@@ -10,25 +11,24 @@ export const codex: Agent = {
   title: 'Codex',
   command: 'codex',
   launch: async ({ conversation, env }) => await Promise.resolve().then(() => {
-    let known = conversation === null ? null : wholeId(conversation.id, env);
+    const known = conversation === null ? null : wholeId(conversation.id, env);
     return {
       args: known === null ? SAY_IT_IN_THE_TITLE : ['resume', known, ...SAY_IT_IN_THE_TITLE],
       env: {},
       conversation: known,
-      follow: ({ onTitle }, tell): (() => void) => {
+      follow: ({ onTitle, ask }, tell): (() => void) => {
         let hasNumber = false;
-        onTitle((title) => {
-          const { state, conversation: id } = readTitle(title);
+        const called = new Called({ ask, env, conversation: known }, tell);
+        onTitle((words) => {
+          const title = readTitle(words);
+          const { state, conversation: id } = title;
           // On Windows a command shares the console with the agent, and may put its own name there. The agent never leaves its number out once it has one.
           if (id === null && hasNumber) return;
           hasNumber ||= id !== null;
           if (state !== null) tell({ kind: 'state', state });
-          if (id === null || known?.startsWith(id) === true) return;
-          known = id;
-          tell({ kind: 'conversation', id });
+          if (called.look(title) && id !== null) tell({ kind: 'conversation', id });
         });
-        // Nothing runs on its own here: when the titles stop, so does this.
-        return () => undefined;
+        return () => { called.stop(); };
       },
     };
   }),

@@ -20,7 +20,7 @@ function remember(id: string): void {
 }
 
 const plan = (conversation: string | null): LaunchPlan => ({
-  name: 'shop', folder: '/work', conversation: conversation === null ? null : { id: conversation }, freshId: 'fresh', env: { CODEX_HOME: home }, ask: async () => await Promise.resolve(null),
+  name: null, folder: '/work', conversation: conversation === null ? null : { id: conversation }, freshId: 'fresh', env: { CODEX_HOME: home }, ask: async () => await Promise.resolve(null),
 });
 async function launched(conversation: string | null = null): Promise<Launch> {
   const launch: Launch | NotNow = await codex.launch(plan(conversation));
@@ -28,7 +28,7 @@ async function launched(conversation: string | null = null): Promise<Launch> {
   return launch;
 }
 
-const TITLE = ['-c', "tui.terminal_title=['activity','run-state','session-id']"];
+const TITLE = ['-c', "tui.terminal_title=['activity','run-state','session-id','thread-title']"];
 
 describe('how it is started', () => {
   it('is asked to write its state into the title, for this run only', async () => {
