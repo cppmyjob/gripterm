@@ -21,7 +21,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
     @if (sheets.sheet(); as sheet) {
       <header (contextmenu)="menu.ask({ path: sheet.path, isFolder: false, stands: 'list' }, $event)">
         <h3 [title]="sheet.path" (dblclick)="sheets.widen(!sheets.wide())">@if (sheet.draft !== null) { <span title="Not saved yet">●</span> } {{ name(sheet) }}</h3>
-        <p [title]="sheet.path">{{ where(sheet) }}</p>
+        <p [title]="sheets.past()?.words ?? sheet.path">{{ sheets.past()?.words ?? where(sheet) }}</p>
         @if (sheets.modes().length > 1 && ready()) {
           <div class="modes" role="group" aria-label="How it is shown">
             @for (mode of sheets.modes(); track mode) { <button type="button" [attr.aria-pressed]="mode === sheets.mode()" (click)="sheets.show(mode)">{{ words[mode] }}</button> }
@@ -37,7 +37,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
           <g-document [path]="one" [text]="text(sheet)" [from]="sheets.topOf(one)" [goal]="sheets.goal()" (tick)="sheets.tick(one, $event.line, $event.on)" (open)="go($event)" (moved)="sheets.stay(one, $event)" />
         }
       } @else if (ready()) {
-        @for (one of [sheet.path]; track one) {
+        @for (one of [keyOf(sheet)]; track one) {
           <g-editor [path]="one" [text]="text(sheet)" [against]="sheets.mode() === 'changes' ? against(sheet) : null" [locked]="locked(sheet)" [isOwn]="sheet.draft !== null" [top]="sheets.topOf(one)" [goal]="sheets.goal()" (written)="sheets.write(one, $event)" (began)="attention.arrive()" (moved)="sheets.stay(one, $event)" />
         }
       } @else {
@@ -55,7 +55,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
             <button type="button" class="main" (click)="sheets.keepMine(sheet.path)">Keep mine</button>
           } @else {
             <p [attr.role]="sheet.note === null ? null : 'status'">{{ says(sheet) }}</p>
-            @if (sheet.file !== null) {
+            @if (sheet.file !== null && sheets.past() === null) {
               <label>{{ sheet.file.guessed ? 'Letters, a guess:' : 'Letters:' }}
                 <select name="letters" #letters [disabled]="sheet.draft !== null" (change)="sheets.readIn(sheet.path, asLetters(letters.value))">
                   @for (one of all; track one) { <option [value]="one" [selected]="one === sheet.file.letters.name">{{ one }}</option> }
@@ -121,6 +121,12 @@ export class FileView {
 
   protected where({ path }: Sheet): string {
     return placeOf(path, this._work.folders());
+  }
+
+  /** The same file at another time is another text. */
+  protected keyOf({ path }: Sheet): string {
+    const past = this.sheets.past();
+    return past === null ? path : `${past.words}/${path}`;
   }
 
   protected locked({ file, draft }: Sheet): boolean {

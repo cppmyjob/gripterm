@@ -28,14 +28,13 @@ interface List {
   template: `
     @if (fresh() > 0) { <button type="button" class="fresh" (click)="pointed.set(false)">{{ fresh() }} new</button> }
     @for (file of shown().rows; track file.path) {
-      <g-file-row [path]="file.path" [where]="where(file)" [mark]="file.mark" [boxes]="file.boxes" [lines]="file.lines" [time]="time(file)" [current]="file.path === sheets.front()?.path" [unsaved]="sheets.unsaved().includes(file.path)" (choose)="sheets.open(file.path)" (widen)="sheets.widen(true)" (menu)="menu.ask({ path: file.path, isFolder: false, stands: 'list' }, $event)" />
+      <g-file-row [path]="file.path" [where]="where(file)" [mark]="file.mark" [boxes]="file.boxes" [lines]="file.lines" [time]="time(file)" [current]="file.path === sheets.path()" [unsaved]="sheets.unsaved().includes(file.path)" (choose)="sheets.open(file.path)" (widen)="sheets.widen(true)" (menu)="menu.ask({ path: file.path, isFolder: false, stands: 'list' }, $event)" />
     } @empty {
       <p>{{ work.refused() ?? (work.now() === null ? 'Looking…' : 'Nothing was written here yet. A file the agent writes appears by itself.') }}</p>
     }
   `,
   styles: `
     p { margin: 0; padding: 12px 14px; color: var(--dim); }
-    .fresh { position: sticky; z-index: 1; top: 0; width: 100%; min-height: 24px; border-radius: 0; background: var(--bar); color: #fff; }
   `,
   host: { '(pointermove)': 'pointed.set(true)', '(pointerleave)': 'pointed.set(false)' },
 })

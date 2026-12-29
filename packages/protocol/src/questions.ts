@@ -1,5 +1,6 @@
 import { type Address, LETTERS, type Letters, type LettersName } from '@gripterm/core';
 import { address } from './address';
+import { type History, history } from './history';
 import { type Check, count, listOf, oneOf, orMissing, orNull, record, text, word, yesOrNo } from './shape';
 
 /** A text as somebody reads and writes it: its lines end with \n, whatever they end with on the disk. Its path is whole and written as its machine writes it. */
@@ -32,6 +33,12 @@ export interface ChangedFile {
   readonly mark: Mark;
 }
 
+/** A file as a commit has left it. */
+export interface CommittedFile extends ChangedFile {
+  /** Its path before that commit, when it was another one. */
+  readonly was: string | null;
+}
+
 /** A folder in which the agent of a terminal works. */
 export interface WorkFolder {
   readonly path: string;
@@ -44,6 +51,8 @@ export interface WorkFolder {
   /** Not all of them when there are very many. */
   readonly changed: readonly ChangedFile[];
   readonly changedInAll: number;
+  /** Its commits. Null when nobody has asked for them, or nobody knows them yet. */
+  readonly history: History | null;
   /** Why git does not say what is there now, in its own words. What it said before stays. */
   readonly trouble: string | null;
 }
@@ -106,10 +115,11 @@ interface Subjects {
    * Where the agent of a terminal works, and on what. There may be a reason to look at all of
    * it anew, and the person may have done something with one file or folder just now. What is
    * known comes at once. When there may be more a little later, `again` says after how long.
-   * `opened` are repositories inside of the others that somebody looks into.
+   * `opened` are repositories inside of the others that somebody looks into. The commits are
+   * looked for only when somebody wants to see them.
    */
   readonly work: {
-    readonly ask: { readonly terminal: Address; readonly anew: boolean; readonly touched: string | null; readonly opened: readonly string[] };
+    readonly ask: { readonly terminal: Address; readonly anew: boolean; readonly touched: string | null; readonly opened: readonly string[]; readonly commits?: true };
     readonly told: { readonly folders: readonly WorkFolder[]; readonly recent: readonly RecentFile[]; readonly again: number | null };
   };
   /** `known` is the stamp of what the page has. When the file is still that, neither a text nor a picture comes back. The person may say in which letters to read it. */
@@ -128,6 +138,10 @@ interface Subjects {
   readonly recycle: { readonly ask: { readonly path: string }; readonly told: object };
   /** The text of the file as the last commit has it; null when there is none. */
   readonly before: { readonly ask: { readonly path: string; readonly letters: LettersName | null }; readonly told: { readonly text: string | null } };
+  /** What a commit of the repository in this folder has changed. Of a merge that is everything it has brought. */
+  readonly commit: { readonly ask: { readonly folder: string; readonly id: string }; readonly told: { readonly files: readonly CommittedFile[]; readonly inAll: number } };
+  /** A file as this commit has left it, or as it was the last time when it was deleted there, and the text it had before that. */
+  readonly change: { readonly ask: { readonly folder: string; readonly id: string; readonly path: string; readonly was: string | null }; readonly told: { readonly file: TextFile | null; readonly picture: Picture | null; readonly before: string | null } };
   /**
    * Which files somebody means by these words, for each of them: none, one or several. They
    * were read in a terminal, or in a document of its agent. With `everywhere` one that is not
@@ -162,7 +176,7 @@ const picture = record<Picture>({ type: text, data: text, stamp: text });
 
 const mark: Check<Mark> = word('added', 'changed', 'clash', 'gone', 'moved', 'new');
 const workFolder = record<WorkFolder>({
-  path: text, why: word('added', 'found', 'opened', 'own'), keeper: word('git', 'none', 'svn'), head: orNull(text), changed: listOf(record<ChangedFile>({ path: text, mark })), changedInAll: count, trouble: orNull(text),
+  path: text, why: word('added', 'found', 'opened', 'own'), keeper: word('git', 'none', 'svn'), head: orNull(text), changed: listOf(record<ChangedFile>({ path: text, mark })), changedInAll: count, history: orNull(history), trouble: orNull(text),
 });
 const recentFile = record<RecentFile>({
   path: text, agoMs: count, mark: orNull(mark),
@@ -173,7 +187,7 @@ const recentFile = record<RecentFile>({
 const entry = record<Entry>({ name: text, isFolder: yesOrNo, isIgnored: yesOrNo, isRepository: yesOrNo });
 
 export const isQuestion: Check<Question> = oneOf<Question>(
-  record<Question<'work'>>({ kind: word('work'), terminal: address, anew: yesOrNo, touched: orNull(text), opened: listOf(text) }),
+  record<Question<'work'>>({ kind: word('work'), terminal: address, anew: yesOrNo, touched: orNull(text), opened: listOf(text), commits: orMissing(yes) }),
   record<Question<'folders'>>({ kind: word('folders'), paths: listOf(text) }),
   record<Question<'names'>>({ kind: word('names'), folders: listOf(text) }),
   record<Question<'make'>>({ kind: word('make'), folder: text, name: text, what: word('file', 'folder') }),
@@ -181,6 +195,8 @@ export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'recycle'>>({ kind: word('recycle'), path: text }),
   record<Question<'file'>>({ kind: word('file'), path: text, known: orNull(text), letters: orNull(lettersName) }),
   record<Question<'before'>>({ kind: word('before'), path: text, letters: orNull(lettersName) }),
+  record<Question<'commit'>>({ kind: word('commit'), folder: text, id: text }),
+  record<Question<'change'>>({ kind: word('change'), folder: text, id: text, path: text, was: orNull(text) }),
   record<Question<'find'>>({ kind: word('find'), terminal: address, document: orNull(text), words: listOf(text), everywhere: yesOrNo }),
   record<Question<'picture'>>({ kind: word('picture'), document: text, address: text }),
   record<Question<'elsewhere'>>({ kind: word('elsewhere'), what: word('browser', 'editor', 'folder'), path: text, line: orNull(count) }),
@@ -198,6 +214,8 @@ export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'rename'>>({ kind: word('rename'), path: text }),
   record<Told<'recycle'>>({ kind: word('recycle') }),
   record<Told<'before'>>({ kind: word('before'), text: orNull(text) }),
+  record<Told<'commit'>>({ kind: word('commit'), files: listOf(record<CommittedFile>({ path: text, mark, was: orNull(text) })), inAll: count }),
+  record<Told<'change'>>({ kind: word('change'), file: orNull(textFile), picture: orNull(picture), before: orNull(text) }),
   record<Told<'find'>>({ kind: word('find'), files: listOf(listOf(text)) }),
   record<Told<'picture'>>({ kind: word('picture'), picture }),
   record<Told<'elsewhere'>>({ kind: word('elsewhere') }),

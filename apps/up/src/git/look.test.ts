@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Git } from './git';
-import { type Seen, lookAt } from './look';
+import { type Look, type Seen, lookAt } from './look';
 
 /** Nobody's own settings, name or keys. */
 const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } as Record<string, string>;
@@ -21,7 +21,7 @@ const put = (way: string, text: string): string => {
 const commit = (folder: string, words: string, env: Readonly<Record<string, string>> = PERSON): void => { run(folder, ['add', '-A'], env); run(folder, ['commit', '-qm', words], env); };
 const begin = (folder: string): void => { mkdirSync(at(folder), { recursive: true }); run(folder, ['init', '-q', '-b', 'main']); };
 
-async function seen(folder: string, how: Partial<Parameters<typeof lookAt>[2]> = {}): Promise<Seen> {
+async function seen(folder: string, how: Partial<Look> = {}): Promise<Seen> {
   const found = await lookAt(git, at(folder), { before: null, count: true, ...how });
   if ('refused' in found) throw new Error(found.refused);
   return found;
@@ -34,7 +34,19 @@ describe('what has changed', () => {
   it('before the first commit everything is new, and nothing is anybody\'s work yet', async () => {
     begin('young');
     put('young/src/a.ts', 'one\n');
-    expect(await seen('young')).toStrictEqual({ head: null, changed: [{ path: at('young/src/a.ts'), mark: 'new', was: null }], nested: [], mine: new Map(), counted: new Map() });
+    expect(await seen('young')).toStrictEqual({ head: null, changed: [{ path: at('young/src/a.ts'), mark: 'new', was: null }], nested: [], mine: new Map(), counted: new Map(), history: null });
+  });
+
+  it('the commits are looked for only when somebody wants to see them, and are not counted again without a reason', async () => {
+    begin('told');
+    put('told/a.ts', '');
+    commit('told', 'First');
+    const { history } = await seen('told', { commits: true });
+    expect(history).toMatchObject({ branch: 'main', servers: [], unsent: { inAll: 1, commits: [{ title: 'First' }] } });
+    const before = await seen('told', { commits: true });
+    expect((await seen('told', { before, commits: true })).history).toBe(before.history);
+    const refused = { ...before, history: { refused: 'The disk is full.' } };
+    expect((await seen('told', { before: refused, commits: true })).history).toMatchObject({ branch: 'main' });
   });
 
   it('every kind of change, how many lines, and what lies in there and is none of its files', async () => {
@@ -114,6 +126,12 @@ describe('looking disturbs nobody', () => {
     const personal = new Git({ find: async () => await Promise.resolve('git'), env: { ...PERSON, GIT_CONFIG_GLOBAL: settings } });
     expect(await lookAt(personal, at('traps'), { before: null, count: true })).toMatchObject({ changed: [{ path: text, mark: 'changed' }, { path: at('traps/b.md'), mark: 'changed' }, { path: at('traps/c.csv'), mark: 'changed' }] });
     expect(['clean', 'odd', 'textconv', 'external', 'fsmonitor', 'own'].filter((name) => existsSync(at(name)))).toStrictEqual(['own']);
+  });
+
+  it('nor are they when somebody looks at the commits', async () => {
+    run('traps', ['config', 'gpg.program', at('nobody')]);
+    expect(await seen('traps', { commits: true })).toMatchObject({ history: { unsent: { inAll: 1, commits: [{ title: 'First' }] } } });
+    expect(['clean', 'odd', 'textconv', 'external', 'fsmonitor'].filter((name) => existsSync(at(name)))).toStrictEqual([]);
   });
 
   it('nobody looks when a program cannot be kept from starting: its name is in no letters, or git is too old to hear of it', async () => {

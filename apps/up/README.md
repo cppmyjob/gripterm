@@ -42,6 +42,9 @@ the window say it too.
 - **All files** has the whole project, with the marks git has in an editor, and finds a file by a
   part of its name. The right button of the mouse or `Shift+F10` makes a file, gives it another
   name or moves it to the Recycle Bin.
+- **Git** has each project with what is not committed, what is not sent, and what the server had
+  when somebody asked it the last time. A press on a commit shows its files, and one on a file what
+  was changed in it. This window only looks: it asks no server.
 
 A file opens below the list. Code shows what has changed since the last commit, and every such
 place can be put back. Markdown is there to be read, and its boxes can be ticked. `Ctrl+S` saves.

@@ -3,20 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Seen } from './look';
 import { Repositories } from './repositories';
 
-const seen = (head: string): Seen => ({ head, changed: [], nested: [], mine: new Map(), counted: new Map() });
-let looks: { readonly root: string; readonly before: string | null | undefined; readonly count: boolean; readonly answer: (found: NotNow | Seen) => void }[] = [];
+const seen = (head: string, commits = false): Seen => ({ head, changed: [], nested: [], mine: new Map(), counted: new Map(), history: commits ? { refused: `the commits of ${head}` } : null });
+let looks: { readonly root: string; readonly before: string | null | undefined; readonly count: boolean; readonly commits?: boolean; readonly answer: (found: NotNow | Seen) => void }[] = [];
 let works = false;
 let all = new Repositories({ look: async () => await Promise.resolve(seen('')), works: () => false });
 beforeEach(() => {
   vi.useFakeTimers();
   looks = [];
   works = false;
-  all = new Repositories({ works: () => works, look: async (root, { before, count }) => await new Promise((resolve) => { looks.push({ root, before: before?.head, count, answer: resolve }); }) });
+  all = new Repositories({ works: () => works, look: async (root, { before, ...how }) => await new Promise((resolve) => { looks.push({ root, before: before?.head, ...how, answer: resolve }); }) });
 });
 afterEach(() => { vi.useRealTimers(); });
 
 async function answered(head: string): Promise<void> {
-  looks.at(-1)?.answer(seen(head));
+  const look = looks.at(-1);
+  look?.answer(seen(head, look.commits));
   await vi.advanceTimersByTimeAsync(0);
 }
 
@@ -77,6 +78,48 @@ describe('looking at a repository', () => {
     await answered('two');
     await last;
     expect(all.of('/shop')).toMatchObject({ seen: { head: 'two' }, trouble: null });
+  });
+
+  it('whoever opens the list of commits does not wait for the turn of this repository, and after that it is as always', async () => {
+    void all.look('/shop');
+    await answered('one');
+    expect([await all.look('/shop'), looks.length, looks[0]?.commits]).toStrictEqual([null, 1, false]);
+    const next = all.look('/shop', true);
+    await answered('two');
+    expect([await next, looks[1]?.commits, all.of('/shop').seen?.history]).toStrictEqual([null, true, { refused: 'the commits of two' }]);
+    all.want('/shop');
+    expect([await all.look('/shop', true), looks.length]).toStrictEqual([5000, 2]);
+    // The person does something meanwhile, and the commits stay in sight.
+    const now = all.lookNow('/shop');
+    await answered('three');
+    await now;
+    expect([looks[2]?.commits, all.of('/shop').seen?.history]).toStrictEqual([true, { refused: 'the commits of three' }]);
+  });
+
+  it('another page that wants no commits does not take them away from the one that does, and after a minute nobody counts them for nothing', async () => {
+    void all.look('/shop', true);
+    await answered('one');
+    all.want('/shop');
+    await vi.advanceTimersByTimeAsync(5000);
+    const other = all.look('/shop');
+    await answered('two');
+    expect([await other, looks[1]?.commits, await all.look('/shop', true), looks.length]).toStrictEqual([null, true, null, 2]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    all.want('/shop');
+    const later = all.look('/shop');
+    await answered('three');
+    expect([await later, looks[2]?.commits]).toStrictEqual([null, false]);
+  });
+
+  it('a look that had begun without them is followed by one with them', async () => {
+    void all.look('/shop');
+    const first = all.look('/shop', true);
+    await answered('one');
+    expect([await first, looks.length]).toStrictEqual([1, 1]);
+    const second = all.look('/shop', true);
+    looks.at(-1)?.answer({ refused: 'index file corrupt' });
+    // Nobody asks again and again when git refuses.
+    expect([await second, looks[1]?.commits, looks.length]).toStrictEqual([null, true, 2]);
   });
 
   it('a reason may hold for several of them', async () => {

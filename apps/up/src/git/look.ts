@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { NotNow } from '@gripterm/core';
 import type { Mark } from '@gripterm/protocol';
 import type { Git, Setting } from './git';
+import { type KnownHistory, historyOf } from './history';
 import { LOG_FORMAT, type Lines, filesBy, readLines } from './read-log';
 import { readStatus } from './read-status';
 
@@ -35,6 +36,16 @@ export interface Seen {
   /** Files of the last commits of the person, with the time of the commit. */
   readonly mine: ReadonlyMap<string, number>;
   readonly counted: ReadonlyMap<string, Counted>;
+  /** Which commits there are, or why nobody can tell. Null as long as nobody wanted to know, and it is an old answer when nobody wants to know now. */
+  readonly history: KnownHistory | NotNow | null;
+}
+
+/** What somebody wants to know this time, and what was seen the last time. */
+export interface Look {
+  readonly before: Seen | null;
+  /** The lines that have come and gone. */
+  readonly count: boolean;
+  readonly commits?: boolean;
 }
 
 const orNothing = (text: NotNow | string): string => (typeof text === 'string' ? text : '');
@@ -82,17 +93,30 @@ async function countLines(git: Git, root: string, { settings, changed }: { reado
   }));
 }
 
+/** What was found holds until there is another commit. */
+async function workOfThePerson(git: Git, root: string, head: string | null, before: Seen | null): Promise<Seen['mine']> {
+  if (head === null) return new Map();
+  return before?.head === head ? before.mine : await filesOfThePerson(git, root);
+}
+
+/** Of the commits the old answer stays when nobody wants to see them now. */
+async function commitsOf(git: Git, root: string, { here, before, commits = false }: Pick<Look, 'before' | 'commits'> & { readonly here: Pick<ReturnType<typeof readStatus>, 'branch' | 'head'> }): Promise<Seen['history']> {
+  const known = before?.history ?? null;
+  return commits ? await historyOf(git, root, { here, before: known === null || 'refused' in known ? null : known }) : known;
+}
+
 /** Looks at a repository, or says in the words of git why not. Lines are only counted when nobody works there: that can disturb whoever writes a large file. */
-export async function lookAt(git: Git, root: string, { before, count }: { readonly before: Seen | null; readonly count: boolean }): Promise<NotNow | Seen> {
+export async function lookAt(git: Git, root: string, { before, count, commits = false }: Look): Promise<NotNow | Seen> {
   const settings = await withoutItsFilters(git, root);
   if ('refused' in settings) return settings;
   const printed = await git.text(root, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all', '--ignore-submodules=dirty'], { settings });
   if (typeof printed !== 'string') return printed;
-  const { head, changed: ways, nested } = readStatus(printed);
+  const { branch, head, changed: ways, nested } = readStatus(printed);
   const changed = ways.map(({ way, mark, was }) => ({ path: path.join(root, way), mark, was: was === null ? null : path.join(root, was) }));
-  const [mine, counted] = await Promise.all([
-    head === null ? new Map<string, number>() : before?.head === head ? before.mine : filesOfThePerson(git, root),
+  const [mine, counted, history] = await Promise.all([
+    workOfThePerson(git, root, head, before),
     head === null || !count ? before?.counted ?? new Map<string, Counted>() : countLines(git, root, { settings, changed }),
+    commitsOf(git, root, { here: { branch, head }, before, commits }),
   ]);
-  return { head, changed, nested: nested.map((way) => path.join(root, way)), mine, counted };
+  return { head, changed, nested: nested.map((way) => path.join(root, way)), mine, counted, history };
 }

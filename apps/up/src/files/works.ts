@@ -1,9 +1,10 @@
 import { stat } from 'node:fs/promises';
 import { type Address, type Agent, type Desk, NO_PLACES, type News, type Terminal, eachOnce, find, keyOf, sameAddress, samePath, wayTo } from '@gripterm/core';
-import type { WorkFolder } from '@gripterm/protocol';
+import type { History, WorkFolder } from '@gripterm/protocol';
 import type { Git } from '../git/git';
-import { lookAt } from '../git/look';
-import { Repositories } from '../git/repositories';
+import { tellHistory } from '../git/history';
+import { type Seen, lookAt } from '../git/look';
+import { type Known, Repositories } from '../git/repositories';
 import type { FullEnv } from '../programs/environment';
 import { textBefore } from './before';
 import { find as findFiles } from './find';
@@ -39,6 +40,25 @@ const isWorking = ({ state }: Terminal): boolean => state.kind === 'working' || 
 const foldersOf = ({ folder, places = NO_PLACES }: Terminal): readonly string[] => [folder, ...places.added, ...places.found];
 const worksIn = (terminal: Terminal, root: string): boolean => foldersOf(terminal).some((folder) => wayTo(root, folder) !== null);
 const meet = (one: Terminal, other: Terminal): boolean => foldersOf(one).some((folder) => worksIn(other, folder)) || foldersOf(other).some((folder) => worksIn(one, folder));
+
+/** Of a repository somebody only looks into nobody sees the commits. */
+const showsCommits = ({ why }: Pick<Folder, 'why'>): boolean => why !== 'opened';
+
+const NOTHING: Seen = { head: null, changed: [], nested: [], mine: new Map(), counted: new Map(), history: null };
+
+/** The commits as a page hears them, or why git does not tell them. */
+async function historyIn({ history }: Seen, now: number): Promise<{ readonly history: History | null; readonly refused: string | null }> {
+  if (history === null) return { history: null, refused: null };
+  return 'refused' in history ? { history: null, ...history } : { history: await tellHistory(history, now), refused: null };
+}
+
+/** A folder as a page hears of it. */
+async function toldOf(folder: Folder, known: Known | undefined, { now, commits }: { readonly now: number; readonly commits: boolean }): Promise<WorkFolder> {
+  const seen = known?.seen ?? NOTHING;
+  const { head, changed } = seen;
+  const { history, refused } = await historyIn(commits && showsCommits(folder) ? seen : NOTHING, now);
+  return { ...folder, head, changed: changed.slice(0, MOST_CHANGED).map(({ path: file, mark }) => ({ path: file, mark })), changedInAll: changed.length, history, trouble: folder.trouble ?? known?.trouble ?? refused };
+}
 
 /** Where the agents of all terminals work, and on what. */
 export class Works {
@@ -114,23 +134,22 @@ export class Works {
     return { files: await findFiles(asked, await this._where(terminal), this._world.git) };
   }
 
-  private async _work({ terminal: address, anew, touched, opened }: Parameters<Knows['work']>[0]): ReturnType<Knows['work']> {
+  private async _work({ terminal: address, anew, touched, opened, commits: wanted }: Parameters<Knows['work']>[0]): ReturnType<Knows['work']> {
     const terminal = find(this._world.desk(), address);
     if (terminal === undefined) return { refused: 'This terminal is not here any more.' };
+    const commits = wanted === true;
     const folders = await this._foldersOf(terminal, opened);
     const roots = folders.filter(({ keeper }) => keeper === 'git').map((folder) => folder.path);
     if (anew) for (const root of roots) this._repositories.want(root);
     // The nearest one around it: one repository may lie in another.
     const [near] = roots.filter((root) => touched !== null && wayTo(root, touched) !== null).sort((one, other) => other.length - one.length);
     if (near !== undefined) await this._repositories.lookNow(near);
-    const waits = (await Promise.all(roots.map(async (root) => await this._repositories.look(root)))).filter((wait) => wait !== null);
+    const waits = (await Promise.all(folders.filter(({ path: root }) => roots.includes(root)).map(async (folder) => await this._repositories.look(folder.path, commits && showsCommits(folder))))).filter((wait) => wait !== null);
     const known = new Map(roots.map((root) => [root, this._repositories.of(root)]));
+    const now = Date.now();
     return {
-      folders: folders.map((folder) => {
-        const { seen = null, trouble = folder.trouble } = known.get(folder.path) ?? {};
-        return { ...folder, trouble, head: seen?.head ?? null, changed: seen?.changed.slice(0, MOST_CHANGED).map(({ path: file, mark }) => ({ path: file, mark })) ?? [], changedInAll: seen?.changed.length ?? 0 };
-      }),
-      recent: await this._recent.of([...known.values()].map(({ seen }) => seen).filter((seen) => seen !== null), this._trails.get(keyOf(address))?.files ?? [], Date.now()),
+      folders: await Promise.all(folders.map(async (folder) => await toldOf(folder, known.get(folder.path), { now, commits }))),
+      recent: await this._recent.of([...known.values()].map(({ seen }) => seen).filter((seen) => seen !== null), this._trails.get(keyOf(address))?.files ?? [], now),
       again: waits.length === 0 ? null : Math.min(...waits),
     };
   }

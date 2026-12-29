@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { type Address, type Agent, type Arrangement, type DIALS, type Desk, type Settings, type Terminal, USUAL_SETTINGS, type Way, keyOf, turned } from '@gripterm/core';
 import { type AgentView, type DeskLetter, type ProgramLetter, type Version, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
+import { committed } from './files/committed';
 import { deeds } from './files/deeds';
 import { Folders as Listing } from './files/folders';
 import { Keepers } from './files/keepers';
@@ -133,7 +134,7 @@ function filesAround(keeper: DeskKeeper, { env: given, home, agents, programs }:
   const elsewhere: Knows['elsewhere'] = async (wanted) => (wanted.what === 'browser' ? await programs.open(wanted) : await reach.to(wanted.path, async () => await programs.open(wanted)));
   const roots = (): readonly string[] => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? []), ...(places?.found ?? [])]);
   return { works, answer: answersFrom({
-    ...texts({ reach, home, locale }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere,
+    ...texts({ reach, home, locale }), ...committed({ git, reach, locale }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere,
     folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
     names: async ({ folders }) => ({ folders: await allNames(folders, { git, reach, keepers: new Keepers(home) }) }),
   }) };

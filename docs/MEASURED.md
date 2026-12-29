@@ -193,6 +193,10 @@ window takes none of these.
 
 ## Screens: @xterm/headless 6.0.0, @xterm/addon-serialize 0.14.0, 2026-12-27
 
+- The library asks what leads somewhere in a row when the mouse comes to that row, and goes by the
+  answer until the mouse leaves it, whatever is written there meanwhile (`Linkifier.ts`,
+  2026-12-28).
+
 - A picture taken with `serialize` brings back the text with its colours, the
   alternate buffer and the place of the cursor. It **loses** the hidden cursor
   (`?25l`), the way the mouse is reported (`?1006h`), the scroll region and an open
@@ -280,7 +284,14 @@ window takes none of these.
   filters, `diff.external`, `textconv`, `gpg.program`. A submodule brings its own unless its
   changes are ignored.
 - A copy without all its content fetches what is missing by itself. `GIT_ALLOW_PROTOCOL=none`
-  prevents that.
+  prevents that: git begins to fetch, and no server hears of it.
+- `git diff-tree -m --first-parent` shows what a merge has brought into both branches, 2.45.1 and
+  2.56.1 alike. So two commits are given to it, the merge and the one before it.
+- After every fetch, also one that has brought nothing, git writes down the branches it was told of
+  and the address, in `FETCH_HEAD`. After `git clone` it does not. What was sent stands in the log
+  of the branch of the server.
+- The words of git are not the same in every version: a repository that is not where it should be is
+  "not a git repository" for 2.45 and "gitfile does not point to a valid repository" for 2.56.
 - When git is ended, what it has started goes on. Its children have to be found by the number of
   the parent and by the time: numbers are given again.
 - A file that is being saved is held for that moment, and whoever reads it just then gets `EBUSY`.

@@ -44,7 +44,7 @@ import { FolderWork } from './work';
                 @if (tree.writing()?.refused; as why) { <span role="alert">{{ why }}</span> }
               </form>
             } @else {
-              <button type="button" [attr.data-path]="branch.path" [title]="branch.path" [attr.aria-expanded]="branch.isFolder ? branch.isOpen : null" [attr.aria-current]="branch.path === sheets.front()?.path"
+              <button type="button" [attr.data-path]="branch.path" [title]="branch.path" [attr.aria-expanded]="branch.isFolder ? branch.isOpen : null" [attr.aria-current]="branch.path === sheets.path()"
                 (click)="press(branch)" (dblclick)="!branch.isFolder && sheets.widen(true)" (contextmenu)="ask(branch, $event)" (keydown)="pressed(branch, $event)">
                 @if (branch.isFolder) { <span class="sign" aria-hidden="true">›</span> } @else { <span class="icon" aria-hidden="true" [style.color]="icon(branch).colour">{{ icon(branch).sign }}</span> }
                 <span class="name">{{ branch.name }}</span>
@@ -59,7 +59,7 @@ import { FolderWork } from './work';
       </ul>
     } @else {
       @for (path of found().found; track path) {
-        <g-file-row [path]="path" [where]="where(path)" [mark]="git().get(keyOf(path)) ?? null" [current]="path === sheets.front()?.path" [unsaved]="sheets.unsaved().includes(path)" (choose)="sheets.open(path)" (widen)="sheets.widen(true)" (menu)="menu.ask({ path, isFolder: false, stands: 'list' }, $event)" />
+        <g-file-row [path]="path" [where]="where(path)" [mark]="git().get(keyOf(path)) ?? null" [current]="path === sheets.path()" [unsaved]="sheets.unsaved().includes(path)" (choose)="sheets.open(path)" (widen)="sheets.widen(true)" (menu)="menu.ask({ path, isFolder: false, stands: 'list' }, $event)" />
       } @empty {
         <p>{{ names() === null ? 'Looking…' : 'No file has that in its name. Those git leaves out are not looked through.' }}</p>
       }
@@ -74,7 +74,6 @@ import { FolderWork } from './work';
     p[role=alert], .ask p { color: var(--ink); }
     .ask { display: flex; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 6px 8px; border-radius: 6px; background: var(--field); }
     .ask p { flex: 1; padding: 0; }
-    .fresh { width: 100%; min-height: 24px; border-radius: 0; background: var(--bar); color: #fff; }
     li button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 24px; padding: 1px 12px 1px 8px; border-radius: 0; background: none; color: inherit; font-weight: 400; text-align: left; }
     li button:hover { background: var(--field); }
     li button[aria-current=true] { background: var(--pick); }

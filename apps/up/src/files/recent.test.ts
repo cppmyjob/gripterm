@@ -20,7 +20,7 @@ function put(way: string, agoMs: number, text = ''): string {
 beforeAll(() => { root = mkdtempSync(path.join(tmpdir(), 'gripterm-recent-')); });
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
-const seen = (over: Partial<Seen>): Seen => ({ head: '1', changed: [], nested: [], mine: new Map(), counted: new Map(), ...over });
+const seen = (over: Partial<Seen>): Seen => ({ head: '1', changed: [], nested: [], mine: new Map(), counted: new Map(), history: null, ...over });
 const recent = async (one: Partial<Seen>, named: readonly string[] = []): Promise<readonly string[]> => (await new RecentFiles().of([seen(one)], named, NOW)).map(({ path: file, agoMs }) => `${path.basename(file)} ${agoMs / MINUTE}`);
 
 describe('the files somebody works on', () => {

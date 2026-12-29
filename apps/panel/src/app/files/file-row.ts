@@ -36,6 +36,8 @@ import { MARKS } from './marks';
     [data-mark=added] :is(.name, abbr) { color: var(--git-added); }
     [data-mark=changed] :is(.name, abbr) { color: var(--git-changed); }
     [data-mark=clash] :is(.name, abbr) { color: var(--git-clash); }
+    [data-mark=gone] :is(.name, abbr) { color: var(--dim); }
+    [data-mark=gone] .name { text-decoration: line-through; }
   `,
   host: { draggable: 'true', '(dragstart)': 'carry($event, path())' },
 })

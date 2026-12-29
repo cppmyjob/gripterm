@@ -15,6 +15,27 @@ export function filesBy(author: string, printed: string): ReadonlyMap<string, nu
   return found;
 }
 
+/** A commit as git tells it. */
+export interface KnownCommit {
+  readonly id: string;
+  readonly at: number;
+  readonly author: string;
+  readonly title: string;
+}
+
+/** What `git log -z` is asked to print of each commit, and how many fields that are. */
+export const COMMIT_FORMAT = '--format=%H%x00%ct%x00%an%x00%s';
+const FIELDS = 4;
+
+/** Reads what `git log -z` prints in that format. */
+export function commitsIn(printed: string): readonly KnownCommit[] {
+  const fields = printed.split('\0');
+  return Array.from({ length: Math.floor(fields.length / FIELDS) }, (_, place) => {
+    const [id = '', time, author = '', title = ''] = fields.slice(place * FIELDS);
+    return { id, at: Number(time) * SECOND, author, title };
+  });
+}
+
 /** Lines that have come and gone since the last commit. */
 export interface Lines {
   readonly more: number;

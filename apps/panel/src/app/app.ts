@@ -10,6 +10,7 @@ import { FilesPanel } from './files/files-panel';
 import { Sheets } from './files/sheets';
 import { Tree } from './files/tree';
 import { FolderWork } from './files/work';
+import { OpenCommits } from './git/open-commits';
 import { Attention } from './look/attention';
 import { Notice } from './look/notice';
 import { WhichFile, WhichFileList } from './look/which-file';
@@ -48,7 +49,7 @@ const same = (one: Address | undefined, other: Address | undefined): boolean => 
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CloseQuestion, FileMenuList, FilesPanel, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList],
-  providers: [Attention, Desk, FileMenu, FolderWork, HandOver, Leads, Notice, Questions, Replies, Sheets, Sizes, Tree, WhichFile],
+  providers: [Attention, Desk, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Sheets, Sizes, Tree, WhichFile],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'files().open && desk.chosen() !== null ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },

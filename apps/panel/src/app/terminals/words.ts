@@ -15,6 +15,12 @@ export function howLong(ms: number): string {
   return ms < JUST_NOW ? 'now' : `${Math.floor(ms / length)} ${name}`;
 }
 
+/** Nobody counts the days of something that is older. */
+const OLD = 2_592_000_000;
+
+/** How long ago something was, or on which day. */
+export const when = (at: number, now: number): string => (now - at < OLD ? howLong(now - at) : new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }));
+
 function wordsForTheEnd({ code, why }: Extract<TerminalState, { kind: 'stopped' }>): string {
   if (why !== null) return 'did not start';
   return code === null || code === 0 ? 'ended' : `ended with code ${code}`;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type PageLetter, type ProgramLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
+import type { History } from './history';
 import type { Question, Told } from './questions';
 
 const LETTERS = { name: 'utf-8', marked: false } as const;
@@ -10,7 +11,7 @@ const PICTURE = { type: 'image/png', data: 'AAAA', stamp: '2' } as const;
 const HERE = { machine: 'home', number: 1 };
 const QUESTIONS: readonly Question[] = [
   { kind: 'work', terminal: HERE, anew: true, touched: null, opened: [] },
-  { kind: 'work', terminal: HERE, anew: false, touched: 'C:\\shop\\a.ts', opened: ['C:\\shop\\vendor'] },
+  { kind: 'work', terminal: HERE, anew: false, touched: 'C:\\shop\\a.ts', opened: ['C:\\shop\\vendor'], commits: true },
   { kind: 'folders', paths: ['C:\\shop'] },
   { kind: 'names', folders: ['C:\\shop'] },
   { kind: 'make', folder: 'C:\\shop', name: 'docs/a.md', what: 'file' },
@@ -19,6 +20,9 @@ const QUESTIONS: readonly Question[] = [
   { kind: 'file', path: 'C:\\shop\\a.ts', known: null, letters: null },
   { kind: 'file', path: 'C:\\shop\\a.ts', known: '1', letters: 'koi8-r' },
   { kind: 'before', path: 'C:\\shop\\a.ts', letters: null },
+  { kind: 'commit', folder: 'C:\\shop', id: '1a2b' },
+  { kind: 'change', folder: 'C:\\shop', id: '1a2b', path: 'C:\\shop\\a.ts', was: null },
+  { kind: 'change', folder: 'C:\\shop', id: '1a2b', path: 'C:\\shop\\a.ts', was: 'C:\\shop\\b.ts' },
   { kind: 'find', terminal: HERE, document: null, words: ['a.ts', 'b.ts'], everywhere: true },
   { kind: 'find', terminal: HERE, document: 'C:\\shop\\a.md', words: [], everywhere: false },
   { kind: 'picture', document: 'C:\\shop\\a.md', address: 'img/a.png' },
@@ -30,10 +34,20 @@ const QUESTIONS: readonly Question[] = [
   { kind: 'draft', path: 'C:\\shop\\a.ts', draft: null },
   { kind: 'drafts' },
 ];
+const COMMIT = { id: '1a2b', title: 'Change the limit', author: 'Ann', agoMs: 60_000 } as const;
+const HISTORY: History = {
+  branch: 'fix/limit', servers: ['origin', 'mine'], push: { server: 'mine', isThere: false, saidAgoMs: null }, pull: { server: 'origin', isThere: true, saidAgoMs: 7 },
+  unsent: { commits: [COMMIT], inAll: 3 }, elsewhere: 200, coming: { commits: [], inAll: 0 }, sent: [COMMIT],
+};
+const NO_COMMITS: History = { branch: 'fix', servers: [], push: { server: 'https://example.com/fork.git', isThere: null, saidAgoMs: null }, pull: null, unsent: { commits: [], inAll: 0 }, elsewhere: 0, coming: { commits: [], inAll: 0 }, sent: [] };
 const ANSWERS: readonly Told[] = [
   {
     kind: 'work', again: 5000,
-    folders: [{ path: 'C:\\shop', why: 'own', keeper: 'git', head: '1a2b', changed: [{ path: 'C:\\shop\\a.ts', mark: 'new' }], changedInAll: 7, trouble: null }, { path: 'C:\\old', why: 'added', keeper: 'svn', head: null, changed: [], changedInAll: 0, trouble: 'It is gone.' }],
+    folders: [
+      { path: 'C:\\shop', why: 'own', keeper: 'git', head: '1a2b', changed: [{ path: 'C:\\shop\\a.ts', mark: 'new' }], changedInAll: 7, history: HISTORY, trouble: null },
+      { path: 'C:\\new', why: 'added', keeper: 'git', head: null, changed: [], changedInAll: 0, history: NO_COMMITS, trouble: null },
+      { path: 'C:\\old', why: 'added', keeper: 'svn', head: null, changed: [], changedInAll: 0, history: null, trouble: 'It is gone.' },
+    ],
     recent: [{ path: 'C:\\shop\\a.ts', agoMs: 10, mark: 'added', lines: { more: 1, fewer: 0 }, boxes: null }, { path: 'C:\\plan.md', agoMs: 0, mark: null, lines: null, boxes: { ticked: 1, all: 2 } }],
   },
   { kind: 'work', folders: [], recent: [], again: null },
@@ -47,6 +61,9 @@ const ANSWERS: readonly Told[] = [
   { kind: 'file', isThere: false, file: null, picture: null },
   { kind: 'before', text: 'a\n' },
   { kind: 'before', text: null },
+  { kind: 'commit', files: [{ path: 'C:\\shop\\a.ts', mark: 'moved', was: 'C:\\shop\\b.ts' }, { path: 'C:\\shop\\c.ts', mark: 'gone', was: null }], inAll: 9 },
+  { kind: 'change', file: FILE, picture: null, before: 'b\n' },
+  { kind: 'change', file: null, picture: PICTURE, before: null },
   { kind: 'find', files: [['C:\\shop\\a.ts'], [], ['C:\\shop\\b.ts', 'C:\\api\\b.ts']] },
   { kind: 'picture', picture: PICTURE },
   { kind: 'elsewhere' },

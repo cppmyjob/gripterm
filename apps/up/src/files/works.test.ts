@@ -54,8 +54,8 @@ beforeEach(() => {
   });
 });
 
-async function work(number = 1, over: { readonly anew?: boolean; readonly touched?: string; readonly opened?: readonly string[] } = {}): Promise<Told<'work'>> {
-  const answer = await works.knows.work({ terminal: address(number), anew: over.anew ?? false, touched: over.touched ?? null, opened: over.opened ?? [] });
+async function work(number = 1, over: { readonly anew?: boolean; readonly touched?: string; readonly opened?: readonly string[]; readonly commits?: true } = {}): Promise<Told<'work'>> {
+  const answer = await works.knows.work({ terminal: address(number), anew: over.anew ?? false, touched: over.touched ?? null, opened: over.opened ?? [], ...over.commits === true ? { commits: true } : {} });
   if ('refused' in answer) throw new Error(answer.refused);
   return { kind: 'work', ...answer };
 }
@@ -85,7 +85,7 @@ describe('where the agent of a terminal works', () => {
 
   it('one that is gone says so, unless it was found by itself: then it is forgotten', async () => {
     terminals = [terminal(1, 'nowhere', { places: { added: [at('nothing')], found: [at('lost')] } })];
-    expect((await wholeWork()).folders).toStrictEqual(['nowhere', 'nothing'].map((folder, place) => ({ path: at(folder), why: place === 0 ? 'own' : 'added', keeper: 'none', head: null, changed: [], changedInAll: 0, trouble: 'This folder is not there.' })));
+    expect((await wholeWork()).folders).toStrictEqual(['nowhere', 'nothing'].map((folder, place) => ({ path: at(folder), why: place === 0 ? 'own' : 'added', keeper: 'none', head: null, changed: [], changedInAll: 0, history: null, trouble: 'This folder is not there.' })));
     expect(told).toStrictEqual([[1, { kind: 'folder-gone', folder: at('lost') }]]);
   });
 
@@ -99,6 +99,33 @@ describe('where the agent of a terminal works', () => {
     terminals = [];
     await works.hear(address(1), [at('api/src/a.ts')]);
     expect([await works.knows.work({ terminal: address(1), anew: true, touched: null, opened: [] }), told]).toStrictEqual([{ refused: 'This terminal is not here any more.' }, []]);
+  });
+});
+
+describe('the commits', () => {
+  it('of every place where the agent works, and only when somebody wants to see them', async () => {
+    terminals = [terminal(1, 'shop', { places: { added: [at('plain'), at('broken')] } })];
+    put('broken/.git', 'gitdir: nowhere');
+    expect((await wholeWork({ opened: [at('api')] })).folders.map(({ history }) => history)).toStrictEqual([null, null, null, null]);
+    const { folders } = await wholeWork({ opened: [at('api')], commits: true });
+    // Whoever looks at something else does not get them, and they are remembered.
+    expect((await wholeWork()).folders.map(({ history }) => history)).toStrictEqual([null, null, null]);
+    expect(folders).toMatchObject([
+      { path: at('shop'), history: { branch: 'main', servers: [], unsent: { inAll: 1, commits: [{ title: 'First', author: 'Ann' }] } } },
+      { path: at('plain'), history: null }, { path: at('broken'), history: null, trouble: expect.stringMatching(/^fatal: /u) as string },
+      { path: at('api'), why: 'opened', history: null },
+    ]);
+  });
+
+  it('what git does not tell about them is said, and the files are there', async () => {
+    terminals = [terminal(1, 'shop')];
+    // The branch of a server that leads to nothing.
+    put('shop/.git/refs/remotes/origin/main', `${'1'.repeat(40)}\n`);
+    git('shop', 'config', 'remote.origin.url', at('nowhere'));
+    const { folders } = await wholeWork({ commits: true });
+    git('shop', 'config', '--remove-section', 'remote.origin');
+    rmSync(at('shop/.git/refs/remotes'), { recursive: true });
+    expect(folders).toMatchObject([{ head: expect.stringMatching(/^[\da-f]{40}$/u) as string, history: null, trouble: expect.stringContaining('origin/main') as string }]);
   });
 });
 

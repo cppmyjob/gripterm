@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, type Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { type Address, keyOf, sameAddress, wayTo } from '@gripterm/core';
 import type { Told, WorkFolder } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
@@ -35,6 +35,8 @@ export class FolderWork {
   public readonly refused = signal<string | null>(null);
   /** Repositories in those folders that somebody looks into. */
   public readonly opened = signal<readonly string[]>([]);
+  /** What time it is, as far as a list has to know it. */
+  public readonly clock: Signal<number>;
 
   private readonly _desk = inject(Desk);
   private readonly _questions = inject(Questions);
@@ -50,8 +52,10 @@ export class FolderWork {
   /** When all of it was asked for anew. What an agent names meanwhile is asked for too, and that is no look at everything. */
   private _anewAt = 0;
   private _later: ReturnType<typeof setTimeout> | undefined;
+  private _commits = false;
 
   constructor() {
+    this.clock = this._clock.asReadonly();
     effect(() => {
       // Another terminal, this one does something else now, or the program is there again.
       this._doing();
@@ -74,6 +78,12 @@ export class FolderWork {
   /** The person has done something with this file or folder and wants to see at once what came of it. */
   public touch(path: string): void {
     this._want({ touched: path });
+  }
+
+  /** Somebody looks at the commits, or does not any more. */
+  public wantCommits(wanted: boolean): void {
+    this._commits = wanted;
+    if (wanted) this._want({ anew: true });
   }
 
   /** When something was that was so long ago when it was heard, by the clock of this page. */
@@ -108,7 +118,7 @@ export class FolderWork {
       this._wanted.asks = this._wanted.touched.size > 0;
       this._wanted.anew = false;
       if (anew) this._anewAt = Date.now();
-      const { told, refused } = await this._questions.ask({ kind: 'work', terminal, anew, touched, opened: this.opened() });
+      const { told, refused } = await this._questions.ask({ kind: 'work', terminal, anew, touched, opened: this.opened(), ...this._commits ? { commits: true } : {} });
       this._hear(terminal, told, refused);
     }
     this._asking = false;

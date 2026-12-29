@@ -48,18 +48,29 @@ async function whyLocked(file: string, { exact }: Decoded): Promise<string | nul
 }
 
 /** A text as somebody reads it, or null when there is none in these bytes. */
-export async function textFileOf(file: string, bytes: Buffer, { locale, letters }: { readonly locale: string; readonly letters: LettersName | null }): Promise<TextFile | null> {
+export async function textFileOf(file: string, bytes: Buffer, { locale, letters }: InWhich): Promise<TextFile | null> {
   const read = decode(bytes, locale, letters);
   if (read === null) return null;
   return { path: file, text: plainEnds(read.text), stamp: stampOf(bytes), letters: read.letters, guessed: read.guessed, locked: await whyLocked(file, read) };
 }
 
-interface How {
+/** The person may have said in which letters it is written, and their language is for old files that do not say it. */
+interface InWhich {
+  readonly letters: LettersName | null;
+  readonly locale: string;
+}
+interface How extends InWhich {
   /** The stamp of what the page has. */
   readonly known: string | null;
-  readonly letters: LettersName | null;
-  /** The language of the person, for old files that do not say in which letters they are written. */
-  readonly locale: string;
+}
+
+/** What somebody sees in these bytes: a text or a picture. */
+export async function seenIn(file: string, bytes: Buffer, how: InWhich): Promise<NotNow | { readonly file: TextFile | null; readonly picture: Picture | null }> {
+  const picture = pictureIn(bytes);
+  if (bytes.length > (picture === null ? MOST_OF_A_TEXT : MOST_OF_A_PICTURE)) return tooLarge(bytes.length);
+  if (picture !== null) return { file: null, picture: { ...picture, stamp: stampOf(bytes) } };
+  const text = await textFileOf(file, bytes, how);
+  return text === null ? { refused: 'This is neither a text nor a picture.' } : { file: text, picture: null };
 }
 
 /** What somebody sees when they open a file: a text or a picture. Neither of them when it is still the one they know, or when nothing is there. */
@@ -67,9 +78,6 @@ export async function readSomething(file: string, { known, ...how }: How): Promi
   const bytes = await bytesOf(file);
   if ('refused' in bytes) return bytes.refused === NOT_THERE ? { isThere: false, file: null, picture: null } : bytes;
   if (stampOf(bytes) === known) return { isThere: true, file: null, picture: null };
-  const picture = pictureIn(bytes);
-  if (picture !== null) return { isThere: true, file: null, picture: { ...picture, stamp: stampOf(bytes) } };
-  if (bytes.length > MOST_OF_A_TEXT) return tooLarge(bytes.length);
-  const text = await textFileOf(file, bytes, how);
-  return text === null ? { refused: 'This is neither a text nor a picture.' } : { isThere: true, file: text, picture: null };
+  const seen = await seenIn(file, bytes, how);
+  return 'refused' in seen ? seen : { isThere: true, ...seen };
 }

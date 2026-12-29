@@ -45,6 +45,9 @@ export function modesOf(sheet: Sheet, line: number | null): readonly Mode[] {
   return line === null ? [...changes, 'edit'] : ['edit', ...changes];
 }
 
+/** One that is over is only looked at: what was changed in it, or all of it when nothing can be compared. */
+export const modesOfThePast = (sheet: Sheet): readonly Mode[] => (comparedWith(sheet) === null ? ['edit'] : ['changes']);
+
 /** The disk has this text now. Without a draft that is simply the text; with one the person has to choose, unless they have seen it or have written the same. */
 export function met(sheet: Sheet, file: TextFile): Sheet {
   const now: Sheet = { ...sheet, picture: null, trouble: null };

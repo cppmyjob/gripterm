@@ -1,6 +1,6 @@
 import type { TerminalState } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
-import { howLong, wordsFor } from './words';
+import { howLong, when, wordsFor } from './words';
 
 describe('how long', () => {
   it.each([
@@ -8,6 +8,11 @@ describe('how long', () => {
   ])('%s ms is "%s"', (ms, text) => {
     expect(howLong(ms)).toBe(text);
   });
+});
+
+it('what is a month old has a day instead', () => {
+  const now = Date.parse('2026-03-01T12:00:00');
+  expect([when(now - 86_400_000 * 29, now), when(now - 86_400_000 * 30, now)]).toStrictEqual(['29 d', '30 Jan 2026']);
 });
 
 describe('a state in words', () => {

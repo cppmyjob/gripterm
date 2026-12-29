@@ -86,8 +86,9 @@ function putBack(type: 'accept' | 'reject', action: (event: MouseEvent) => void)
 /** Nothing changes the text, whatever is pressed. "Put back" would do it otherwise. */
 const lock = (locked: boolean): Extension => (locked ? [EditorState.readOnly.of(true), EditorState.changeFilter.of(() => false)] : []);
 
-const comparison = (other: string | null): Extension => (other === null ? [] : unifiedMergeView({
-  original: other, mergeControls: putBack, diffConfig: { override: (before, now) => byLines(before, now) }, collapseUnchanged: { margin: 3, minSize: 8 },
+/** Where nothing can be changed nothing can be put back. */
+const comparison = (other: string | null, locked: boolean): Extension => (other === null ? [] : unifiedMergeView({
+  original: other, mergeControls: locked ? false : putBack, diffConfig: { override: (before, now) => byLines(before, now) }, collapseUnchanged: { margin: 3, minSize: 8 },
 }));
 
 export interface EditorOptions {
@@ -131,7 +132,7 @@ export class Editor {
     this._isOwn = isOwn;
     const extensions = [
       lineNumbers(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(), highlightActiveLine(), search({ top: true }), EditorView.lineWrapping,
-      this._lock.of(lock(locked)), EditorState.tabSize.of(TAB_SIZE), indentUnit.of(indentOf(text)), LOOK, syntaxHighlighting(INKS), language.of([]), this._against.of(comparison(against)),
+      this._lock.of(lock(locked)), EditorState.tabSize.of(TAB_SIZE), indentUnit.of(indentOf(text)), LOOK, syntaxHighlighting(INKS), language.of([]), this._against.of(comparison(against, locked)),
       EditorView.contentAttributes.of({ 'aria-label': name, spellcheck: 'false' }),
       keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
       EditorView.updateListener.of(({ docChanged, state }) => { if (docChanged && !this._given) written(state.doc.toString()); }),
@@ -160,7 +161,7 @@ export class Editor {
       this._view.dispatch({ changes: { from: above, to: now.length - below, insert: text.slice(above, text.length - below) }, annotations: [Transaction.addToHistory.of(this._isOwn), isolateHistory.of('full')], filter: false });
       this._given = false;
     }
-    if (against !== this._other) this._view.dispatch({ effects: this._against.reconfigure(comparison(against)) });
+    if (against !== this._other || locked !== this._locked) this._view.dispatch({ effects: this._against.reconfigure(comparison(against, locked)) });
     if (locked !== this._locked) this._view.dispatch({ effects: this._lock.reconfigure(lock(locked)) });
     [this._other, this._locked, this._isOwn] = [against, locked, isOwn];
   }
