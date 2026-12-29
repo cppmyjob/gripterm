@@ -99,6 +99,39 @@ describe('the person', () => {
     expect(names().at(-1)).toStrictEqual({ kind: 'name', name: 'other words', saidAt: null });
   });
 
+  it('has gone back to one without a name: what the program finds for it later is nobody\'s word', async () => {
+    await pass(60_000);
+    knows({ id: OLD, agoS: 9000 });
+    await title(`Ready | ${cut(OLD)}`);
+    expect(names().at(-1)).toStrictEqual({ kind: 'name', name: 'look at the prices', saidAt: null });
+    knows({ id: OLD, name: 'Check the prices', agoS: 9000 });
+    await title(`Ready | ${cut(OLD)} | Check the prices`);
+    expect(names().at(-1)).toStrictEqual({ kind: 'name', name: 'Check the prices', saidAt: null });
+  });
+
+  it('has gone back while nobody could answer: the title has to do, and the next change of its state brings the whole name, with the time of their coming', async () => {
+    await pass(60_000);
+    isThere(OLD);
+    const now = Date.now();
+    await title(`Ready | ${cut(OLD)} | a long name that the title cu...`);
+    expect(names().at(-1)).toStrictEqual({ kind: 'name', name: 'a long name that the title cu...', saidAt: null });
+    knows({ id: OLD, name: 'a long name that the title cuts', agoS: 9000 });
+    await title(`\u280B Working | ${cut(OLD)} | a long name that the title cu...`);
+    expect(names().at(-1)).toStrictEqual({ kind: 'name', name: 'a long name that the title cuts', saidAt: now });
+    const asked = running.questions.length;
+    await title(`Ready | ${cut(OLD)} | a long name that the title cu...`);
+    expect(running.questions).toHaveLength(asked);
+  });
+
+  it('finds the one it was started with called by its first words, also when the titles before had no number', async () => {
+    stop();
+    knows({ id: OLD, agoS: 9000 });
+    running.follow(await launched(OLD));
+    await title('Ready');
+    await title(`Ready | ${cut(OLD)}`);
+    expect(names()).toStrictEqual([{ kind: 'name', name: 'look at the prices', saidAt: null }]);
+  });
+
   it('goes on with the one it was started with, however old that is: nobody has gone back to it', async () => {
     knows({ id: OLD, name: 'main talk', agoS: 9000 });
     running.follow(await launched(OLD));

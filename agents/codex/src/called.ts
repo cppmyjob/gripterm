@@ -28,8 +28,10 @@ export class Called {
   /** What the title says of the name. */
   private _shown: string | null = null;
   private _told: Name | null = null;
+  /** Its server has said that, or nothing was said there yet. When it has not answered, the title has to do for a while. */
+  private _isSure = false;
   private _state: string | null = null;
-  /** When the person came to this conversation, and when they were seen in the one before the last time. Null for the one it was started with. */
+  /** When the person came to this conversation, and when they were seen in the one before the last time. Null for the one it was started with, and as soon as it is known what this one was called then. */
   private _turn: { readonly at: number; readonly after: number } | null = null;
   private _seenAt = Date.now();
   private _failures = 0;
@@ -48,12 +50,14 @@ export class Called {
 
   /** The title is another one now. Answers whether it is in another conversation. */
   public look({ state, conversation, name }: Title): boolean {
+    // Before it has a number there is nothing to ask about.
+    if (conversation === null) return false;
     const kind = state?.kind ?? null;
-    const isAnother = conversation !== null && this._id?.startsWith(conversation) !== true;
+    const isAnother = this._id?.startsWith(conversation) !== true;
     if (isAnother) this._turnTo(conversation);
     const isNew = isAnother || name !== this._shown || this._isDue(kind);
     [this._shown, this._state, this._seenAt] = [name, kind, Date.now()];
-    if (conversation !== null && isNew) this._wantNow();
+    if (isNew) this._wantNow();
     return isAnother;
   }
 
@@ -64,12 +68,12 @@ export class Called {
 
   private _turnTo(id: string): void {
     this._turn = { at: Date.now(), after: this._seenAt };
-    [this._id, this._told, this._shown, this._failures] = [id, null, null, 0];
+    [this._id, this._told, this._isSure, this._shown, this._failures] = [id, null, false, null, 0];
   }
 
   /** The first words are there when a turn has begun, and at the latest when it is over. */
   private _isDue(kind: string | null): boolean {
-    return (this._told === null || this._told.name === null) && kind !== this._state;
+    return (!this._isSure || this._told === null || this._told.name === null) && kind !== this._state;
   }
 
   private _wantNow(): void {
@@ -103,14 +107,17 @@ export class Called {
   /** `isEmpty` when nothing was said in it yet. When it has words and nobody can tell them, the terminal is called as it was. */
   private _hear(thread: Thread | null, isEmpty: boolean): void {
     const name = thread?.name ?? thread?.words ?? this._shown;
-    if (name !== null || isEmpty || thread !== null) this._say({ name, saidAt: this._wentBackAt(thread) });
+    this._isSure = isEmpty || thread !== null;
+    if (name !== null || this._isSure) this._say({ name, saidAt: this._arriveAt(thread) });
     if (name === null && this._state === 'working') this._waitForWords();
   }
 
-  /** When the person has gone back to an older one that is called something. First words alone are no name. */
-  private _wentBackAt(thread: Thread | null): number | null {
-    if (this._turn === null || thread === null || thread.name === null) return null;
-    return thread.bornAt < this._turn.after - OLDER_BY_MS ? this._turn.at : null;
+  /** Answers when the person has gone back to an older one that was called something by then. First words alone are no name, and whatever it is called later is nobody's word. */
+  private _arriveAt(thread: Thread | null): number | null {
+    if (this._turn === null || thread === null) return null;
+    const { at, after } = this._turn;
+    this._turn = null;
+    return thread.name !== null && thread.bornAt < after - OLDER_BY_MS ? at : null;
   }
 
   private _waitForWords(): void {
@@ -122,7 +129,7 @@ export class Called {
   /** What was found stays, also when somebody does not find it again. */
   private _say(name: Name): void {
     const { _told: before } = this;
-    if (before !== null && (name.name === null || (before.name === name.name && before.saidAt === name.saidAt))) return;
+    if (before !== null && (name.name === null || (before.name === name.name && name.saidAt === null))) return;
     this._told = name;
     this._tell({ kind: 'name', ...name });
   }
