@@ -183,6 +183,14 @@ describe('when a server has said something the last time', () => {
   });
 });
 
+it('git is asked no more than it has to be: every question starts a program', async () => {
+  copy('few');
+  const asks = vi.spyOn(git, 'text');
+  await known('few');
+  expect(asks).toHaveBeenCalledTimes(6);
+  asks.mockRestore();
+});
+
 it('an address that git turns into another one is known by that one', async () => {
   copy('turned');
   const config = at('turned/.git/config');

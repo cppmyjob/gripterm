@@ -9,8 +9,11 @@ import { follows, serversFor, settingsIn } from './servers';
 /** Whoever sends something wants to see all of it, so of that the list is long. Of the rest nobody reads that far. */
 const MOST = { unsent: 500, coming: 100, sent: 30 };
 const SECOND = 1000;
-/** The settings that say where a branch belongs. */
-const ABOUT_SERVERS = String.raw`^(branch|remote)\.`;
+/** The settings that say where a branch belongs, and those that turn an address into another one. */
+const ABOUT_SERVERS = String.raw`^(branch|remote)\.|\.insteadof$`;
+const REWRITES = '.insteadof';
+/** In a second folder of a repository `.git` is a file, and says where its own things lie. */
+const LIES_IN = /^gitdir: (.+)$/mu;
 const NAMED_AFTER_A_FETCH = /\tbranch '(.+)' of (.+)$/u;
 
 interface Some {
@@ -72,10 +75,10 @@ class Count {
     return typeof printed === 'string' ? printed : '';
   }
 
-  /** The newest of these commits, and how many there are. */
+  /** The newest of these commits, and how many there are. They are counted only when there are more than anybody reads: every question starts a program. */
   public async some(range: readonly string[], most: number): Promise<Some> {
-    const inAll = Number(await this.ask(['rev-list', '--count', ...range, '--']));
-    return { inAll, commits: inAll === 0 ? [] : await this._newest(range, most) };
+    const commits = await this._newest(range, most + 1);
+    return { commits: commits.slice(0, most), inAll: commits.length <= most ? commits.length : Number(await this.ask(['rev-list', '--count', ...range, '--'])) };
   }
 
   /** The newest of all that these commits stand on, and themselves. There may be very many of them. */
@@ -90,9 +93,10 @@ class Count {
     return { inAll: lines.length - known.length, known };
   }
 
-  /** What is written down about a branch that lies there. */
-  public async side(server: string, name: string): Promise<Side> {
-    const [address, moved] = await Promise.all([this.ask(['remote', 'get-url', server]), this.ask(['log', '-g', '-1', '--format=%gd', '--date=unix', name, '--'])]);
+  /** What is written down about a branch that lies there. An address may be another one for git than it is in the settings. */
+  public async side(server: string, name: string, settings: ReadonlyMap<string, readonly string[]>): Promise<Side> {
+    const written = [...settings.keys()].some((key) => key.endsWith(REWRITES)) ? undefined : settings.get(`remote.${server}.url`)?.[0];
+    const [address, moved] = await Promise.all([written ?? this.ask(['remote', 'get-url', server]), this.ask(['log', '-g', '-1', '--format=%gd', '--date=unix', name, '--'])]);
     const [, time] = /@\{(\d+)\}/u.exec(moved) ?? [];
     return { server, name, isThere: true, address: plainAddress(address), movedAt: time === undefined ? null : Number(time) * SECOND };
   }
@@ -101,6 +105,12 @@ class Count {
   private async _newest(range: readonly string[], most: number, text = ''): Promise<readonly KnownCommit[]> {
     return commitsIn(await this.ask(['log', '-z', '--encoding=UTF-8', COMMIT_FORMAT, `--max-count=${most}`, ...range, '--'], text));
   }
+}
+
+async function fetchedIn(root: string): Promise<string> {
+  const beside = path.join(root, '.git');
+  const [, place] = LIES_IN.exec(await readFile(beside, 'utf8').catch(() => '')) ?? [];
+  return path.join(place === undefined ? beside : path.resolve(root, place.trim()), 'FETCH_HEAD');
 }
 
 interface Here {
@@ -120,7 +130,8 @@ async function groupsOf(all: Count, { head }: Here, { push, pull, servers }: Pic
   const comes = pull?.isThere === true ? all.some([pull.name, ...head === null ? [] : ['--not', head]], MOST.coming) : nothing;
   if (head === null) return { unsent: nothing, elsewhere: 0, coming: await comes, sent: [] };
   const ours = [head, '--not', sentTo(push, servers)];
-  const [coming, edge, unsent] = await Promise.all([comes, all.edge(ours), all.some([...ours, '--remotes'], servers.length === 0 ? MOST.sent : MOST.unsent)]);
+  const [coming, edge] = await Promise.all([comes, all.edge(ours)]);
+  const unsent = edge.inAll === 0 ? nothing : await all.some([...ours, '--remotes'], servers.length === 0 ? MOST.sent : MOST.unsent);
   // Somebody may send or fetch something between two questions.
   return { unsent, elsewhere: Math.max(0, edge.inAll - unsent.inAll), coming, sent: await all.from(edge.inAll === 0 ? [head] : edge.known, MOST.sent) };
 }
@@ -137,10 +148,11 @@ async function count(git: Git, root: string, { here, before }: { readonly here: 
   const sideOf = async (server: string | null): Promise<Side | null> => {
     if (server === null || branch === null) return null;
     const name = `refs/remotes/${server}/${branch}`;
-    return known.has(name) ? await all.side(server, name) : { server, name, isThere: follows(server, branch, settings) ? false : null, address: '', movedAt: null };
+    return known.has(name) ? await all.side(server, name, settings) : { server, name, isThere: follows(server, branch, settings) ? false : null, address: '', movedAt: null };
   };
-  const [push, pull, fetched] = await Promise.all([sideOf(two.push), sideOf(two.pull), all.ask(['rev-parse', '--git-path', 'FETCH_HEAD'])]);
-  return { from, branch, servers, push, pull, fetched: path.resolve(root, fetched.trim()), ...await groupsOf(all, here, { push, pull, servers }) };
+  const push = await sideOf(two.push);
+  const pull = two.pull === two.push ? push : await sideOf(two.pull);
+  return { from, branch, servers, push, pull, fetched: await fetchedIn(root), ...await groupsOf(all, here, { push, pull, servers }) };
 }
 
 /** Which commits there are, and which of them the servers have, as far as this computer knows: nobody is asked for it. */
