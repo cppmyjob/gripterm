@@ -172,7 +172,8 @@ window takes none of these.
 - **A console that is closed before its program has come to it leaves the program running**, without
   a terminal: Claude Code, Codex and a plain Node, whenever the stop came at once after the start.
   The console says its first word after 0.12 to 0.15 s. Closed from then on it took the program
-  along, 8 of 8 (2026-12-28).
+  along, 8 of 8. With two whole checks beside each other on 16 processors it had not begun after
+  two seconds, every time (2026-12-28).
 - When the process that owns the terminal ends, its console is closed, and the programs
   in it can say goodbye first. Children go too. Three Claude Codes were gone after
   1.1 s, one that would not listen after 5.0 s. We stop terminals this way. A server

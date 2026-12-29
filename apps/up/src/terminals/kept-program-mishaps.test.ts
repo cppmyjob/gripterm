@@ -29,6 +29,20 @@ it('a keeper that cannot even be started ends its own terminal and no other', ()
   expect(heard).toStrictEqual(['ended null spawn ENOMEM']);
 });
 
+it('one that does not go is taken away after two seconds, and much later when its console has not said a word yet: its program would stay', () => {
+  vi.useFakeTimers();
+  const kills = (spoken: boolean): readonly number[] => {
+    const { program, say } = start();
+    const kill = vi.fn();
+    Object.assign(keeper.now ?? {}, { kill });
+    if (spoken) say({ kind: 'text', text: 'hello' });
+    program.stop();
+    return [2000, 9999, 1].map((ms) => { vi.advanceTimersByTime(ms); return kill.mock.calls.length; });
+  };
+  expect([kills(true), kills(false)]).toStrictEqual([[1, 1, 1], [0, 0, 1]]);
+  vi.useRealTimers();
+});
+
 it('its last words count, also when they arrive after it has gone', () => {
   const { heard, say, happens } = start();
   happens('exit', 0);

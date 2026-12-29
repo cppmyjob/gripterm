@@ -10,8 +10,8 @@ import type { FromKeeper, ToKeeper } from './terminals/keeper-messages';
  * terminal. It is started by the program and lives no longer than the program.
  */
 const TERMINAL = 'xterm-256color';
-/** Less than the program waits before it takes a keeper away. */
-const LONGEST_WAIT_MS = 1500;
+/** The first word comes after an eighth of a second, and on a very busy computer after some seconds. Less than the program waits before it takes a keeper away. */
+const LONGEST_WAIT_MS = 10_000;
 
 let pty: IPty | null = null;
 /** The console has not said a word yet, so its program has not come to it. */

@@ -98,7 +98,10 @@ describe('the keeper of one terminal', () => {
     silent.hear({ kind: 'start', program: PROGRAM, size: SIZE });
     silent.hear({ kind: 'stop' });
     const before = silent.left();
-    vi.advanceTimersByTime(1500);
+    // On a busy computer the console takes its time.
+    vi.advanceTimersByTime(9999);
+    expect(silent.left()).toBe(before);
+    vi.advanceTimersByTime(1);
     expect(silent.left()).toBeGreaterThan(before);
     vi.useRealTimers();
   });

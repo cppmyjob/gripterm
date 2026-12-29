@@ -6,6 +6,8 @@ import type { FromKeeper, ToKeeper } from './keeper-messages';
 
 /** A keeper that has not gone by then is taken away, and its terminal with it. */
 const PATIENCE_MS = 2000;
+/** Until the console has said its first word the keeper waits for that, and on a busy computer it takes a while. Whoever is taken away before leaves its program running, and nobody knows of it. */
+const PATIENCE_AT_THE_START_MS = 12_000;
 
 export interface Hears {
   readonly started: (pid: number) => void;
@@ -20,6 +22,7 @@ export class KeptProgram {
   private readonly _hears: Hears;
   private readonly _keys = new Keys();
   private _stopping = false;
+  private _hasSpoken = false;
   private _over = false;
 
   constructor(keeperFile: string, program: Program, size: Size, hears: Hears) {
@@ -53,7 +56,7 @@ export class KeptProgram {
   public stop(): void {
     this._stopping = true;
     this._say({ kind: 'stop' });
-    setTimeout(() => { this._keeper.kill(); }, PATIENCE_MS).unref();
+    setTimeout(() => { this._keeper.kill(); }, this._hasSpoken ? PATIENCE_MS : PATIENCE_AT_THE_START_MS).unref();
   }
 
   private _say(message: ToKeeper): void {
@@ -65,7 +68,7 @@ export class KeptProgram {
   private _hear(message: FromKeeper): void {
     switch (message.kind) {
       case 'started': this._hears.started(message.pid); break;
-      case 'text': this._hears.text(message.text); break;
+      case 'text': this._hasSpoken = true; this._hears.text(message.text); break;
       case 'failed': this._end(null, message.why); break;
       case 'ended': this._end(message.code, null); break;
     }
