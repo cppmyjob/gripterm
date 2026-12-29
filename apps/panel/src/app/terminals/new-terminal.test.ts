@@ -82,6 +82,24 @@ describe('the folders in which terminals were started', () => {
   });
 });
 
+describe('the agent', () => {
+  const picked = (): readonly string[] => [...root().querySelectorAll('fieldset label')].filter((label) => label.querySelector('input')?.checked === true).map((label) => label.textContent.trim());
+
+  it('is offered from the terminal in front, like the folder, unless it is not on this computer any more. The one in front may be another by the time the person starts', async () => {
+    const offered = async (agent: string): Promise<readonly string[]> => {
+      await press('Cancel');
+      await lay([terminal(1, { kind: 'idle' }, { agent }), terminal(2)]);
+      await press('New terminal');
+      return picked();
+    };
+    expect([await offered('gone'), await offered('second')]).toStrictEqual([['First Agent'], ['Second Agent']]);
+    await lay([terminal(2)]);
+    expect(picked()).toStrictEqual(['Second Agent']);
+    await send();
+    expect(program.deeds).toMatchObject([{ kind: 'open', agent: 'second' }]);
+  });
+});
+
 describe('the folder of a new terminal can be chosen in the window of the system', () => {
   it('which opens at the one that is written. The choice takes its place, and Enter starts the terminal there', async () => {
     await write('folder', ' "C:\\work\\shop" ');

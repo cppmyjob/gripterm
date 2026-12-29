@@ -53,13 +53,16 @@ export class NewTerminal {
   public readonly done = output();
 
   protected readonly desk = inject(Desk);
-  protected readonly wanted = signal<string | null>(null);
   protected readonly refused = signal<string | null>(null);
   /** Asked for, and not answered yet. A folder far away may take its time. */
   protected readonly pending = signal(false);
   protected readonly agents = computed(() => this.desk.letter()?.agents ?? []);
-  protected readonly picked = computed(() => this.wanted() ?? this.agents().find(({ found }) => found)?.kind ?? null);
-  /** Whoever wants another terminal mostly wants it beside the one in front. Taken once: the agent there may move, and the person is writing here. */
+  protected readonly picked = computed(() => {
+    const here = this.agents().filter(({ found }) => found);
+    return (here.find(({ kind }) => kind === this.wanted()) ?? here[0])?.kind ?? null;
+  });
+  /** Whoever wants another terminal mostly wants it beside the one in front and with the same agent. Taken once: the agent there may move, and the person is writing here. */
+  protected readonly wanted = signal(this.desk.chosen()?.agent ?? null);
   protected readonly place = signal(this.desk.chosen()?.folder ?? this.desk.letter()?.folder ?? '');
   /** What the person has written there to find a folder by. */
   protected readonly sought = signal('');

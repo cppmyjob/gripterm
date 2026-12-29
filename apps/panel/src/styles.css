@@ -75,8 +75,9 @@ g-document img { max-width: 100%; vertical-align: bottom; }
 .link { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline dotted var(--work); text-underline-offset: 3px; user-select: text; }
 .link:hover { background: none; color: var(--work); text-decoration-style: solid; }
 
-g-new-terminal form { display: grid; gap: 8px; max-width: 560px; }
-g-new-terminal .folder { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+/* Beside the files there is little room. A long path is cut and does not push the buttons out of sight. */
+g-new-terminal form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: 560px; }
+g-new-terminal .folder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 g-new-terminal h2 { margin: 0 0 8px; font: 600 20px/1.3 var(--text); }
 g-new-terminal label { font-weight: 600; }
 g-new-terminal fieldset { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 8px 0; padding: 0; border: 0; }
