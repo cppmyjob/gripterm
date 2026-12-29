@@ -52,6 +52,19 @@ describe('the program is asked about files', () => {
     expect(work.now()?.folders).toStrictEqual([folder()]);
   });
 
+  it('and whoever waits to see what came of something hears it from an answer that was asked for after that', async () => {
+    look(true);
+    await answer();
+    const heard: string[] = [];
+    void work.see(SHOP).then(() => { heard.push('one'); });
+    await settled();
+    void work.see(SHOP).then(() => { heard.push('two'); });
+    await answer();
+    expect([heard, asked()]).toStrictEqual([['one'], ['1 anew', `1 ${SHOP}`, `1 ${SHOP}`]]);
+    await answer();
+    expect(heard).toStrictEqual(['one', 'two']);
+  });
+
   it('when the agent does something else now, when it has named something, and when the person comes back', async () => {
     look(true);
     await answer();

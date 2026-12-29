@@ -53,6 +53,8 @@ export class FolderWork {
   private _anewAt = 0;
   private _later: ReturnType<typeof setTimeout> | undefined;
   private _commits = false;
+  /** Who waits to hear of a file or folder. */
+  private _waiting: readonly { readonly path: string; readonly resolve: () => void }[] = [];
 
   constructor() {
     this.clock = this._clock.asReadonly();
@@ -78,6 +80,14 @@ export class FolderWork {
   /** The person has done something with this file or folder and wants to see at once what came of it. */
   public touch(path: string): void {
     this._want({ touched: path });
+  }
+
+  /** The same, and it is over when the page has heard what came of it. */
+  public async see(path: string): Promise<void> {
+    await new Promise<void>((resolve) => {
+      this._waiting = [...this._waiting, { path, resolve }];
+      this.touch(path);
+    });
   }
 
   /** Somebody looks at the commits, or does not any more. */
@@ -118,8 +128,12 @@ export class FolderWork {
       this._wanted.asks = this._wanted.touched.size > 0;
       this._wanted.anew = false;
       if (anew) this._anewAt = Date.now();
+      // Whoever begins to wait from now on waits for the next answer.
+      const waiting = this._waiting.filter(({ path }) => path === touched);
+      this._waiting = this._waiting.filter(({ path }) => path !== touched);
       const { told, refused } = await this._questions.ask({ kind: 'work', terminal, anew, touched, opened: this.opened(), ...this._commits ? { commits: true } : {} });
       this._hear(terminal, told, refused);
+      for (const { resolve } of waiting) resolve();
     }
     this._asking = false;
   }

@@ -38,7 +38,7 @@ beforeAll(async () => {
   rmSync(at('work/gone.txt'));
   agents = await realAgents(root, [at('work'), at('partial')]);
   // What lies in the folder for things nobody needs tomorrow is no work, and this test lies there: so it moves that folder. Every git writes down what it was asked.
-  window = await OpenedWindow.open({ data: at('data'), folder: at('work'), env: { ...agents.env, TEMP: at('temp'), TMP: at('temp'), GIT_TRACE2_EVENT: at('trace') } });
+  window = await OpenedWindow.open({ data: at('data'), folder: at('work'), env: { ...agents.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', TEMP: at('temp'), TMP: at('temp'), GIT_TRACE2_EVENT: at('trace') } });
   await window.page.setViewportSize({ width: 1536, height: 900 });
 });
 afterAll(async () => {
@@ -63,14 +63,14 @@ describe('the Git tab', () => {
     expect(missing).toBeGreaterThan(0);
     await page.keyboard.press('Alt+g');
     await page.getByRole('tab', { name: 'Git' }).click();
-    await expect.poll(tab, SOON).toMatch(/partial main Everything is committed\. Everything is sent to origin\/main\. On the server .*Second .*First/u);
+    await expect.poll(tab, SOON).toMatch(/partial main .*Everything is committed\. Everything is sent to origin\/main\. On the server .*Second .*First/u);
     await page.locator('g-git .commit', { hasText: 'Second' }).click();
     await expect.poll(tab, SOON).toMatch(/Second .*a\.ts M/u);
     await page.locator('g-commit g-file-row button').click();
     await expect.poll(async () => await page.locator('g-file-view').innerText(), SOON).toContain('from promisor remote');
     expect(missingIn('partial')).toBe(missing);
     await page.keyboard.press('Alt+1');
-    await expect.poll(tab, SOON).toMatch(/work main Not committed 1 .*gone\.txt D Not sent to origin\/main 1 .*Change the limit Ann .* ↑ On the server origin\/main, as it said .* ago .*Second .*First/u);
+    await expect.poll(tab, SOON).toMatch(/work main .*Push 1 to origin\/main .*Not committed 1 .*gone\.txt D Not sent to origin\/main 1 .*Change the limit Ann .* ↑ On the server origin\/main, as it said .* ago .*Second .*First/u);
   });
 
   it('a commit shows its files, a file what was changed in it, and one that was deleted the text it had', async () => {

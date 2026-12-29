@@ -44,7 +44,7 @@ const SIGNS: Readonly<Record<Lies, { readonly sign: string; readonly words: stri
     :host { display: block; }
     .commit { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 28px; padding: 3px 12px; border-radius: 0; background: none; font-weight: 400; text-align: left; }
     .commit:hover { background: var(--field); }
-    .turns { flex: none; align-self: center; width: 16px; color: var(--dim); font-size: 15px; line-height: 16px; text-align: center; }
+    .turns { flex: none; align-self: center; width: 16px; margin-top: -4px; color: var(--dim); font-size: 15px; line-height: 16px; text-align: center; }
     [aria-expanded=true] .turns { transform: rotate(90deg); }
     .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .more { flex: none; max-width: 30%; overflow: hidden; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }

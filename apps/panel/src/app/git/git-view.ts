@@ -3,6 +3,7 @@ import { keyOf } from '@gripterm/core';
 import type { WorkFolder } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { FolderWork } from '../files/work';
+import { Errands } from './errands';
 import { Repository } from './repository';
 
 interface List {
@@ -45,9 +46,10 @@ export class GitView {
   protected readonly work = inject(FolderWork);
   /** While the mouse is over it everything stays where it is: a press is meant for what is seen there. */
   protected readonly pointed = signal(false);
-  protected readonly shown = linkedSignal<{ readonly now: List; readonly held: boolean }, List>({
-    source: () => ({ now: this._now(), held: this.pointed() }),
-    computation: ({ now, held }, before) => (held && before?.value.terminal === now.terminal && isWhole(before.value) ? before.value : now),
+  protected readonly shown = linkedSignal<{ readonly now: List; readonly held: boolean; readonly ends: number }, List>({
+    source: () => ({ now: this._now(), held: this.pointed(), ends: this._errands.ends() }),
+    // What came of a button the person has pressed is seen at once.
+    computation: ({ now, held, ends }, before) => (held && before?.source.ends === ends && before.value.terminal === now.terminal && isWhole(before.value) ? before.value : now),
   });
   /** What has come and gone since then. */
   protected readonly fresh = computed(() => {
@@ -58,6 +60,7 @@ export class GitView {
   });
 
   private readonly _desk = inject(Desk);
+  private readonly _errands = inject(Errands);
   private readonly _now = computed<List>(() => {
     const terminal = this._desk.chosen();
     return { terminal: terminal === null ? '' : keyOf(terminal.address), at: this.work.since(0), folders: this.work.places().filter(({ keeper }) => keeper !== 'none') };

@@ -1,5 +1,6 @@
-import type { Commit, CommittedFile, History, WorkFolder } from '@gripterm/protocol';
+import type { Commit, CommittedFile, History } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HISTORY, again, commit, git, history, some } from '../testing/commits';
 import { at, folder, recent, textFile } from '../testing/files';
 import { appears, click, shown, tell, text, wordsIn } from '../testing/files-page';
 import { ALT, find, key, lay, openPage, page, press, program, root } from '../testing/open-page';
@@ -19,18 +20,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const commit = (title: string, over: Partial<Commit> = {}): Commit => ({ id: title.replace(/\W/gu, '').padEnd(40, '0'), title, author: 'Ann', agoMs: 2 * MINUTE, ...over });
-const some = (...commits: readonly Commit[]): History['unsent'] => ({ commits, inAll: commits.length });
-const NOTHING = some();
-const HISTORY: History = {
-  branch: 'main', servers: ['origin'], push: { server: 'origin', isThere: true, saidAgoMs: 60 * MINUTE }, pull: { server: 'origin', isThere: true, saidAgoMs: 60 * MINUTE },
-  unsent: NOTHING, elsewhere: 0, coming: NOTHING, sent: [commit('First')],
-};
-const history = (over: Partial<History> = {}): History => ({ ...HISTORY, ...over });
 const many = (count: number): readonly Commit[] => Array.from({ length: count }, (_, place) => commit(`c${place} of many`));
-/** The program tells what it has found. */
-const git = async (...folders: readonly WorkFolder[]): Promise<void> => { await tell('work', { folders, recent: [], again: null }); };
-const again = async (...folders: readonly WorkFolder[]): Promise<void> => { globalThis.dispatchEvent(new Event('focus')); await git(...folders); };
 const lines = (): readonly string[] => [...root().querySelectorAll('g-git :is(h3, h4, p, .branch, .commit, g-file-row, .quiet, .fresh)')].map(wordsIn);
 
 describe('the commits of a repository', () => {
@@ -70,8 +60,9 @@ describe('the commits of a repository', () => {
     ['everything is sent', {}, ['main', 'Everything is committed.', 'Everything is sent to origin/main.', 'On the server origin/main, as it said 1 h ago', 'First Ann 2 min']],
     ['there is no server', { servers: [], push: null, pull: null, unsent: some(commit('One')), sent: [] }, ['main', 'Everything is committed.', 'Commits 1', 'One Ann 2 min', 'This repository knows no server.']],
     ['there is no branch', { branch: null, push: null, pull: null, unsent: some(commit('One')), sent: [] }, ['no branch', 'Everything is committed.', 'On no server 1', 'One Ann 2 min \u2191', 'There is no branch here now, as in the middle of a rebase. So nothing can be sent or fetched.']],
-    ['the server has just answered', { pull: { server: 'origin', isThere: true, saidAgoMs: 900 }, push: { server: 'origin', isThere: true, saidAgoMs: 900 }, sent: [] , coming: some(commit('Theirs')) }, ['main', 'Everything is committed.', 'Everything is sent to origin/main.', 'On the server origin/main, as it said just now', 'Theirs Ann 2 min \u2193']],
+    ['the server has just answered', { pull: { server: 'origin', isThere: true, head: '0f0f', saidAgoMs: 900 }, push: { server: 'origin', isThere: true, head: '0f0f', saidAgoMs: 900 }, sent: [] , coming: some(commit('Theirs')) }, ['main', 'Everything is committed.', 'Everything is sent to origin/main.', 'On the server origin/main, as it said just now', 'Theirs Ann 2 min \u2193']],
     ['the copy follows only some branches', { branch: 'fix', push: { server: 'origin', isThere: null, saidAgoMs: null }, pull: { server: 'origin', isThere: null, saidAgoMs: null }, unsent: some(commit('One')), sent: [] }, ['fix', 'Everything is committed.', 'Not sent to origin/fix, as far as this copy knows 1', 'One Ann 2 min \u2191', 'This copy follows only some branches of origin, so git does not write down what of this one lies there.']],
+    ['what is sent goes to another address', { push: { server: 'origin', isThere: true, saidAgoMs: 900 }, unsent: some(commit('One')), sent: [] }, ['main', 'Everything is committed.', 'Not sent to origin/main, as far as this copy knows 1', 'One Ann 2 min \u2191', 'What is sent to origin goes to another address than the one it is fetched from. Git does not write down what lies there.']],
     ['the branch goes to an address', { servers: ['origin'], push: { server: 'https://example.com/fork.git', isThere: null, saidAgoMs: null }, pull: { server: 'https://example.com/fork.git', isThere: null, saidAgoMs: null }, unsent: some(commit('One')) }, ['main', 'Everything is committed.', 'On no server 1', 'One Ann 2 min \u2191', 'This branch goes to https://example.com/fork.git, which has no name here. Git does not write down what lies there.', 'On the server', 'First Ann 2 min']],
     ['nothing is committed yet', { push: { server: 'origin', isThere: false, saidAgoMs: null }, pull: null, sent: [] }, ['main', 'Everything is committed.']],
   ])('when %s it is said', async (_when, over, said) => {

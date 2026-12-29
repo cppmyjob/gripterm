@@ -10,6 +10,7 @@ import { FilesPanel } from './files/files-panel';
 import { Sheets } from './files/sheets';
 import { Tree } from './files/tree';
 import { FolderWork } from './files/work';
+import { Errands, isUnderWay } from './git/errands';
 import { OpenCommits } from './git/open-commits';
 import { Attention } from './look/attention';
 import { Notice } from './look/notice';
@@ -49,7 +50,7 @@ const same = (one: Address | undefined, other: Address | undefined): boolean => 
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CloseQuestion, FileMenuList, FilesPanel, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList],
-  providers: [Attention, Desk, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Sheets, Sizes, Tree, WhichFile],
+  providers: [Attention, Desk, Errands, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Sheets, Sizes, Tree, WhichFile],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'files().open && desk.chosen() !== null ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
@@ -64,6 +65,7 @@ export class App {
   protected readonly menu = inject(FileMenu);
   protected readonly leads = inject(Leads);
   protected readonly notice = inject(Notice);
+  protected readonly errands = inject(Errands);
   /** What the person is doing instead of talking to an agent. It is over when another terminal comes to the front: a question about one must not be answered for another. */
   protected readonly doing = computed(() => {
     const begun = this._begun();
@@ -219,7 +221,7 @@ export class App {
     // Alt that is let go would take the keys to the menu of the browser.
     const released = (event: KeyboardEvent): void => { if (event.key === 'Alt') event.preventDefault(); };
     const leaving = (event: Event): void => {
-      const isLost = this.sheets.unsaved().length > 0 || this._replies.begun() || this.desk.terminals().some(({ state }) => inTheMiddle(state));
+      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun() || this.desk.terminals().some(({ state }) => inTheMiddle(state));
       if (this.connection.open() && isLost) event.preventDefault();
     };
     // What the editor has not taken for itself.

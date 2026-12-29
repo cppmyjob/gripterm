@@ -7,7 +7,7 @@
   @if (sheets.unsaved(); as unsaved) {
     @if (unsaved.length > 0) { <button type="button" class="settings unsaved" [title]="unsaved.join('\n')" (click)="showUnsaved()">{{ unsaved.length }} not saved</button> }
   }
-  <button type="button" class="settings" [attr.aria-pressed]="files().open" (mousedown)="$event.preventDefault()" (click)="showFiles(!files().open)">Files <kbd>Alt+G</kbd></button>
+  <button type="button" class="settings" [attr.aria-pressed]="files().open" (mousedown)="$event.preventDefault()" (click)="showFiles(!files().open)">Files @if (errands.words(); as words) { <span class="busy">{{ words }}</span> } <kbd>Alt+G</kbd></button>
   <button type="button" class="settings" [attr.aria-expanded]="adjusting()" (mousedown)="$event.preventDefault()" (click)="adjusting.set(!adjusting())">Settings <kbd>Ctrl+,</kbd></button>
 </header>
 

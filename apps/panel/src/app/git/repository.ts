@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { lastPart } from '@gripterm/core';
 import type { ChangedFile, History, ServerBranch, WorkFolder } from '@gripterm/protocol';
 import { FileMenu } from '../files/file-menu';
 import { FileRow } from '../files/file-row';
@@ -9,12 +8,13 @@ import { FolderWork } from '../files/work';
 import { howLong } from '../terminals/words';
 import { CommitRow } from './commit-row';
 import { OpenCommits } from './open-commits';
+import { RepositoryBar } from './repository-bar';
 
 /** So many lines of a group are seen before somebody asks for the rest. What is not sent is always seen. */
 const FEW = 10;
 
-/** What is to be said besides when a server does not have the branch, or nobody knows whether it has it. */
-const WHEN_NOT_THERE: ReadonlyMap<boolean | null, string> = new Map([[false, ', which is new there'], [null, ', as far as this copy knows']]);
+/** What is to be said besides when a server does not have the branch, or nobody knows where it stands there. */
+const besides = ({ isThere, head }: ServerBranch): string => (isThere === false ? ', which is new there' : head === undefined ? ', as far as this copy knows' : '');
 
 const agoIn = (ms: number): string => { const words = howLong(ms); return words === 'now' ? 'just now' : `${words} ago`; };
 const nameOn = ({ branch }: History, { server }: ServerBranch): string => `${server}/${branch}`;
@@ -23,12 +23,9 @@ const nameOn = ({ branch }: History, { server }: ServerBranch): string => `${ser
 @Component({
   selector: 'g-repository',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommitRow, FileRow],
+  imports: [CommitRow, FileRow, RepositoryBar],
   template: `
-    <header>
-      <h3 [title]="folder().path">{{ name() }}</h3>
-      @if (folder().keeper === 'svn') { <span>Subversion</span> } @else if (folder().history; as history) { <span class="branch">{{ history.branch ?? 'no branch' }}</span> }
-    </header>
+    <g-repository-bar [folder]="folder()" />
     @if (folder().trouble !== null) { <p role="status">{{ folder().trouble }}</p> }
     @if (folder().keeper === 'git') {
       @if (folder().changedInAll > 0) {
@@ -67,10 +64,6 @@ const nameOn = ({ branch }: History, { server }: ServerBranch): string => `${ser
   styles: `
     :host { display: block; padding-bottom: 14px; }
     :host + :host { border-top: 1px solid var(--field); }
-    header { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px 2px; }
-    h3 { margin: 0; font: 600 14px/1.3 var(--text); }
-    header span { color: var(--dim); font-size: 12.5px; }
-    .branch { font-family: var(--mono); }
     h4 { margin: 0; padding: 8px 12px 2px; color: var(--dim); font: 600 12.5px/1.3 var(--text); }
     h4 span { margin-left: 4px; }
     small { margin-left: 4px; font-weight: 400; }
@@ -89,7 +82,6 @@ export class Repository {
   protected readonly few = FEW;
   protected readonly allFiles = signal(false);
   protected readonly allSent = signal(false);
-  protected readonly name = computed(() => lastPart(this.folder().path));
   protected readonly files = computed(() => (this.allFiles() ? this.folder().changed : this.folder().changed.slice(0, FEW)));
 
   private readonly _work = inject(FolderWork);
@@ -112,11 +104,11 @@ export class Repository {
     const { push, servers } = history;
     if (!this.hasServer(history)) return 'Commits';
     if (push === null || !servers.includes(push.server)) return 'On no server';
-    return `Not sent to ${nameOn(history, push)}${WHEN_NOT_THERE.get(push.isThere) ?? ''}`;
+    return `Not sent to ${nameOn(history, push)}${besides(push)}`;
   }
 
   protected sent(history: History): string | null {
-    return history.push?.isThere === true ? `Everything is sent to ${nameOn(history, history.push)}.` : null;
+    return history.push?.head !== undefined ? `Everything is sent to ${nameOn(history, history.push)}.` : null;
   }
 
   /** Why nothing can be sent, or why nobody knows whether it was. */
@@ -125,7 +117,8 @@ export class Repository {
     if (!this.hasServer(history)) return 'This repository knows no server.';
     if (branch === null || push === null) return 'There is no branch here now, as in the middle of a rebase. So nothing can be sent or fetched.';
     if (!servers.includes(push.server)) return `This branch goes to ${push.server}, which has no name here. Git does not write down what lies there.`;
-    return push.isThere === null ? `This copy follows only some branches of ${push.server}, so git does not write down what of this one lies there.` : null;
+    if (push.isThere === null) return `This copy follows only some branches of ${push.server}, so git does not write down what of this one lies there.`;
+    return push.isThere && push.head === undefined ? `What is sent to ${push.server} goes to another address than the one it is fetched from. Git does not write down what lies there.` : null;
   }
 
   /** It is only what the servers have said the last time. */

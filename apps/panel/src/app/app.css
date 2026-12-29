@@ -11,6 +11,7 @@ header button { flex: none; }
 .settings { background: none; color: inherit; }
 .settings kbd { border-color: currentcolor; color: inherit; }
 .unsaved { background: var(--field); }
+header .busy { margin: 0 2px 0 4px; padding: 2px 8px; border-radius: 10px; background: var(--field); font-size: 12px; }
 g-settings { position: fixed; z-index: 2; top: 48px; right: 12px; }
 
 .gone { grid-area: gone; margin: 0; padding: 10px 16px; background: var(--field); }
