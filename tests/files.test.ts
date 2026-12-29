@@ -117,6 +117,8 @@ it('a file with a long name keeps to its place, and nothing pushes the window as
     for (const place of places) place.scrollLeft = 100;
     return { isInside: button.right <= panel.right && panel.right <= innerWidth, moved: places.map((place) => place.scrollLeft) };
   })()`)).toStrictEqual({ isInside: true, moved: [0, 0, 0] });
+  // The next one would open to be read, too.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await button.click();
   await page.keyboard.press('Alt+f');
   await becomes('long', 'idle');
@@ -181,21 +183,24 @@ describe.each(BOTH)('%s', (name, agent) => {
     await expect.poll(async () => await over('src/a.ts:3'), SOON).toContain(`Ctrl+click opens ${at('work/src/a.ts')}, line 3`);
     await window.newTerminal({ name: 'second', agent: agent.title });
     await becomes('second', 'idle');
-    await page.keyboard.press('Alt+1');
+    const places = await window.names();
+    const [first, second] = [name, 'second'].map((one) => `Alt+${places.indexOf(one) + 1}`);
+    const goTo = async (...keys: readonly (string | undefined)[]): Promise<void> => { for (const key of keys) await page.keyboard.press(key ?? ''); };
+    await goTo(first);
     await expect.poll(async () => await over('src/a.ts:3'), SOON).toContain('line 3');
     await pressWithCtrl('src/a.ts:3');
     await expect.poll(openFile, SOON).toBe(at('work/src/a.ts'));
     await expect.poll(async () => await page.locator('g-editor .cm-line.cm-activeLine').innerText(), SOON).toBe('three');
     await reachesTheAgent();
     // Nobody is taken to that line again, away from the agent.
-    for (const place of ['Alt+2', 'Alt+1']) await page.keyboard.press(place);
+    await goTo(second, first);
     await page.locator('g-editor .cm-content').waitFor(SOON);
     await reachesTheAgent();
     await page.locator('g-editor .cm-content').click();
     expect(await inTheTerminal()).toBe(false);
     await pressWithCtrl('src/a.ts:3');
     await reachesTheAgent();
-    for (const place of ['Alt+2', 'Alt+x']) await page.keyboard.press(place);
+    await goTo(second, 'Alt+x');
     await expect.poll(async () => await window.names(), SOON).not.toContain('second');
   });
 
