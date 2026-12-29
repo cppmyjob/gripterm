@@ -25,6 +25,15 @@ let isLeaving = false;
  * next time it takes that for a crash and changes how it works for the person.
  */
 const leave = (): void => { process.exit(0); };
+/** The program has not come to its console in all that time. So it has nothing to put away yet, and it would not hear that the console goes: this one goes by its number, as long as nobody else can have that. */
+function giveUp(): void {
+  try {
+    if (isComing && pty !== null) process.kill(pty.pid);
+  } catch {
+    // It has gone by itself.
+  }
+  leave();
+}
 /**
  * A console that goes before its program has come to it takes nobody along: the program
  * runs on without a terminal, and nobody knows of it.
@@ -32,7 +41,7 @@ const leave = (): void => { process.exit(0); };
 function stop(): void {
   if (!isComing) { leave(); return; }
   isLeaving = true;
-  setTimeout(leave, LONGEST_WAIT_MS);
+  setTimeout(giveUp, LONGEST_WAIT_MS);
 }
 const say = (message: FromKeeper, then: () => void = () => undefined): void => { process.send?.(message, then); };
 

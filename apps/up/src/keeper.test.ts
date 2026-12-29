@@ -87,6 +87,7 @@ describe('the keeper of one terminal', () => {
 
   it('waits with that until the program has come to its console, or it would run on without one. But not for ever', async () => {
     vi.useFakeTimers();
+    const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
     const { hear, orphan, said, left } = await keeper();
     hear({ kind: 'start', program: PROGRAM, size: SIZE });
     hear({ kind: 'stop' });
@@ -94,6 +95,7 @@ describe('the keeper of one terminal', () => {
     expect(left()).toBe(0);
     pty.heard.text?.('hello');
     expect([left(), said.at(-1)]).toStrictEqual([1, { kind: 'started', pid: 77 }]);
+    expect(kill).not.toHaveBeenCalled();
     const silent = await keeper();
     silent.hear({ kind: 'start', program: PROGRAM, size: SIZE });
     silent.hear({ kind: 'stop' });
@@ -103,6 +105,8 @@ describe('the keeper of one terminal', () => {
     expect(silent.left()).toBe(before);
     vi.advanceTimersByTime(1);
     expect(silent.left()).toBeGreaterThan(before);
+    // It has not come to its console by then, so it would not hear that this one is closed.
+    expect(kill.mock.calls).toStrictEqual([[77]]);
     vi.useRealTimers();
   });
 

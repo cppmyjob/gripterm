@@ -29,17 +29,24 @@ it('a keeper that cannot even be started ends its own terminal and no other', ()
   expect(heard).toStrictEqual(['ended null spawn ENOMEM']);
 });
 
-it('one that does not go is taken away after two seconds, and much later when its console has not said a word yet: its program would stay', () => {
+it('one that does not go is taken away after two seconds, and much later when its console has not said a word yet. Then its program goes first: it would stay', () => {
   vi.useFakeTimers();
-  const kills = (spoken: boolean): readonly number[] => {
+  const goes: string[] = [];
+  vi.spyOn(process, 'kill').mockImplementation((pid) => { goes.push(`program ${pid}`); throw new Error('It has gone already.'); });
+  const after = (messages: readonly FromKeeper[]): readonly number[] => {
     const { program, say } = start();
-    const kill = vi.fn();
-    Object.assign(keeper.now ?? {}, { kill });
-    if (spoken) say({ kind: 'text', text: 'hello' });
+    goes.length = 0;
+    Object.assign(keeper.now ?? {}, { kill: () => { goes.push('keeper'); return true; } });
+    for (const message of messages) say(message);
     program.stop();
-    return [2000, 9999, 1].map((ms) => { vi.advanceTimersByTime(ms); return kill.mock.calls.length; });
+    return [2000, 9999, 1].map((ms) => { vi.advanceTimersByTime(ms); return goes.length; });
   };
-  expect([kills(true), kills(false)]).toStrictEqual([[1, 1, 1], [0, 0, 1]]);
+  const started = { kind: 'started', pid: 77 } as const;
+  expect([after([started, { kind: 'text', text: 'hello' }]), goes]).toStrictEqual([[1, 1, 1], ['keeper']]);
+  expect([after([started]), goes]).toStrictEqual([[0, 0, 2], ['program 77', 'keeper']]);
+  // Nobody knows its number yet, or it has gone and the number may be of somebody else.
+  expect([after([]), goes]).toStrictEqual([[0, 0, 1], ['keeper']]);
+  expect([after([started, { kind: 'ended', code: 0 }]), goes]).toStrictEqual([[0, 0, 1], ['keeper']]);
   vi.useRealTimers();
 });
 

@@ -6,7 +6,7 @@ import type { FromKeeper, ToKeeper } from './keeper-messages';
 
 /** A keeper that has not gone by then is taken away, and its terminal with it. */
 const PATIENCE_MS = 2000;
-/** Until the console has said its first word the keeper waits for that, and on a busy computer it takes a while. Whoever is taken away before leaves its program running, and nobody knows of it. */
+/** Until the console has said its first word the keeper waits for that, and on a busy computer it takes a while. */
 const PATIENCE_AT_THE_START_MS = 12_000;
 
 export interface Hears {
@@ -21,6 +21,8 @@ export class KeptProgram {
   private readonly _keeper: ChildProcess;
   private readonly _hears: Hears;
   private readonly _keys = new Keys();
+  /** Of the program in the terminal. */
+  private _pid: number | null = null;
   private _stopping = false;
   private _hasSpoken = false;
   private _over = false;
@@ -56,7 +58,17 @@ export class KeptProgram {
   public stop(): void {
     this._stopping = true;
     this._say({ kind: 'stop' });
-    setTimeout(() => { this._keeper.kill(); }, this._hasSpoken ? PATIENCE_MS : PATIENCE_AT_THE_START_MS).unref();
+    setTimeout(() => { this._takeAway(); }, this._hasSpoken ? PATIENCE_MS : PATIENCE_AT_THE_START_MS).unref();
+  }
+
+  /** A program that has not come to its console yet does not go with it. The keeper holds its number, so that one goes last. */
+  private _takeAway(): void {
+    try {
+      if (!this._hasSpoken && !this._over && this._pid !== null) process.kill(this._pid);
+    } catch {
+      // It has gone by itself.
+    }
+    this._keeper.kill();
   }
 
   private _say(message: ToKeeper): void {
@@ -67,7 +79,7 @@ export class KeptProgram {
 
   private _hear(message: FromKeeper): void {
     switch (message.kind) {
-      case 'started': this._hears.started(message.pid); break;
+      case 'started': this._pid = message.pid; this._hears.started(message.pid); break;
       case 'text': this._hasSpoken = true; this._hears.text(message.text); break;
       case 'failed': this._end(null, message.why); break;
       case 'ended': this._end(message.code, null); break;
