@@ -35,10 +35,10 @@ export class Leads {
   private readonly _from = signal<{ readonly path: string | null; readonly choices: number } | null>(null);
   private _pointed: Pointed | null = null;
 
-  /** Which files there are by these words, for each of them. Only where they should be: to look everywhere takes longer than a mouse stays. */
-  public async find(words: readonly string[], everywhere = false): Promise<readonly (readonly string[])[]> {
+  /** Which files there are by these words, for each of them: on the screen, or in a document. Only where they should be: to look everywhere takes longer than a mouse stays. */
+  public async find(words: readonly string[], { document = null, everywhere = false }: { readonly document?: string | null; readonly everywhere?: boolean } = {}): Promise<readonly (readonly string[])[]> {
     const terminal = this._desk.chosen();
-    return terminal === null || words.length === 0 ? [] : (await this._questions.ask({ kind: 'find', terminal: terminal.address, document: null, words, everywhere })).told?.files ?? [];
+    return terminal === null || words.length === 0 ? [] : (await this._questions.ask({ kind: 'find', terminal: terminal.address, document, words, everywhere })).told?.files ?? [];
   }
 
   public async point(pointed: Pointed | null): Promise<void> {
@@ -67,7 +67,7 @@ export class Leads {
   private async _goalsOf({ words, line, files, addresses }: Pointed, everywhere: boolean): Promise<readonly Goal[]> {
     if (addresses.length > 0) return (await Promise.all(addresses.map(async (address) => await this._goalsBy(address, everywhere)))).flat();
     const isKnown = !everywhere || (files.length > 0 && !isOnlyAName(words));
-    const [found = []] = isKnown ? [files] : await this.find([words], true);
+    const [found = []] = isKnown ? [files] : await this.find([words], { everywhere: true });
     return found.map((path) => ({ path, line }));
   }
 
@@ -75,7 +75,7 @@ export class Leads {
   private async _goalsBy(address: string, everywhere: boolean): Promise<readonly Goal[]> {
     if (isOfTheWeb(address)) return [{ path: address, line: null }];
     const place = placeIn(address);
-    const [found = []] = place === null ? [] : await this.find([place.path], everywhere);
+    const [found = []] = place === null ? [] : await this.find([place.path], { everywhere });
     return found.map((path) => ({ path, line: place?.line ?? null }));
   }
 

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { lastPart } from '@gripterm/core';
 import type { Editor } from './editor';
+import type { Follower } from './leading';
 
 /** The text of a file, to be read and written. The editor itself is large and comes when it is wanted for the first time. */
 @Component({
@@ -22,6 +23,8 @@ export class FileEditor {
   public readonly goal = input<{ readonly line: number } | null>(null);
   /** It is at that line now. */
   public readonly arrived = output();
+  /** Goes where a path in the text leads. */
+  public readonly follower = input.required<Follower>();
   public readonly written = output<string>();
   /** It is there now and can have the keyboard. */
   public readonly began = output();
@@ -63,6 +66,7 @@ export class FileEditor {
       locked: this.locked(),
       isOwn: this.isOwn(),
       top: this.top(),
+      follower: this.follower(),
       written: (text: string) => { this.written.emit(text); },
       moved: (top: number) => { if (!this._gone) this.moved.emit(top); },
     }))));

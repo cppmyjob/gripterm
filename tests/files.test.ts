@@ -75,17 +75,17 @@ async function wipe(begins: string): Promise<void> {
   for (let sign = 0; sign < 200; sign += 1) await window.page.keyboard.press('Backspace');
   await expect.poll(lastWords, SOON).not.toContain(begins);
 }
-/** Where the words lead that the mouse is over. */
-async function over(words: string): Promise<string> {
-  const { x, y } = await window.middleOf(words);
+/** Where the words lead that the mouse is over, on the screen or in the file that is open. */
+async function over(words: string, part?: string): Promise<string> {
+  const { x, y } = await window.middleOf(words, part);
   // It comes from somewhere: a mouse that stands still points at nothing new.
   await window.page.mouse.move(x - 40, y);
   await window.page.mouse.move(x, y);
   return await window.page.locator('g-app > footer').innerText();
 }
 
-const pressWithCtrl = async (words: string): Promise<void> => {
-  const { x, y } = await window.middleOf(words);
+const pressWithCtrl = async (words: string, part?: string): Promise<void> => {
+  const { x, y } = await window.middleOf(words, part);
   await window.page.keyboard.down('Control');
   await window.page.mouse.click(x, y);
   await window.page.keyboard.up('Control');
@@ -106,7 +106,7 @@ it('a file with a long name keeps to its place, and nothing pushes the window as
   await page.locator('g-recent-files .name').first().click({ timeout: SOON.timeout });
   // Markdown opens like any other file, and is there to be read after one press.
   await page.locator('g-file-view .cm-content').waitFor(SOON);
-  await page.getByRole('button', { name: 'Read' }).click();
+  await page.getByRole('button', { name: 'Read', exact: true }).click();
   await page.locator('g-file-view g-document').waitFor(SOON);
   const button = page.getByRole('button', { name: 'Close the file' });
   await button.focus();
@@ -123,6 +123,36 @@ it('a file with a long name keeps to its place, and nothing pushes the window as
   await page.keyboard.press('Alt+x');
   await expect.poll(async () => await window.names(), SOON).toStrictEqual([]);
   rmSync(at('work/a folder with quite a long name'), { recursive: true });
+});
+
+it('a path in a document leads to the project beside, while it is written and while it is read, and back again', async () => {
+  const { page } = window;
+  const [NAMED, EDITOR] = ['other-shop/source/code/web/delivery.ts', 'g-file-view .cm-content'];
+  put('work/docs/findings.md', `# Findings\n\nIt is in \`${NAMED}:1\` and nowhere else.\n`);
+  await window.newTerminal({ name: 'reader', agent: CLAUDE.title });
+  await page.keyboard.press('Alt+f');
+  await page.locator('g-recent-files .name', { hasText: 'findings.md' }).click({ timeout: SOON.timeout });
+  await page.locator(EDITOR, { hasText: 'nowhere else' }).waitFor(SOON);
+  await expect.poll(async () => await over(`${NAMED}:1`, EDITOR), SOON).toBe(`Ctrl+click opens ${FAR}, line 1`);
+  await pressWithCtrl(`${NAMED}:1`, EDITOR);
+  await expect.poll(openFile, SOON).toBe(FAR);
+  const isInTheFile = async (): Promise<boolean> => await page.evaluate("document.activeElement.matches('g-file-view .cm-content, g-document')");
+  await expect.poll(isInTheFile, SOON).toBe(true);
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect.poll(openFile, SOON).toBe(at('work/docs/findings.md'));
+  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await page.locator('g-document .link').click();
+  await expect.poll(openFile, SOON).toBe(FAR);
+  await page.locator('g-file-view .back').click();
+  await page.locator('g-document .link').waitFor(SOON);
+  await expect.poll(isInTheFile, SOON).toBe(true);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await becomes('reader', 'idle');
+  await page.keyboard.press('Alt+f');
+  await page.keyboard.press('Alt+x');
+  await expect.poll(async () => await window.names(), SOON).toStrictEqual([]);
+  rmSync(at('work/docs/findings.md'));
 });
 
 describe.each(BOTH)('%s', (name, agent) => {

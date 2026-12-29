@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject } from '@angular/core';
 import { LETTERS, type LettersName, lastPart, samePath } from '@gripterm/core';
 import { Attention } from '../look/attention';
+import { WhichFile } from '../look/which-file';
+import { Leads } from '../terminals/leads';
 import { DocumentView, type Place } from './document-view';
 import { FileEditor } from './file-editor';
 import { FileMenu } from './file-menu';
+import type { Follower } from './leading';
 import { MARKS } from './marks';
 import { placeOf } from './places';
 import { type Mode, type Sheet, comparedWith, textOf } from './sheet';
@@ -39,7 +42,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
         }
       } @else if (ready()) {
         @for (one of [keyOf(sheet)]; track one) {
-          <g-editor [path]="one" [text]="text(sheet)" [against]="sheets.mode() === 'changes' ? against(sheet) : null" [locked]="locked(sheet)" [isOwn]="sheet.draft !== null" [top]="sheets.topOf(one)" [goal]="sheets.goal()" (arrived)="sheets.arrive()" (written)="sheets.write(one, $event)" (began)="attention.arrive()" (moved)="sheets.stay(one, $event)" />
+          <g-editor [path]="one" [text]="text(sheet)" [against]="sheets.mode() === 'changes' ? against(sheet) : null" [locked]="locked(sheet)" [isOwn]="sheet.draft !== null" [top]="sheets.topOf(one)" [goal]="sheets.goal()" (arrived)="sheets.arrive()" [follower]="follower" (written)="sheets.write(one, $event)" (began)="attention.arrive()" (moved)="sheets.stay(one, $event)" />
         }
       } @else {
         <p class="say sheet" tabindex="0">{{ sheet.trouble ?? 'Reading…' }}</p>
@@ -108,7 +111,16 @@ export class FileView {
     return sheet !== null && (sheet.before !== undefined || this.sheets.mode() === 'read') && (sheet.file !== null || (sheet.draft !== null && (sheet.theirs !== null || sheet.draft.stamp === null)));
   });
 
+  /** A path in the text leads there with Ctrl and a click, as on the screen of a terminal. The person has the name of the file, so none is looked for that only has the same one. */
+  protected readonly follower: Follower = {
+    find: async (words) => await this._leads.find(words, { document: this.sheets.front()?.path ?? null }),
+    over: (lead) => { void this._leads.point(lead === null ? null : { ...lead, words: lead.files[0] ?? '', addresses: [] }); },
+    pressed: ({ words, line, files }, at) => { this._which.ask({ words, files, ...at, choose: (path) => { this.go({ path, line }); } }); },
+  };
+
   private readonly _work = inject(FolderWork);
+  private readonly _leads = inject(Leads);
+  private readonly _which = inject(WhichFile);
 
   constructor() {
     afterRenderEffect(() => {

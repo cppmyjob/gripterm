@@ -7,6 +7,7 @@ import { Compartment, EditorSelection, EditorState, type Extension, Transaction 
 import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { byLines } from './by-lines';
+import { type Follower, leading } from './leading';
 
 const LOOK = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--ink)' },
@@ -33,6 +34,7 @@ const LOOK = EditorView.theme({
   '.cm-changeGutter .cm-changedLineGutter': { backgroundColor: 'var(--plus)' },
   '.cm-changeGutter .cm-deletedLineGutter': { backgroundColor: 'var(--minus)' },
   '.cm-collapsedLines': { background: 'var(--side)', color: 'var(--dim)' },
+  '.cm-lead': { textDecoration: 'underline' },
 }, { dark: true });
 
 const INKS = HighlightStyle.define([
@@ -104,6 +106,8 @@ export interface EditorOptions {
   readonly isOwn: boolean;
   /** The first line in sight. */
   readonly top: number;
+  /** Goes where a path in the text leads. */
+  readonly follower: Follower;
   readonly written: (text: string) => void;
   readonly moved: (top: number) => void;
 }
@@ -124,14 +128,14 @@ export class Editor {
   private _isOwn: boolean;
   private _over = false;
 
-  constructor({ place, path, name, text, against, locked, isOwn, top, written, moved }: EditorOptions) {
+  constructor({ place, path, name, text, against, locked, isOwn, top, follower, written, moved }: EditorOptions) {
     const language = new Compartment();
     this._path = path;
     this._other = against;
     this._locked = locked;
     this._isOwn = isOwn;
     const extensions = [
-      lineNumbers(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(), highlightActiveLine(), search({ top: true }), EditorView.lineWrapping,
+      lineNumbers(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(), highlightActiveLine(), search({ top: true }), EditorView.lineWrapping, leading(follower),
       this._lock.of(lock(locked)), EditorState.tabSize.of(TAB_SIZE), indentUnit.of(indentOf(text)), LOOK, syntaxHighlighting(INKS), language.of([]), this._against.of(comparison(against, locked)),
       EditorView.contentAttributes.of({ 'aria-label': name, spellcheck: 'false' }),
       // It would go back a piece of the text for this key. Beside a file it leads back to the file before, and that is not the editor's to do.
