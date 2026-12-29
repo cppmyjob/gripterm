@@ -42,8 +42,10 @@ the window say it too.
 `Alt+N` opens another one. The last folders you have worked in stand below the form: the arrows go
 through them while you write the name, a part of a name finds them, and `Enter` starts the agent.
 
-A press on the name above a terminal, or `Alt+E`, writes another one. When you rename the
-conversation in Claude Code with `/rename`, the terminal gets that name too.
+A terminal is called what its conversation is called. At first that is what you have said there,
+then the title the agent finds for it, and with `/rename` or `/resume` in the agent the name you
+have given. A press on the name above the terminal, or `Alt+E`, writes another one. `Enter` keeps
+it, whatever the agent finds later. The names are remembered with the list, the first words too.
 
 `Alt+X` or `Close` closes a terminal. One that is free goes at once, and for ten seconds `Alt+Z`
 brings it back as it was. One whose agent is busy is asked about first.

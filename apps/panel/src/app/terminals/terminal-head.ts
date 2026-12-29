@@ -11,7 +11,7 @@ import { isFirst } from './presses';
   imports: [FocusFirst],
   template: `
     @if (naming()) {
-      <form (submit)="$event.preventDefault(); finish(title.value)">
+      <form (submit)="$event.preventDefault(); finish(title.value, true)">
         <input name="title" #title gFocusFirst aria-label="Name" autocomplete="off" maxlength="60" [value]="begun()" (keydown.escape)="finish(null)" (blur)="finish(title.value)">
         <span><kbd>Enter</kbd> save <kbd>Esc</kbd> leave it</span>
       </form>
@@ -51,10 +51,10 @@ export class TerminalHead {
   /** The name it had when somebody began to write another one. The conversation may get a new one meanwhile, and that must not take the place of what is written. */
   protected readonly begun = linkedSignal<boolean, string>({ source: () => this.naming(), computation: () => untracked(this.terminal).name });
 
-  /** The field may say goodbye once more when it is taken away. */
-  protected finish(written: string | null): void {
+  /** The field may say goodbye once more when it is taken away. With Enter the name that stands there is a word of the person too: from then on nobody makes up another one. */
+  protected finish(written: string | null, isSaid = false): void {
     if (!this.naming()) return;
     const name = written?.trim() ?? '';
-    this.named.emit(name === '' || name === this.begun() ? null : name);
+    this.named.emit(name === '' || (name === this.begun() && !isSaid) ? null : name);
   }
 }

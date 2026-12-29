@@ -20,7 +20,7 @@ const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
     <form aria-labelledby="new" (submit)="$event.preventDefault(); start(name.value)" (keydown)="walk($event)">
       <h2 id="new">New terminal</h2>
       <label for="name">Name</label>
-      <input id="name" name="name" #name gFocusFirst autocomplete="off" maxlength="60" placeholder="Empty: the name of the folder">
+      <input id="name" name="name" #name gFocusFirst autocomplete="off" maxlength="60" placeholder="Empty: the agent names it, or the folder">
       <fieldset>
         <legend>Agent</legend>
         @for (agent of agents(); track agent.kind) {

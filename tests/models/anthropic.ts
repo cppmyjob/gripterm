@@ -73,11 +73,18 @@ function send(response: http.ServerResponse, question: Question, block: Block): 
   response.end();
 }
 
-async function answer(question: Question, response: http.ServerResponse, think: Think): Promise<void> {
+async function answer(question: Question, response: http.ServerResponse, { think, title }: Mind): Promise<void> {
   // The program also asks small things on the side, such as a title. Those come without its tools.
   const main = question.tools?.some((tool) => tool.name === 'Write') === true;
-  const block = main ? await think(saidIn(question.messages ?? [])) : { type: 'text' as const, text: 'ok' };
+  const said = saidIn(question.messages ?? []);
+  const block = main ? await think(said) : { type: 'text' as const, text: title === undefined ? 'ok' : JSON.stringify({ title: title(said.text) }) };
   if (block !== null) send(response, question, block);
+}
+
+interface Mind {
+  readonly think: Think;
+  /** What it calls a conversation that begins with these words. Without it the program finds no title. */
+  readonly title?: ((words: string) => string) | undefined;
 }
 
 export interface Model {
@@ -86,7 +93,7 @@ export interface Model {
   readonly close: () => void;
 }
 
-export async function scriptedAnthropic(think: Think): Promise<Model> {
+export async function scriptedAnthropic(think: Think, title?: Mind['title']): Promise<Model> {
   const server = http.createServer((request, response) => {
     const pieces: Buffer[] = [];
     request.on('data', (piece: Buffer) => { pieces.push(piece); });
@@ -95,7 +102,7 @@ export async function scriptedAnthropic(think: Think): Promise<Model> {
         response.writeHead(OK, JSON_TYPE).end('{"input_tokens":1}');
         return;
       }
-      answer(JSON.parse(Buffer.concat(pieces).toString()) as Question, response, think).catch((error: unknown) => { response.destroy(error as Error); });
+      answer(JSON.parse(Buffer.concat(pieces).toString()) as Question, response, { think, title }).catch((error: unknown) => { response.destroy(error as Error); });
     });
   });
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });

@@ -34,7 +34,7 @@ beforeAll(async () => {
   for (const project of ['work', 'other-shop']) for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-qm', 'First']]) execFileSync('git', args, { cwd: at(project), env, windowsHide: true });
   mkdirSync(at('trace'));
   mkdirSync(at('temp'));
-  agents = await realAgents(root, [at('work')], { tui: 'fullscreen' }, `Look at src/a.ts:3 and at ${FAR} please.`);
+  agents = await realAgents(root, [at('work')], { tui: 'fullscreen' }, { told: `Look at src/a.ts:3 and at ${FAR} please.` });
   // What lies in the folder for things nobody needs tomorrow is no work, and this test lies there: so it moves that folder. Every git writes down what it was asked.
   window = await OpenedWindow.open({ data: at('data'), folder: at('work'), env: { ...agents.env, TEMP: at('temp'), TMP: at('temp'), GIT_TRACE2_EVENT: at('trace') } });
   await window.page.setViewportSize({ width: 1536, height: 900 });

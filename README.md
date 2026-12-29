@@ -30,7 +30,8 @@ agents you work with: Claude Code, Codex or both. This is an early version, made
 - **Forgets nothing.** Close the window and the agents stop. The next time the list and the
   conversations are there again. A terminal closed by mistake comes back with `Alt+Z`.
 - **Keeps to itself.** No account and no service. Gripterm does not write down what is on the
-  screens, does not count it and sends it to nobody.
+  screens, does not count it and sends it to nobody. It remembers what a terminal is called, and
+  that may be the first words you have written there.
 
 [Everything it can do, key by key](apps/up/README.md)
 

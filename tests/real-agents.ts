@@ -34,8 +34,14 @@ export interface Agents {
   readonly close: () => void;
 }
 
-/** `home` becomes the whole memory of both programs. After `order:tell` the models say what `told` is. */
-export async function realAgents(home: string, folders: readonly string[], claudeSettings: Readonly<Record<string, unknown>> = {}, told = ''): Promise<Agents> {
+/** What the models say besides the answers everybody gets: after `order:tell`, and when Claude Code wants a title for a conversation. */
+interface Words {
+  readonly told?: string;
+  readonly title?: (words: string) => string;
+}
+
+/** `home` becomes the whole memory of both programs. */
+export async function realAgents(home: string, folders: readonly string[], claudeSettings: Readonly<Record<string, unknown>> = {}, { told = '', title }: Words = {}): Promise<Agents> {
   let spokeAt = 0;
   let asked = 0;
   const think = async (text: string, hasResult: boolean): Promise<{ readonly order: string; readonly name: string }> => {
@@ -53,7 +59,7 @@ export async function realAgents(home: string, folders: readonly string[], claud
     return order === 'ask'
       ? { type: 'tool_use', id: `tool_${asked}`, name: 'Write', input: { file_path: path.join(folders[0] ?? home, `file-${asked}.txt`), content: 'hello\n' } }
       : { type: 'text', text: wordsFor(order, name) };
-  });
+  }, title);
   const openAi = await scriptedOpenAi(async ({ text, results }) => {
     const { order, name } = await think(text, results.length > 0);
     if (order === 'think') return null;

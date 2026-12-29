@@ -192,12 +192,12 @@ describe('a name', () => {
     expect([...root().querySelectorAll('g-terminal-head button')].map((button) => button.textContent.trim())).toStrictEqual(['Close']);
   });
 
-  it.each([['Escape', 'other'], ['nothing new', 'old'], ['nothing at all', '  ']])('stays after %s', async (how, text) => {
+  it.each([['Escape', 'other', 0], ['nothing at all', '  ', 0], ['Enter on the one that stands there: that is their word now', 'old', 1]])('is the word of the person or stays as it was, after %s', async (how, text, deeds) => {
     await lay([terminal(1, { kind: 'idle' }, { name: 'old' })]);
     await pressTheName();
     await write('title', text);
     await (how === 'Escape' ? key('Escape') : send());
-    expect([program.deeds, inTheTerminal()]).toStrictEqual([[], true]);
+    expect([program.deeds, inTheTerminal()]).toStrictEqual([deeds === 0 ? [] : [{ kind: 'rename', terminal: at(1), name: 'old' }], true]);
   });
 
   it('is kept when the person goes away from it without a word', async () => {

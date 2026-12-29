@@ -29,6 +29,21 @@ it.each([['half a na', 'half a na'], [null, null]])('a name that the conversatio
   expect(names).toStrictEqual([wanted]);
 });
 
+it('Enter is a word of the person, also about the name that stands there already. Going away from the field without a word is none, and an empty field neither', async () => {
+  const names: (string | null)[] = [];
+  const { head, field } = await begin(names);
+  const enter = (): void => { field.form?.dispatchEvent(new SubmitEvent('submit', { cancelable: true })); };
+  enter();
+  field.value = ' checkout ';
+  enter();
+  field.value = '  ';
+  enter();
+  field.value = 'task 1';
+  field.dispatchEvent(new FocusEvent('blur'));
+  expect(names).toStrictEqual(['task 1', 'checkout', null, null]);
+  head.destroy();
+});
+
 it('a field that is taken away says goodbye, and that is not another name', async () => {
   TestBed.configureTestingModule({ providers: [Desk, { provide: CONNECTION, useValue: new PretendConnection() }] });
   const head = TestBed.createComponent(TerminalHead);
