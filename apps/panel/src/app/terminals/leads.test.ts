@@ -115,8 +115,9 @@ describe('a press goes there', () => {
     ['was at another terminal', async (): Promise<void> => { for (const place of ['Digit2', 'Digit1']) await key(place, ALT); }],
     ['has put the files away', async (): Promise<void> => { await shown(false); }],
     ['has opened another file', async (): Promise<void> => { await press('b.ts'); await key('Escape'); }],
+    ['has closed it and opened it again from the list', async (): Promise<void> => { await key('Escape'); await press('a.ts'); find('.xterm-helper-textarea').focus(); await page.whenStable(); }],
   ])('Escape is for the agent at once when the person %s', async (_what, does) => {
-    await withFiles(recent('b.ts'));
+    await withFiles(recent('b.ts'), recent('src/a.ts'));
     await followed();
     await does();
     program.forget();

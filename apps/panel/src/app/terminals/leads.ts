@@ -25,14 +25,14 @@ export class Leads {
   /** For the person whose mouse is over them; null when nothing there leads anywhere. */
   public readonly over = signal<string | null>(null);
   /** The file in front has come from here, and the person has neither written to the agent since nor been at another terminal. */
-  public readonly isFresh = computed(() => { const from = this._from(); return from?.choices === this._desk.choices() && from.path === this._sheets.path(); });
+  public readonly isFresh = computed(() => { const from = this._from(); return from?.choices === this._desk.choices() && from.visit === this._sheets.visit(); });
 
   private readonly _desk = inject(Desk);
   private readonly _questions = inject(Questions);
   private readonly _sheets = inject(Sheets);
   private readonly _which = inject(WhichFile);
   private readonly _notice = inject(Notice);
-  private readonly _from = signal<{ readonly path: string | null; readonly choices: number } | null>(null);
+  private readonly _from = signal<{ readonly visit: number | null; readonly choices: number } | null>(null);
   private _pointed: Pointed | null = null;
 
   /** Which files there are by these words, for each of them: on the screen, or in a document. Only where they should be: to look everywhere takes longer than a mouse stays. */
@@ -96,6 +96,6 @@ export class Leads {
     this._sheets.open(path, line);
     // The person was reading the terminal, and wants to see both. The keyboard stays there: what they write next is for the agent.
     this._sheets.widen(false);
-    this._from.set({ path: this._sheets.path(), choices: this._desk.choices() });
+    this._from.set({ visit: this._sheets.visit(), choices: this._desk.choices() });
   }
 }

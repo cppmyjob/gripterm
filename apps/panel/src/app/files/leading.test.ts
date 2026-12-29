@@ -19,6 +19,7 @@ beforeEach(() => {
   [over, pressed, ordinary] = [[], [], 0];
   place = document.createElement('div');
   view = new EditorView({ parent: place, doc: TEXT, extensions: [leading({
+    visit: () => 1,
     find: async (words) => await Promise.resolve(words.map((one) => THERE[one] ?? [])),
     over: (lead) => { over.push(lead); },
     pressed: ({ words }, at) => { pressed.push([words, at]); },

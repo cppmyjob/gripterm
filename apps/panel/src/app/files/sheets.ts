@@ -36,6 +36,8 @@ export class Sheets {
   public readonly front = computed(() => this._fronts.now());
   /** Of the file in front, when it is one that lies on the disk. */
   public readonly path = computed(() => this._fronts.path());
+  /** Another one when somebody has opened a file or the same one again, or has gone to another terminal; null when none is in front. */
+  public readonly visit = computed(() => this.front()?.visit ?? null);
   /** What is in front is not as it lies on the disk now, but as it was once. */
   public readonly past = computed(() => this.front()?.past ?? null);
   /** Where to go in the file in front. Null when the person is there. */

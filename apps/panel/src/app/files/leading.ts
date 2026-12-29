@@ -11,6 +11,8 @@ export interface Lead {
 }
 
 export interface Follower {
+  /** Tells whether the person is still at the file they were at. */
+  readonly visit: () => number | null;
   /** Which files are meant by these words, for each of them. */
   readonly find: (words: readonly string[]) => Promise<readonly (readonly string[])[]>;
   /** What the mouse is over now, or null when that leads nowhere. */
@@ -92,8 +94,9 @@ class Leading implements PluginValue {
   }
 
   private async _follow(place: Place, at: { readonly x: number; readonly y: number }): Promise<void> {
+    const visit = this._follower.visit();
     const found = await this._leadAt(place);
-    if (found !== null) this._follower.pressed(found.lead, at);
+    if (found !== null && this._follower.visit() === visit) this._follower.pressed(found.lead, at);
   }
 
   private _placeUnder(event: MouseEvent): Place | null {

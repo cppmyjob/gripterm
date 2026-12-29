@@ -24,6 +24,8 @@ interface Look {
 
 /** The file a person looks at beside a terminal. */
 interface Front extends Look {
+  /** Tells this visit from every other one, also of the same file. */
+  readonly visit: number;
   /** It lies over the terminal. */
   readonly wide: boolean;
   /** The one that was there before, as the person has left it. What was there before that one nobody remembers. */
@@ -41,6 +43,7 @@ export class Fronts {
   public readonly path: Signal<string | null>;
   private readonly _key: Signal<string>;
   private readonly _all = signal<ReadonlyMap<string, Front>>(new Map());
+  private _visits = 0;
 
   constructor(key: Signal<string>) {
     this._key = key;
@@ -52,13 +55,13 @@ export class Fronts {
   public bring(next: Look): void {
     const last = this.now();
     const isAnother = last !== null && !isTheSame(last, next);
-    this._put({ ...next, wide: last?.wide ?? false, before: isAnother ? lookAt(last) : last?.before ?? null });
+    this._visit({ ...next, wide: last?.wide ?? false, before: isAnother ? lookAt(last) : last?.before ?? null });
   }
 
   /** The one that was there before comes again, and then this one is the one before it. */
   public back(): void {
     const last = this.now();
-    if (last !== null && last.before !== null) this._put({ ...last.before, wide: last.wide, before: lookAt(last) });
+    if (last !== null && last.before !== null) this._visit({ ...last.before, wide: last.wide, before: lookAt(last) });
   }
 
   public change(over: Partial<Pick<Front, 'goal' | 'mode' | 'wide'>>): void {
@@ -83,6 +86,11 @@ export class Fronts {
   /** Files have other names now. What a commit has left keeps the name it had. */
   public rename(now: (path: string) => string): void {
     this._each((look) => (look.past === null ? { ...look, path: now(look.path) } : look));
+  }
+
+  private _visit(front: Omit<Front, 'visit'>): void {
+    this._visits += 1;
+    this._put({ ...front, visit: this._visits });
   }
 
   private _put(front: Front): void {

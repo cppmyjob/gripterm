@@ -113,6 +113,7 @@ export class FileView {
 
   /** A path in the text leads there with Ctrl and a click, as on the screen of a terminal. The person has the name of the file, so none is looked for that only has the same one. */
   protected readonly follower: Follower = {
+    visit: () => this.sheets.visit(),
     find: async (words) => await this._leads.find(words, { document: this.sheets.front()?.path ?? null }),
     over: (lead) => { void this._leads.point(lead === null ? null : { ...lead, words: lead.files[0] ?? '', addresses: [] }); },
     pressed: ({ words, line, files }, at) => { this._which.ask({ words, files, ...at, choose: (path) => { this.go({ path, line }); } }); },

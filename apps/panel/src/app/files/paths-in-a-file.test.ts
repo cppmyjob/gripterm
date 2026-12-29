@@ -2,7 +2,8 @@ import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { at, recent, textFile } from '../testing/files';
 import { appears, click, isText, opened, tell, text, withFiles } from '../testing/files-page';
-import { find, lay, openPage, page, program, root } from '../testing/open-page';
+import { inTheTerminal } from '../testing/look';
+import { ALT, find, key, lay, openPage, page, program, root } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
 import { around, mouse, nearest } from '../testing/signs';
 
@@ -44,6 +45,17 @@ it('a path leads there with Ctrl and a click, also among the changes. The person
   await appears('.cm-content', 'two');
   const { state } = EditorView.findFromDOM(find('g-editor')) ?? {};
   expect([document.activeElement, state?.doc.lineAt(state.selection.main.head).number]).toStrictEqual([find('.cm-content'), 2]);
+});
+
+it('an answer that comes when the person has gone to another terminal opens nothing there, and the keyboard stays with that agent', async () => {
+  await lay([terminal(1), terminal(2)]);
+  await opened('plan.md', textFile(PLAN, 'see src/a.ts\n'));
+  await press();
+  await key('Digit2', ALT);
+  await tell('find', { files: [[CODE]] });
+  expect([root().querySelector('g-file-view h3'), inTheTerminal()]).toStrictEqual([null, true]);
+  await key('Digit1', ALT);
+  expect(text('g-file-view h3')).toBe('plan.md');
 });
 
 it('when it may be several the person says which, and one of the same name somewhere else is not offered', async () => {

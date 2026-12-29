@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 /** Where paths in the text lead has tests of its own. */
-const NOBODY = { find: async (): Promise<readonly []> => await Promise.resolve([]), over: () => undefined, pressed: () => undefined };
+const NOBODY = { visit: (): null => null, find: async (): Promise<readonly []> => await Promise.resolve([]), over: () => undefined, pressed: () => undefined };
 let files = 0;
 function open(over: Partial<EditorOptions> = {}): EditorView {
   files += 1;
