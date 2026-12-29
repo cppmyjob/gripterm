@@ -227,6 +227,13 @@ the right arrow does the same there, in Claude Code 2.1.358 and in Codex 0.129.0
 - `beforeunload` asks before closing, in the language of the browser, and only after
   somebody has clicked or typed in the page. "Stay" keeps the window.
 - It opens in about 2 s.
+- It writes down where the window stood, under `browser.app_window_placement` in
+  `Default/Preferences` and the name of the page, `127.0.0.1_/`. Every point in that name is one
+  step further in there, and for the next window the whole name is looked for. So nothing is found,
+  and every window opened at 10, 10 with 1265 × 1372 on a screen of 2560 × 1392: 4 of 4. With the
+  entry moved to the whole name it stands where it was closed, as large as it was, over the whole
+  screen too, and the size below that is kept: 11 of 11, three of them started as the shortcut does
+  it (Edge 159, 2026-12-29).
 - With `__COMPAT_LAYER` in its environment the first process ends with code 0 after 50 ms
   and the window goes on in another one. Windows gives that variable to editors, and
   their terminals hand it on (Edge 159). Without it the first process stays.

@@ -73,25 +73,42 @@ export async function forgetTheAccount(home: string): Promise<readonly string[]>
 const OUR_PAGE = 'http://127.0.0.1,*';
 const MAY_READ_WHAT_WAS_COPIED = ['profile', 'content_settings', 'exceptions', 'clipboard', OUR_PAGE];
 const YES = { setting: 1 };
+const PLACES = ['browser', 'app_window_placement'];
+/** The browser writes down where a window stood by the name of its page, and takes every point in that for a step further in. When it opens the window it looks for the whole name. */
+const LOOKED_FOR = '127.0.0.1_/';
+const [WRITTEN = '', ...FURTHER_IN] = LOOKED_FOR.split('.');
+
+type Tree = Readonly<Record<string, unknown>>;
+
+/** What stands there in the tree, or nothing. */
+const leafOf = (tree: unknown, way: readonly string[]): unknown => way.reduce((branch, name) => (branch as Tree | null | undefined)?.[name], tree);
 
 /** The same tree with one more leaf. */
 function grown(tree: unknown, [name, ...rest]: readonly string[], leaf: unknown): unknown {
   if (name === undefined) return leaf;
-  const branches = (tree ?? {}) as Readonly<Record<string, unknown>>;
+  const branches = (tree ?? {}) as Tree;
   return { ...branches, [name]: grown(branches[name], rest, leaf) };
 }
 
+/** The place of our window under the name the browser looks for. It is moved and not copied: a browser that does it right one day must not find an old one. */
+function withItsPlace(tree: unknown): unknown {
+  const { [WRITTEN]: ours, ...others } = (leafOf(tree, PLACES) ?? {}) as Tree;
+  const place = leafOf(ours, FURTHER_IN);
+  return place === undefined ? tree : grown(tree, PLACES, { ...others, [LOOKED_FOR]: place });
+}
+
 /**
- * Lets our page paste. The browser remembers a yes for an address, and ours has
- * another port at every start, so without this it would ask every time.
+ * Tells the browser what it would not know by itself. Our page may paste: it remembers a yes
+ * for an address, and ours has another port at every start, so it would ask every time. And
+ * the window stands where the person has closed it.
  */
-export function letItPaste(folder: string): void {
+export function prepare(folder: string): void {
   const file = path.join(folder, 'Default', 'Preferences');
   try {
     const before: unknown = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
-    writeWhole(file, JSON.stringify(grown(before, MAY_READ_WHAT_WAS_COPIED, YES)));
+    writeWhole(file, JSON.stringify(grown(withItsPlace(before), MAY_READ_WHAT_WAS_COPIED, YES)));
   } catch {
-    // It is the file of the browser. When it cannot be read or written, the browser asks.
+    // It is the file of the browser. When it cannot be read or written, the browser asks, and the window has its usual size.
   }
 }
 

@@ -24,7 +24,7 @@ This is an early version, made to be tried.
     gripterm up
 
 Close the window to stop the agents. The next time the list and the conversations are
-there again.
+there again, and the window stands where you have closed it.
 
 PowerShell may say that scripts are disabled on this system. The same commands work there
 with another ending:

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { findBrowser, forgetTheAccount, freeProfile, letItPaste, windowArguments } from './browser';
+import { findBrowser, forgetTheAccount, freeProfile, prepare, windowArguments } from './browser';
 
 let home = '';
 beforeEach(() => { home = mkdtempSync(path.join(tmpdir(), 'gripterm-browser-')); });
@@ -103,24 +103,35 @@ describe('the folders of the first windows, where the browser had signed in by i
   });
 });
 
-describe('what was copied', () => {
+describe('what the browser is told before it opens the window', () => {
   const written = (): unknown => JSON.parse(readFileSync(path.join(home, 'Default/Preferences'), 'utf8'));
   const allowed = { 'http://127.0.0.1,*': { setting: 1 } };
 
-  it('may be read by our page on every port: the browser would ask again at every start, because the port is another one', () => {
-    letItPaste(home);
+  it('our page may read what was copied, on every port: the browser would ask again at every start, because the port is another one', () => {
+    prepare(home);
     expect(written()).toStrictEqual({ profile: { content_settings: { exceptions: { clipboard: allowed } } } });
   });
 
-  it('and nothing else the browser has written there changes', () => {
+  it('the window stands where it was closed: the browser has written that under a name it does not look for', () => {
+    const [stood, other] = [{ left: 200, right: 1100, maximized: true }, { left: 1 }];
+    writeFileSync(put('Default/Preferences'), JSON.stringify({ browser: { app_window_placement: { 127: { 0: { 0: { '1_/': stood } } }, 'example.com_/': other } } }));
+    prepare(home);
+    expect(written()).toMatchObject({ browser: { app_window_placement: { '127.0.0.1_/': stood, 'example.com_/': other } } });
+    // A browser that writes it under the right name one day finds it there as it was.
+    const before = written();
+    prepare(home);
+    expect([before, written()]).toStrictEqual([{ ...before as object, browser: { app_window_placement: { '127.0.0.1_/': stood, 'example.com_/': other } } }, before]);
+  });
+
+  it('and nothing else it has written there changes', () => {
     writeFileSync(put('Default/Preferences'), JSON.stringify({ browser: { width: 1 }, profile: { name: 'x', content_settings: { exceptions: { sound: {} } } } }));
-    letItPaste(home);
+    prepare(home);
     expect(written()).toStrictEqual({ browser: { width: 1 }, profile: { name: 'x', content_settings: { exceptions: { sound: {}, clipboard: allowed } } } });
   });
 
-  it('is asked for by the browser when its file cannot be read, and the file stays as it is', () => {
+  it('a file that cannot be read stays as it is. Then the browser asks, and opens the window where it likes', () => {
     writeFileSync(put('Default/Preferences'), 'half a fi');
-    letItPaste(home);
+    prepare(home);
     expect(readFileSync(path.join(home, 'Default/Preferences'), 'utf8')).toBe('half a fi');
   });
 });
