@@ -23,8 +23,10 @@ gone.
    overwritten.
 6. **The person decides.** Agents start because somebody asked for it.
 7. **What is on the screens belongs to the person.** It is not written to disk, not
-   counted and not sent to anybody. Only the folders an agent has worked in are remembered
-   with its terminal, so that its files are there again the next day.
+   counted and not sent to anybody. Two things are remembered with a terminal, so that it
+   is known again the next day: the folders its agent has worked in, and its name. When
+   nobody has given it one, that is what the agent calls its conversation, and as long as
+   the agent does not call it anything the first words of the person.
 8. **One command to start, one window to close.** No service, no account, nothing
    to set up first.
 

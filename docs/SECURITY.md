@@ -60,12 +60,28 @@ a relay has none for them.
   and no question. Enter is pressed only for a reply, and only when it is seen there.
 - Names of files are read off the screens, and only the folders they lead to are kept.
 
+## Earlier conversations
+
+The form for a new terminal shows which conversations an agent has had in a folder and how
+long ago: by their names, and by the first words of the person where there is no name.
+
+- They are read from the files of the agent, or its own program tells them. Nothing is
+  written there. What has another form than expected is left out.
+- Only the door of this computer hears that question, and a relay has none for it. The list
+  is not written down and not logged.
+- The name of a terminal is another thing. It is kept with the terminal, and whoever sees the
+  list of terminals sees it, also when it is the first words of the person.
+- Codex tells its conversations only when it is started once more. That happens while the
+  form is open, and for a moment when a terminal of Codex has gone to another conversation or
+  has another name. It would call its makers then, so its plugins are off and its way to the
+  network leads to an address where nobody is.
+
 ## What never leaves
 
-Screens and key presses are not logged. The log has starts, stops, states and the
-complaints of the program itself, and how every Check now, Pull and Push has ended, with
-the words of git when it was refused. A test uses made-up data and an account that does not
-exist.
+Screens, key presses and names of conversations are not logged. The log has starts, stops,
+states and the complaints of the program itself, and how every Check now, Pull and Push has
+ended, with the words of git when it was refused. A test uses made-up data and an account
+that does not exist.
 
 ## When it goes to the network
 

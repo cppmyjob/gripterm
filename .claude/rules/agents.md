@@ -11,6 +11,10 @@ paths:
   the section of the agent first. A new fact goes there with the version and the day.
 - An agent tells its state by what its own program offers: its title, its listing, the
   silence of its screen. No hooks, no reading of undocumented files for a state.
+- Which conversations it has had may be read from its files, when its program does not tell:
+  the name, who has given it and when, the first words of the person, the folder, the time,
+  and what the agent leaves out of its own list. Read only, and what is not understood is
+  left out. Its state is never read there.
 - What cannot be read is `unclear`. Never guess a state.
 - A state may be a second older than the screen. So before anything is put into the line of
   an agent, its module looks there: is the line on the screen, is it empty, or does the agent
