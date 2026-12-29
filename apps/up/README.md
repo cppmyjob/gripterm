@@ -6,6 +6,8 @@ access to that computer, as if you had started them by hand. The list on the lef
 which one works, which one is free, which one still has a command running and which one
 waits for you.
 
+![Four agents work in one window. One of them asks for permission, and the list says so at once.](https://raw.githubusercontent.com/cppmyjob/gripterm/main/docs/pictures/gripterm.gif)
+
 This is an early version, made to be tried.
 
 ## What it needs

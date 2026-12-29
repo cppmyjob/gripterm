@@ -1,20 +1,43 @@
 # Gripterm
 
-One window for many coding agents, whichever they are and wherever they run.
+**One window for all your coding agents. It tells you which of them needs you right now.**
 
-`gripterm up` opens a window of its own on your computer. The agents inside work
-in real terminals with full access to that computer. The list on the left says
-which one works, which one is free and which one waits for you.
+Claude Code and Codex run in it together, each in a real terminal, as if you had started them by
+hand. The list on the left says who works, who is free and who waits for your answer. One key
+takes you there.
 
-This branch builds that program from the start. The extension for VS Code lives
-on the `main` branch and goes on as it is.
+![Four agents work in one window. One of them asks for permission, and the list says so at once. Alt+J goes there and the question is answered. Alt+G shows what was changed, a commit is pushed, and Alt+N starts another agent.](docs/pictures/gripterm.gif)
 
-## Status
-
-An early version, made to be tried. Windows 11 only for now:
+## Try it
 
     npm install -g gripterm
     gripterm up
+
+It needs Windows 11, Node 22 or newer, Microsoft Edge or Google Chrome to draw the window, and the
+agents you work with: Claude Code, Codex or both. This is an early version, made to be tried.
+
+## What it does
+
+- **Says who needs you.** Working, free, waiting for you, or a command still running: it is on the
+  screen without a click. `Alt+J` goes to the one that waits.
+- **Real terminals.** An agent has your computer, your settings and your account, as always.
+  Gripterm never answers for you.
+- **Shows what was changed.** `Alt+G` opens the files beside the agent: what is not committed yet,
+  the whole project, and every difference since the last commit. Put one back, or write into the
+  file yourself.
+- **Git at hand.** See what is not committed and what is not sent, then `Pull` or `Push` with one
+  press. Nothing is forced.
+- **Forgets nothing.** Close the window and the agents stop. The next time the list and the
+  conversations are there again. A terminal closed by mistake comes back with `Alt+Z`.
+- **Keeps to itself.** No account and no service. Gripterm does not write down what is on the
+  screens, does not count it and sends it to nobody.
+
+[Everything it can do, key by key](apps/up/README.md)
+
+## The extension for VS Code
+
+Gripterm began as an extension for VS Code. That code is on the branch
+[`vscode-extension`](https://github.com/cppmyjob/gripterm/tree/vscode-extension).
 
 ## For developers
 
@@ -24,4 +47,11 @@ Node 24 and pnpm.
     pnpm check       what every commit has to pass
     pnpm start       builds the program and opens its window
 
-`CLAUDE.md` says how the code is laid out and how a change is made.
+[`CLAUDE.md`](CLAUDE.md) says how the code is laid out and how a change is made,
+[`docs/PRODUCT.md`](docs/PRODUCT.md) what Gripterm is for, and
+[`docs/SECURITY.md`](docs/SECURITY.md) what it protects and from whom.
+
+## Licence
+
+None is given for now: all rights are with the author. The extension on its own branch is under
+Apache-2.0.
