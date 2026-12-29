@@ -148,7 +148,7 @@ describe('a letter nobody can trust is not read', () => {
 describe('the desk in a letter', () => {
   const desk: Desk = {
     machine: { id: 'home', name: 'Home' }, nextNumber: 2,
-    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, since: 4000, conversation: { id: 'secret' }, places: { added: ['/secret'], found: [], dropped: [] } }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, since: 4000, conversation: { id: 'secret' }, places: { added: ['/secret'], found: [], dropped: [] }, written: { name: 'x', at: 7, conversation: 'secret', isKnown: true } }],
   };
   const around = { now: 9000, version: VERSION, windowsBuild: null, folder: '/work', agents: [] };
 

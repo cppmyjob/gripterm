@@ -1,4 +1,5 @@
 import type { AgentNews } from '../agent/agent';
+import type { Written } from '../terminal/terminal';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
@@ -35,23 +36,42 @@ function learnPlaces(desk: Desk, { address, places: before = NO_PLACES }: Termin
   return places === before ? desk : change(desk, address, { places });
 }
 
-/** Two terminals with one name nobody can tell apart, so it may get a number here that it does not have there. */
-function rename(desk: Desk, terminal: Terminal, wanted: string): Desk {
-  const others = desk.terminals.filter((other) => other !== terminal);
-  const name = nameFor(wanted, terminal.folder, others.map((other) => other.name));
-  return terminal.name === name ? desk : change(desk, terminal.address, { name });
+type NewsOfNames = Extract<AgentNews, { kind: 'conversation' | 'knows-name' | 'name' }>;
+const isAboutNames = (news: News): news is NewsOfNames => news.kind === 'conversation' || news.kind === 'knows-name' || news.kind === 'name';
+
+/** The later word of the person counts: what they have written here, or what they have said there since. Two terminals with one name nobody can tell apart, so it may get a number here that it does not have there. */
+function learnName(desk: Desk, terminal: Terminal, { name, saidAt }: Extract<AgentNews, { kind: 'name' }>): Desk {
+  const { address, folder, name: before, written } = terminal;
+  if (written && (name === null || saidAt === null || saidAt <= written.at)) return desk;
+  const called = nameFor(name ?? '', folder, desk.terminals.filter((other) => other !== terminal).map((other) => other.name));
+  return called === before && !written ? desk : change(desk, address, { name: called, written: null });
+}
+
+/** What was written for the conversation before is meant for the one that goes on with it, and what was written before there was any for the first one. */
+function isMeantFor(written: Written, before: string | null, continues: boolean): boolean {
+  return written.conversation === null || (continues && written.conversation === before);
+}
+
+function learnConversation(desk: Desk, { address, conversation, written }: Terminal, { id, continues = false }: { readonly id: string; readonly continues?: boolean }): Desk {
+  if (conversation?.id === id) return desk;
+  return change(desk, address, { conversation: { id }, ...(written && isMeantFor(written, conversation?.id ?? null, continues) ? { written: { ...written, conversation: id } } : {}) });
+}
+
+function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
+  const { address, conversation, written } = terminal;
+  if (news.kind === 'conversation') return learnConversation(desk, terminal, news);
+  if (news.kind === 'name') return learnName(desk, terminal, news);
+  return written ? change(desk, address, { written: { ...written, conversation: conversation?.id ?? null, isKnown: true } }) : desk;
 }
 
 const learnLine = (desk: Desk, { address, begun = false }: Terminal, isBegun: boolean): Desk => (begun === isBegun ? desk : change(desk, address, { begun: isBegun }));
 
-function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfPlaces>, now: number): Desk {
+function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfNames | NewsOfPlaces>, now: number): Desk {
   const { address } = terminal;
   switch (news.kind) {
     // What was not sent is gone with the program.
     case 'ended': return change(desk, address, { state: { kind: 'stopped', code: news.code, why: news.why }, since: now, begun: false });
     case 'line': return learnLine(desk, terminal, news.isBegun);
-    case 'conversation': return terminal.conversation?.id === news.id ? desk : change(desk, address, { conversation: { id: news.id } });
-    case 'name': return rename(desk, terminal, news.name);
     case 'folder': return terminal.folder === news.folder ? desk : change(desk, address, { folder: news.folder });
     case 'state': return enter(desk, terminal, news.state, now);
   }
@@ -73,5 +93,6 @@ export function learn(desk: Desk, address: Address, news: News, now: number): De
   // Also after the end: what it has named before that is found on the disk a moment later.
   if (isAboutPlaces(news)) return learnPlaces(desk, terminal, news);
   // After the end only a new start counts: what comes now was said before it.
-  return terminal.state.kind === 'stopped' ? desk : learnRun(desk, terminal, news, now);
+  if (terminal.state.kind === 'stopped') return desk;
+  return isAboutNames(news) ? learnNames(desk, terminal, news) : learnRun(desk, terminal, news, now);
 }

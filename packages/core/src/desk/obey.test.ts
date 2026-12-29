@@ -28,7 +28,7 @@ describe('a new terminal', () => {
   it('goes to the end of the list and has to be started', () => {
     const { desk: after, effects, opened } = done(command(desk(terminal(1)), open));
     expect(after.terminals.map(({ name }) => name)).toStrictEqual(['task 1', 'shop']);
-    expect(after.terminals[1]).toStrictEqual({ address: at(10), name: 'shop', agent: 'second-agent', folder: '/work/shop', state: { kind: 'starting' }, since: NOW, conversation: null });
+    expect(after.terminals[1]).toStrictEqual({ address: at(10), name: 'shop', agent: 'second-agent', folder: '/work/shop', state: { kind: 'starting' }, since: NOW, conversation: null, written: { name: 'shop', at: NOW, conversation: null, isKnown: false } });
     expect(effects).toStrictEqual([{ kind: 'start', terminal: at(10) }]);
     expect(opened).toStrictEqual(at(10));
   });
@@ -155,7 +155,7 @@ describe('folders beside the one a terminal was opened in', () => {
 describe('another name', () => {
   it('is trimmed and does not touch anything else', () => {
     const { desk: after, effects } = done(command(desk(terminal(1), terminal(2)), { kind: 'rename', terminal: at(2), name: '  checkout ' }));
-    expect(after.terminals).toStrictEqual([terminal(1), terminal(2, { name: 'checkout' })]);
+    expect(after.terminals).toStrictEqual([terminal(1), terminal(2, { name: 'checkout', written: { name: 'checkout', at: NOW, conversation: 'c2', isKnown: false } })]);
     expect(effects).toStrictEqual([]);
   });
 

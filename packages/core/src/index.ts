@@ -3,6 +3,7 @@ export type { Author, Command, Deed } from './command/command';
 export { type Desk, type Machine, find } from './desk/desk';
 export { type News, learn } from './desk/learn';
 export { LEAVES_AFTER_MS, type Leaving, findLeaving } from './desk/leaving';
+export { isOfTheFolder, nameToTell } from './desk/names';
 export { nextWaiting } from './desk/next-waiting';
 export { type Effect, type Outcome, obey } from './desk/obey';
 export { stepFrom } from './desk/step';
@@ -15,4 +16,4 @@ export { type Arrangement, DIALS, FILES_WIDTH, type Settings, USUAL_SETTINGS, ty
 export { type Address, keyOf, sameAddress } from './terminal/address';
 export { NO_PLACES, type Places } from './terminal/places';
 export { type TerminalState, inTheMiddle } from './terminal/state';
-export type { Conversation, Terminal } from './terminal/terminal';
+export type { Conversation, Terminal, Written } from './terminal/terminal';

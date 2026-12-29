@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { cannotStart, prepare } from './prepare';
 
 const ENV = { HOME: '/me', OLD: 'x' };
-const WANTED = { name: 'shop', folder: tmpdir(), conversation: { id: 'c1' } };
+const WANTED = { written: { name: 'the shop', at: 7, conversation: 'c1', isKnown: true }, folder: tmpdir(), conversation: { id: 'c1' } };
 
 let plans: LaunchPlan[] = [];
 const agent = (over: Partial<Agent> = {}): Agent => {
@@ -28,7 +28,7 @@ describe('before a program is started', () => {
     if ('refused' in ready) throw new Error(ready.refused);
     expect(ready.program).toStrictEqual({ file: process.execPath, args: ['script.js', '--go'], folder: tmpdir(), env: { HOME: '/me', NEW: '1' } });
     expect(ready.launch.conversation).toBe('c1');
-    expect(plans[0]).toMatchObject({ name: 'shop', folder: tmpdir(), conversation: { id: 'c1' }, env: ENV });
+    expect(plans[0]).toMatchObject({ name: { words: 'the shop', isKnown: true }, folder: tmpdir(), conversation: { id: 'c1' }, env: ENV });
     expect(plans[0]?.freshId).toMatch(/^[\da-f-]{36}$/u);
   });
 

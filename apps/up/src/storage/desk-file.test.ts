@@ -41,6 +41,28 @@ describe('the next time', () => {
     expect(running).toStrictEqual([{ machine, number: 1 }, { machine, number: 3 }]);
   });
 
+  it('what the person has called a terminal is there too, and for which conversation. For one nobody has called anything that is written down as well', () => {
+    const machine = open().read(NOW).desk.machine.id;
+    const [first, second] = deskOf(machine, STOPPED, STOPPED).terminals;
+    if (first === undefined || second === undefined) throw new Error('nobody is there');
+    const written = { name: 'task', at: 7, conversation: 'c1', isKnown: true };
+    open().write({ ...deskOf(machine), terminals: [{ ...first, written }, { ...second, written: null }] });
+    expect(open().read(NOW).desk.terminals.map((terminal) => terminal.written)).toStrictEqual([written, undefined]);
+    expect(JSON.parse(readFileSync(file(), 'utf8'))).toMatchObject({ terminals: [{ written }, { written: null }] });
+  });
+
+  it.each<[string, string, string | null]>([['shop', 'C:\\shop', null], ['shop 3', 'C:\\shop', null], ['main talk', 'C:\\shop', 'main talk'], ['shop 3 tests', 'C:\\shop', 'shop 3 tests']])('in a list of 0.1.3 nobody has said who has given a name. %s of a terminal in %s was written by the person: %s', (name, folder_, written) => {
+    const machine = open().read(NOW).desk.machine.id;
+    const [first] = deskOf(machine, STOPPED).terminals;
+    if (first === undefined) throw new Error('nobody is there');
+    open().write({ ...deskOf(machine), terminals: [{ ...first, name, folder: folder_ }] });
+    const kept = JSON.parse(readFileSync(file(), 'utf8')) as { readonly terminals: readonly { readonly written?: unknown }[] };
+    writeFileSync(file(), JSON.stringify({ ...kept, terminals: kept.terminals.map(({ written: _unknown, ...rest }) => rest) }));
+    const [terminal] = open().read(NOW).desk.terminals;
+    // Its conversation may be another one than that name was written for, so nobody tells it.
+    expect([terminal?.name, terminal?.written]).toStrictEqual([name, written === null ? undefined : { name: written, at: NOW, conversation: null, isKnown: true }]);
+  });
+
   it('where the agents work is there too, and a terminal without that says nothing of it', () => {
     const machine = open().read(NOW).desk.machine.id;
     const [first, second] = deskOf(machine, STOPPED, STOPPED).terminals;

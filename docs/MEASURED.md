@@ -98,6 +98,38 @@ the code that rests on them, and write down what you find.
 - It asks git by itself, also with `-c log.showSignature=false`: whoever counts what we start
   has to look closer.
 
+### What it calls a conversation, 2026-12-29
+
+- The name stands in three places: in the listing, in the file of the conversation (lines
+  `custom-title` for a given one and `ai-title` for one that is made up), and in a record beside
+  that file, `<session id>/custom-title.json`: `customTitle`, `by`, `at`. 2.1.326 wrote the name
+  alone there, 2.1.331 all three.
+- Started without a name the listing says `shop-web-39`: the folder and two signs, never the word
+  of anybody. A second after the first words it says a title, and so does the file.
+- Started with `--name` it gets no title any more, also not after `/clear`: the name goes on. So
+  whoever gives it one that nobody has thought of takes the title away.
+- `/rename`: the name at once and `by: user`. The same name again: nothing in the listing, a newer
+  time in the record. `/branch`: a new id, `by: auto`, and `forkedFrom` in the lines of the file.
+  `/branch <name>`: `by: user`.
+- `/clear` begins a new file at once. A given name goes along (`by: carried`), a title stays in the
+  listing until something is said. `/clear <name>` names the one that is left, not the new one.
+- `/resume`: id and name change together, but when that conversation has no name the listing goes
+  on with the one before. `/compact` changes neither.
+- `--resume` with `--name` writes that name into the file and leaves the record as it was. So the
+  name a person has given is still there after our versions up to 0.1.3.
+- Two open conversations with one name: the second gets two words more, `by: collision`. When it
+  was started with that name there is no such record.
+- What tells `/resume` from `/clear` and `/branch` is the age of the file: it is older than the
+  change, and the others are born with it. File and record are there when the listing shows the
+  new id, 125 to 180 ms after Enter.
+- It looks for a name itself in the last 64 KB of the file, then in the record, then in the first
+  64 KB: one 20 KB before the end was found, one 300 KB before it was not.
+- The file moves with the conversation (`/cd`, a worktree of its own) and says so in a line
+  `relocated`. `shop-api` and `shop\api` lie in one folder there.
+- A command of the person is a line with `<command-message>`, `<command-name>` and `<command-args>`,
+  one for the shell `<bash-input>`. `/clear` leaves such a line in the new file with
+  `rowSource: local`.
+
 ## Codex 0.129.0 and 0.180.0, Windows 11, 2026-12-27
 
 Where no version is named it was seen with 0.129.0. Both pass the exam. 0.129.0 offers the

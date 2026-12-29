@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { type Agent, type Ask, type EnvChange, wayTo } from '@gripterm/core';
-import { hasSomethingToGoOnWith } from './conversation-file';
-import { follow } from './follow';
+import { type Agent, type Ask, type EnvChange, type LaunchPlan, wayTo } from '@gripterm/core';
+import { fileOf } from './conversation-file';
+import { followWith } from './follow';
 import { homeOf } from './home';
 import { lineOnScreen } from './line';
 import { LISTING, WITH_THE_VIEW, readListing } from './listing';
@@ -39,6 +39,9 @@ async function isOpenSomewhere(id: string, ask: Ask): Promise<boolean> {
   }
 }
 
+/** The name goes into the conversation itself. So only one that the person has written, and only while the conversation is not called so yet. */
+const nameFor = (name: LaunchPlan['name'], isNew: boolean): readonly string[] => (name !== null && (isNew || !name.isKnown) ? [`--name=${name.words}`] : []);
+
 /** What it has noted down for the next time. It lies beside the conversations of a project, and is there to be read. */
 const NOTES = 'memory';
 
@@ -47,14 +50,15 @@ export const claudeCode: Agent = {
   kind: 'claude-code',
   title: 'Claude Code',
   command: 'claude',
-  launch: async ({ name, conversation, freshId, env, ask }) => {
-    const goOnWith = conversation !== null && hasSomethingToGoOnWith(conversation.id, env) ? conversation.id : null;
+  launch: async ({ name, folder, conversation, freshId, env, ask }) => {
+    const goOnWith = conversation !== null && fileOf(conversation.id, env) !== null ? conversation.id : null;
     if (goOnWith !== null && await isOpenSomewhere(goOnWith, ask)) return { refused: 'This conversation is open in another terminal. Close it there first.' };
+    const named = nameFor(name, goOnWith === null);
     return {
-      args: [...(goOnWith === null ? ['--session-id', freshId] : ['--resume', goOnWith]), `--name=${name}`],
+      args: [...(goOnWith === null ? ['--session-id', freshId] : ['--resume', goOnWith]), ...named],
       env: hasChosen(LINKS, env) ? ENV : { ...ENV, [LINKS]: '1' },
       conversation: goOnWith ?? freshId,
-      follow,
+      follow: followWith({ env, folder, conversation: goOnWith ?? freshId, isNamed: named.length > 0 }),
     };
   },
   line: lineOnScreen,

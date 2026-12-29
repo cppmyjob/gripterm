@@ -1,6 +1,9 @@
 import { PretendRunning } from '@gripterm/testkit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { follow } from './follow';
+import { followWith } from './follow';
+
+/** There are no conversations. What they are called has tests of its own. */
+const follow = followWith({ env: { CLAUDE_CONFIG_DIR: 'nowhere' }, folder: 'C:\\work\\shop', conversation: 'one', isNamed: false });
 
 const REST = '\u2733 shop';
 const WORK = '\u25D0 shop';
@@ -202,13 +205,13 @@ it('a program that starts itself anew has another number then, and is known by i
 });
 
 describe('the conversation', () => {
-  it('is told once, and again when it becomes another one', async () => {
+  it('is told when it is another one than it was started with, and once', async () => {
     await settle();
     running.answers(listing({ status: 'idle', sessionId: 'two' }));
     running.title(WORK);
     running.title(REST);
     await pass(2000);
-    expect(running.told.filter((news) => news.kind === 'conversation')).toStrictEqual([{ kind: 'conversation', id: 'one' }, { kind: 'conversation', id: 'two' }]);
+    expect(running.told.filter((news) => news.kind === 'conversation')).toStrictEqual([{ kind: 'conversation', id: 'two', continues: true }]);
   });
 });
 

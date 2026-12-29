@@ -237,6 +237,6 @@ export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'age
     ...around,
     visited: visitedOn(desk).map(({ folder, at }) => ({ folder, agoMs: at === null ? null : Math.max(0, now - at) })),
     leaving: (desk.leaving ?? []).map(({ terminal, since }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now) })),
-    terminals: desk.terminals.map(({ since, conversation: _conversation, places: _places, begun = false, ...seen }) => ({ ...seen, forMs: Math.max(0, now - since), begun })),
+    terminals: desk.terminals.map(({ since, conversation: _conversation, places: _places, written: _written, begun = false, ...seen }) => ({ ...seen, forMs: Math.max(0, now - since), begun })),
   };
 }

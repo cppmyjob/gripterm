@@ -52,6 +52,7 @@ function open(desk: Desk, by: Author, deed: Extract<Deed, { kind: 'open' }>, { n
   if (!mayStart(by)) return refused('Only a person at this computer can start this.');
   if (!agents.includes(deed.agent)) return refused(`This program does not know the agent "${deed.agent}".`);
   const address = { machine: desk.machine.id, number: desk.nextNumber };
+  const written = deed.name.trim();
   const terminal: Terminal = {
     address,
     name: nameFor(deed.name, deed.folder, desk.terminals.map(({ name }) => name)),
@@ -60,14 +61,19 @@ function open(desk: Desk, by: Author, deed: Extract<Deed, { kind: 'open' }>, { n
     state: { kind: 'starting' },
     since: now,
     conversation: null,
+    ...(written === '' ? {} : { written: { name: written, at: now, conversation: null, isKnown: false } }),
   };
   return { kind: 'done', desk: { ...desk, nextNumber: desk.nextNumber + 1, terminals: [...desk.terminals, terminal], visited: withVisited(desk, deed.folder, now) }, effects: [{ kind: 'start', terminal: address }], opened: address };
 }
 
-function rename(desk: Desk, terminal: Terminal, wanted: string): Outcome {
-  if (wanted.trim() === '') return refused('A name cannot be empty.');
-  const others = desk.terminals.filter(({ address }) => !sameAddress(address, terminal.address));
-  return done(change(desk, terminal.address, { name: nameFor(wanted, terminal.folder, others.map(({ name }) => name)) }));
+const namesBeside = (desk: Desk, terminal: Terminal): readonly string[] => desk.terminals.filter((other) => other !== terminal).map(({ name }) => name);
+
+/** Also the name it has already is a word of the person now: whoever has made it up may not take it away any more. */
+function rename(desk: Desk, terminal: Terminal, wanted: string, now: number): Outcome {
+  const { address, folder, conversation } = terminal;
+  const name = wanted.trim();
+  if (name === '') return refused('A name cannot be empty.');
+  return done(change(desk, address, { name: nameFor(name, folder, namesBeside(desk, terminal)), written: { name, at: now, conversation: conversation?.id ?? null, isKnown: false } }));
 }
 
 function letGo(desk: Desk, terminal: Terminal, now: number): Outcome {
@@ -107,8 +113,9 @@ function dropFolder(desk: Desk, { address, folder: own, places = NO_PLACES }: Te
 function restart(desk: Desk, by: Author, terminal: Terminal, { fresh, now }: { readonly fresh: boolean; readonly now: number }): Outcome {
   if (!mayStart(by)) return refused('Only a person at this computer can start this.');
   if (terminal.state.kind !== 'stopped') return refused('It is running already.');
-  const conversation = fresh ? null : terminal.conversation;
-  return done(change(desk, terminal.address, { state: { kind: 'starting' }, since: now, conversation }), { kind: 'start', terminal: terminal.address });
+  // In a fresh conversation nobody has said a word, so it is not called anything yet.
+  const anew = { conversation: null, ...(terminal.written ? {} : { name: nameFor('', terminal.folder, namesBeside(desk, terminal)) }) };
+  return done(change(desk, terminal.address, { state: { kind: 'starting' }, since: now, ...(fresh ? anew : {}) }), { kind: 'start', terminal: terminal.address });
 }
 
 function type(desk: Desk, terminal: Terminal, text: string): Outcome {
@@ -129,7 +136,7 @@ function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Au
   switch (deed.kind) {
     case 'close': return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, { kind: 'stop', terminal: terminal.address });
     case 'let-go': return letGo(desk, terminal, now.now);
-    case 'rename': return rename(desk, terminal, deed.name);
+    case 'rename': return rename(desk, terminal, deed.name, now.now);
     case 'move': return move(desk, terminal, deed.before);
     case 'add-folder': return addFolder(desk, terminal, deed.folder);
     case 'drop-folder': return dropFolder(desk, terminal, deed.folder);

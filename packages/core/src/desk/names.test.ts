@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameFor } from './names';
+import { isOfTheFolder, nameFor } from './names';
 
 describe('the name of a new terminal', () => {
   it.each([
@@ -19,6 +19,14 @@ describe('the name of a new terminal', () => {
     const first = nameFor(long, '/', []);
     expect(first).toHaveLength(60);
     expect(nameFor(long, '/', [first])).toBe(`${'a'.repeat(58)} 2`);
+  });
+
+  it.each<[string, string, boolean]>([
+    ['shop', 'C:\\work\\shop', true], ['Shop 12', 'C:\\work\\shop', true], ['shop 2', '/home/me/shop/', true], ['terminal', '/', true],
+    ['shop-39', 'C:\\work\\shop', false], ['shop two', 'C:\\work\\shop', false], ['the shop', 'C:\\work\\shop', false], ['', 'C:\\work\\shop', false],
+    [nameFor('', `/${'a'.repeat(80)}`, ['a'.repeat(60)]), `/${'a'.repeat(80)}`, true],
+  ])('%s of a terminal in %s is the name of the folder: %s', (name, folder, isIts) => {
+    expect(isOfTheFolder(name, folder)).toBe(isIts);
   });
 
   it('does not cut a sign that is made of several', () => {

@@ -1,6 +1,9 @@
 import { PretendRunning } from '@gripterm/testkit';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { follow } from './follow';
+import { followWith } from './follow';
+
+/** There are no conversations. What they are called has tests of its own. */
+const follow = followWith({ env: { CLAUDE_CONFIG_DIR: 'nowhere' }, folder: 'C:\\work\\shop', conversation: 'one', isNamed: false });
 
 let running = new PretendRunning();
 beforeEach(() => {

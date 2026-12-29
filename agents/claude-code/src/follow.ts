@@ -1,4 +1,5 @@
 import type { AgentNews, Launch, Running } from '@gripterm/core';
+import { Called, type Start } from './called';
 import { LISTING, type Listed, WITH_THE_VIEW, readListing, stateOf } from './listing';
 
 type State = Extract<AgentNews, { kind: 'state' }>['state'];
@@ -38,6 +39,7 @@ function isOwnCopy(folder: string, before: string): boolean {
 class Follower {
   private readonly _running: Running;
   private readonly _tell: (news: AgentNews) => void;
+  private readonly _called: Called;
 
   private _mark: Mark | null = null;
   /** The title has shown a sign of work that we know. */
@@ -45,9 +47,6 @@ class Follower {
   private _state: State | null = null;
   private _conversation: string | null = null;
   private _folder: string | null = null;
-  private _name: string | null = null;
-  /** Until then a name is that of the conversation that has just begun; null when none has. */
-  private _namedBy: number | null = null;
   /** What the title says behind its mark. */
   private _words: string | null = null;
   private _pid: number;
@@ -69,9 +68,10 @@ class Follower {
   /** The person has typed, and the screen has not come to rest since. */
   private _hasTyped = false;
 
-  constructor(running: Running, tell: (news: AgentNews) => void) {
+  constructor(running: Running, tell: (news: AgentNews) => void, start: Start) {
     this._running = running;
     this._tell = tell;
+    this._called = new Called(start, tell);
     this._pid = running.pid;
     running.onTitle((title) => { this._titled(markOf(title), title.slice(1).trim()); });
     running.onFlow((flow) => { this._moved(flow); });
@@ -80,6 +80,7 @@ class Follower {
 
   public stop(): void {
     this._over = true;
+    this._called.stop();
     clearTimeout(this._next?.timer);
   }
 
@@ -144,7 +145,8 @@ class Follower {
     this._seen = true;
     this._missing = 0;
     this._pid = mine.pid ?? this._pid;
-    this._noticeConversation(mine);
+    this._conversation = mine.sessionId ?? this._conversation;
+    if (this._called.look(mine, this._askedAt)) this._askIn(NAMED_WITHIN_MS);
     this._noticeFolder(mine.cwd);
     if (this._isBehind(mine.status)) return;
     const state = this._meantBy(mine);
@@ -156,23 +158,6 @@ class Follower {
     if (mine.status === null && this._mark === null) return null;
     // Its turn is over, and a command it has left in the background goes on: a build, or a server for the whole day.
     return mine.status === 'busy' && this._mark === 'rest' && this._hasWorked ? { kind: 'background' } : stateOf(mine);
-  }
-
-  /** A name that comes with another conversation was made up by the program, or belongs to that one. The first one is ours. */
-  private _noticeConversation({ sessionId, name }: Listed): void {
-    if (sessionId !== null && sessionId !== this._conversation) {
-      this._conversation = sessionId;
-      this._tell({ kind: 'conversation', id: sessionId });
-      this._namedBy = this._askedAt + NAMED_WITHIN_MS;
-    }
-    if (name !== null && name !== this._name) {
-      if (this._namedBy === null) this._tell({ kind: 'name', name });
-      this._name = name;
-    }
-    if (this._namedBy === null) return;
-    // The look that comes after that moment is the last one that tells how the conversation was called in the beginning.
-    if (this._askedAt >= this._namedBy) this._namedBy = null;
-    else this._askIn(this._namedBy - Date.now());
   }
 
   /** The person can move it with /cd. The first folder is no news: we have started it there. */
@@ -227,7 +212,7 @@ class Follower {
   }
 }
 
-export const follow: Launch['follow'] = (running, tell) => {
-  const follower = new Follower(running, tell);
+export const followWith = (start: Start): Launch['follow'] => (running, tell) => {
+  const follower = new Follower(running, tell, start);
   return () => { follower.stop(); };
 };

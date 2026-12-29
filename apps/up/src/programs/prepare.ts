@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { Agent, Ask, Conversation, Launch, NotNow } from '@gripterm/core';
+import { type Agent, type Ask, type Launch, type NotNow, type Terminal, nameToTell } from '@gripterm/core';
 import { type Program, ask } from './ask';
 import { type FullEnv, changed } from './environment';
 import type { Found } from './find-program';
@@ -37,12 +37,13 @@ export async function cannotStart(agent: Agent, folder: string, around: Around):
 }
 
 /** Everything it takes to start the agent of a terminal. */
-export async function prepare(agent: Agent, { name, folder, conversation }: { readonly name: string; readonly folder: string; readonly conversation: Conversation | null }, around: Around): Promise<NotNow | Ready> {
+export async function prepare(agent: Agent, terminal: Pick<Terminal, 'conversation' | 'folder' | 'written'>, around: Around): Promise<NotNow | Ready> {
+  const { folder, conversation } = terminal;
   const found = await lookFor(agent, folder, around);
   if ('refused' in found) return found;
   const { env } = around;
   const asking: Ask = async (args, change, talk) => await ask({ file: found.file, args: [...found.before, ...args], folder, env: changed(env, change ?? {}), talk });
-  const launch = await agent.launch({ name, folder, conversation, freshId: randomUUID(), env, ask: asking });
+  const launch = await agent.launch({ name: nameToTell(terminal), folder, conversation, freshId: randomUUID(), env, ask: asking });
   if ('refused' in launch) return launch;
   return { program: { file: found.file, args: [...found.before, ...launch.args], folder, env: changed(env, launch.env) }, launch, ask: asking, line: agent.line };
 }

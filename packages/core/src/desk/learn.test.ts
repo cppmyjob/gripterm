@@ -54,13 +54,6 @@ describe('news about a terminal', () => {
     expect(learn(before, at(1), { kind: 'folder', folder: '/work' }, NOW)).toBe(before);
   });
 
-  it('the name the person has given the conversation is that of the terminal, with a number when somebody has it', () => {
-    const before = deskWith({ kind: 'working' });
-    const named = (name: string): readonly string[] => learn(before, at(1), { kind: 'name', name }, NOW).terminals.map((terminal) => terminal.name);
-    expect([named('delivery'), named('Task 2')]).toStrictEqual([['delivery', 'task 2'], ['Task 2 2', 'task 2']]);
-    expect(learn(before, at(1), { kind: 'name', name: 'task 1' }, NOW)).toBe(before);
-  });
-
   it('that somebody has begun to write to the agent is known until it is sent, and gone with the program. The same again leaves the desk as it was', () => {
     const line = (desk: Desk, isBegun: boolean): Desk => learn(desk, at(1), { kind: 'line', isBegun }, NOW);
     const [before, begun] = [deskWith({ kind: 'idle' }), line(deskWith({ kind: 'idle' }), true)];

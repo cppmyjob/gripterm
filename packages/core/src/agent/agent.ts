@@ -4,9 +4,16 @@ import type { Conversation } from '../terminal/terminal';
 /** What becomes known about an agent that runs. Its end is told by the terminal, not by the agent. */
 export type AgentNews =
   | { readonly kind: 'state'; readonly state: Exclude<TerminalState, { kind: 'stopped' }> }
-  | { readonly kind: 'conversation'; readonly id: string }
-  /** The person has given the conversation another name there. */
-  | { readonly kind: 'name'; readonly name: string }
+  /** It is in another conversation now. One that `continues` goes on with the one before, which was cleared or made shorter. */
+  | { readonly kind: 'conversation'; readonly id: string; readonly continues?: true }
+  /**
+   * What the conversation is called now, or its first words; null when nobody has said anything
+   * in it. `saidAt` is when the person has called it so, or has gone to one that was called so.
+   * It is null when the agent has made that up.
+   */
+  | { readonly kind: 'name'; readonly name: string | null; readonly saidAt: number | null }
+  /** Its conversation is called now as the terminal was when it was started. */
+  | { readonly kind: 'knows-name' }
   /** It works in another one now, and that is where it has to be started next time. */
   | { readonly kind: 'folder'; readonly folder: string };
 
@@ -51,7 +58,8 @@ export interface Launch {
 }
 
 export interface LaunchPlan {
-  readonly name: string;
+  /** What the person has called the terminal; null when nobody has called it anything. `isKnown` says that the conversation to go on with is not to be told. */
+  readonly name: { readonly words: string; readonly isKnown: boolean } | null;
   readonly folder: string;
   /** The one to go on with; null for a fresh one. */
   readonly conversation: Conversation | null;

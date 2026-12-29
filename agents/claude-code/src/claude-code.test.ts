@@ -3,6 +3,7 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Launch, LaunchPlan, NotNow } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PretendRunning } from '@gripterm/testkit';
 import { claudeCode } from './claude-code';
 
 const SAID = '0c5f2b1e-6d8a-4a57-9b0b-3f4a5d6e7f80';
@@ -22,7 +23,7 @@ afterEach(() => {
 });
 
 const plan = (conversation: string | null, printed: string | null = '[]'): LaunchPlan => ({
-  name: 'shop', folder: '/work', conversation: conversation === null ? null : { id: conversation }, freshId: 'fresh', env: { CLAUDE_CONFIG_DIR: home }, ask: async () => await Promise.resolve(printed),
+  name: null, folder: '/work', conversation: conversation === null ? null : { id: conversation }, freshId: 'fresh', env: { CLAUDE_CONFIG_DIR: home }, ask: async () => await Promise.resolve(printed),
 });
 function launched(answer: Launch | NotNow): Launch {
   if ('refused' in answer) throw new Error(answer.refused);
@@ -30,25 +31,35 @@ function launched(answer: Launch | NotNow): Launch {
 }
 
 describe('a new conversation', () => {
-  it('gets a number we know from the first second, and the name of the terminal', async () => {
+  it('gets a number we know from the first second, and the name the person has written. Without one it is left to the program to call it something', async () => {
     const launch = launched(await claudeCode.launch(plan(null)));
-    expect(launch.args).toStrictEqual(['--session-id', 'fresh', '--name=shop']);
-    expect(launch.conversation).toBe('fresh');
+    expect([launch.args, launch.conversation]).toStrictEqual([['--session-id', 'fresh'], 'fresh']);
+    for (const isKnown of [false, true]) expect(launched(await claudeCode.launch({ ...plan(null), name: { words: 'the shop', isKnown } })).args).toStrictEqual(['--session-id', 'fresh', '--name=the shop']);
   });
 
   it.each([
     ['nothing was said in the old one', '11111111-2222-4333-8444-555555555555'],
     ['the number is not a number', '../../projects/C--work-shop/x'],
   ])('is started when %s', async (_when, id) => {
-    expect(launched(await claudeCode.launch(plan(id))).args).toStrictEqual(['--session-id', 'fresh', '--name=shop']);
+    expect(launched(await claudeCode.launch(plan(id))).args).toStrictEqual(['--session-id', 'fresh']);
   });
 });
 
 describe('an old conversation', () => {
-  it('is gone on with', async () => {
+  it('is gone on with, and is called as it was. A name the person has written since is given to it once', async () => {
     const launch = launched(await claudeCode.launch(plan(SAID)));
-    expect(launch.args).toStrictEqual(['--resume', SAID, '--name=shop']);
-    expect(launch.conversation).toBe(SAID);
+    expect([launch.args, launch.conversation]).toStrictEqual([['--resume', SAID], SAID]);
+    const args = async (isKnown: boolean): Promise<readonly string[]> => launched(await claudeCode.launch({ ...plan(SAID), name: { words: 'shop', isKnown } })).args;
+    expect([await args(true), await args(false)]).toStrictEqual([['--resume', SAID], ['--resume', SAID, '--name=shop']]);
+  });
+
+  it('hears of such a name, and says so', async () => {
+    const running = new PretendRunning();
+    running.answers(JSON.stringify([{ pid: running.pid, sessionId: SAID, status: 'idle', name: 'shop' }]));
+    const stop = running.follow(launched(await claudeCode.launch({ ...plan(SAID), name: { words: 'shop', isKnown: false } })));
+    running.title('\u2733 shop');
+    await vi.waitFor(() => { expect(running.told.map(({ kind }) => kind)).toContain('knows-name'); });
+    stop();
   });
 
   it('is left alone while it is open somewhere else: two programs would spoil its record', async () => {

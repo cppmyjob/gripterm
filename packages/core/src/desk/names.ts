@@ -1,4 +1,6 @@
+import type { LaunchPlan } from '../agent/agent';
 import { lastPart } from '../files/paths';
+import type { Terminal } from '../terminal/terminal';
 
 /** What the list has room for. */
 const LONGEST_NAME = 60;
@@ -8,14 +10,34 @@ const signs = new Intl.Segmenter('en', { granularity: 'grapheme' });
 
 const cut = (text: string, most: number): string => Array.from(signs.segment(text), ({ segment }) => segment).slice(0, most).join('').trimEnd();
 
-/** The name a person wrote, or the name of the folder; and a number when somebody has it already. */
+/** What is written over several lines, or has keys in it, is one line in the list. */
+const inOneLine = (text: string): string => text.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+
+const nameOfFolder = (folder: string): string => lastPart(folder) || 'terminal';
+
+function withNumber(name: string, number: number): string {
+  const ending = number === 1 ? '' : ` ${number}`;
+  return `${cut(name, LONGEST_NAME - ending.length)}${ending}`;
+}
+
+/** What a terminal is called, or the name of the folder when that is nothing; and a number when somebody has it already. */
 export function nameFor(wanted: string, folder: string, taken: readonly string[]): string {
-  const written = wanted.trim();
-  const name = written || lastPart(folder) || 'terminal';
+  const name = inOneLine(wanted) || nameOfFolder(folder);
   const others = new Set(taken.map((other) => other.toLowerCase()));
   for (let number = 1; ; number += 1) {
-    const ending = number === 1 ? '' : ` ${number}`;
-    const candidate = `${cut(name, LONGEST_NAME - ending.length)}${ending}`;
+    const candidate = withNumber(name, number);
     if (!others.has(candidate.toLowerCase())) return candidate;
   }
+}
+
+/** It is what a terminal in this folder is called when nobody calls it anything, with a number or without. */
+export function isOfTheFolder(name: string, folder: string): boolean {
+  const number = Number(/ (\d+)$/u.exec(name)?.[1] ?? 1);
+  return [1, number].some((one) => withNumber(nameOfFolder(folder), one).toLowerCase() === name.toLowerCase());
+}
+
+/** What the agent has to know of the name when it is started. One that was written for another conversation is not for this one. */
+export function nameToTell({ written, conversation }: Pick<Terminal, 'conversation' | 'written'>): LaunchPlan['name'] {
+  if (!written) return null;
+  return { words: written.name, isKnown: written.isKnown || (written.conversation !== null && written.conversation !== conversation?.id) };
 }

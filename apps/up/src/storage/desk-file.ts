@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Address, type Desk, NO_PLACES, type Places, type Visited } from '@gripterm/core';
+import { type Address, type Desk, NO_PLACES, type Places, type Terminal, type Visited, type Written, isOfTheFolder } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
 import { readKept, writeWhole } from './whole-file';
 
@@ -19,6 +19,8 @@ interface KeptTerminal {
   readonly running: boolean;
   /** Left out when there are none, and by every program that did not know them. */
   readonly places?: Places | undefined;
+  /** What the person has called it; null when nobody has. Left out by every program before 0.1.4. */
+  readonly written?: Written | null | undefined;
 }
 interface Kept {
   readonly version: number;
@@ -30,27 +32,41 @@ interface Kept {
 
 const { record, text, count, whole, orNull, orMissing, yesOrNo, listOf } = shape;
 const isPlaces = record<Places>({ added: listOf(text), found: listOf(text), dropped: listOf(text), unseen: orMissing(listOf(text)) });
+const isWritten = record<Written>({ name: text, at: count, conversation: orNull(text), isKnown: yesOrNo });
 const isList = record<Kept>({
   version: whole,
   nextNumber: count,
-  terminals: listOf(record<KeptTerminal>({ number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo, places: orMissing(isPlaces) })),
+  terminals: listOf(record<KeptTerminal>({ number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo, places: orMissing(isPlaces), written: orMissing(orNull(isWritten)) })),
   visited: orMissing(listOf(record<Visited>({ folder: text, at: orNull(count) }))),
 });
 const isKept = (value: unknown): value is Kept => isList(value) && value.version === VERSION;
 
 const isEmpty = ({ added, found, dropped }: Places = NO_PLACES): boolean => added.length + found.length + dropped.length === 0;
 
-const written = ({ nextNumber, terminals, visited }: Desk): string => {
+/** Before 0.1.4 nobody has written down who has given a name. The name of the folder nobody has written; any other one the person has, and it may be of another conversation than the one that is open now. */
+const guessed = ({ name, folder }: KeptTerminal, now: number): Written | null => (isOfTheFolder(name, folder) ? null : { name, at: now, conversation: null, isKnown: true });
+
+const asKept = ({ nextNumber, terminals, visited }: Desk): string => {
   const kept: Kept = {
     version: VERSION,
     nextNumber,
-    terminals: terminals.map(({ address, name, agent, folder, places, conversation, state }) => ({
-      number: address.number, name, agent, folder, conversation: conversation?.id ?? null, running: state.kind !== 'stopped', ...(isEmpty(places) ? {} : { places }),
+    terminals: terminals.map(({ address, name, agent, folder, places, conversation, state, written = null }) => ({
+      number: address.number, name, agent, folder, conversation: conversation?.id ?? null, running: state.kind !== 'stopped', ...(isEmpty(places) ? {} : { places }), written,
     })),
     ...(visited === undefined ? {} : { visited }),
   };
   return `${JSON.stringify(kept, null, 2)}\n`;
 };
+
+/** A terminal as it was, without its program. */
+function again(kept: KeptTerminal, address: Address, now: number): Terminal {
+  const { name, agent, folder, places, conversation } = kept;
+  const written = kept.written === undefined ? guessed(kept, now) : kept.written;
+  return {
+    address, name, agent, folder, state: { kind: 'stopped', code: null, why: null }, since: now, conversation: conversation === null ? null : { id: conversation },
+    ...(places === undefined ? {} : { places }), ...(written === null ? {} : { written }),
+  };
+}
 
 export interface Remembered {
   readonly desk: Desk;
@@ -83,9 +99,7 @@ export class DeskFile {
       desk: {
         machine: { id: machine, name: this._machineName },
         nextNumber,
-        terminals: terminals.map(({ number, name, agent, folder, places, conversation }) => ({
-          address: at(number), name, agent, folder, state: { kind: 'stopped', code: null, why: null }, since: now, conversation: conversation === null ? null : { id: conversation }, ...(places === undefined ? {} : { places }),
-        })),
+        terminals: terminals.map((terminal) => again(terminal, at(terminal.number), now)),
         ...(visited === undefined ? {} : { visited }),
       },
       running: terminals.filter(({ running }) => running).map(({ number }) => at(number)),
@@ -95,7 +109,7 @@ export class DeskFile {
 
   /** Writes only what is worth remembering: a state that comes and goes is not. */
   public write(desk: Desk): void {
-    const next = written(desk);
+    const next = asKept(desk);
     if (next === this._last) return;
     writeWhole(this._file, next);
     this._last = next;
