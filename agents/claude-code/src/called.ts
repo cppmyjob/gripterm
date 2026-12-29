@@ -45,6 +45,8 @@ class Conversation {
   private _story: Story | null = null;
   /** A name or a title of this one. It is still that when a long text has pushed it out of sight. */
   private _found: string | null = null;
+  /** The first ones that were seen: when they are not the first of all, the next look may find others. */
+  private _words: string | null = null;
 
   constructor(id: string, start: Start) {
     this.id = id;
@@ -54,7 +56,7 @@ class Conversation {
 
   /** What it is called: by a name, by its title, or by the first words. */
   public get name(): string | null {
-    return this._found ?? this._story?.words ?? null;
+    return this._found ?? this._words;
   }
 
   /** Somebody has called it something, or the program has. The first words alone are neither. */
@@ -78,11 +80,11 @@ class Conversation {
     // It may move to the folder of another project with the person.
     if (this._file === null || stampOf(this._file) === '') this._file = fileOf(this.id, this._start.env);
     if (this._file === null) return;
-    const stamp = `${stampOf(this._file)} ${stampOf(besideIt(this._file))}`;
+    const stamp = `${stampOf(this._file)} ${stampOf(besideIt(this._file, 'custom-title'))}`;
     if (stamp === this._stamp) return;
     this._stamp = stamp;
     this._story = readStory(this._file, [this._start.folder]);
-    this._found = this._story?.name?.words ?? this._story?.title ?? this._found;
+    if (this._story !== null) this._learn(this._story);
   }
 
   /** The listing calls it so. Of a long conversation only the program itself may still know the title. */
@@ -90,6 +92,11 @@ class Conversation {
     const { name = null, title = null, folder = null } = this._story ?? {};
     const folders = [this._start.folder, cwd, folder].filter((one) => one !== null);
     if (name === null && title === null && !folders.some((one) => isMadeUp(listed, one))) this._found = listed;
+  }
+
+  private _learn({ name, title, words }: Story): void {
+    this._found = name?.words ?? title ?? this._found;
+    this._words ??= words;
   }
 }
 

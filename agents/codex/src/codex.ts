@@ -3,6 +3,7 @@ import { type Agent, wayTo } from '@gripterm/core';
 import { Called } from './called';
 import { homeOf, wholeId } from './conversation-file';
 import { lineOnScreen } from './line';
+import { threads } from './threads';
 import { SAY_IT_IN_THE_TITLE, readTitle } from './title';
 
 /** Everything Gripterm knows about Codex. Its title says all there is to say. */
@@ -33,5 +34,9 @@ export const codex: Agent = {
     };
   }),
   line: lineOnScreen,
+  earlier: async ({ folder, ask }, most) => await threads(ask, { folder, most }).then((all) => all?.flatMap(({ id, name, words, saidAt }) => {
+    const called = name ?? words;
+    return called === null ? [] : [{ id, called, isNamed: name !== null, at: saidAt }];
+  }) ?? null),
   isItsOwn: (file, env) => wayTo(path.join(homeOf(env), 'sessions'), file) !== null,
 };

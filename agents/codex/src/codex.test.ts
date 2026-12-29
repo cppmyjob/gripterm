@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Launch, LaunchPlan, NotNow } from '@gripterm/core';
+import type { Earlier, Launch, LaunchPlan, NotNow } from '@gripterm/core';
 import { PretendRunning } from '@gripterm/testkit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { codex } from './codex';
@@ -53,6 +53,28 @@ describe('how it is started', () => {
   it.each(['../../secrets', '*', ''])('does not look for a conversation called "%s"', async (id) => {
     remember(WHOLE);
     expect((await launched(id)).args).toStrictEqual(TITLE);
+  });
+});
+
+describe('the conversations it has had in a folder', () => {
+  const told = async (...rows: readonly object[]): Promise<readonly Earlier[] | null | undefined> => {
+    const running = new PretendRunning();
+    if (rows.length > 0) running.answers([{ id: 1, result: { userAgent: 'x/0.180.0' } }, { id: 2, result: { data: rows, nextCursor: null } }].map((line) => JSON.stringify(line)).join('\n'));
+    const answer = await codex.earlier?.({ folder: '/work', env: {}, ask: running.ask }, 200);
+    if (rows.length > 0) expect(running.said.join('')).toContain('"limit":100,"sortKey":"updated_at","cwd":"/work"');
+    return answer;
+  };
+
+  it('are told by its own server, by a name or by their first words. One in which nobody has said anything is none', async () => {
+    const row = { preview: 'look at the prices', name: null, createdAt: 1_798_545_378, updatedAt: 1_798_568_428 };
+    expect(await told({ ...row, id: 'a', name: 'Check the prices' }, { ...row, id: 'b' }, { ...row, id: 'c', preview: '' })).toStrictEqual([
+      { id: 'a', called: 'Check the prices', isNamed: true, at: 1_798_568_428_000 },
+      { id: 'b', called: 'look at the prices', isNamed: false, at: 1_798_568_428_000 },
+    ]);
+  });
+
+  it('nobody knows them when it does not answer', async () => {
+    expect(await told()).toBeNull();
   });
 });
 

@@ -126,6 +126,13 @@ the code that rests on them, and write down what you find.
   64 KB: one 20 KB before the end was found, one 300 KB before it was not.
 - The file moves with the conversation (`/cd`, a worktree of its own) and says so in a line
   `relocated`. `shop-api` and `shop\api` lie in one folder there.
+- Its own list (`/resume`) shows the conversations of the folder with the youngest file first; a
+  file that was only touched goes to the top. An own list, read from the files as `own-list.ts`
+  does it, had the same rows: a name, first words, a command of the project, after `/clear`, off
+  a branch. It leaves out `claude -p` (`entrypoint: sdk-cli`), what began with `/loop`, and what
+  `/cd` has taken to another folder. One that has gone to a worktree of its own is there too.
+- 400 conversations of 0.7 MB each: 0.5 to 0.9 s for the last 200 that are shown, and nothing
+  else in the program waits longer than 15 ms for it.
 - A command of the person is a line with `<command-message>`, `<command-name>` and `<command-args>`,
   one for the shell `<bash-input>`. `/clear` leaves such a line in the new file with
   `rowSource: local`.

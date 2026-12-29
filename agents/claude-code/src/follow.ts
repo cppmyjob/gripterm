@@ -1,6 +1,7 @@
 import type { AgentNews, Launch, Running } from '@gripterm/core';
 import { Called, type Start } from './called';
 import { LISTING, type Listed, WITH_THE_VIEW, readListing, stateOf } from './listing';
+import { isOwnCopy } from './own-copy';
 
 type State = Extract<AgentNews, { kind: 'state' }>['state'];
 type Mark = 'rest' | 'work';
@@ -21,15 +22,6 @@ const FAILED = { afterMs: 500, times: 3, thenMs: 5000 };
 const MISSING = { afterMs: 1000, once: 2, never: 5 };
 /** The program writes down the number of a new conversation first, and up to 0.2 s later the name it has made up for it. */
 const NAMED_WITHIN_MS = 1000;
-/** It makes copies of a repository for itself, and they are in there. */
-const COPY = /^(.+)[\\/]\.claude[\\/]worktrees[\\/]/u;
-
-/** A copy of the repository it was working in. It finds back there by itself, and the copy may be gone by then. */
-function isOwnCopy(folder: string, before: string): boolean {
-  const repository = COPY.exec(folder)?.[1];
-  // Windows does not tell a big letter from a small one in a path.
-  return repository !== undefined && `${before}\\`.toLowerCase().startsWith(`${repository}\\`.toLowerCase());
-}
 
 /**
  * Only the listing says what the program is doing. The title, the screen and the

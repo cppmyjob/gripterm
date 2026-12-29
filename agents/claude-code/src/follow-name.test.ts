@@ -221,6 +221,17 @@ describe('what is found stays found', () => {
     expect(told()).toStrictEqual([{ kind: 'name', name: 'Say hello again', saidAt: null }]);
   });
 
+  it('when a picture has pushed the first words out of sight: it is called as the list has shown it, whatever is said next', async () => {
+    const picture = said('x'.repeat(70_000));
+    const last = (lastPrompt: string): object => ({ type: 'last-prompt', lastPrompt });
+    write(A, picture, picture, last('and now the  mails'));
+    await begin();
+    expect(told()).toStrictEqual([{ kind: 'name', name: 'and now the mails', saidAt: null }]);
+    write(A, picture, picture, last('and now the  mails'), last('something else'));
+    await enter();
+    expect(told()).toStrictEqual([]);
+  });
+
   it('when the person takes the conversation to another folder, and its file goes along', async () => {
     write(A, said('hello'));
     await begin();

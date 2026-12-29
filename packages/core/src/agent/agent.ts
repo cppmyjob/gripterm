@@ -70,6 +70,15 @@ export interface LaunchPlan {
   readonly ask: Ask;
 }
 
+/** A conversation an agent has had. */
+export interface Earlier extends Conversation {
+  /** What it is called. When nobody has called it anything these are its first words. */
+  readonly called: string;
+  readonly isNamed: boolean;
+  /** When something was said in it the last time. */
+  readonly at: number;
+}
+
 /** The screen of an agent, as somebody sees it who looks for the line to write in. */
 export interface Seen {
   /** Row by row. */
@@ -100,6 +109,8 @@ export interface Agent {
    * state may be a second old, so its screen is looked at before anything is put there.
    */
   readonly line: (seen: Seen) => string | null;
+  /** The last conversations it has had in a folder, and no more than `most`: the newest first, and those alone that its own list shows. Null when it cannot say. */
+  readonly earlier?: (where: Pick<LaunchPlan, 'ask' | 'env' | 'folder'>, most: number) => Promise<readonly Earlier[] | null>;
   /** The folder of the texts it writes for the person outside their projects, plans for example. It may show no more than the end of their names. */
   readonly papers?: (where: Pick<LaunchPlan, 'env' | 'folder'>) => Promise<string>;
   /** A file it keeps for itself: a conversation, or what a command has printed. Nobody works on these, although it names them now and then. */

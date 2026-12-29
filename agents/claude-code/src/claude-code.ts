@@ -5,6 +5,7 @@ import { followWith } from './follow';
 import { homeOf } from './home';
 import { lineOnScreen } from './line';
 import { LISTING, WITH_THE_VIEW, readListing } from './listing';
+import { ownList } from './own-list';
 import { plansFolder } from './plans-folder';
 
 /** What a running Claude Code tells the programs it starts about itself. A terminal of ours is not one of them. */
@@ -62,6 +63,7 @@ export const claudeCode: Agent = {
     };
   },
   line: lineOnScreen,
+  earlier: async ({ folder, env }, most) => await ownList(folder, env, most),
   papers: plansFolder,
   isItsOwn: (file, env) => {
     const [, place = NOTES] = wayTo(path.join(homeOf(env), 'projects'), file)?.split('/') ?? [];
