@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { PATIENT, SOON } from './patience.ts';
-import { see } from './unseen-desktop.ts';
+import { activeFor, see } from './unseen-desktop.ts';
 import { OpenedWindow } from './window.ts';
 
 vi.setConfig(PATIENT);
@@ -38,6 +38,14 @@ it('Browse opens the window of Windows at the folder that is written, and what i
   await browse();
   await see(desktop, 'ok');
   await expect.poll(written, SOON).toBe(folder);
+});
+
+it.each(['ok', 'cancel'] as const)('gives the place in front back to Gripterm after "%s". It would go with the window otherwise, and Gripterm would lie behind the windows of others', async (press) => {
+  await browse();
+  expect(await activeFor(desktop, 'Gripterm')).toBe(TITLE);
+  await see(desktop, press);
+  await expect.poll(async () => await see(desktop), SOON).toStrictEqual(['Gripterm']);
+  expect(await activeFor(desktop, 'Gripterm')).toBe('Gripterm');
 });
 
 it.each([['a file', path.join(root, 'a file.txt')], ['nothing that is there', path.join(root, 'nowhere')], ['no path at all', '?:*|']])('opens too when %s is written there', async (_what, place) => {

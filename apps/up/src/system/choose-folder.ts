@@ -80,6 +80,7 @@ public static class Folders {
 
   [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string path, IntPtr context, ref Guid kind, out IItem item);
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
 
   public static string Choose(string near, IntPtr owner) {
     var dialog = (IDialog)new Dialog();
@@ -105,4 +106,7 @@ $gripterm = New-Object OfGripterm
 $unseen = New-Object Windows.Forms.Form -Property @{ FormBorderStyle = 'None'; ShowInTaskbar = $false; Opacity = 0; StartPosition = 'Manual'; Size = '1,1'; Location = $gripterm.Corner }
 if (Test-Path -LiteralPath $env:GRIPTERM_ICON) { $unseen.Icon = New-Object Drawing.Icon $env:GRIPTERM_ICON }
 if ($gripterm.Handle -eq [IntPtr]::Zero) { $unseen.Show() } else { $unseen.Show($gripterm) }
-$answer = [Folders]::Choose($env:GRIPTERM_NEAR, $unseen.Handle)`;
+$answer = [Folders]::Choose($env:GRIPTERM_NEAR, $unseen.Handle)
+# The place in front is ours now. If it went with us, Windows would give it to the window of somebody else, and Gripterm would lie behind that one.
+[void][Folders]::SetForegroundWindow($gripterm.Handle)
+$unseen.Close()`;

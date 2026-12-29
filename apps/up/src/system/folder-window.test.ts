@@ -18,6 +18,14 @@ it('opens at the folder that was named, and brings back the one the person has c
   expect(askWindows.mock.lastCall?.[0]).toMatchObject({ given: { GRIPTERM_NEAR: '/work', GRIPTERM_ICON: '/gripterm.ico' }, env: { A: '1' } });
 });
 
+it('gives the place in front to Gripterm after the choice and before its own window goes. Whether Windows does it is seen in tests/folder-window.test.ts', async () => {
+  askWindows.mockResolvedValue('');
+  await folders.ask('/work');
+  const { words = '' } = askWindows.mock.lastCall?.[0] ?? {};
+  const places = ['$answer = [Folders]::Choose(', '::SetForegroundWindow($gripterm.Handle)', '$unseen.Close()'].map((step) => words.indexOf(step));
+  expect([places.includes(-1), places]).toStrictEqual([false, places.toSorted((one, other) => one - other)]);
+});
+
 it('somebody who thinks better of it has chosen nothing, and nobody complains', async () => {
   askWindows.mockResolvedValue('');
   expect(await folders.ask('/work')).toStrictEqual({ folder: null, refused: null });

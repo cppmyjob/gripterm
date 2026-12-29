@@ -29,6 +29,10 @@ public static class Unseen {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int most);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int most);
 
+  [StructLayout(LayoutKind.Sequential)] struct Input { public int size, flags; public IntPtr active, focus, capture, menu, move, caret; public int a, b, c, d; }
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+  [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref Input input);
+
   static IntPtr Open(string name) {
     IntPtr desktop = CreateDesktop(name, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);
     if (desktop == IntPtr.Zero) throw new Win32Exception();
@@ -45,6 +49,28 @@ public static class Unseen {
     int code;
     GetExitCodeProcess(started.process, out code);
     return code;
+  }
+
+  // Nothing is in front on a desktop without a screen. But each thread knows which window is the active one, and that is the one that would be.
+  public static string Active(string name, string of) {
+    var active = new StringBuilder(99);
+    var looks = new Thread(() => {
+      SetThreadDesktop(Open(name));
+      EnumWindows((window, nothing) => {
+        var title = new StringBuilder(99);
+        GetWindowText(window, title, 99);
+        if (!IsWindowVisible(window) || title.ToString() != of) return true;
+        uint process;
+        var input = new Input();
+        input.size = Marshal.SizeOf(input);
+        GetGUIThreadInfo(GetWindowThreadProcessId(window, out process), ref input);
+        GetWindowText(input.active, active, 99);
+        return false;
+      }, IntPtr.Zero);
+    });
+    looks.Start();
+    looks.Join();
+    return active.ToString();
   }
 
   public static string See(string name, int press) {
@@ -77,8 +103,12 @@ const shell = (words: string): readonly string[] => ['-NoProfile', '-NonInteract
 /** What has to be started for a command to run on this desktop. It ends with the command, and with its code. */
 export const onDesktop = (name: string, command: string): { readonly file: string; readonly args: readonly string[] } => ({ file: 'powershell.exe', args: shell(`exit [Unseen]::Run('${name}', '${command}')`) });
 
+const told = async (words: string): Promise<string> => (await promisify(execFile)('powershell.exe', shell(words), { windowsHide: true })).stdout.trim();
+
 /** The titles of the windows on it, from the top, and a press on a button of the one that asks something. */
 export async function see(name: string, press: 'cancel' | 'nothing' | 'ok' = 'nothing'): Promise<readonly string[]> {
-  const { stdout } = await promisify(execFile)('powershell.exe', shell(`[Unseen]::See('${name}', ${['nothing', 'ok', 'cancel'].indexOf(press)})`), { windowsHide: true });
-  return stdout.trim().split('|').filter((title) => title !== '');
+  return (await told(`[Unseen]::See('${name}', ${['nothing', 'ok', 'cancel'].indexOf(press)})`)).split('|').filter((title) => title !== '');
 }
+
+/** The window that has the keyboard, as the one with this title sees it; empty when it is none of its own. */
+export const activeFor = async (name: string, title: string): Promise<string> => await told(`[Unseen]::Active('${name}', '${title}')`);

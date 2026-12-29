@@ -334,6 +334,12 @@ the right arrow does the same there, in Claude Code 2.1.358 and in Codex 0.129.0
   Gripterm, Gripterm goes on hearing keys and the mouse, and it does so too when the shell is killed.
   It goes with the window of Gripterm. Whether it takes the keyboard at once was not seen: that
   takes a screen (2026-12-28).
+- That process shares the keyboard with the thread of our window, because its window belongs to
+  ours. When it ended after a choice, no window was active for our thread, and on the screen of
+  the owner another program came to the front of Gripterm. A window that is no popup does not
+  hand the place on to the one it belongs to. With `SetForegroundWindow` for our window before it
+  ends ours is the active one, after a choice and after "Cancel", and on the screen of the owner
+  Gripterm stayed in front after a choice (2026-12-29).
 - The browser remembers a zoom of its own for `127.0.0.1` whatever the port, so it is still
   there at the next start. It was written into the profile; the keys were not tried by hand.
 
