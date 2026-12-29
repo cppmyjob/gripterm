@@ -336,6 +336,9 @@ the right arrow does the same there, in Claude Code 2.1.358 and in Codex 0.129.0
   go with it at once: Node ties what it starts to itself on Windows.
 - A program that ends by itself is reported about 1 s later.
 - A folder or a program that is not there: `spawn` itself throws.
+- The console begins a link (OSC 8) while the cursor still stands where it was before: 21 of 492 links
+  that Claude Code had drawn. It may end one when the cursor has gone on, at times with the next
+  drawing only. What stands there already it steps over (`ESC [ n C`), in 124 of them (2026-12-29).
 
 ## Screens: @xterm/headless 6.0.0, @xterm/addon-serialize 0.14.0, 2026-12-27
 

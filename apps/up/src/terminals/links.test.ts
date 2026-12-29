@@ -6,6 +6,7 @@ const ESC = '\u001B';
 const begin = (address: string): string => `${ESC}]8;id=7;${address}${ESC}\\`;
 const END = `${ESC}]8;;${ESC}\\`;
 const link = (words: string, address: string): string => `${begin(address)}${words}${END}`;
+const goTo = (row: number, column: number): string => `${ESC}[${row};${column}H`;
 
 /** The links of a screen of twenty signs in a row, after all of that was written. */
 async function linksAfter(...pieces: readonly string[]): Promise<readonly string[]> {
@@ -30,6 +31,11 @@ describe('the links of a screen', () => {
 
   it('a row that moves up meanwhile is found again', async () => {
     expect(await linksAfter('\r\n'.repeat(20), `123456789012345${begin('a')}goes on and on and on and on`, END)).toStrictEqual(['goes on and on and on and on -> a']);
+  });
+
+  it.each([['above it', goTo(1, 1)], ['below it', goTo(4, 3)]])('nothing else on the screen is one when the console begins it with the cursor still %s, and ends it with the cursor gone', async (_where, before) => {
+    const drawn = `${goTo(1, 1)}Wrote ${goTo(3, 1)}------------${goTo(4, 1)}> ${before}`;
+    expect(await linksAfter(drawn, `${begin('/work/out.txt')}${goTo(1, 7)}out.txt${goTo(4, 3)}${END}`)).toStrictEqual(['out.txt -> /work/out.txt']);
   });
 
   it('one that is drawn over the same words leaves out the spaces, and they belong to it', async () => {

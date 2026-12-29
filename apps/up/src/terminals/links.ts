@@ -1,68 +1,75 @@
 import type { Link } from '@gripterm/protocol';
-import type headless from '@xterm/headless';
 
-const LINK = 8;
 /** What was written longer ago has left the screen. */
 const MOST = 500;
 /** An agent that draws only what has changed writes a piece of a link now and then. Such a piece may stand anywhere. */
 const SHORTEST = 3;
+/** No screen has room for more in a row. A program that forgets to end its link must not fill the memory. */
+const LONGEST = 1000;
+/** What a program says to its terminal between the signs it writes: some words, a letter with numbers before it, or anything else. */
+// eslint-disable-next-line no-control-regex -- the first sign of all of it is one
+const SAID = /\u001B\](?<words>[^\u0007\u001B]*)(?:\u0007|\u001B\\)|\u001B\[(?<numbers>[\x30-\x3F]*)[\x20-\x2F]*(?<letter>[\x40-\x7E])|\u001B[PX^_][^\u001B]*\u001B\\|\u001B[\x20-\x2F]*[\x30-\x7E]|\p{Cc}/gu;
+/** Its number, and what stands before the address. */
+const LINK = /^8;[^;]*;/u;
+const OPENS_A_LINK = '\u001B]8;';
+const TO_THE_RIGHT = 'C';
+const COLOURS = 'm';
 
-interface Begun {
-  readonly address: string;
-  readonly row: number;
-  readonly column: number;
-  /** Follows the row when the text moves up. Only the ordinary screen has such marks, and the full one does not move. */
-  readonly marker: headless.IMarker | undefined;
-}
-
-/** Where the words of a screen lead that a program has made links. A picture of the screen has only the words. */
+/**
+ * Where the words of a screen lead that a program has made links. A picture of the screen has only the words.
+ *
+ * They are taken from what is written, and not from the screen: the console of Windows begins
+ * a link before the cursor is there and ends it when the cursor has gone on, so whatever
+ * stands between those two places would become a part of it.
+ */
 export class Links {
-  private readonly _terminal: headless.Terminal;
   private readonly _all = new Map<string, Link>();
-  private _begun: Begun | null = null;
-
-  constructor(terminal: headless.Terminal) {
-    this._terminal = terminal;
-    terminal.parser.registerOscHandler(LINK, (data) => {
-      this._end();
-      const address = data.slice(data.indexOf(';') + 1);
-      if (address !== '') this._begin(address);
-      return false;
-    });
-  }
+  /** Where the one leads that is being written; empty between two of them. */
+  private _address = '';
+  private _words = '';
 
   public get all(): readonly Link[] {
     return [...this._all.values()];
   }
 
-  private _begin(address: string): void {
-    const { baseY, cursorY, cursorX } = this._terminal.buffer.active;
-    this._begun = { address, row: baseY + cursorY, column: cursorX, marker: this._terminal.registerMarker(0) };
-  }
-
-  private _end(): void {
-    if (this._begun === null) return;
-    const { address, marker } = this._begun;
-    for (const words of this._wordsSince(this._begun)) {
-      const key = `${words}\n${address}`;
-      this._all.delete(key);
-      if (words.length >= SHORTEST) this._all.set(key, { words, address });
+  /** Only whole pieces, see `Pieces`. */
+  public read(piece: string): void {
+    // Most of what comes has nothing to do with links, and a heavy stream should not wait for that.
+    if (this._address === '' && !piece.includes(OPENS_A_LINK)) return;
+    let from = 0;
+    for (const { 0: said, index, groups = {} } of piece.matchAll(SAID)) {
+      this._write(piece.slice(from, index));
+      from = index + said.length;
+      this._hear(groups);
     }
-    for (const [oldest] of [...this._all].slice(0, Math.max(0, this._all.size - MOST))) this._all.delete(oldest);
-    marker?.dispose();
-    this._begun = null;
+    this._write(piece.slice(from));
   }
 
-  /** What was written since then, in one piece as long as only the edge of the screen has broken it. */
-  private _wordsSince({ row, column, marker }: Begun): readonly string[] {
-    const { active } = this._terminal.buffer;
-    const first = marker?.line ?? row;
-    const last = active.baseY + active.cursorY;
-    const lines = Array.from({ length: Math.max(0, last - first + 1) }, (_, place) => active.getLine(first + place)).filter((line) => line !== undefined);
-    const pieces = lines.map((line, place) => ({
-      goesOn: line.isWrapped && place > 0,
-      text: line.translateToString(true, place === 0 ? column : 0, place === lines.length - 1 ? active.cursorX : undefined),
-    }));
-    return pieces.reduce<readonly string[]>((words, { goesOn, text }) => (goesOn ? [...words.slice(0, -1), `${words.at(-1)}${text}`] : [...words, text]), []).map((words) => words.trim());
+  private _hear({ words, numbers, letter }: Readonly<Partial<Record<string, string>>>): void {
+    if (words !== undefined) this._follow(words);
+    // What stands there already is not written once more, and that is a space for the most part.
+    else if (letter === TO_THE_RIGHT) this._write(' '.repeat(Math.min(Number(numbers) || 1, LONGEST)));
+    // Any other step leads somewhere else.
+    else if (letter !== COLOURS) this._keep();
+  }
+
+  private _follow(words: string): void {
+    if (!LINK.test(words)) return;
+    this._keep();
+    this._address = words.replace(LINK, '');
+  }
+
+  private _write(text: string): void {
+    if (this._address !== '') this._words = `${this._words}${text}`.slice(0, LONGEST);
+  }
+
+  private _keep(): void {
+    const words = this._words.trim();
+    this._words = '';
+    if (words.length < SHORTEST) return;
+    const key = `${words}\n${this._address}`;
+    this._all.delete(key);
+    this._all.set(key, { words, address: this._address });
+    for (const [oldest] of [...this._all].slice(0, Math.max(0, this._all.size - MOST))) this._all.delete(oldest);
   }
 }

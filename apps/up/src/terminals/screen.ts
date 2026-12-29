@@ -41,7 +41,7 @@ export class Screen {
   private readonly _terminal: headless.Terminal;
   private readonly _shown: headless.Terminal;
   private readonly _serialize = new SerializeAddon();
-  private readonly _links: Links;
+  private readonly _links = new Links();
   /** Modes that are on and that the library leaves out of a picture. */
   private readonly _modes = new Set<number>();
   private _cursorHidden = false;
@@ -65,7 +65,6 @@ export class Screen {
     // Without it some signs are one cell wide here and two in the program, and every line after them is off.
     this._terminal.loadAddon(new Unicode11Addon());
     this._terminal.unicode.activeVersion = '11';
-    this._links = new Links(this._terminal);
     this._watchModes();
   }
 
@@ -113,6 +112,7 @@ export class Screen {
     this._unread += piece.length;
     this._write(piece, () => {
       this._unread -= piece.length;
+      this._links.read(piece);
       for (const listener of this._readers) listener(this._unread);
     });
   }
