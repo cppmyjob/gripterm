@@ -1,6 +1,6 @@
-import headless from '@xterm/headless';
+import type { Link } from '@gripterm/protocol';
 import { describe, expect, it } from 'vitest';
-import { Links } from './links';
+import { Screen } from './screen';
 
 const ESC = '\u001B';
 const begin = (address: string): string => `${ESC}]8;id=7;${address}${ESC}\\`;
@@ -9,10 +9,10 @@ const link = (words: string, address: string): string => `${begin(address)}${wor
 
 /** The links of a screen of twenty signs in a row, after all of that was written. */
 async function linksAfter(...pieces: readonly string[]): Promise<readonly string[]> {
-  const terminal = new headless.Terminal({ cols: 20, rows: 4, scrollback: 10, allowProposedApi: true });
-  const links = new Links(terminal);
-  for (const piece of pieces) await new Promise<void>((resolve) => { terminal.write(piece, resolve); });
-  return links.all.map(({ words, address }) => `${words} -> ${address}`);
+  const screen = new Screen({ cols: 20, rows: 4 }, null);
+  for (const piece of pieces) screen.feed(piece);
+  const links = await new Promise<readonly Link[]>((resolve) => { screen.picture((picture) => { resolve(picture.links); }); });
+  return links.map(({ words, address }) => `${words} -> ${address}`);
 }
 
 describe('the links of a screen', () => {
@@ -30,6 +30,18 @@ describe('the links of a screen', () => {
 
   it('a row that moves up meanwhile is found again', async () => {
     expect(await linksAfter('\r\n'.repeat(20), `123456789012345${begin('a')}goes on and on and on and on`, END)).toStrictEqual(['goes on and on and on and on -> a']);
+  });
+
+  it('one that is drawn over the same words leaves out the spaces, and they belong to it', async () => {
+    expect(await linksAfter('my long plan\r', begin('/plan.md'), `my${ESC}[Clong${ESC}[1Cplan`, END)).toStrictEqual(['my long plan -> /plan.md']);
+  });
+
+  it('other words for the terminal do not end one', async () => {
+    expect(await linksAfter(`${begin('/a.ts')}a${ESC}]0;a title${ESC}\\.ts${END}`)).toStrictEqual(['a.ts -> /a.ts']);
+  });
+
+  it('its colours are not its words', async () => {
+    expect(await linksAfter(`${begin('/a.ts')}${ESC}[4ma${ESC}[1m.ts${ESC}[0m${END}`)).toStrictEqual(['a.ts -> /a.ts']);
   });
 
   it('in the full screen it is the same', async () => {
