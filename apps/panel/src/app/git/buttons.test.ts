@@ -97,7 +97,7 @@ describe('while something is under way', () => {
   it('everybody hears how it goes, everything else waits for it, and it can be stopped', async () => {
     await git(folder({ history: THREE }));
     await goes(errand());
-    expect([text('.errand'), text('header .settings:nth-last-of-type(2)')]).toStrictEqual(['Push: begins\u2026 Cancel', 'Files Push\u2026 Alt+G']);
+    expect([text('.errand'), text('header .settings:nth-last-of-type(2)')]).toStrictEqual(['Push: begins\u2026 Cancel', 'Files Push\u2026 Alt+F']);
     // Another terminal may have the same folder in other letters.
     await goes(errand({ folder: SHOP.toUpperCase(), words: 'Writing objects: 30%' }));
     expect([text('.errand p'), buttons().map(({ disabled }) => disabled)]).toStrictEqual(['Push: Writing objects: 30%', [true, true, true, false]]);

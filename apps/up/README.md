@@ -48,7 +48,7 @@ brings it back as it was. One whose agent is busy is asked about first.
 
 ## Files
 
-`Alt+G` opens the files of the terminal in front, on the right. The line **Works in** says of which
+`Alt+F` opens the files of the terminal in front, on the right. The line **Works in** says of which
 projects. Another one comes into it by itself when the agent names a file there, so you see what is
 changed where it really works. `✕` takes a project away, and then it does not come back by itself.
 

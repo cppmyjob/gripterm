@@ -22,7 +22,7 @@ agents you work with: Claude Code, Codex or both. This is an early version, made
   screen without a click. `Alt+J` goes to the one that waits.
 - **Real terminals.** An agent has your computer, your settings and your account, as always.
   Gripterm never answers for you.
-- **Shows what was changed.** `Alt+G` opens the files beside the agent: what is not committed yet,
+- **Shows what was changed.** `Alt+F` opens the files beside the agent: what is not committed yet,
   the whole project, and every difference since the last commit. Put one back, or write into the
   file yourself.
 - **Git at hand.** See what is not committed and what is not sent, then `Pull` or `Push` with one

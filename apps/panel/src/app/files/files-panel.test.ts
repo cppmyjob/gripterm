@@ -24,7 +24,7 @@ const rows = (): readonly string[] => [...root().querySelectorAll('g-file-row')]
 describe('the panel', () => {
   it('opens and closes with a key or a press, and the keyboard stays at the terminal', async () => {
     expect(files()).toBeNull();
-    await key('KeyG', ALT);
+    await key('KeyF', ALT);
     expect(program.sent.at(-1)).toStrictEqual({ kind: 'arrange', files: { open: true, width: 620 } });
     await shown();
     expect([files() !== null, inTheTerminal(), root().style.getPropertyValue('--files')]).toStrictEqual([true, true, '620px']);

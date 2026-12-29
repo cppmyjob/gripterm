@@ -7,7 +7,7 @@ describe('keys of the window', () => {
   it.each([
     ['Digit1', { kind: 'go', place: 0 }], ['Digit9', { kind: 'go', place: 8 }], ['Digit0', { kind: 'go', place: 9 }],
     ['KeyJ', { kind: 'next-waiting' }], ['KeyN', { kind: 'new' }], ['KeyE', { kind: 'rename' }], ['KeyX', { kind: 'close' }], ['KeyZ', { kind: 'bring-back' }],
-    ['KeyG', { kind: 'files' }], ['PageUp', { kind: 'move', way: 'up' }], ['PageDown', { kind: 'move', way: 'down' }],
+    ['KeyF', { kind: 'files' }], ['PageUp', { kind: 'move', way: 'up' }], ['PageDown', { kind: 'move', way: 'down' }],
   ])('Alt and %s', (code, action) => {
     expect(actionOf(press(code, ['alt']))).toStrictEqual(action);
   });
@@ -29,6 +29,7 @@ describe('keys of the window', () => {
     ['with the Windows key', press('KeyJ', ['alt', 'meta'])],
     ['a key the agents use', press('KeyW', ['alt'])],
     ['another key the agents use', press('KeyR', ['alt'])],
+    ['the key that opened the files before 0.1.4', press('KeyG', ['alt'])],
     ['a sign typed by its number, like Alt+0151', press('Numpad1', ['alt'])],
   ])('are left alone %s', (_what, event) => {
     expect(actionOf(event)).toBeNull();

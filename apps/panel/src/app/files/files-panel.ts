@@ -30,7 +30,7 @@ const WAYS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
         @for (one of tabs; track one.name) { <button type="button" role="tab" [attr.aria-selected]="one.name === tab()" (click)="turn(one.name)">{{ one.words }}</button> }
       </div>
       @if (wide() && listed()) { <button type="button" class="quiet" (click)="listed.set(false)">Hide the list</button> }
-      <button type="button" class="quiet" (click)="done.emit()">Close <kbd>Alt+G</kbd></button>
+      <button type="button" class="quiet" (click)="done.emit()">Close <kbd>Alt+F</kbd></button>
     </nav>
     <div class="pile">
       @switch (tab()) {

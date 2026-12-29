@@ -150,7 +150,9 @@ newer one on its first screen, and "Update now" is chosen already.
 
 Claude Code: B, D, F, M, O, P, T, V, W, Y, Up, Down, Enter. Codex: B, D, F, R, comma,
 point, Up, Left, Right, Enter, Backspace, Delete, and L and H from 0.181 on (sources). The
-window takes none of these.
+window takes F, which goes a word forward in the line of both, and none of the others: Ctrl with
+the right arrow does the same there, in Claude Code 2.1.358 and in Codex 0.129.0 and 0.180.0
+(2026-12-29).
 
 ## Terminals: node-pty 1.1.0, Windows 11 build 26300, 2026-12-27
 

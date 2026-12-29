@@ -7,7 +7,7 @@
   @if (sheets.unsaved(); as unsaved) {
     @if (unsaved.length > 0) { <button type="button" class="settings unsaved" [title]="unsaved.join('\n')" (click)="showUnsaved()">{{ unsaved.length }} not saved</button> }
   }
-  <button type="button" class="settings" [attr.aria-pressed]="files().open" (mousedown)="$event.preventDefault()" (click)="showFiles(!files().open)">Files @if (errands.words(); as words) { <span class="busy">{{ words }}</span> } <kbd>Alt+G</kbd></button>
+  <button type="button" class="settings" [attr.aria-pressed]="files().open" (mousedown)="$event.preventDefault()" (click)="showFiles(!files().open)">Files @if (errands.words(); as words) { <span class="busy">{{ words }}</span> } <kbd>Alt+F</kbd></button>
   <button type="button" class="settings" [attr.aria-expanded]="adjusting()" (mousedown)="$event.preventDefault()" (click)="adjusting.set(!adjusting())">Settings <kbd>Ctrl+,</kbd></button>
 </header>
 
@@ -53,7 +53,7 @@
   } @else {
     <span><kbd>Alt+1…0</kbd> go to</span>
     <span><kbd>Alt+J</kbd> who waits</span>
-    <span><kbd>Alt+G</kbd> files</span>
+    <span><kbd>Alt+F</kbd> files</span>
     @if (files().open) {
       <span><kbd>Alt+K</kbd> whole width</span>
       <span><kbd>Alt+I</kbd> its path to the agent</span>

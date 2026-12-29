@@ -47,7 +47,7 @@ beforeAll(async () => {
   window = await OpenedWindow.open({ data: at('data'), folder: at('work'), env: { ...agents.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', TEMP: at('temp'), TMP: at('temp') } });
   await window.page.setViewportSize({ width: 1536, height: 900 });
   await window.newTerminal({ name: 'work', agent: CLAUDE.title });
-  await window.page.keyboard.press('Alt+g');
+  await window.page.keyboard.press('Alt+f');
   await window.page.getByRole('tab', { name: 'Git' }).click();
 });
 afterAll(async () => {

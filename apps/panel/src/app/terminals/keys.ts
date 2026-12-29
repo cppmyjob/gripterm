@@ -5,14 +5,14 @@ export type Action =
   /** The terminal in front changes its place in the list. */
   | { readonly kind: 'move'; readonly way: 'down' | 'up' };
 
-/** Alt with B, D, F, H, L, M, O, P, R, T, V, W and Y is taken: the agents use it themselves. */
+/** Alt with B, D, H, L, M, O, P, R, T, V, W and Y is taken: the agents use it themselves. They use F too, for a word forward, but Ctrl and the right arrow do that in all of them. */
 const NAMED: Readonly<Record<string, Action>> = {
   KeyJ: { kind: 'next-waiting' },
   KeyN: { kind: 'new' },
   KeyE: { kind: 'rename' },
   KeyX: { kind: 'close' },
   KeyZ: { kind: 'bring-back' },
-  KeyG: { kind: 'files' },
+  KeyF: { kind: 'files' },
   KeyK: { kind: 'full-width' },
   KeyI: { kind: 'give-path' },
   PageUp: { kind: 'move', way: 'up' },

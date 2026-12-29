@@ -63,7 +63,7 @@ describe('the Git tab', () => {
     }
     const missing = missingIn('partial');
     expect(missing).toBeGreaterThan(0);
-    await page.keyboard.press('Alt+g');
+    await page.keyboard.press('Alt+f');
     await page.getByRole('tab', { name: 'Git' }).click();
     await expect.poll(tab, SOON).toMatch(/partial main .*Everything is committed\. Everything is sent to origin\/main\. On the server .*Second .*First/u);
     await page.locator('g-git .commit', { hasText: 'Second' }).click();

@@ -88,7 +88,7 @@ it('a file with a long name keeps to its place, and nothing pushes the window as
   const { page } = window;
   put('work/a folder with quite a long name/and another one that lies in it/a review that somebody has given a very long name 2026-12-29.md', '# Review\n');
   await window.newTerminal({ name: 'long', agent: CLAUDE.title });
-  await page.keyboard.press('Alt+g');
+  await page.keyboard.press('Alt+f');
   await page.locator('g-recent-files .name').first().click({ timeout: SOON.timeout });
   await page.locator('g-file-view g-document').waitFor(SOON);
   const button = page.getByRole('button', { name: 'Close the file' });
@@ -101,7 +101,7 @@ it('a file with a long name keeps to its place, and nothing pushes the window as
     return { isInside: button.right <= panel.right && panel.right <= innerWidth, moved: places.map((place) => place.scrollLeft) };
   })()`)).toStrictEqual({ isInside: true, moved: [0, 0, 0] });
   await button.click();
-  await page.keyboard.press('Alt+g');
+  await page.keyboard.press('Alt+f');
   await becomes('long', 'idle');
   await page.keyboard.press('Alt+x');
   await expect.poll(async () => await window.names(), SOON).toStrictEqual([]);
@@ -120,7 +120,7 @@ describe.each(BOTH)('%s', (name, agent) => {
     // So long it takes until the names are read off the screen.
     await new Promise((resolve) => { setTimeout(resolve, 1500); });
     expect(asksOfGit() - before).toBe(0);
-    await page.keyboard.press('Alt+g');
+    await page.keyboard.press('Alt+f');
     await expect.poll(async () => await page.locator('g-works-in').innerText(), SOON).toContain('other-shop');
     await expect.poll(async () => await page.locator('g-recent-files').innerText(), SOON).toContain('Nothing is changed here now.');
     writeFileSync(FAR, 'export const free = 60;\n');
@@ -208,14 +208,14 @@ describe.each(BOTH)('%s', (name, agent) => {
     expect(await reply.inputValue()).toBe('y yes 1');
     await reply.fill('');
     await page.keyboard.press('Escape');
-    await page.keyboard.press('Alt+g');
+    await page.keyboard.press('Alt+f');
   });
 });
 
 it.each([[10, 80], [18, 120]])('text %d and the rest %d: a click in the editor meets the word it points at', async (terminalText, rest) => {
   const { page } = window;
   await window.choose(terminalText, rest);
-  await page.keyboard.press('Alt+g');
+  await page.keyboard.press('Alt+f');
   await page.getByRole('tab', { name: 'All files' }).click();
   if (await inTree('a.ts').count() === 0) await inTree('src').click();
   await inTree('a.ts').click();
@@ -226,5 +226,5 @@ it.each([[10, 80], [18, 120]])('text %d and the rest %d: a click in the editor m
     expect(await page.evaluate('document.getSelection().toString()')).toBe(word);
   }
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Alt+g');
+  await page.keyboard.press('Alt+f');
 });
