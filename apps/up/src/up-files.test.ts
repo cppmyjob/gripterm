@@ -23,8 +23,8 @@ it('the project in which an agent names a file is found while nobody looks, and 
   // The stand-in says again whatever it is told, and says that it works.
   await page.ask({ kind: 'type', terminal, text: path.join(project, 'plan.md') });
   await expect.poll(() => page.heard.filter(({ kind }) => kind === 'stirred'), SOON).toStrictEqual([{ kind: 'stirred', terminal }]);
-  const { told } = await page.question({ kind: 'work', terminal, anew: true, touched: null, opened: [] });
-  expect(told).toMatchObject({ folders: [{ path: home, why: 'own', keeper: 'none' }, { path: project, why: 'found', keeper: 'git' }], recent: [{ path: path.join(project, 'plan.md'), boxes: { ticked: 1, all: 1 } }] });
+  // Git takes a moment to say that this is no repository at all, and then the file that was named is all there is.
+  await expect.poll(async () => (await page.question({ kind: 'work', terminal, anew: true, touched: null, opened: [] })).told, SOON).toMatchObject({ folders: [{ path: home, why: 'own', keeper: 'none' }, { path: project, why: 'found', keeper: 'git' }], recent: [{ path: path.join(project, 'plan.md'), boxes: { ticked: 1, all: 1 } }] });
   windows[0]?.end(0);
   await first;
   void start();

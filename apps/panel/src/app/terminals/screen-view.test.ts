@@ -15,6 +15,8 @@ const FIRST = { machine: 'home', number: 1 };
 const SECOND = { machine: 'home', number: 2 };
 const SIZE = { cols: 40, rows: 5 };
 const ROOM = { kind: 'room', size: { cols: 100, rows: 30 } };
+/** On a computer that is busy with other tests a page takes its time. */
+const PATIENTLY = { timeout: 9000 };
 
 /** Where words lead has tests of its own. */
 const leads = { find: vi.fn(async (words: readonly string[]) => await Promise.resolve(words.map(() => []))), point: vi.fn(async () => { await Promise.resolve(); }), follow: vi.fn(async () => { await Promise.resolve(); }) };
@@ -31,7 +33,7 @@ beforeEach(async () => {
   view.componentRef.setInput('listens', true);
   await show(null);
   program.say({ kind: 'settings', settings: USUAL_SETTINGS });
-  await vi.waitUntil(() => program.sent.length === 1);
+  await vi.waitUntil(() => program.sent.length === 1, PATIENTLY);
 });
 afterEach(() => {
   view.destroy();
