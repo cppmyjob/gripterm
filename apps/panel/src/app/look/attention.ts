@@ -1,4 +1,5 @@
 import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
+import type { Lines } from '../files/lines';
 
 /** The file that is open, by what takes the keyboard in it. */
 const THE_FILE = 'g-files .cm-content, g-files .sheet[tabindex]';
@@ -11,6 +12,8 @@ export class Attention {
   public readonly amongFiles = signal(false);
   /** The keyboard goes to the file as soon as it can be read. */
   public readonly wantsTheFile = signal(false);
+  /** The text the keyboard was in the last. It knows in which lines that is now, and says nothing when the keyboard has gone. */
+  public text: { readonly lines: () => Lines | null } | null = null;
 
   private readonly _document = inject(DOCUMENT);
 

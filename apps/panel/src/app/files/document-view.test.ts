@@ -61,6 +61,36 @@ it('tells the first line in sight, also when there is a table further down', asy
   expect(moved).toStrictEqual([3]);
 });
 
+it('knows the lines of what is marked, from the first piece to the last, and without that of the piece that was pressed the last', async () => {
+  document.body.append(place());
+  give('# one\n\ntwo\ntwo again\n\n- three\n- four\n');
+  await drawn('four');
+  const [marked, words] = [document.getSelection(), (selector: string, number = 0): Node => place().querySelectorAll(selector)[number]?.firstChild ?? place()];
+  const lines = (): unknown => view.componentInstance.lines();
+  place().focus();
+  expect(lines()).toBeNull();
+  place().querySelector('p')?.click();
+  expect(lines()).toStrictEqual([3, 3]);
+  marked?.setBaseAndExtent(words('p'), 1, words('li', 1), 2);
+  expect(lines()).toStrictEqual([3, 7]);
+  marked?.setBaseAndExtent(words('li', 1), 2, words('h1'), 0);
+  expect(lines()).toStrictEqual([1, 7]);
+  // Three clicks mark a piece whole, up to the beginning of the next one.
+  marked?.setBaseAndExtent(words('p'), 0, words('li'), 0);
+  expect(lines()).toStrictEqual([3, 3]);
+  // What is marked somewhere else is nobody's business here, and what was pressed in the text before is not in this one.
+  marked?.selectAllChildren(document.head);
+  expect(lines()).toStrictEqual([3, 3]);
+  marked?.removeAllRanges();
+  give('# another one');
+  await drawn('another one');
+  expect(lines()).toBeNull();
+  place().querySelector('h1')?.click();
+  place().blur();
+  expect(lines()).toBeNull();
+  view.destroy();
+});
+
 it('without a terminal nobody knows where its files are', async () => {
   give('See `a.ts`');
   await drawn('a.ts');

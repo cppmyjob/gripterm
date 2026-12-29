@@ -123,6 +123,14 @@ describe('the place in the text', () => {
     expect(lineOf(view)).toBe(3);
   });
 
+  it('is the line of the cursor, or those that are marked, while the keyboard is there. A line in which nothing is marked yet does not count', () => {
+    const view = open({ text: 'one\ntwo\nthree\nfour\n' });
+    const marked = (anchor: number, head = anchor): readonly number[] | null | undefined => { view.dispatch({ selection: { anchor, head } }); return editor?.lines(); };
+    expect(marked(5)).toBeNull();
+    view.focus();
+    expect([marked(5), marked(5, 9), marked(9, 5), marked(4, 8)]).toStrictEqual([[2, 2], [2, 3], [2, 3], [2, 2]]);
+  });
+
   it('is told when somebody scrolls', () => {
     const moved = vi.fn();
     const view = open({ top: 2, moved });

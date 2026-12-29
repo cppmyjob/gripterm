@@ -48,6 +48,8 @@ export class Sheets {
     return sheet === null ? [] : ways(sheet);
   });
   public readonly mode = computed(() => this.modes().find((mode) => mode === this.front()?.mode) ?? firstOf(this.modes(), this.goal()?.line ?? null));
+  /** What the person sees has the same lines on the disk. One that is not saved may have others, and so may one as it was once. */
+  public readonly isOnTheDisk = computed(() => this.past() === null && this.sheet()?.draft === null);
   /** Paths of those with something that is not saved. */
   public readonly unsaved = computed<readonly string[]>(() => [...this._sheets().values()].filter(({ draft }) => draft !== null).map(({ path }) => path));
 

@@ -22,8 +22,8 @@ const IN_QUOTES = /(["'`])([^"'`<>|*?:;\r\n]{1,260})\1/gu;
 const ENDS = new RegExp(`${ENDING}(?=\\s|$)`, 'giu');
 const HAS_ENDING = new RegExp(`[^\\\\/.]${ENDING}$`, 'iu');
 const HAS_FOLDER = /[^\\/][\\/][^\\/]/u;
-/** What a compiler puts after a path. */
-const LINE = /^(?::(\d+)(?::\d+)?|\((\d+)(?:,\s?\d+)?\))/u;
+/** What a compiler puts after a path, or somebody who means several lines. */
+const LINE = /^(?::(\d+)(?:[:-]\d+)?|\((\d+)(?:,\s?\d+)?\))/u;
 const LINE_IN_WORDS = /^["'`]?,? line (\d+)/u;
 const GOES_ON = new RegExp(`${SIGN}$`, 'u');
 const LINE_INSIDE = /#L(\d+)(?:-L?\d+)?$/u;

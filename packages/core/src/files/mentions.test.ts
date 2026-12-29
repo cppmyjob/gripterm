@@ -32,6 +32,11 @@ describe('paths in what somebody has written', () => {
     expect(found(text)).toStrictEqual(['src/a.ts @12']);
   });
 
+  it.each(['src/a.ts:12-15', 'src/a.ts:12:5', '"C:\\my shop\\a.ts:12-15"'])('all that is written after it about lines belongs to it, so a click there leads to the first one: %s', (text) => {
+    const [first] = mentionsIn(text);
+    expect([first?.line, text.slice(first?.from, first?.to)]).toStrictEqual([12, text.replaceAll('"', '')]);
+  });
+
   it('with a space in it: from the longest one to the shortest, because only the disk knows where it ends', () => {
     expect(found('Wrote 1 line to C:\\My Shop\\the plan.md in a.ts now')).toStrictEqual(['C:\\My Shop\\the plan.md in a.ts', 'C:\\My Shop\\the plan.md', 'C:\\My', 'Shop\\the', 'plan.md', 'a.ts']);
     expect(found('* Read(C:\\My Shop\\plan.md)')).toStrictEqual(['C:\\My Shop\\plan.md', 'C:\\My', 'Shop\\plan.md']);

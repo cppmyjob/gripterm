@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import { lastPart } from '@gripterm/core';
 import type { Editor } from './editor';
 import type { Follower } from './leading';
+import type { Lines } from './lines';
 
 /** The text of a file, to be read and written. The editor itself is large and comes when it is wanted for the first time. */
 @Component({
@@ -51,6 +52,10 @@ export class FileEditor {
       editor.goTo(goal.line);
       this.arrived.emit();
     });
+  }
+
+  public lines(): Lines | null {
+    return this._editor()?.lines() ?? null;
   }
 
   private async _begin(): Promise<void> {

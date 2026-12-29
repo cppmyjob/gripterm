@@ -3,6 +3,7 @@ import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
 import { WhichFile } from '../look/which-file';
 import type { Acts } from './document';
+import { type Lines, lineAt, markedLines } from './lines';
 
 /** Somewhere in a file. */
 export interface Place {
@@ -15,7 +16,7 @@ export interface Place {
   selector: 'g-document',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: '',
-  host: { class: 'sheet', tabindex: '0', role: 'document', '(scroll)': 'moved.emit(top())' },
+  host: { class: 'sheet', tabindex: '0', role: 'document', '(scroll)': 'moved.emit(top())', '(click)': 'press($event)' },
 })
 export class DocumentView {
   public readonly path = input.required<string>();
@@ -37,6 +38,8 @@ export class DocumentView {
   private readonly _which = inject(WhichFile);
   /** Those that were found, by the address the document has for them. A picture does not vanish while the document is drawn anew. */
   private readonly _pictures = new Map<string, string>();
+  /** The piece the person has pressed the last begins there. */
+  private _pressed: number | null = null;
   private _isNew = true;
   private _gone = false;
 
@@ -52,6 +55,16 @@ export class DocumentView {
     });
   }
 
+  /** Where the person is in the text: what they have marked, or the piece they have pressed the last. Null when the keyboard is somewhere else. */
+  public lines(): Lines | null {
+    if (!this._place.contains(this._place.ownerDocument.activeElement)) return null;
+    return markedLines(this._place) ?? (this._pressed === null ? null : [this._pressed, this._pressed]);
+  }
+
+  protected press({ target }: Event): void {
+    this._pressed = lineAt(target as Node | null);
+  }
+
   /** The first line of the text that is in sight. By the place on the page: a row of a table counts from its table. */
   protected top(): number {
     const { top } = this._place.getBoundingClientRect();
@@ -64,6 +77,8 @@ export class DocumentView {
     if (this._gone || text !== untracked(this.text)) return;
     const top = this._place.scrollTop;
     this._place.replaceChildren(...drawDocument(text, this._acts()));
+    // That piece may begin in another line of this text.
+    this._pressed = null;
     this._place.scrollTop = top;
     if (this._isNew) this._begin();
     void this._markFiles();

@@ -8,6 +8,7 @@ import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutt
 import { tags } from '@lezer/highlight';
 import { byLines } from './by-lines';
 import { type Follower, leading } from './leading';
+import type { Lines } from './lines';
 
 const LOOK = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--ink)' },
@@ -175,6 +176,13 @@ export class Editor {
   public goTo(line: number): void {
     this._show(line, 'center');
     this._view.dispatch({ selection: EditorSelection.cursor(this._lineAt(line)) });
+  }
+
+  /** The first and the last line the person is in; null when they write somewhere else. */
+  public lines(): Lines | null {
+    const { hasFocus, state: { doc, selection: { main } } } = this._view;
+    // Whoever marks whole lines ends at the beginning of the next one.
+    return hasFocus ? [doc.lineAt(main.from).number, doc.lineAt(Math.max(main.from, main.to - 1)).number] : null;
   }
 
   public dispose(): void {

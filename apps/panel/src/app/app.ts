@@ -8,6 +8,7 @@ import { Desk } from './desk/desk';
 import { asWords, carried, carries } from './files/carried';
 import { FileMenu, FileMenuList } from './files/file-menu';
 import { FilesPanel } from './files/files-panel';
+import { asEnding } from './files/lines';
 import { Sheets } from './files/sheets';
 import { Tree } from './files/tree';
 import { FolderWork } from './files/work';
@@ -212,8 +213,9 @@ export class App {
 
   private _givePath(): void {
     const path = this.attention.row() ?? (this.files().open ? this.sheets.front()?.path ?? null : null);
+    const lines = this.sheets.isOnTheDisk() ? this.attention.text?.lines() ?? null : null;
     if (path === null) this.notice.words.set('Which file? Open one, or go to it in the list of files.');
-    else void this._handOver.give(asWords(path));
+    else void this._handOver.give(asWords(`${path}${lines === null ? '' : asEnding(lines)}`));
   }
 
   /** A key that is still held after it has done its work means the same, and the agent does not hear the rest of it. */
