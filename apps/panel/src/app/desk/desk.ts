@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { type Address, type Deed, nextWaiting, sameAddress, stepFrom } from '@gripterm/core';
-import type { DeskLetter, FolderChoice, ProgramLetter, TerminalView } from '@gripterm/protocol';
+import type { AgentView, DeskLetter, FolderChoice, ProgramLetter, TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 
 const TICK_MS = 1000;
@@ -90,9 +90,9 @@ export class Desk {
     if (this._browsing.size > 0) this._connection.send({ kind: 'unbrowse' });
   }
 
-  /** What people call this agent. */
-  public titleOf(agent: string): string {
-    return this._letter()?.agents.find(({ kind }) => kind === agent)?.title ?? agent;
+  /** This agent: what people call it, and its mark when it has one. */
+  public agentOf(agent: string): Pick<AgentView, 'mark' | 'title'> {
+    return this._letter()?.agents.find(({ kind }) => kind === agent) ?? { title: agent };
   }
 
   /** How long a terminal has been doing what it does. */

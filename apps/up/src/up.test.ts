@@ -16,7 +16,7 @@ describe('from the start to the end', () => {
   it('a terminal is opened, tells its state, takes keys, and is gone with the window', async () => {
     const run = start();
     const { page, terminal, pid } = await withOneTerminal();
-    expect(page.desk()).toMatchObject({ version: { number: '0.1.0', commit: 'abc1234' }, machine: { name: 'My computer' }, folder: home, agents: [{ kind: 'stand-in', title: 'Stand-in', found: true }] });
+    expect(page.desk()).toMatchObject({ version: { number: '0.1.0', commit: 'abc1234' }, machine: { name: 'My computer' }, folder: home, agents: [{ kind: 'stand-in', title: 'Stand-in', mark: { letters: 'SI' }, found: true }] });
     expect(page.screen()).toContain('hello new');
     await expect.poll(() => states(page), SOON).toStrictEqual(['idle']);
     page.write({ kind: 'command', id: 'key', deed: { kind: 'type', terminal, text: 'x' } });

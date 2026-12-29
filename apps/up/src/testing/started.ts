@@ -18,7 +18,7 @@ process.stdin.setRawMode(true); process.stdout.write('hello ' + process.argv[1] 
 process.stdin.on('data', (key) => { if (String(key) === 'q') process.exit(7); say('working'); process.stdout.write('got ' + key + '.'); });`;
 
 const STAND_IN: Agent = {
-  kind: 'stand-in', title: 'Stand-in', command: 'node',
+  kind: 'stand-in', title: 'Stand-in', mark: { letters: 'SI', ground: '#102030', ink: '#c0d0e0' }, command: 'node',
   launch: async ({ conversation, freshId }) => await Promise.resolve({
     args: ['-e', SCRIPT, conversation === null ? 'new' : `again ${conversation.id === 'c1'}`], env: {}, conversation: conversation?.id ?? (freshId === '' ? '' : 'c1'),
     follow: ({ onTitle }, tell) => {

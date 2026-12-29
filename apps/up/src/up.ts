@@ -91,7 +91,7 @@ function remember<Thing>(what: string, file: { readonly write: (thing: Thing) =>
 }
 
 async function viewsOf(agents: readonly Agent[], find: (command: string) => Promise<Found | null>): Promise<readonly AgentView[]> {
-  return await Promise.all(agents.map(async ({ kind, title, command }) => ({ kind, title, found: await find(command) !== null })));
+  return await Promise.all(agents.map(async ({ kind, title, mark, command }) => ({ kind, title, mark, found: await find(command) !== null })));
 }
 
 const lookIn = (env: FullEnv) => async (command: string): Promise<Found | null> => {

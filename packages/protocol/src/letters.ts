@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Settings, type TerminalState, type Way, visitedOn } from '@gripterm/core';
+import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Settings, type TerminalState, type Way, visitedOn } from '@gripterm/core';
 import { address } from './address';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
@@ -45,6 +45,8 @@ export type PageLetter =
 export interface AgentView {
   readonly kind: string;
   readonly title: string;
+  /** Left out when it has none. */
+  readonly mark?: Monogram | undefined;
   /** Its program is on this computer. */
   readonly found: boolean;
 }
@@ -191,7 +193,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     machine: record<Machine>({ id: text, name: text }),
     windowsBuild: orNull(count),
     folder: text,
-    agents: listOf(record<AgentView>({ kind: text, title: text, found: yesOrNo })),
+    agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
     terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count })),

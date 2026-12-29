@@ -18,7 +18,7 @@ import { isFirst } from './presses';
     } @else {
       <h1><button type="button" [title]="terminal().name + '\n\nPress it to write another name (Alt+E)'" (click)="rename.emit()">{{ terminal().name }}</button></h1>
     }
-    <p>{{ desk.titleOf(terminal().agent) }}</p>
+    <p>{{ desk.agentOf(terminal().agent).title }}</p>
     <p class="folder" [title]="terminal().folder"><bdi>{{ terminal().folder }}</bdi></p>
     <button type="button" class="quiet" (click)="isFirst($event) && closing.emit()">Close</button>
   `,

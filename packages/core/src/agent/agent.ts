@@ -94,12 +94,22 @@ export interface NotNow {
   readonly refused: string;
 }
 
+/** Stands for an agent where its name would take too much room. */
+export interface Monogram {
+  readonly letters: string;
+  /** Cool colours: a warm one means that somebody waits for the person. */
+  readonly ground: string;
+  readonly ink: string;
+}
+
 /** Everything the program needs to know about one kind of agent. */
 export interface Agent {
   /** The short word for files and letters. */
   readonly kind: string;
   /** What a person reads. */
   readonly title: string;
+  /** One of our own: the signs of the makers are theirs. Without it the title stands there. */
+  readonly mark?: Monogram;
   /** The program to look for on this computer. */
   readonly command: string;
   readonly launch: (plan: LaunchPlan) => Promise<Launch | NotNow>;

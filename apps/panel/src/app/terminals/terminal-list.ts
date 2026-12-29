@@ -19,7 +19,12 @@ const A_TERMINAL = 'application/x-gripterm-terminal';
           <button type="button" [attr.aria-current]="terminal === desk.chosen()" [attr.data-state]="terminal.state.kind" [title]="terminal.name" (click)="choose.emit(terminal.address)">
             <span class="place">{{ place + 1 }}</span>
             <span class="name">{{ terminal.name }}</span>
-            <span class="agent">{{ desk.titleOf(terminal.agent) }}</span>
+            @let agent = desk.agentOf(terminal.agent);
+            @if (agent.mark; as mark) {
+              <span class="agent mark" role="img" [attr.aria-label]="agent.title" [title]="agent.title" [style.background]="mark.ground" [style.color]="mark.ink">{{ mark.letters }}</span>
+            } @else {
+              <span class="agent">{{ agent.title }}</span>
+            }
             <span class="state">{{ words(terminal) }}</span>
             <span class="time">{{ time(terminal) }}</span>
           </button>
@@ -47,6 +52,7 @@ const A_TERMINAL = 'application/x-gripterm-terminal';
     .place { grid-area: place; color: var(--dim); font-size: 12px; }
     .name { grid-area: name; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .agent { grid-area: agent; color: var(--dim); font-size: 12px; }
+    .mark { align-self: center; justify-self: end; min-width: 24px; padding: 0 4px; border-radius: 4px; font: 700 10.5px/17px var(--text); letter-spacing: 0.02em; text-align: center; }
     .state { grid-area: state; overflow: hidden; color: var(--idle); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
     .time { grid-area: time; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
     [data-state=working] .state, [data-state=starting] .state, [data-state=background] .state { color: var(--work); }

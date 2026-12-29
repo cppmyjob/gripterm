@@ -22,6 +22,15 @@ describe('the list', () => {
     expect(rowsIn(root())).toStrictEqual(['1 shop First Agent working 3 min', '2 task 2 Second Agent waits for you: permission prompt now']);
   });
 
+  it('an agent with a mark of its own is shown by that. Its name is there for whoever points at it or cannot see it, and above its terminal', async () => {
+    const mark = { letters: 'FA', ground: '#102030', ink: '#c0d0e0' };
+    await lay([terminal(1), terminal(2, { kind: 'idle' }, { agent: 'second' })], { agents: [{ kind: 'first', title: 'First Agent', mark, found: true }, { kind: 'second', title: 'Second Agent', found: true }] });
+    expect(rowsIn(root())).toStrictEqual(['1 task 1 FA free now', '2 task 2 Second Agent free now']);
+    const shown = find('g-terminal-list .agent', 'FA');
+    expect([shown.title, shown.role, shown.ariaLabel, shown.style.background, shown.style.color]).toStrictEqual(['First Agent', 'img', 'First Agent', 'rgb(16, 32, 48)', 'rgb(192, 208, 224)']);
+    expect(find('g-terminal-head').textContent).toContain('First Agent');
+  });
+
   it('a click brings a terminal to the front, and what is typed goes there', async () => {
     await lay([terminal(1), terminal(2)]);
     expect([inFront(), inTheTerminal()]).toStrictEqual(['task 1', true]);

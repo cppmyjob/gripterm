@@ -10,6 +10,7 @@ import { SAY_IT_IN_THE_TITLE, readTitle } from './title';
 export const codex: Agent = {
   kind: 'codex',
   title: 'Codex',
+  mark: { letters: 'Cx', ground: '#2c5a55', ink: '#c4ece4' },
   command: 'codex',
   launch: async ({ conversation, env }) => await Promise.resolve().then(() => {
     const known = conversation === null ? null : wholeId(conversation.id, env);

@@ -50,6 +50,7 @@ const NOTES = 'memory';
 export const claudeCode: Agent = {
   kind: 'claude-code',
   title: 'Claude Code',
+  mark: { letters: 'CC', ground: '#4a4468', ink: '#dcd4f7' },
   command: 'claude',
   launch: async ({ name, folder, conversation, freshId, env, ask }) => {
     const goOnWith = conversation !== null && fileOf(conversation.id, env) !== null ? conversation.id : null;
