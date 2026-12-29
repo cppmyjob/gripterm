@@ -12,6 +12,7 @@ const screenWith = (...pieces: readonly string[]): Screen => {
   return screen;
 };
 const picture = async (screen: Screen): Promise<string> => await new Promise((resolve) => { screen.picture(({ text }) => { resolve(text); }); });
+const look = async (screen: Screen): Promise<Seen> => await new Promise((resolve) => { screen.look(resolve); });
 
 describe('a picture of the screen, drawn on another one', () => {
   const FEEDS: readonly (readonly [string, string])[] = [
@@ -20,6 +21,9 @@ describe('a picture of the screen, drawn on another one', () => {
     ['what was scrolled away', Array.from({ length: 30 }, (_, line) => `line ${line}`).join('\r\n')],
     ['a full screen program', `before\r\n${ESC}[?1049h${ESC}[2J${ESC}[3;5Hfull`],
     ['a scroll region', `${ESC}[2J${ESC}[3;6r${ESC}[6;1Hlast`],
+    ['an empty row, and one below that went on from it once', `${ESC}[?1049h${'a'.repeat(50)}${ESC}[1;1H${ESC}[K`],
+    ['a wide sign that found no room in its row', `${ESC}[?1049h${'a'.repeat(39)}\u4E2D\u6587`],
+    ['a full screen, and a colour that is still in use', `${ESC}[?1049h${'a'.repeat(40)}${ESC}[41mb`],
   ];
 
   it.each(FEEDS)('%s: goes on exactly like the first', async (_what, feed) => {
@@ -100,6 +104,19 @@ describe('a picture of the screen, drawn on another one', () => {
     expect([inside, outside, again, await regions(screen)]).toStrictEqual([['1;5'], ['2;4'], [], []]);
   });
 
+  /** The panel of files opens and takes a part of the room. The agent draws itself anew then, and leaves out what is empty. */
+  it('looks the same after the screen has become narrower', async () => {
+    const first = new Screen({ cols: 60, rows: SIZE.rows }, null);
+    first.feed(`${ESC}[?1049h${ESC}[3;1H${'old '.repeat(15)}`);
+    first.resize(SIZE);
+    first.feed(`${ESC}[1;1H${'a'.repeat(50)}${ESC}[1;1H${ESC}[KUpdated${ESC}[2;1H${ESC}[K4${ESC}[1Cfiles${ESC}[3;1H${ESC}[Knew`);
+    const second = screenWith(await picture(first));
+    const [here, there] = await Promise.all([look(first), look(second)]);
+    expect(there.rows).toStrictEqual(here.rows);
+    expect(here.rows.slice(0, 4)).toStrictEqual(['Updated', '4 files', 'new', '']);
+    expect(first.lines(SIZE.rows)).toStrictEqual(here.rows);
+  });
+
   it('comes with its size', async () => {
     const screen = screenWith('x');
     screen.resize({ cols: 60, rows: 10 });
@@ -108,8 +125,6 @@ describe('a picture of the screen, drawn on another one', () => {
 });
 
 describe('what somebody sees who looks for the line to write in', () => {
-  const look = async (screen: Screen): Promise<Seen> => await new Promise((resolve) => { screen.look(resolve); });
-
   it('is the part in front, once with what is pale and once without', async () => {
     const lines = Array.from({ length: 20 }, (_, line) => `line ${line}\r\n`).join('');
     const { rows, written, cursor } = await look(screenWith(lines, `> ${ESC}[2mTry this${ESC}[0m\r\n> half ${ESC}[2ma phrase`));

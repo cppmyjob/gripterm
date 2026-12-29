@@ -72,7 +72,8 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
     }
   `,
   styles: `
-    :host { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+    /* A long name is cut and does not make the column wider. */
+    :host { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; }
     header { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px 6px 14px; background: var(--side); }
     h3 { flex: none; max-width: 60%; margin: 0; overflow: hidden; font: 600 14px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
     header p { flex: 1; margin: 0; overflow: hidden; color: var(--dim); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }

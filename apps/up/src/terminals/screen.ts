@@ -3,6 +3,7 @@ import { type Link, SCROLLBACK, type Size } from '@gripterm/protocol';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import headless from '@xterm/headless';
+import { asShown } from './as-shown';
 import { Links } from './links';
 
 const ESC = '\u001B';
@@ -13,6 +14,7 @@ const LINK = 8;
 const FULL_SCREEN = { first: 47, second: 1047, third: 1049 };
 /** The ways to report the mouse. Without the right one a click means something else to the program. */
 const MOUSE_REPORTS = { utf8: 1005, sgr: 1006, urxvt: 1015, sgrPixels: 1016 };
+const OPENS_THE_FULL_SCREEN = `${ESC}[?${FULL_SCREEN.third}h`;
 const NO_REGIONS = { normal: null, alternate: null };
 const LEFT_OUT = [UPDATE, ...Object.values(MOUSE_REPORTS)];
 
@@ -37,6 +39,7 @@ function withoutHints(line: headless.IBufferLine): string {
  */
 export class Screen {
   private readonly _terminal: headless.Terminal;
+  private readonly _shown: headless.Terminal;
   private readonly _serialize = new SerializeAddon();
   private readonly _links: Links;
   /** Modes that are on and that the library leaves out of a picture. */
@@ -56,7 +59,9 @@ export class Screen {
       allowProposedApi: true,
       ...(windowsBuild === null ? {} : { windowsPty: { backend: 'conpty', buildNumber: windowsBuild } }),
     });
-    this._terminal.loadAddon(this._serialize);
+    this._shown = asShown(this._terminal);
+    const drawing: headless.ITerminalAddon = this._serialize;
+    drawing.activate(this._shown);
     // Without it some signs are one cell wide here and two in the program, and every line after them is off.
     this._terminal.loadAddon(new Unicode11Addon());
     this._terminal.unicode.activeVersion = '11';
@@ -82,7 +87,7 @@ export class Screen {
 
   /** The last lines, as somebody reads them. One that was too long for the screen is one line again. */
   public lines(most: number): readonly string[] {
-    const { active } = this._terminal.buffer;
+    const { active } = this._shown.buffer;
     const lines: string[] = [];
     for (let row = Math.max(0, active.length - most); row < active.length; row += 1) {
       const line = active.getLine(row);
@@ -123,14 +128,16 @@ export class Screen {
   /** What has been fed so far, as text that draws it again. Taken when all of that has been read and nothing after it. */
   public picture(then: (picture: Picture) => void): void {
     this._write('', () => {
-      then({ text: this._serialize.serialize() + this._leftOut(), size: { cols: this._terminal.cols, rows: this._terminal.rows }, links: this._links.all });
+      // The full screen fills itself with the colour that is in use when it is opened, and there this one is not meant.
+      const text = this._serialize.serialize().replace(OPENS_THE_FULL_SCREEN, `${ESC}[0m${OPENS_THE_FULL_SCREEN}`);
+      then({ text: text + this._leftOut(), size: { cols: this._terminal.cols, rows: this._terminal.rows }, links: this._links.all });
     });
   }
 
   /** What somebody sees who looks at it now, when all that has been fed so far has been read. */
   public look(then: (seen: Seen) => void): void {
     this._write('', () => {
-      const { active } = this._terminal.buffer;
+      const { active } = this._shown.buffer;
       const lines = Array.from({ length: this._terminal.rows }, (_, row) => active.getLine(active.baseY + row)).filter((line) => line !== undefined);
       then({ rows: lines.map((line) => line.translateToString(true)), written: lines.map(withoutHints), cursor: this._cursorHidden ? null : active.cursorY });
     });

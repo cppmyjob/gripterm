@@ -21,7 +21,9 @@
 .icon { flex: none; width: 16px; font: 21px/16px "Seti"; text-align: center; }
 
 * { box-sizing: border-box; }
-body { margin: 0; overflow: hidden; background: var(--base); color: var(--ink); font: 14px/1.4 var(--text); user-select: none; }
+/* What is only hidden the browser can still bring into view, and moves the whole window for it. What is clipped it cannot. */
+html { overflow: hidden; }
+body { margin: 0; overflow: clip; background: var(--base); color: var(--ink); font: 14px/1.4 var(--text); user-select: none; }
 :focus-visible { outline: 2px solid var(--work); outline-offset: 2px; }
 
 button { min-height: 30px; padding: 0 12px; border: 1px solid transparent; border-radius: 6px; background: var(--field); color: var(--ink); font: 600 13px/1.3 var(--text); cursor: pointer; }

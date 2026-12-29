@@ -43,7 +43,7 @@ const WAYS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
     @if (wide()) { <g-reply (back)="sheets.widen(false)" /> }
   `,
   styles: `
-    :host { position: relative; display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; min-height: 0; border-left: 1px solid var(--field); background: var(--base); }
+    :host { position: relative; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; border-left: 1px solid var(--field); background: var(--base); }
     :host(.reads) { grid-template-rows: auto auto fit-content(38%) minmax(0, 1fr); }
     .grip { position: absolute; z-index: 2; top: 0; bottom: 0; left: -3px; width: 7px; cursor: col-resize; touch-action: none; }
     .grip:hover, .grip:focus-visible { background: var(--bar); outline: 0; }

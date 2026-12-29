@@ -78,6 +78,29 @@ async function over(words: string): Promise<string> {
   return await window.page.locator('g-app > footer').innerText();
 }
 
+it('a file with a long name keeps to its place, and nothing pushes the window aside', async () => {
+  const { page } = window;
+  put('work/a folder with quite a long name/and another one that lies in it/a review that somebody has given a very long name 2026-12-29.md', '# Review\n');
+  await window.newTerminal({ name: 'long', agent: CLAUDE.title });
+  await page.keyboard.press('Alt+g');
+  await page.locator('g-recent-files .name').first().click({ timeout: SOON.timeout });
+  await page.locator('g-file-view g-document').waitFor(SOON);
+  const button = page.getByRole('button', { name: 'Close the file' });
+  await button.focus();
+  // The browser brings into view whatever gets the keyboard, and would move the whole window for that.
+  expect(await page.evaluate(`(() => {
+    const [panel, button] = ['g-files', 'g-file-view [aria-label="Close the file"]'].map((part) => document.querySelector(part).getBoundingClientRect());
+    const places = [document.scrollingElement, document.body, document.querySelector('g-app')];
+    for (const place of places) place.scrollLeft = 100;
+    return { isInside: button.right <= panel.right && panel.right <= innerWidth, moved: places.map((place) => place.scrollLeft) };
+  })()`)).toStrictEqual({ isInside: true, moved: [0, 0, 0] });
+  await button.click();
+  await page.keyboard.press('Alt+g');
+  await page.keyboard.press('Alt+x');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Close' }).first().click();
+  rmSync(at('work/a folder with quite a long name'), { recursive: true });
+});
+
 describe.each(BOTH)('%s', (name, agent) => {
   it('works in two repositories: what it names is found when the panel is opened, and until then nobody has asked git', async () => {
     const { page } = window;
