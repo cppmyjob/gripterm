@@ -34,6 +34,60 @@ it('an agent may take a while to show it, and it may stand there for hours befor
   expect(told).toStrictEqual([false, true, false]);
 });
 
+it('after Enter the line is empty until the next key. What looks like words in it is an answer that is only half drawn', async () => {
+  line = 'fix';
+  reader.typed();
+  await pass(500);
+  // The agent may take a while to take them away.
+  reader.sent();
+  await pass(500);
+  for (const seen of ['', 'fix']) { line = seen; reader.moved(); await pass(500); }
+  expect(told).toStrictEqual([true, true, false]);
+  line = 'and';
+  reader.typed();
+  await pass(500);
+  expect(told).toStrictEqual([true, true, false, true]);
+});
+
+it.each([['hidden', null], ['taken for older words', 'fix']])('a line that is %s after Enter is looked at again soon, and not for ever', async (_how, seen) => {
+  line = 'fix';
+  reader.typed();
+  await pass(500);
+  line = seen;
+  reader.sent();
+  await pass(600);
+  line = '';
+  await pass(100);
+  expect(told.at(-1)).toBe(false);
+  line = 'and';
+  reader.typed();
+  await pass(500);
+  line = seen;
+  reader.sent();
+  await pass(3_600_000);
+  expect(looks).toBeLessThan(120);
+});
+
+it('when the program ends while somebody looks, nothing is told and nobody looks again', async () => {
+  const last: LineReader = new LineReader(async () => { looks += 1; last.stop(); return await Promise.resolve('fix'); }, (isBegun) => { told.push(isBegun); });
+  last.sent();
+  await pass(60_000);
+  expect([looks, told]).toStrictEqual([1, []]);
+});
+
+it('a move of the screen while somebody looks brings no other look after Enter', async () => {
+  const busy: LineReader = new LineReader(async () => { looks += 1; busy.moved(); return await Promise.resolve(line); }, (isBegun) => { told.push(isBegun); });
+  line = 'fix';
+  busy.typed();
+  await pass(500);
+  line = '';
+  busy.sent();
+  await pass(500);
+  line = 'fix';
+  await pass(60_000);
+  expect(told).toStrictEqual([true, false]);
+});
+
 it('where nobody writes nobody looks: an agent that works moves its screen all the time', async () => {
   for (let piece = 0; piece < 5; piece += 1) { reader.moved(); await pass(1000); }
   reader.typed();

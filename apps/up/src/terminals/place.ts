@@ -11,6 +11,8 @@ type Send = (part: ScreenPart) => void;
 
 /** What a terminal puts around a text that is pasted. */
 const PASTE = { begins: '\u001B[200~', ends: '\u001B[201~' };
+/** What the key sends when nothing is held with it. */
+const ENTER = '\r';
 
 interface Options {
   readonly size: Size;
@@ -70,7 +72,8 @@ export class Place {
 
   public type(text: string): void {
     this._run?.type(text);
-    this._line?.typed();
+    if (text === ENTER) this._line?.sent();
+    else this._line?.typed();
   }
 
   public paste(text: string): void {

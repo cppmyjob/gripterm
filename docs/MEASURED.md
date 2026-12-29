@@ -181,6 +181,9 @@ newer one on its first screen, and "Update now" is chosen already.
 - **A letter that is pasted into a question about a command counts as a key**: after `y yes 1` the
   command ran, in both versions. Nothing may be put there while it asks.
 - 500 signs were seen in its line after 250 to 360 ms, and Enter sent them.
+- While it works it moves the cursor about, and for a moment that stands below what the person has
+  said before: whoever looks then takes that for its line. Looked at twice a second it was so in 5
+  of 24 turns with 0.129.0 (2026-12-29).
 - It breaks a long path into rows by itself, also before the edge, at a hyphen, and nothing says
   that they belong together. What it has read it may name by the last part of the path only
   (sources, `short_display_path`).

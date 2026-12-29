@@ -102,6 +102,17 @@ it('that somebody has begun to write to the agent is told, and no more than that
   await expect.poll(line, { timeout: 40_000 }).toStrictEqual([{ kind: 'line', isBegun: true }, { kind: 'line', isBegun: false }]);
 });
 
+it('after Enter an answer that is only half drawn is not taken for something begun', async () => {
+  const { hears } = run();
+  const line = (): readonly News[] => news.filter(({ kind }) => kind === 'line');
+  hears.text('> ');
+  place.type('\r');
+  await expect.poll(line, { timeout: 40_000 }).toStrictEqual([{ kind: 'line', isBegun: false }]);
+  hears.text('what was said before');
+  await new Promise((resolve) => { setTimeout(resolve, 1500); });
+  expect(line()).toStrictEqual([{ kind: 'line', isBegun: false }]);
+});
+
 describe('a page that looks at a terminal', () => {
   it('sees what was there and what comes', async () => {
     const program = run();
