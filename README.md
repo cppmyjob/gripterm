@@ -11,7 +11,10 @@ on the `main` branch and goes on as it is.
 
 ## Status
 
-Being built, not released. Nothing here is ready to be used yet.
+An early version, made to be tried. Windows 11 only for now:
+
+    npm install -g gripterm
+    gripterm up
 
 ## For developers
 
