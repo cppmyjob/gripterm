@@ -45,6 +45,9 @@ describe('a file that is opened', () => {
     expect(sheets.goal()).toBe(before);
     sheets.open(CODE, 7);
     expect(sheets.goal()).not.toBe(before);
+    // Once there, the person is where they wanted to be. It is shown as before, and nobody is taken there again.
+    sheets.arrive();
+    expect([sheets.mode(), sheets.goal()]).toStrictEqual(['edit', null]);
     sheets.show('changes');
     expect([sheets.mode(), sheets.goal()]).toStrictEqual(['changes', null]);
     sheets.stay(CODE, 40);

@@ -1,8 +1,9 @@
+import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { at, recent, textFile } from '../testing/files';
-import { appears, click, isText, tell, text, toRead, withFiles } from '../testing/files-page';
+import { appears, click, isText, opened, shown, tell, text, withFiles } from '../testing/files-page';
 import { inTheTerminal } from '../testing/look';
-import { find, inFront, key, lay, openPage, page, press, program, root } from '../testing/open-page';
+import { ALT, find, inFront, key, lay, openPage, page, press, program, root } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
 import { Leads } from './leads';
 import type { Pointed } from './pointing';
@@ -33,9 +34,22 @@ async function hover(pointed: Pointed | null, ...files: readonly (readonly strin
   return text(':scope > footer');
 }
 async function follow(pointed: Pointed): Promise<void> {
+  // The press itself, wherever the words are.
+  find('g-screen-view .xterm').dispatchEvent(new MouseEvent('mousedown', { ctrlKey: true, bubbles: true, cancelable: true }));
   void leads.follow(pointed, SPOT);
   await settled();
 }
+const CODE = words('src/a.ts', { line: 3, files: [at('src/a.ts')] });
+/** Goes to the third line of that file, and it has come. */
+async function followed(): Promise<EditorView | null> {
+  await follow(CODE);
+  await isText(textFile(at('src/a.ts'), 'one\ntwo\nthree\n'));
+  await tell('before', { text: null });
+  await appears('.cm-content', 'three');
+  return EditorView.findFromDOM(find('g-editor'));
+}
+const lineIn = (view: EditorView | null): number | undefined => view?.state.doc.lineAt(view.state.selection.main.head).number;
+const isOpen = (): boolean => root().querySelector('g-file-view h3') !== null;
 
 describe('while the mouse is over it the person reads where it leads', () => {
   it('a file, with its line, and one that has to be looked for', async () => {
@@ -62,37 +76,72 @@ describe('while the mouse is over it the person reads where it leads', () => {
 });
 
 describe('a press goes there', () => {
-  it('a file opens beside the terminal at its line, and the keyboard goes to it as soon as it is there', async () => {
+  it('a file opens beside the terminal at its line, and the person goes on writing to the agent, wherever the keyboard was', async () => {
     await withFiles(recent('b.ts'));
-    find('g-screen-view textarea').focus();
-    await follow(words('src/a.ts', { line: 3, files: [at('src/a.ts')] }));
-    expect([program.questions('find'), text('g-file-view h3'), inTheTerminal()]).toStrictEqual([[], 'a.ts', false]);
-    await isText(textFile(at('src/a.ts'), 'one\ntwo\nthree\n'));
-    await tell('before', { text: null });
-    await appears('.cm-content');
-    expect(document.activeElement?.className).toContain('cm-content');
-    await key('Escape');
-    expect([root().querySelector('g-file-view'), inTheTerminal()]).toStrictEqual([null, true]);
+    await opened('b.ts', textFile(at('b.ts'), 'one'));
+    find('g-file-view .cm-content').focus();
+    expect(inTheTerminal()).toBe(false);
+    await follow(CODE);
+    expect([program.questions('find'), text('g-file-view h3'), inTheTerminal()]).toStrictEqual([[], 'a.ts', true]);
+    expect([lineIn(await followed()), inTheTerminal()]).toStrictEqual([3, true]);
   });
 
-  it('and stays with the person who has gone back to the terminal before the file has come', async () => {
+  it('goes to the line once. Whoever comes back to the terminal, or opens the files again, writes to the agent and finds the file as they have left it', async () => {
     await withFiles();
-    await follow(words('src/a.ts', { files: [at('src/a.ts')] }));
-    find('g-screen-view textarea').focus();
-    await isText(textFile(at('src/a.ts'), 'one'));
-    await tell('before', { text: null });
-    await appears('.cm-content');
-    expect(inTheTerminal()).toBe(true);
+    (await followed())?.dispatch({ selection: { anchor: 0 } });
+    const again = async (): Promise<unknown> => { await appears('.cm-content', 'three'); return [lineIn(EditorView.findFromDOM(find('g-editor'))), inTheTerminal()]; };
+    for (const place of ['Digit2', 'Digit1']) await key(place, ALT);
+    expect(await again()).toStrictEqual([1, true]);
+    for (const open of [false, true]) await shown(open);
+    expect(await again()).toStrictEqual([1, true]);
+    // The same line is another wish.
+    expect(lineIn(await followed())).toBe(3);
   });
 
-  it('a document has the keyboard too, and so has what cannot be read', async () => {
-    await toRead();
-    await follow(words('docs/plan.md', { files: [at('docs/plan.md')] }));
-    await isText(textFile(at('docs/plan.md'), '# Plan\n'));
-    expect(document.activeElement?.tagName).toBe('G-DOCUMENT');
-    await follow(words('docs/large.txt', { files: [at('docs/large.txt')] }));
-    await tell('file', 'This file is too large.');
-    expect(document.activeElement?.textContent).toBe('This file is too large.');
+  it('Escape takes that file away and the agent hears nothing of it, however long the key is held. The next one is for the agent', async () => {
+    await withFiles();
+    await followed();
+    program.forget();
+    expect(await hover(CODE)).toBe('Esc closes the file');
+    await key('Escape');
+    await key('Escape', { repeat: true });
+    expect([isOpen(), inTheTerminal(), program.deeds, text(':scope > footer')]).toStrictEqual([false, true, [], `Ctrl+click opens ${at('src/a.ts')}, line 3`]);
+    await key('Escape');
+    expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: HERE, text: '\u001B' }]);
+  });
+
+  it.each([
+    ['has written something to the agent', async (): Promise<void> => { await key('KeyA'); }],
+    ['was at another terminal', async (): Promise<void> => { for (const place of ['Digit2', 'Digit1']) await key(place, ALT); }],
+    ['has put the files away', async (): Promise<void> => { await shown(false); }],
+    ['has opened another file', async (): Promise<void> => { await press('b.ts'); await key('Escape'); }],
+  ])('Escape is for the agent at once when the person %s', async (_what, does) => {
+    await withFiles(recent('b.ts'));
+    await followed();
+    await does();
+    program.forget();
+    expect(text(':scope > footer')).toContain('go to');
+    await key('Escape');
+    expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: HERE, text: '\u001B' }]);
+    await shown();
+    expect(isOpen()).toBe(true);
+  });
+
+  it('a terminal tells by itself where the mouse is and who looks at it. Nobody has written that', async () => {
+    await withFiles();
+    await followed();
+    for (const told of ['\u001B[<35;10;5M', '\u001B[M ! ', '\u001B[I', '\u001B[O']) leads.typed(told);
+    await key('Escape');
+    expect(isOpen()).toBe(false);
+  });
+
+  it('a small list is left before the file beside it', async () => {
+    await withFiles();
+    await followed();
+    await follow(words('b.ts', { files: [at('b.ts')] }));
+    await tell('find', { files: [[at('b.ts'), at('src/b.ts')]] });
+    await key('Escape');
+    expect([root().querySelector('g-which-file section'), text('g-file-view h3')]).toStrictEqual([null, 'a.ts']);
   });
 
   it('what is only a name is looked for everywhere, and when there are several the person says which', async () => {
@@ -102,11 +151,7 @@ describe('a press goes there', () => {
     await tell('find', { files: [[at('a.ts'), at('src/a.ts')]] });
     expect(text('g-which-file')).toContain('Which “a.ts”?');
     await click('g-which-file button', at('src').split('\\').at(-1));
-    expect(find('g-file-view h3').title).toBe(at('src/a.ts'));
-    await isText(textFile(at('src/a.ts'), 'one'));
-    await tell('before', { text: null });
-    await appears('.cm-content');
-    expect(document.activeElement?.className).toContain('cm-content');
+    expect([find('g-file-view h3').title, inTheTerminal()]).toStrictEqual([at('src/a.ts'), true]);
   });
 
   it('a long list is cut, and says so', async () => {

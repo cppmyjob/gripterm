@@ -20,6 +20,8 @@ export class FileEditor {
   public readonly top = input(1);
   /** Goes there, whenever somebody has named a line. */
   public readonly goal = input<{ readonly line: number } | null>(null);
+  /** It is at that line now. */
+  public readonly arrived = output();
   public readonly written = output<string>();
   /** It is there now and can have the keyboard. */
   public readonly began = output();
@@ -41,8 +43,10 @@ export class FileEditor {
       this._editor()?.become(now);
     });
     effect(() => {
-      const goal = this.goal();
-      if (goal !== null) this._editor()?.goTo(goal.line);
+      const [goal, editor] = [this.goal(), this._editor()];
+      if (goal === null || editor === null) return;
+      editor.goTo(goal.line);
+      this.arrived.emit();
     });
   }
 

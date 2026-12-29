@@ -74,7 +74,10 @@ export class ScreenView {
 
   private _open(): Paper {
     return new Paper(this._place, {
-      typed: (text) => { this._type(untracked(this._chosen), text); },
+      typed: (text) => {
+        this._leads.typed(text);
+        this._type(untracked(this._chosen), text);
+      },
       room: (size) => { this._connection.send({ kind: 'room', size }); },
       whose: () => untracked(this._chosen),
       find: async (words) => await this._leads.find(words),

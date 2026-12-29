@@ -84,6 +84,20 @@ async function over(words: string): Promise<string> {
   return await window.page.locator('g-app > footer').innerText();
 }
 
+const pressWithCtrl = async (words: string): Promise<void> => {
+  const { x, y } = await window.middleOf(words);
+  await window.page.keyboard.down('Control');
+  await window.page.mouse.click(x, y);
+  await window.page.keyboard.up('Control');
+};
+const inTheTerminal = async (): Promise<boolean> => await window.page.evaluate("document.activeElement.classList.contains('xterm-helper-textarea')");
+/** What the person writes now stands in the line of the agent. */
+async function reachesTheAgent(): Promise<void> {
+  await window.page.keyboard.type('hear me');
+  await expect.poll(lastWords, SOON).toContain('hearme');
+  await wipe('hear');
+}
+
 it('a file with a long name keeps to its place, and nothing pushes the window aside', async () => {
   const { page } = window;
   put('work/a folder with quite a long name/and another one that lies in it/a review that somebody has given a very long name 2026-12-29.md', '# Review\n');
@@ -132,23 +146,43 @@ describe.each(BOTH)('%s', (name, agent) => {
     writeFileSync(FAR, 'export const free = 50;\n');
   });
 
-  it('a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The agent hears nothing of it', async () => {
+  it('a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent', async () => {
     const { page } = window;
     await expect.poll(async () => await over('src/a.ts:3'), SOON).toContain(`Ctrl+click opens ${at('work/src/a.ts')}, line 3`);
     await window.newTerminal({ name: 'second', agent: agent.title });
     await becomes('second', 'idle');
-    await page.keyboard.press('Alt+x');
-    await expect.poll(async () => await window.names(), SOON).not.toContain('second');
+    await page.keyboard.press('Alt+1');
     await expect.poll(async () => await over('src/a.ts:3'), SOON).toContain('line 3');
-    await listen();
-    const { x, y } = await window.middleOf('src/a.ts:3');
-    await page.keyboard.down('Control');
-    await page.mouse.click(x, y);
-    await page.keyboard.up('Control');
+    await pressWithCtrl('src/a.ts:3');
     await expect.poll(openFile, SOON).toBe(at('work/src/a.ts'));
-    await expect.poll(async () => await page.evaluate("document.activeElement.className.includes('cm-content')"), SOON).toBe(true);
+    await expect.poll(async () => await page.locator('g-editor .cm-line.cm-activeLine').innerText(), SOON).toBe('three');
+    await reachesTheAgent();
+    // Nobody is taken to that line again, away from the agent.
+    for (const place of ['Alt+2', 'Alt+1']) await page.keyboard.press(place);
+    await page.locator('g-editor .cm-content').waitFor(SOON);
+    await reachesTheAgent();
+    await page.locator('g-editor .cm-content').click();
+    expect(await inTheTerminal()).toBe(false);
+    await pressWithCtrl('src/a.ts:3');
+    await reachesTheAgent();
+    for (const place of ['Alt+2', 'Alt+x']) await page.keyboard.press(place);
+    await expect.poll(async () => await window.names(), SOON).not.toContain('second');
+  });
+
+  it('Escape takes the file away that has come from its screen, and the agent works on. It hears neither of that nor of the click, and the next Escape stops it', async () => {
+    const { page } = window;
+    await handsOf(window, agent, name).write(`order:think for:${agent.title.slice(0, 5)} message:2`);
+    await becomes(name, 'working');
+    await listen();
+    await pressWithCtrl('src/a.ts:3');
+    await expect.poll(async () => await page.locator('g-app > footer').innerText(), SOON).toBe('Esc closes the file');
+    expect(await openFile()).toBe(at('work/src/a.ts'));
     await page.keyboard.press('Escape');
-    expect([await openFile(), await page.evaluate("document.activeElement.classList.contains('xterm-helper-textarea')"), await clicksAndEscape()]).toStrictEqual([null, true, []]);
+    expect([await openFile(), await inTheTerminal(), await clicksAndEscape(), await window.kind(name)]).toStrictEqual([null, true, [], 'working']);
+    await page.keyboard.press('Escape');
+    await becomes(name, 'idle');
+    // What was interrupted may be back in its line.
+    await wipe('order');
   });
 
   it('a path that is written where the mouse stands already is found as soon as the mouse moves', async () => {

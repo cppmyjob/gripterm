@@ -46,7 +46,8 @@ export class Attention {
     const file = this.wantsTheFile() ? this._reachable(THE_FILE) : undefined;
     if (file === undefined) return;
     this.wantsTheFile.set(false);
-    file.focus();
+    // The file is where it has to be already. It is not to move for the keyboard.
+    file.focus({ preventScroll: true });
   }
 
   /** The path in the row of a list the keyboard is at. */

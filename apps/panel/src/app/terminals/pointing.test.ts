@@ -95,11 +95,13 @@ describe('the mouse', () => {
     return heard;
   });
 
-  it('with Ctrl it goes there, and the agent hears nothing of that. Every other click is for the agent', async () => {
+  it('with Ctrl it goes there, and the agent hears nothing of that. Every other click is for the agent. Both take the keyboard at once: nobody waits for the file with the next words', async () => {
     await write('b.ts');
     const [link] = await linksIn(1);
     link?.hover?.(new MouseEvent('mousemove'), '');
+    expect(document.activeElement).not.toBe(terminal.textarea);
     expect([click({ ctrlKey: true }), pressed]).toStrictEqual([[false, false, false], [['b.ts', 30, 40]]]);
+    expect(document.activeElement).toBe(terminal.textarea);
     expect([click(), click({ ctrlKey: true, button: 2 }), pressed.length]).toStrictEqual([[true, true, true], [true, true, true], 1]);
     link?.activate(new MouseEvent('click'), '');
     link?.leave?.(new MouseEvent('mousemove'), '');

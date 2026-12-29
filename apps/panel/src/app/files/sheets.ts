@@ -38,7 +38,7 @@ export class Sheets {
   public readonly path = computed(() => this._fronts.path());
   /** What is in front is not as it lies on the disk now, but as it was once. */
   public readonly past = computed(() => this.front()?.past ?? null);
-  /** Where to go in the file in front. It stays the same one until somebody names a line again. */
+  /** Where to go in the file in front. Null when the person is there. */
   public readonly goal = computed(() => this.front()?.goal ?? null);
   /** The file in front takes the whole width, over its terminal. */
   public readonly wide = computed(() => (this.front()?.wide ?? false) && this._sizes.areFilesOpen());
@@ -113,6 +113,11 @@ export class Sheets {
     this._sheets.update((before) => new Map([...before].map(([path, sheet]) => [now(path), { ...sheet, path: now(path), file: sheet.file === null ? null : { ...sheet.file, path: now(path) } }])));
     this._fronts.rename(now);
     for (const path of drafts.flatMap((one) => [one, now(one)])) this._keep(path);
+  }
+
+  /** The person is at the line that was named. Whoever comes back to this file goes on where they have left it. */
+  public arrive(): void {
+    this._fronts.change({ goal: null, mode: this.mode() });
   }
 
   public show(mode: Mode): void {

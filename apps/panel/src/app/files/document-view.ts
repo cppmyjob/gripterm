@@ -24,6 +24,8 @@ export class DocumentView {
   public readonly from = input(1);
   /** Goes there, whenever somebody has named a line. */
   public readonly goal = input<{ readonly line: number } | null>(null);
+  /** It is at that line now. */
+  public readonly arrived = output();
   public readonly tick = output<{ readonly line: number; readonly on: boolean }>();
   public readonly open = output<Place>();
   /** The first line in sight is another one now. */
@@ -46,7 +48,7 @@ export class DocumentView {
     });
     afterRenderEffect(() => {
       const goal = this.goal();
-      if (goal !== null && !this._isNew) this._show(goal.line, 'center');
+      if (goal !== null && !this._isNew) this._goTo(goal.line);
     });
   }
 
@@ -71,7 +73,7 @@ export class DocumentView {
   private _begin(): void {
     this._isNew = false;
     const [goal, from] = [untracked(this.goal), untracked(this.from)];
-    if (goal !== null) this._show(goal.line, 'center');
+    if (goal !== null) this._goTo(goal.line);
     else if (from > 1) this._show(from, 'start');
   }
 
@@ -90,6 +92,11 @@ export class DocumentView {
   /** The blocks of the document with the lines they begin in, counted from one. */
   private _lines(): readonly { readonly block: HTMLElement; readonly line: number }[] {
     return [...this._place.querySelectorAll<HTMLElement>('[data-line]')].map((block) => ({ block, line: Number(block.dataset.line) + 1 }));
+  }
+
+  private _goTo(line: number): void {
+    this._show(line, 'center');
+    this.arrived.emit();
   }
 
   private _show(line: number, where: 'center' | 'start'): void {

@@ -113,10 +113,10 @@ describe('what has changed', () => {
 });
 
 describe('the place in the text', () => {
-  it('a line somebody has named takes the cursor and the keyboard, also when there are fewer', () => {
+  it('a line somebody has named takes the cursor, also when there are fewer. The keyboard stays where it is', () => {
     const view = open({ text: 'one\ntwo\nthree' });
     editor?.goTo(2);
-    expect([lineOf(view), view.hasFocus]).toStrictEqual([2, true]);
+    expect([lineOf(view), view.hasFocus]).toStrictEqual([2, false]);
     editor?.goTo(99);
     expect(lineOf(view)).toBe(3);
   });

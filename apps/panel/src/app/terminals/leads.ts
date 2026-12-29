@@ -1,9 +1,8 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { placeIn, sameAddress } from '@gripterm/core';
 import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
 import { Sheets } from '../files/sheets';
-import { Attention } from '../look/attention';
 import { Notice } from '../look/notice';
 import { WhichFile } from '../look/which-file';
 import type { Pointed, Spot } from './pointing';
@@ -17,19 +16,23 @@ interface Goal {
 const isOfTheWeb = (address: string): boolean => /^https?:\/\//iu.test(address);
 /** The folder it lies in is not said, so any file of that name may be meant. */
 const isOnlyAName = (words: string): boolean => !/[\\/]/u.test(words);
+/** What a terminal tells its program by itself, after the first sign: where the mouse is, and whether somebody looks. */
+const BY_ITSELF = /^\[(?:[IO]$|[<M])/u;
 
 /** Where the words on the screen of the terminal in front lead, and the way there. */
 @Injectable()
 export class Leads {
   /** For the person whose mouse is over them; null when nothing there leads anywhere. */
   public readonly over = signal<string | null>(null);
+  /** The file in front has come from here, and the person has neither written to the agent since nor been at another terminal. */
+  public readonly isFresh = computed(() => { const from = this._from(); return from?.choices === this._desk.choices() && from.path === this._sheets.path(); });
 
   private readonly _desk = inject(Desk);
   private readonly _questions = inject(Questions);
   private readonly _sheets = inject(Sheets);
-  private readonly _attention = inject(Attention);
   private readonly _which = inject(WhichFile);
   private readonly _notice = inject(Notice);
+  private readonly _from = signal<{ readonly path: string | null; readonly choices: number } | null>(null);
   private _pointed: Pointed | null = null;
 
   /** Which files there are by these words, for each of them. Only where they should be: to look everywhere takes longer than a mouse stays. */
@@ -54,6 +57,11 @@ export class Leads {
     if (terminal === undefined || now === undefined || !sameAddress(terminal, now)) return;
     const lines = new Map(goals.map(({ path, line }) => [path, line]));
     this._which.ask({ words: pointed.words, files: [...lines.keys()], x, y, choose: (path) => { void this._open(path, lines.get(path) ?? null); } });
+  }
+
+  /** Something goes to the agent. */
+  public typed(text: string): void {
+    if (!BY_ITSELF.test(text.slice(1))) this._from.set(null);
   }
 
   private async _goalsOf({ words, line, files, addresses }: Pointed, everywhere: boolean): Promise<readonly Goal[]> {
@@ -86,8 +94,8 @@ export class Leads {
       return;
     }
     this._sheets.open(path, line);
-    // The person was reading the terminal, and wants to see both.
+    // The person was reading the terminal, and wants to see both. The keyboard stays there: what they write next is for the agent.
     this._sheets.widen(false);
-    this._attention.toTheFile();
+    this._from.set({ path: this._sheets.path(), choices: this._desk.choices() });
   }
 }

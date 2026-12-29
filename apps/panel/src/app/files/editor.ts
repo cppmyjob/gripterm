@@ -166,11 +166,10 @@ export class Editor {
     [this._other, this._locked, this._isOwn] = [against, locked, isOwn];
   }
 
-  /** Goes to a line somebody has named, and the keyboard goes with it. */
+  /** Goes to a line somebody has named. Who has the keyboard is not for the editor to say. */
   public goTo(line: number): void {
     this._show(line, 'center');
     this._view.dispatch({ selection: EditorSelection.cursor(this._lineAt(line)) });
-    this._view.focus();
   }
 
   public dispose(): void {

@@ -126,6 +126,8 @@ export class Pointing implements ILinkProvider {
     if (!event.ctrlKey || event.button !== LEFT) return;
     event.preventDefault();
     event.stopPropagation();
+    // As with every click there. Until the file is found somebody may write already, and that is for the agent.
+    if (event.type === 'mousedown') this._terminal.focus();
     if (event.type === 'click') void this._press(event);
   }
 

@@ -36,6 +36,7 @@ interface Begun {
   readonly terminal: Address | undefined;
 }
 const SETTINGS: Action = { kind: 'settings' };
+const SHUT_FILE: Action = { kind: 'shut-file' };
 /** Where somebody writes a text. The keys of an editor are its own, also those a browser would take. */
 const writes = (target: EventTarget | null): boolean => target instanceof Element && target.closest('.cm-editor') !== null;
 /** Keys that press something or leave it. */
@@ -86,6 +87,8 @@ export class App {
   protected readonly covered = computed(() => this.creating() || this.doing() === 'close' || this.adjusting() || this.wide());
   /** Every key is for the agent. */
   protected readonly talking = computed(() => this.doing() === null && !this.adjusting() && !this.attention.amongFiles() && !this.wide());
+  /** Escape takes a file away that has just come from the screen. The agent would stop its work for that key. */
+  protected readonly shuts = computed(() => this.leads.isFresh() && this.files().open && this.talking() && this.which.asked() === null && this.menu.asked() === null);
   protected readonly files = computed(() => this.sizes.files());
   /** How large everything is but the terminals. */
   protected readonly rest = computed(() => (this.sizes.now() ?? USUAL_SETTINGS).rest / 100);
@@ -93,8 +96,8 @@ export class App {
   private readonly _handOver = inject(HandOver);
   private readonly _replies = inject(Replies);
   private readonly _begun = signal<Begun | null>(null);
-  /** The key for that was pressed when there was somebody to bring back. */
-  private _bringsBack = false;
+  /** The key that was pressed the last, and what it has meant. */
+  private _last: { readonly code: string; readonly action: Action | null } = { code: '', action: null };
   private readonly _deeds: { readonly [Kind in Action['kind']]: (action: Extract<Action, { kind: Kind }>) => void } = {
     settings: () => { this.adjusting.update((open) => !open); },
     new: () => { this.begin('new'); },
@@ -106,6 +109,7 @@ export class App {
     'full-width': () => { this._turnWidth(); },
     'give-path': () => { this._givePath(); },
     'next-part': () => { this.attention.goOn(); },
+    'shut-file': () => { this.sheets.shut(); },
     go: ({ place }) => { this.begin(null); this.desk.chooseAt(place); this._uncover(); },
     'next-waiting': () => { this.begin(null); this.desk.chooseNextWaiting(); this._uncover(); },
   };
@@ -212,13 +216,19 @@ export class App {
     else void this._handOver.give(asWords(path));
   }
 
-  /** While nobody can be brought back that key is for the agent. When it is still held after it has done its work it is not. */
+  /** A key that is still held after it has done its work means the same, and the agent does not hear the rest of it. */
   private _meantBy(event: KeyboardEvent): Action | null {
-    if (this.adjusting() && event.key === 'Escape') return SETTINGS;
+    const { code, repeat } = event;
+    if (!repeat || code !== this._last.code) this._last = { code, action: this._meaningOf(event) };
+    return this._last.action;
+  }
+
+  private _meaningOf(event: KeyboardEvent): Action | null {
+    if (event.key === 'Escape' && this.adjusting()) return SETTINGS;
+    if (event.key === 'Escape' && this.shuts()) return SHUT_FILE;
     const action = actionOf(event);
-    if (action?.kind !== 'bring-back') return action;
-    if (!event.repeat) this._bringsBack = this.desk.leaving().length > 0;
-    return this._bringsBack ? action : null;
+    // While nobody can be brought back that key is for the agent.
+    return action?.kind === 'bring-back' && this.desk.leaving().length === 0 ? null : action;
   }
 
   private _do(action: Action): void {

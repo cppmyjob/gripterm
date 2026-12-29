@@ -72,7 +72,9 @@ texts and say which one counts.
 
 `Alt+K` gives a file the whole width, with a line below it to write to the agent. `Alt+I` or the
 mouse puts the path of a file into the line of the agent. `Ctrl` and a click on a path in the
-terminal opens that file. `F6` goes from the terminal to the list, to the file and back.
+terminal opens that file beside it, and you go on writing to the agent. `Esc` closes the file as
+long as you have written nothing: after that it is for the agent again. `F6` goes from the
+terminal to the list, to the file and back.
 
 ## On the desktop
 

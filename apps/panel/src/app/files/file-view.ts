@@ -34,11 +34,11 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
         <div class="sheet picture" tabindex="0"><img [src]="'data:' + picture.type + ';base64,' + picture.data" [alt]="name(sheet)"></div>
       } @else if (ready() && sheets.mode() === 'read') {
         @for (one of [sheet.path]; track one) {
-          <g-document [path]="one" [text]="text(sheet)" [from]="sheets.topOf(one)" [goal]="sheets.goal()" (tick)="sheets.tick(one, $event.line, $event.on)" (open)="go($event)" (moved)="sheets.stay(one, $event)" />
+          <g-document [path]="one" [text]="text(sheet)" [from]="sheets.topOf(one)" [goal]="sheets.goal()" (arrived)="sheets.arrive()" (tick)="sheets.tick(one, $event.line, $event.on)" (open)="go($event)" (moved)="sheets.stay(one, $event)" />
         }
       } @else if (ready()) {
         @for (one of [keyOf(sheet)]; track one) {
-          <g-editor [path]="one" [text]="text(sheet)" [against]="sheets.mode() === 'changes' ? against(sheet) : null" [locked]="locked(sheet)" [isOwn]="sheet.draft !== null" [top]="sheets.topOf(one)" [goal]="sheets.goal()" (written)="sheets.write(one, $event)" (began)="attention.arrive()" (moved)="sheets.stay(one, $event)" />
+          <g-editor [path]="one" [text]="text(sheet)" [against]="sheets.mode() === 'changes' ? against(sheet) : null" [locked]="locked(sheet)" [isOwn]="sheet.draft !== null" [top]="sheets.topOf(one)" [goal]="sheets.goal()" (arrived)="sheets.arrive()" (written)="sheets.write(one, $event)" (began)="attention.arrive()" (moved)="sheets.stay(one, $event)" />
         }
       } @else {
         <p class="say sheet" tabindex="0">{{ sheet.trouble ?? 'Reading…' }}</p>

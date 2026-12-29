@@ -18,7 +18,7 @@ const SIZE = { cols: 40, rows: 5 };
 const ROOM = { kind: 'room', size: { cols: 100, rows: 30 } };
 
 /** Where words lead has tests of its own. */
-const leads = { find: vi.fn(async (words: readonly string[]) => await Promise.resolve(words.map(() => []))), point: vi.fn(async () => { await Promise.resolve(); }), follow: vi.fn(async () => { await Promise.resolve(); }) };
+const leads = { find: vi.fn(async (words: readonly string[]) => await Promise.resolve(words.map(() => []))), point: vi.fn(async () => { await Promise.resolve(); }), follow: vi.fn(async () => { await Promise.resolve(); }), typed: vi.fn() };
 let program = new PretendConnection();
 let view: ComponentFixture<ScreenView>;
 let desk: Desk;
@@ -117,7 +117,7 @@ describe('one terminal of a program', () => {
     field?.blur();
     await show(FIRST);
     document.activeElement?.dispatchEvent(keyDown('KeyB'));
-    expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: FIRST, text: 'b' }]);
+    expect([program.deeds, leads.typed.mock.lastCall]).toStrictEqual([[{ kind: 'type', terminal: FIRST, text: 'b' }], ['b']]);
   });
 
   it('what is pasted goes to the one that was in front when the button was pressed, or to nobody', async () => {

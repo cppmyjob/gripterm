@@ -229,6 +229,17 @@ describe('a document', () => {
     expect([text('g-file-view h3'), state?.doc.lineAt(state.selection.main.head).number]).toStrictEqual(['cart.ts', 7]);
   });
 
+  it('one that leads to a file nobody can read has the keyboard go there too, so Escape leaves it', async () => {
+    await plan();
+    await tell('find', { files: [[], []] });
+    await click('g-document .link', 'the cart');
+    await tell('find', { files: [[at('src/cart.ts')]] });
+    await tell('file', 'This file is too large.');
+    expect(document.activeElement?.textContent).toBe('This file is too large.');
+    await key('Escape');
+    expect([root().querySelector('g-file-view h3'), inTheTerminal()]).toStrictEqual([null, true]);
+  });
+
   it('a page of the web is for the browser of the person', async () => {
     await toRead(recent('docs/plan.md'));
     await press('plan.md');

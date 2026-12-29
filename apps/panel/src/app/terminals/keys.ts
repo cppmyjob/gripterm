@@ -1,6 +1,6 @@
 /** What a person can ask the window for without a mouse. */
 export type Action =
-  | { readonly kind: 'bring-back' | 'close' | 'files' | 'full-width' | 'give-path' | 'new' | 'next-part' | 'next-waiting' | 'rename' | 'settings' }
+  | { readonly kind: 'bring-back' | 'close' | 'files' | 'full-width' | 'give-path' | 'new' | 'next-part' | 'next-waiting' | 'rename' | 'settings' | 'shut-file' }
   | { readonly kind: 'go'; readonly place: number }
   /** The terminal in front changes its place in the list. */
   | { readonly kind: 'move'; readonly way: 'down' | 'up' };

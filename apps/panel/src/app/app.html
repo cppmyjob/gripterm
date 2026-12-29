@@ -48,7 +48,9 @@
 @if (adjusting()) { <g-settings (done)="adjusting.set(false)" /> }
 
 <footer>
-  @if (leads.over() !== null) {
+  @if (shuts()) {
+    <p>Esc closes the file</p>
+  } @else if (leads.over() !== null) {
     <p>{{ leads.over() }}</p>
   } @else {
     <span><kbd>Alt+1…0</kbd> go to</span>
