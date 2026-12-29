@@ -293,7 +293,13 @@ window takes none of these.
 - The words of git are not the same in every version: a repository that is not where it should be is
   "not a git repository" for 2.45 and "gitfile does not point to a valid repository" for 2.56.
 - When git is ended, what it has started goes on. Its children have to be found by the number of
-  the parent and by the time: numbers are given again.
+  the parent and by the time: numbers are given again. That does not find whoever was started by a
+  third who has gone already: of a program that goes on starting others 26 to 32 were left, 5 of 5.
+  All of them are attached to the console nobody sees, and Windows names them
+  (`GetConsoleProcessList`): none was left, 5 of 5.
+- The birth of a process, as Windows tells it, may be some milliseconds beside `Date.now()`.
+- A file that is made anew within some seconds after one of the same name has gone has the time of
+  birth of that one. Its number is another one.
 - A file that is being saved is held for that moment, and whoever reads it just then gets `EBUSY`.
 - The window was there after 789 ms before it had files and after 727 ms with them, the middle of 24
   starts each. One start took 0.6 to 2.1 s.

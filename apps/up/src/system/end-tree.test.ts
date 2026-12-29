@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { endTree } from './end-tree';
 
@@ -37,6 +37,20 @@ describe.runIf(process.platform === 'win32')('ending a program with everything i
     await new Promise((resolve) => { program.once('exit', resolve); });
     expect(await endTree({ pid, since, endedAt: Date.now() }, ENV)).toContain(child);
     await expect.poll(() => alive(child), SOON).toBe(false);
+  });
+
+  it('leaves nobody of one that goes on starting others, also through a third who is gone at once. A console that is not only theirs it leaves alone', async () => {
+    const both = await begun(`const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(WAITS)}], { stdio: 'ignore' }); process.stdout.write(child.pid + '.'); ${WAITS}`);
+    expect(await endTree({ pid: both.child, since: both.since, endedAt: null }, ENV, both.pid)).toStrictEqual([both.child]);
+    expect(alive(both.pid)).toBe(true);
+    // Nobody else waits for as long as that for an answer.
+    const mark = 100_000 + process.pid;
+    const since = Date.now();
+    const program = spawn(process.execPath, ['-e', `setInterval(() => require('node:child_process').spawn('cmd.exe', ['/c', 'start /b ping -n 60 -w ${mark} 127.0.0.1'], { stdio: 'ignore' }), 50);`], { stdio: 'ignore', windowsHide: true });
+    const left = (): number => Number(execFileSync('powershell.exe', ['-NoProfile', '-Command', `@(Get-CimInstance Win32_Process -Filter "Name='PING.EXE'" | Where-Object { $_.CommandLine -like '*-w ${mark} *' }).Count`], { windowsHide: true }).toString());
+    await expect.poll(left, SOON).toBeGreaterThan(2);
+    expect((await endTree({ pid: program.pid ?? 0, since, endedAt: null }, ENV)).length).toBeGreaterThan(3);
+    expect(left()).toBe(0);
   });
 
   it('a number somebody else had before proves nothing', async () => {

@@ -55,13 +55,16 @@ interface World {
 class Call {
   public readonly answer: Promise<Buffer | NotNow>;
   private readonly _program: ChildProcessWithoutNullStreams;
-  private readonly _since = Date.now();
+  private readonly _since: number;
   private readonly _printed: Buffer[] = [];
   private _endedAt: number | null = null;
   private _length = 0;
   private _complaint = '';
 
-  constructor(program: ChildProcessWithoutNullStreams, given: string) {
+  constructor(start: () => ChildProcessWithoutNullStreams, given: string) {
+    // The clock first: whoever ends it goes by this time, and nothing that was born before it is ours.
+    this._since = Date.now();
+    const program = start();
     this._program = program;
     this.answer = new Promise((resolve) => {
       program.once('error', (error) => { resolve({ refused: error.message }); });
@@ -111,7 +114,7 @@ export class Git {
     const file = await this._find();
     if (file === null) return { refused: 'git is not on this computer.' };
     return await this._turns.take(async () => {
-      const call = new Call(spawn(file, [...ALWAYS, ...asWords(settings), ...args], { cwd: folder, env: asEnvironment(settings, this._env), windowsHide: true }), text);
+      const call = new Call(() => spawn(file, [...ALWAYS, ...asWords(settings), ...args], { cwd: folder, env: asEnvironment(settings, this._env), windowsHide: true }), text);
       return await this._inTime(call);
     });
   }
