@@ -1,12 +1,18 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NOBODY, at, begin, build, closeShops, commit, copy, goTo, numberOf, openShops, others, point, run, set, standsAt } from '../testing/shops';
-import { git, pressed } from '../testing/trips';
+import { git, near, pressed } from '../testing/trips';
 import { AboutServers } from './about-servers';
 import { type End, ToServer, type Trip } from './to-server';
+import { PATIENT } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 const MAIN = 'refs/heads/main';
-const server = new ToServer({ git, env: NOBODY, login: async () => await Promise.resolve(null) });
+const login = async (): Promise<null> => await Promise.resolve(null);
+const server = new ToServer({ git, env: NOBODY, login });
+/** One that lies beside, for what is not about fetching itself. */
+const beside = new ToServer({ git: near, env: NOBODY, login });
 
 beforeAll(openShops);
 afterAll(closeShops);
@@ -40,7 +46,7 @@ describe('asking a server', () => {
     build('elsewhere', [{ on: 'refs/heads/old', from: `${MAIN}~1` }]);
     const trip = pressed('elsewhere', { hears: () => { goTo('elsewhere', 'refs/heads/old'); } });
     others('elsewhere', 'main', 'theirs');
-    expect(await server.check(trip, ['origin'])).toStrictEqual({ state: 'done', words: '1 commit on origin/main is not here yet.' });
+    expect(await beside.check(trip, ['origin'])).toStrictEqual({ state: 'done', words: '1 commit on origin/main is not here yet.' });
     expect(standsAt('elsewhere').branch).toBe('old');
   });
 
@@ -52,17 +58,17 @@ describe('asking a server', () => {
     const [about, squashed] = [new AboutServers(), numberOf('new', 'refs/remotes/origin/squashed')];
     const gone = (): readonly boolean[] => ['main', 'squashed', 'HEAD'].map((name) => about.isMissing(`refs/remotes/origin/${name}`, squashed));
     // When the server does not tell, the list goes by what git has.
-    const go = git.go.bind(git);
-    const mute = vi.spyOn(git, 'go').mockImplementation(async (folder, args, how) => await (args[0] === 'ls-remote' ? Promise.resolve({ refused: 'no' }) : go(folder, args, how)));
-    expect(await server.check(pressed('new', { about }), ['origin'])).toMatchObject({ state: 'done', words: 'origin has no branch next yet.' });
+    const go = near.go.bind(near);
+    const mute = vi.spyOn(near, 'go').mockImplementation(async (folder, args, how) => await (args[0] === 'ls-remote' ? Promise.resolve({ refused: 'no' }) : go(folder, args, how)));
+    expect(await beside.check(pressed('new', { about }), ['origin'])).toMatchObject({ state: 'done', words: 'origin has no branch next yet.' });
     expect(gone()).toStrictEqual([false, false, false]);
     mute.mockRestore();
-    await server.check(pressed('new', { about }), ['origin']);
+    await beside.check(pressed('new', { about }), ['origin']);
     expect(gone()).toStrictEqual([false, true, false]);
     // Of the others nobody says that the server has just told where they stand.
     expect(about.saidAt('refs/remotes/origin/main')).toBeNull();
     point('new-server', 'refs/heads/squashed', squashed);
-    await server.check(pressed('new', { about }), ['origin']);
+    await beside.check(pressed('new', { about }), ['origin']);
     expect(gone()).toStrictEqual([false, false, false]);
   });
 
@@ -79,9 +85,9 @@ describe('asking a server', () => {
 
   it('when git cannot count what has come nobody says that there is nothing', async () => {
     copy('broken');
-    const text = git.text.bind(git);
-    vi.spyOn(git, 'text').mockImplementation(async (folder, args, given) => await (args[0] === 'rev-list' ? Promise.resolve({ refused: 'git did not answer in 20 seconds.' }) : text(folder, args, given)));
-    await expect(server.check(pressed('broken'), ['origin'])).rejects.toThrow('git did not answer in 20 seconds.');
+    const text = near.text.bind(near);
+    vi.spyOn(near, 'text').mockImplementation(async (folder, args, given) => await (args[0] === 'rev-list' ? Promise.resolve({ refused: 'git did not answer in 20 seconds.' }) : text(folder, args, given)));
+    await expect(beside.check(pressed('broken'), ['origin'])).rejects.toThrow('git did not answer in 20 seconds.');
   });
 
   it('of two servers each is asked, and one that does not answer keeps nobody from hearing the other', async () => {

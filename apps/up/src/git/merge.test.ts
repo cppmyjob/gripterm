@@ -1,13 +1,16 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { NOBODY, at, begin, changed, closeShops, commit, copy, give, numberOf, openShops, run, save, set, standsAt } from '../testing/shops';
-import { git, pressed } from '../testing/trips';
+import { NOBODY, at, begin, changed, closeShops, commit, copy, lay, numberOf, openShops, run, set, standsAt } from '../testing/shops';
+import { near, pressed } from '../testing/trips';
 import { type End, ToServer, type Trip } from './to-server';
+import { PATIENT } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 const MAIN = 'refs/heads/main';
-const server = new ToServer({ git, env: NOBODY, login: async () => await Promise.resolve(null) });
+const server = new ToServer({ git: near, env: NOBODY, login: async () => await Promise.resolve(null) });
 
 beforeAll(openShops);
 afterAll(closeShops);
@@ -33,15 +36,10 @@ describe('what a merge leaves alone', () => {
     expect(read('ignored/.env')).toBe('mine\n');
     rmSync(at('ignored/.env'));
     // Longer than old programs of Windows can take. Only git itself has to put it there.
-    const [long, before] = [`${'deep/'.repeat(60)}a.txt`, numberOf('ignored', MAIN)];
-    run('ignored', 'reset', '-q', '--soft', 'refs/remotes/origin/main');
-    run('ignored', 'update-index', '--add', '--cacheinfo', `100644,${run('ignored', 'rev-parse', 'HEAD:a.txt')},${long}`);
-    run('ignored', 'commit', '-q', '-m', 'long');
-    give('ignored');
-    run('ignored', 'update-ref', MAIN, before);
-    run('ignored', 'read-tree', before);
+    const name = `${'n'.repeat(240)}.txt`;
+    lay('ignored-server', MAIN, 'a long name', { 'a.txt': 'one\n', 'b.txt': 'one\n', [name]: 'theirs\n' });
     expect(await pull('ignored')).toMatchObject({ state: 'done' });
-    expect(read(`ignored/${long}`)).toBe('one\n');
+    expect(read(`ignored/${name}`)).toBe('theirs\n');
   });
 
   it('a change of the person that stands in the way, and git says which it is', async () => {
@@ -53,8 +51,7 @@ describe('what a merge leaves alone', () => {
 
   it('before the first commit too, where git listens to nobody: no file is written over, and no folder goes', async () => {
     copy('known');
-    save('known', 'files', { '.env': 'theirs\n', data: 'theirs\n', ...Object.fromEntries(Array.from({ length: 10 }, (_, place) => [`f${place}.txt`, 'theirs\n'])) });
-    give('known');
+    lay('known-server', MAIN, 'files', { '.env': 'theirs\n', data: 'theirs\n', ...Object.fromEntries(Array.from({ length: 10 }, (_, place) => [`f${place}.txt`, 'theirs\n'])) });
     begin('own');
     set('own', 'remote "origin"', `url = ${at('known-server').replaceAll('\\', '/')}`, 'fetch = +refs/heads/*:refs/remotes/origin/*');
     ignore('own', '*');
@@ -79,18 +76,11 @@ describe('what a merge leaves alone', () => {
   });
 
   it('a repository inside of this one with all that is in it, where a file comes in its place', async () => {
-    copy('outer');
-    mkdirSync(at('outer/tool'));
-    begin('outer/tool');
-    commit('outer/tool', 'of its own');
-    save('outer', 'files', { 'a.txt': 'one\n' });
-    const before = numberOf('outer', MAIN);
-    run('outer', 'update-index', '--force-remove', 'tool');
-    run('outer', 'update-index', '--add', '--cacheinfo', `100644,${run('outer', 'rev-parse', 'HEAD:a.txt')},tool`);
-    run('outer', 'commit', '-q', '-m', 'a file now');
-    give('outer');
-    run('outer', 'update-ref', MAIN, before);
-    run('outer', 'read-tree', before);
+    begin('tool');
+    commit('tool', 'of its own');
+    changed('outer', { tool: 'a file now\n' }, { 'a.txt': 'one\n', tool: { commit: numberOf('tool', MAIN) } });
+    rmSync(at('outer/tool'), { recursive: true });
+    renameSync(at('tool'), at('outer/tool'));
     writeFileSync(at('outer/tool/mine.txt'), 'mine\n');
     expect(await pull('outer')).toStrictEqual(failed(new RegExp(String.raw`${HERE_ALREADY}tool$`, 'u')));
     expect([read('outer/tool/mine.txt'), standsAt('outer/tool').head !== null]).toStrictEqual(['mine\n', true]);
@@ -98,8 +88,8 @@ describe('what a merge leaves alone', () => {
 
   it('when git does not say what comes nothing is merged', async () => {
     changed('mute', { 'a.txt': 'two\n' });
-    const text = git.text.bind(git);
-    vi.spyOn(git, 'text').mockImplementation(async (folder, args, given) => await (args[0] === 'diff-tree' ? Promise.resolve({ refused: 'git did not answer in 20 seconds.' }) : text(folder, args, given)));
+    const text = near.text.bind(near);
+    vi.spyOn(near, 'text').mockImplementation(async (folder, args, given) => await (args[0] === 'diff-tree' ? Promise.resolve({ refused: 'git did not answer in 20 seconds.' }) : text(folder, args, given)));
     expect(await pull('mute')).toStrictEqual(failed(/^git did not answer in 20 seconds\.$/u));
     expect(read('mute/a.txt')).toBe('one\n');
   });
@@ -145,8 +135,8 @@ describe('a merge that cannot be done as a whole', () => {
   it('and git does not compare the files afterwards says what may be', async () => {
     changed('dumb', { '.gitattributes': '*.strict filter=strict\n', 'a.txt': 'two\n', 'c.strict': 'two\n' });
     set('dumb', 'filter "strict"', 'smudge = "exit 1"', 'required = true');
-    const text = git.text.bind(git);
-    vi.spyOn(git, 'text').mockImplementation(async (folder, args, given) => await (args[0] === 'hash-object' ? Promise.resolve({ refused: 'git did not answer in 20 seconds.' }) : text(folder, args, given)));
+    const text = near.text.bind(near);
+    vi.spyOn(near, 'text').mockImplementation(async (folder, args, given) => await (args[0] === 'hash-object' ? Promise.resolve({ refused: 'git did not answer in 20 seconds.' }) : text(folder, args, given)));
     const { words } = await pull('dumb');
     expect(words.slice(words.indexOf('It has'))).toBe(`${STOPPED.replace('these are', 'these may be')}a.txt\n.gitattributes`);
   });

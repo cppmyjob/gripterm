@@ -5,9 +5,13 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Git } from './git';
 import { type Look, type Seen, lookAt } from './look';
+import { NO_SETTINGS } from '../testing/shops';
+import { PATIENT, clear } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 /** Nobody's own settings, name or keys. */
-const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } as Record<string, string>;
+const ENV = { ...process.env, ...NO_SETTINGS } as Record<string, string>;
 const PERSON = { ...ENV, GIT_AUTHOR_NAME: 'Ann', GIT_AUTHOR_EMAIL: 'ann@example.com', GIT_COMMITTER_NAME: 'Ann', GIT_COMMITTER_EMAIL: 'ann@example.com' };
 const git = new Git({ find: async () => await Promise.resolve('git'), env: PERSON });
 let root = '';
@@ -28,7 +32,7 @@ async function seen(folder: string, how: Partial<Look> = {}): Promise<Seen> {
 }
 
 beforeAll(() => { root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-look-'))); });
-afterAll(() => { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
+afterAll(async () => { await clear(root); });
 
 describe('what has changed', () => {
   it('before the first commit everything is new, and nothing is anybody\'s work yet', async () => {
@@ -95,11 +99,11 @@ describe('what the person has worked on', () => {
   });
 
   it('is looked up again only after another commit', async () => {
-    const before = await seen('both');
-    expect((await seen('both', { before })).mine).toBe(before.mine);
+    const before = await seen('both', { count: false });
+    expect((await seen('both', { before, count: false })).mine).toBe(before.mine);
     put('both/more.ts', '');
     commit('both', 'More');
-    expect([...(await seen('both', { before })).mine.keys()]).toContain(at('both/more.ts'));
+    expect([...(await seen('both', { before, count: false })).mine.keys()]).toContain(at('both/more.ts'));
   });
 
   it('nobody has worked there as long as git does not know who the person is', async () => {

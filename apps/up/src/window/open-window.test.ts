@@ -1,13 +1,14 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { freeProfile } from './browser';
 import { openWindow } from './open-window';
+import { clear } from '../testing/patience';
 
 let home = '';
 beforeEach(() => { home = mkdtempSync(path.join(tmpdir(), 'gripterm-open-')); });
-afterEach(() => { rmSync(home, { recursive: true, force: true, maxRetries: 5 }); });
+afterEach(async () => { await clear(home); });
 
 const NODE = async (script: string): Promise<number | null> => await new Promise((resolve) => {
   openWindow({ browser: process.execPath, extra: ['-e', script, '--'] }, 'http://127.0.0.1:1/#key', home).onEnd(resolve);

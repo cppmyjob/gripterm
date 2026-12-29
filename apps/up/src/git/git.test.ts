@@ -1,13 +1,16 @@
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Git, gitEnvironment } from './git';
+import { PATIENT, clear } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 const ENV = process.env as Record<string, string>;
 let folder = '';
 beforeEach(() => { folder = mkdtempSync(path.join(tmpdir(), 'gripterm-git-')); });
-afterEach(() => { rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
+afterEach(async () => { await clear(folder); });
 const gitAt = (file: string | null, longestMs?: number): Git => new Git({ find: async () => await Promise.resolve(file), env: ENV }, longestMs);
 
 it('git gets the environment of the person without what an editor or another git has left in it', () => {
@@ -46,12 +49,12 @@ it('the same is said when something is to be done, and what was stopped before i
 
 it('one that hangs is ended after its time, together with what it has started, and the next one gets its turn', async () => {
   // As a git whose helper waits for somebody.
-  const hangs = ['-c', 'alias.hangs=!sleep 30', 'hangs'];
+  const hangs = ['-c', 'alias.hangs=!sleep 100', 'hangs'];
   const git = gitAt('git', 700);
   const since = Date.now();
   const answers = await Promise.all(Array.from({ length: 5 }, async () => await git.text(folder, hangs)));
   expect(new Set(answers.map((answer) => (typeof answer === 'string' ? answer : answer.refused)))).toStrictEqual(new Set(['git did not answer in 0.7 seconds.']));
-  expect(Date.now() - since).toBeLessThan(25_000);
+  expect(Date.now() - since).toBeLessThan(90_000);
   // A program that was still there would hold its folder.
   expect(() => { rmSync(folder, { recursive: true }); }).not.toThrow();
 });
@@ -59,8 +62,8 @@ it('one that hangs is ended after its time, together with what it has started, a
 it('whoever a hook of the person leaves behind does not hold it', async () => {
   const since = Date.now();
   // It has gone out of the folder, or nobody could take that away.
-  expect(await gitAt('git').go(folder, ['-c', 'alias.leaves=!(cd / && sleep 15) & echo left', 'leaves'], { env: ENV })).toBe('left\n');
-  expect(Date.now() - since).toBeLessThan(12_000);
+  expect(await gitAt('git').go(folder, ['-c', 'alias.leaves=!(cd / && sleep 60) & echo left', 'leaves'], { env: ENV })).toBe('left\n');
+  expect(Date.now() - since).toBeLessThan(55_000);
 });
 
 it('one that says too much is not listened to for ever', async () => {

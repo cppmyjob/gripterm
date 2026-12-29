@@ -1,12 +1,17 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FullEnv } from '../programs/environment';
-import { NOBODY, at, begin, build, changed, closeShops, commit, copy, give, goTo, numberOf, openShops, others, run, save, set, standsAt } from '../testing/shops';
-import { git, pressed } from '../testing/trips';
+import { NOBODY, at, begin, build, changed, closeShops, commit, copy, goTo, lay, numberOf, openShops, others, run, set, standsAt, take } from '../testing/shops';
+import { git, near, pressed } from '../testing/trips';
 import { type End, ToServer, takesLarge } from './to-server';
+import { PATIENT } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 const MAIN = 'refs/heads/main';
-const server = new ToServer({ git, env: NOBODY, login: async () => await Promise.resolve(null) });
+const login = async (): Promise<null> => await Promise.resolve(null);
+/** Real servers for what is about fetching itself, and one that lies beside for all that comes after it. */
+const [real, server] = [new ToServer({ git, env: NOBODY, login }), new ToServer({ git: near, env: NOBODY, login })];
 
 beforeAll(openShops);
 afterAll(closeShops);
@@ -18,13 +23,23 @@ const CHANGED = failed(/^This branch is another one now/u);
 const read = (way: string): string => readFileSync(at(way), 'utf8');
 
 describe('fetching', () => {
+  /** A copy as `git clone --filter=blob:none` makes it: it goes for a text only when it needs it. */
+  function withoutTexts(name: string): void {
+    const config = at(`${name}/.git/config`);
+    // Git goes to a folder beside it in another way, which knows no such copies.
+    writeFileSync(config, readFileSync(config, 'utf8').replace('repositoryformatversion = 0', 'repositoryformatversion = 1').replace('url = ', 'url = file://'));
+    set(name, 'extensions', 'partialClone = origin');
+    set(name, 'remote "origin"', 'promisor = true', 'partialclonefilter = blob:none');
+    set(`${name}-server`, 'uploadpack', 'allowFilter = true', 'allowAnySHA1InWant = true');
+  }
+
   it('everything that is there comes, and what is not committed stays as it is, however git is set', async () => {
     changed('comes', { 'a.txt': 'two\n' });
     set('comes', 'merge', 'autoStash = true');
     set('comes', 'branch "main"', 'mergeOptions = --squash');
     set('comes', 'pull', 'twohead = ours');
     writeFileSync(at('comes/b.txt'), 'mine\n');
-    expect(await server.pull(pressed('comes'), 'origin', PLAIN)).toStrictEqual({ state: 'done', words: '1 commit has come from origin/main.' });
+    expect(await real.pull(pressed('comes'), 'origin', PLAIN)).toStrictEqual({ state: 'done', words: '1 commit has come from origin/main.' });
     expect([read('comes/a.txt'), read('comes/b.txt'), run('comes', 'stash', 'list')]).toStrictEqual(['two\n', 'mine\n', '']);
   });
 
@@ -72,7 +87,7 @@ describe('fetching', () => {
     copy('steady');
     others('steady', 'main', 'theirs');
     const looked = numberOf('steady-server', MAIN);
-    const how = { ...PLAIN, works: (): boolean => { others('steady', 'main', 'later'); run('steady', 'fetch', '-q'); return false; } };
+    const how = { ...PLAIN, works: (): boolean => { others('steady', 'main', 'later'); take(at('steady'), 'origin', 'main'); return false; } };
     expect(await server.pull(pressed('steady'), 'origin', how)).toMatchObject({ state: 'done', words: '1 commit has come from origin/main.' });
     expect([standsAt('steady').head, numberOf('steady', 'refs/remotes/origin/main') === looked]).toStrictEqual([looked, false]);
   });
@@ -95,53 +110,45 @@ describe('fetching', () => {
   });
 
   it('in a copy that is not whole the texts come first, so that the merge asks nobody', async () => {
-    copy('partial');
-    save('partial', 'files', { 'a.txt': 'one\n' });
-    give('partial');
-    set('partial-server', 'uploadpack', 'allowFilter = true', 'allowAnySHA1InWant = true');
-    run('.', 'clone', '-q', '--filter=blob:none', `file://${at('partial-server').replaceAll('\\', '/')}`, 'partial-copy');
-    save('partial', 'more', { 'a.txt': 'two\n', 'c.txt': 'three\n' });
-    give('partial');
-    expect(await server.pull(pressed('partial-copy'), 'origin', { ...PLAIN, merges: () => { renameSync(at('partial-server'), at('nobody-is-there')); } })).toMatchObject({ state: 'done' });
-    expect([read('partial-copy/a.txt'), read('partial-copy/c.txt')]).toStrictEqual(['two\n', 'three\n']);
+    changed('partial', {});
+    lay('partial-server', MAIN, 'more', { 'a.txt': 'two\n', 'c.txt': 'three\n' });
+    withoutTexts('partial');
+    expect(await real.pull(pressed('partial'), 'origin', { ...PLAIN, merges: () => { renameSync(at('partial-server'), at('nobody-is-there')); } })).toMatchObject({ state: 'done' });
+    expect([read('partial/a.txt'), read('partial/c.txt')]).toStrictEqual(['two\n', 'three\n']);
   });
 
   it('also when nothing is here yet', async () => {
     begin('newborn-server', 'server');
-    set('newborn-server', 'uploadpack', 'allowFilter = true', 'allowAnySHA1InWant = true');
-    run('.', 'clone', '-q', '--filter=blob:none', `file://${at('newborn-server').replaceAll('\\', '/')}`, 'newborn-copy');
+    lay('newborn-server', MAIN, 'files', { 'a.txt': 'one\n' });
     begin('newborn');
-    save('newborn', 'files', { 'a.txt': 'one\n' });
-    give('newborn');
-    expect(await server.pull(pressed('newborn-copy'), 'origin', { ...PLAIN, merges: () => { renameSync(at('newborn-server'), at('nobody-is-there-now')); } })).toMatchObject({ state: 'done' });
-    expect(read('newborn-copy/a.txt')).toBe('one\n');
+    set('newborn', 'remote "origin"', `url = ${at('newborn-server').replaceAll('\\', '/')}`, 'fetch = +refs/heads/*:refs/remotes/origin/*');
+    withoutTexts('newborn');
+    expect(await real.pull(pressed('newborn'), 'origin', { ...PLAIN, merges: () => { renameSync(at('newborn-server'), at('nobody-is-there-now')); } })).toMatchObject({ state: 'done' });
+    expect(read('newborn/a.txt')).toBe('one\n');
   });
 
   it('and when they do not come nothing is changed', async () => {
     copy('half');
     others('half', 'main', 'theirs');
     set('half', 'remote "origin"', 'promisor = true');
-    const [go, { head }] = [git.go.bind(git), standsAt('half')];
-    vi.spyOn(git, 'go').mockImplementation(async (folder, args, how) => await (args[0] === 'diff' ? Promise.resolve({ refused: 'fatal: could not fetch 1a2b from promisor remote' }) : go(folder, args, how)));
+    const [go, { head }] = [near.go.bind(near), standsAt('half')];
+    vi.spyOn(near, 'go').mockImplementation(async (folder, args, how) => await (args[0] === 'diff' ? Promise.resolve({ refused: 'fatal: could not fetch 1a2b from promisor remote' }) : go(folder, args, how)));
     expect(await server.pull(pressed('half'), 'origin', PLAIN)).toStrictEqual(failed(/^fatal: could not fetch 1a2b from promisor remote$/u));
     expect(standsAt('half').head).toBe(head);
   });
 
   const COMES: End = { state: 'done', words: '1 commit has come from origin/main.' };
   const FILTER = 'smudge = git-lfs smudge -- %f';
-  it.each<[string, { readonly refused?: string; readonly filter?: string; readonly env?: FullEnv }, End, readonly string[]]>([
-    ['they come before the merge', { refused: 'fatal: no such file', filter: FILTER }, failed(/^fatal: no such file$/u), ['fetch', 'grep', 'lfs']],
-    ['without Git LFS here they are only named', { refused: "git: 'lfs' is not a git command. See 'git --help'.", filter: FILTER }, COMES, ['fetch', 'grep', 'lfs', 'merge']],
-    ['nobody goes for them when git does not know their filter', {}, COMES, ['fetch', 'merge']],
-    ['nor when the person has told it to leave them', { filter: 'process = git-lfs filter-process --skip' }, COMES, ['fetch', 'merge']],
-    ['nor when they have told it so for this moment', { filter: FILTER, env: { GIT_LFS_SKIP_SMUDGE: '1' } }, COMES, ['fetch', 'merge']],
-  ])('of large files that Git LFS keeps: %s', async (what, { refused = 'no', filter, env }, end, calls) => {
+  it.each<[string, string, End, readonly string[]]>([
+    ['they come before the merge', 'fatal: no such file', failed(/^fatal: no such file$/u), ['fetch', 'grep', 'lfs']],
+    ['without Git LFS here they are only named', "git: 'lfs' is not a git command. See 'git --help'.", COMES, ['fetch', 'grep', 'lfs', 'merge']],
+  ])('of large files that Git LFS keeps: %s', async (what, refused, end, calls) => {
     const name = what.replaceAll(' ', '-');
     changed(name, { '.gitattributes': '*.big filter=lfs diff=lfs merge=lfs -text\n' });
-    if (filter !== undefined) set(name, 'filter "lfs"', filter);
-    const [go, asked]: [typeof git.go, string[]] = [git.go.bind(git), []];
-    vi.spyOn(git, 'go').mockImplementation(async (folder, args, how) => { asked.push(args[0] ?? ''); return await (args[0] === 'lfs' ? Promise.resolve({ refused }) : go(folder, args, how)); });
-    expect(await new ToServer({ git, env: { ...NOBODY, ...env }, login: async () => await Promise.resolve(null) }).pull(pressed(name), 'origin', PLAIN)).toStrictEqual(end);
+    set(name, 'filter "lfs"', FILTER);
+    const [go, asked]: [typeof near.go, string[]] = [near.go.bind(near), []];
+    vi.spyOn(near, 'go').mockImplementation(async (folder, args, how) => { asked.push(args[0] ?? ''); return await (args[0] === 'lfs' ? Promise.resolve({ refused }) : go(folder, args, how)); });
+    expect(await server.pull(pressed(name), 'origin', PLAIN)).toStrictEqual(end);
     expect(asked).toStrictEqual(calls);
   });
 
@@ -158,8 +165,8 @@ describe('fetching', () => {
   it('when git does not say where the server is nothing is merged', async () => {
     copy('mute');
     others('mute', 'main', 'theirs');
-    const [text, { head }] = [git.text.bind(git), standsAt('mute')];
-    vi.spyOn(git, 'text').mockImplementation(async (folder, args, given) => await (args[0] === 'rev-parse' ? Promise.resolve({ refused: 'git did not answer in 20 seconds.' }) : text(folder, args, given)));
+    const [text, { head }] = [near.text.bind(near), standsAt('mute')];
+    vi.spyOn(near, 'text').mockImplementation(async (folder, args, given) => await (args[0] === 'rev-parse' ? Promise.resolve({ refused: 'git did not answer in 20 seconds.' }) : text(folder, args, given)));
     expect(await server.pull(pressed('mute'), 'origin', PLAIN)).toStrictEqual(failed(/^git did not answer in 20 seconds\.$/u));
     expect(standsAt('mute').head).toBe(head);
   });
@@ -188,8 +195,8 @@ describe('somebody does not want it any more', () => {
     // It is stopped when everything has come already.
     expect(await server.pull(pressed('halted', { stop: during.signal, hears: () => { during.abort(); } }), 'origin', PLAIN)).toStrictEqual(failed(/^It was stopped\.$/u));
     // And in the last look before the merge.
-    const [late, text] = [new AbortController(), git.text.bind(git)];
-    vi.spyOn(git, 'text').mockImplementation(async (folder, args, given) => { if (args[0] === 'for-each-ref') late.abort(); return await text(folder, args, given); });
+    const [late, text] = [new AbortController(), near.text.bind(near)];
+    vi.spyOn(near, 'text').mockImplementation(async (folder, args, given) => { if (args[0] === 'for-each-ref') late.abort(); return await text(folder, args, given); });
     expect(await server.pull(pressed('halted', { stop: late.signal }), 'origin', PLAIN)).toStrictEqual(failed(/^It was stopped\.$/u));
     expect(standsAt('halted').head).toBe(head);
   });

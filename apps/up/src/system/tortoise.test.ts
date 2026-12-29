@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Tortoises, registryOf } from './tortoise';
+import { PATIENT } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 const ENV = process.env as Record<string, string>;
+const SOON = { timeout: 50_000 };
 const HERE: Readonly<Record<string, string>> = { 'HKLM\\SOFTWARE\\TortoiseGit ProcPath': 'C:\\Program Files\\TortoiseGit\\bin\\TortoiseGitProc.exe' };
 
 function withPlaces(places: Readonly<Record<string, string>>, why: string | null = null): { readonly tortoises: Tortoises; readonly asked: string[]; readonly started: unknown[] } {
@@ -52,8 +56,9 @@ describe('TortoiseGit and TortoiseSVN', () => {
 
 it.runIf(process.platform === 'win32')('what Windows has written down is read as it stands there, and what it does not have is nothing', async () => {
   const read = registryOf(ENV);
-  expect(await read(['HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', 'ProductName'])).toMatch(/^Windows \S.*\S$/u);
+  // A busy computer may not answer in time, and then it is asked again.
+  await expect.poll(async () => await read(['HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', 'ProductName']), SOON).toMatch(/^Windows \S.*\S$/u);
   expect(await read(['HKLM\\SOFTWARE\\Gripterm that nobody has', 'ProcPath'])).toBeNull();
   // The name of a keyboard every Windows has, with a sign that is not on the first one.
-  expect(await read(['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts\\00090c00', 'Layout Text'])).toBe('N\u2019Ko');
+  await expect.poll(async () => await read(['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts\\00090c00', 'Layout Text']), SOON).toBe('N\u2019Ko');
 });

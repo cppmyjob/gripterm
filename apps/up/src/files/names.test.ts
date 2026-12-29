@@ -2,14 +2,18 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Git } from '../git/git';
 import { Keepers } from './keepers';
 import { allNames } from './names';
 import { Reach } from './reach';
 import { walk } from './walk';
+import { NOBODY } from '../testing/shops';
+import { PATIENT, clear } from '../testing/patience';
 
-const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Ann', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'Ann', GIT_COMMITTER_EMAIL: 'a@example.com' } as Record<string, string>;
+vi.setConfig(PATIENT);
+
+const ENV = NOBODY;
 let root = '';
 const at = (way: string): string => path.join(root, way);
 const put = (...ways: readonly string[]): void => { for (const way of ways) { mkdirSync(path.dirname(at(way)), { recursive: true }); writeFileSync(at(way), ''); } };
@@ -37,7 +41,7 @@ beforeAll(() => {
   repository('plain/deep/inner');
   put('plain/deep/inner/i.ts');
 });
-afterAll(() => { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
+afterAll(async () => { await clear(root); });
 
 const names = async (...folders: readonly string[]): Promise<readonly string[]> => {
   const all = await allNames(folders, { git: new Git({ find: async () => await Promise.resolve('git'), env: ENV }), reach: new Reach(() => []), keepers: new Keepers(at('home')) });

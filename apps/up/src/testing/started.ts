@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +6,7 @@ import type { Address, Agent, Deed } from '@gripterm/core';
 import { type DeskLetter, type PageLetter, type ProgramLetter, type Question, readProgramLetter, writeLetter } from '@gripterm/protocol';
 import { WebSocket } from 'ws';
 import { type UpOptions, up } from '../up';
+import { clear } from './patience';
 
 /** Several checks may run beside each other, and then a terminal takes its time. */
 const LONGEST_MS = 40_000;
@@ -73,7 +74,7 @@ export async function finish(): Promise<void> {
   for (const page of pages.splice(0)) page.terminate();
   for (const stop of stops.splice(0)) stop(0);
   await Promise.all(runs.splice(0));
-  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await clear(home);
 }
 
 export async function start(over: Partial<UpOptions> = {}): Promise<number> {

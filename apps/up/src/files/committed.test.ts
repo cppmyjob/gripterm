@@ -3,13 +3,17 @@ import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { NotNow } from '@gripterm/core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Git } from '../git/git';
 import { committed } from './committed';
 import { Reach } from './reach';
+import { NOBODY } from '../testing/shops';
+import { PATIENT, clear } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 /** Nobody's own settings, name or keys. */
-const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Ann', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'Ann', GIT_COMMITTER_EMAIL: 'a@example.com' } as Record<string, string>;
+const ENV = NOBODY;
 const PICTURE = Buffer.from('89504e470d0a1a0a00000001', 'hex');
 const LONG = 'the same line\n'.repeat(20);
 let root = '';
@@ -45,7 +49,7 @@ beforeAll(() => {
   run('shop', 'merge', '-q', '--no-ff', '-m', 'Together', 'side');
   ids.Together = run('shop', 'rev-parse', 'HEAD');
 });
-afterAll(() => { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
+afterAll(async () => { await clear(root); });
 
 const knows = committed({ git: new Git({ find: async () => await Promise.resolve('git'), env: ENV }), reach: new Reach(() => []), locale: 'ru-RU' });
 /** As a person reads it. */

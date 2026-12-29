@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Desk, Places, Terminal, TerminalState } from '@gripterm/core';
@@ -9,9 +9,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { Git } from '../git/git';
 import { Reach } from './reach';
 import { Works } from './works';
+import { NOBODY } from '../testing/shops';
+import { PATIENT, clear } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 /** Nobody's own settings, name or keys. */
-const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Ann', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'Ann', GIT_COMMITTER_EMAIL: 'a@example.com' } as Record<string, string>;
+const ENV = NOBODY;
 let root = '';
 const at = (way: string): string => path.join(root, way);
 const put = (way: string, text = ''): string => {
@@ -33,7 +37,7 @@ beforeAll(() => {
   mkdirSync(at('plain'));
   put('papers/plan.md', '- [x] one\n- [ ] two\n');
 });
-afterAll(() => { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
+afterAll(async () => { await clear(root); });
 
 const address = (number: number): { readonly machine: string; readonly number: number } => ({ machine: 'home', number });
 const terminal = (number: number, folder: string, over: { readonly places?: Partial<Places>; readonly state?: TerminalState['kind'] } = {}): Terminal => ({
@@ -140,29 +144,22 @@ describe('the commits', () => {
     vi.useRealTimers();
   });
 
-  it('what the person has just done there is seen in the first answer, also when they have only read for a while before that', async () => {
+  it('what the person has just done there is seen in the first answer, also when they have only read for a while, and so is what has gone to a server', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     terminals = [terminal(1, 'shop')];
     expect((await wholeWork({ commits: true })).folders).toMatchObject([{ history: { servers: [] } }]);
     vi.advanceTimersByTime(600_000);
-    git('shop', 'config', 'remote.origin.url', at('nowhere'));
+    const [config, before] = [at('shop/.git/config'), readFileSync(at('shop/.git/config'), 'utf8')];
+    writeFileSync(config, `${before}[remote "origin"]\n\turl = nowhere\n`);
     // A large repository: git needs longer than anybody else is kept waiting.
     const text = world.text.bind(world);
-    vi.spyOn(world, 'text').mockImplementation(async (folder, args, given) => { if (args[0] === 'for-each-ref') await new Promise((resolve) => { setTimeout(resolve, 600); }); return await text(folder, args, given); });
-    const { folders } = await work(1, { touched: at('shop'), commits: true });
-    git('shop', 'config', '--remove-section', 'remote.origin');
-    expect(folders).toMatchObject([{ history: { servers: ['origin'] } }]);
-    vi.useRealTimers();
-  });
-
-  it('what has gone to a server is seen by whoever looks next, whatever the pause', async () => {
-    terminals = [terminal(1, 'shop')];
-    expect((await wholeWork({ commits: true })).folders).toMatchObject([{ history: { servers: [] } }]);
-    git('shop', 'config', 'remote.origin.url', at('nowhere'));
+    const slow = vi.spyOn(world, 'text').mockImplementation(async (folder, args, given) => { if (args[0] === 'for-each-ref') await new Promise((resolve) => { setTimeout(resolve, 600); }); return await text(folder, args, given); });
+    expect((await work(1, { touched: at('shop'), commits: true })).folders).toMatchObject([{ history: { servers: ['origin'] } }]);
+    slow.mockRestore();
+    writeFileSync(config, before);
     works.over(at('shop'));
-    const { folders } = await wholeWork({ commits: true });
-    git('shop', 'config', '--remove-section', 'remote.origin');
-    expect(folders).toMatchObject([{ history: { servers: ['origin'] } }]);
+    expect((await wholeWork({ commits: true })).folders).toMatchObject([{ history: { servers: [] } }]);
+    vi.useRealTimers();
   });
 
   it('what git does not tell about them is said, and the files are there', async () => {

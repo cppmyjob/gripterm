@@ -1,6 +1,9 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endTree } from './end-tree';
+import { PATIENT } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 const SOON = { timeout: 40_000 };
 const ENV = process.env as Record<string, string>;

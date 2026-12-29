@@ -13,7 +13,7 @@ const seen = async (file: string): Promise<{ readonly number: bigint; readonly w
  * there are, leaves its lock, and then nobody can write there any more. One that was written
  * since then and is still there after a moment is ours. Every other one is left alone.
  */
-export async function removeLeftLocks(git: Git, root: string, { names, since }: { readonly names: readonly string[]; readonly since: number }): Promise<void> {
+export async function removeLeftLocks(git: Pick<Git, 'text'>, root: string, { names, since }: { readonly names: readonly string[]; readonly since: number }): Promise<void> {
   const printed = await git.text(root, ['rev-parse', ...names.flatMap((name) => ['--git-path', `${name}.lock`])]);
   if (typeof printed !== 'string') return;
   const locks = printed.trim().split('\n').map((place) => path.resolve(root, place));

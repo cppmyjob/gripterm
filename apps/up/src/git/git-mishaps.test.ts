@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { Git } from './git';
+import { PATIENT } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 const started = vi.hoisted((): ChildProcess[] => []);
 vi.mock('node:child_process', async (original) => {

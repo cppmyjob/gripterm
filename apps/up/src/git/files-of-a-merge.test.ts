@@ -6,14 +6,16 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { PATIENT, clear } from '../testing/patience';
 import { type Changes, changesIn, heldOpen, inTheWay, standsOf } from './files-of-a-merge';
 
+vi.setConfig(PATIENT);
 vi.mock('node:fs/promises', async (original) => { const all = await original<typeof disk>(); return { ...all, open: vi.fn(all.open), rename: vi.fn(all.rename) }; });
 
 let root = '';
 const put = (...ways: readonly string[]): void => { for (const way of ways) { mkdirSync(path.dirname(path.join(root, way)), { recursive: true }); writeFileSync(path.join(root, way), way); } };
 beforeEach(() => { root = mkdtempSync(path.join(tmpdir(), 'gripterm-merge-')); });
-afterEach(() => { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
+afterEach(async () => { await clear(root); });
 
 /** What comes, and what goes. */
 const changes = (come: readonly string[], ...gone: readonly string[]): Changes => ({ come: come.map((way) => ({ way, isFolder: way === 'vendor' })), changed: [], gone, instead: [], ids: new Map() });

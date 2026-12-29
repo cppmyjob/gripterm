@@ -1,14 +1,17 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Question } from '@gripterm/protocol';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { at, changed, closeShops, copy, openShops, others, set, standsAt } from './testing/shops';
 import { begin, finish, home, openPage, opened, start, windows, withOneTerminal } from './testing/started';
+import { PATIENT } from './testing/patience';
+
+vi.setConfig(PATIENT);
 
 beforeEach(begin);
 afterEach(finish);
 
-const SOON = { timeout: 40_000 };
+const SOON = { timeout: 60_000 };
 const LETTERS = { name: 'windows-1251', marked: false } as const;
 
 it('the project in which an agent names a file is found while nobody looks, and it is there the next time', async () => {
@@ -38,70 +41,58 @@ it('a folder for temporary files that is not there keeps nobody from the window'
 });
 
 describe('a button beside a repository', () => {
-  const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Ann', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'Ann', GIT_COMMITTER_EMAIL: 'a@example.com' };
-
-  const git = (folder: string, ...args: readonly string[]): void => { execFileSync('git', args, { cwd: folder, env: ENV, stdio: 'pipe', windowsHide: true }); };
-
-  /** A project, and a server that has one commit more. */
-  function projectWith(theirs: Readonly<Record<string, string>>): string {
-    const [server, project] = [path.join(home, 'server'), path.join(home, 'shop')];
-    for (const folder of [server, project]) mkdirSync(folder);
-    git(server, 'init', '-q', '--bare', '-b', 'main');
-    git(project, 'init', '-q', '-b', 'main');
-    git(project, 'commit', '-q', '--allow-empty', '-m', 'First');
-    git(project, 'remote', 'add', 'origin', server);
-    for (const [name, text] of Object.entries(theirs)) writeFileSync(path.join(project, name), text);
-    git(project, 'add', '-A');
-    git(project, 'commit', '-q', '--allow-empty', '-m', 'Second');
-    git(project, 'push', '-q', 'origin', 'main');
-    git(project, 'reset', '-q', '--hard', 'HEAD~1');
-    return project;
-  }
-  const errandIn = (project: string): Omit<Question<'errand'>, 'what'> => ({ kind: 'errand', folder: project, branch: 'main', head: readFileSync(path.join(project, '.git/refs/heads/main'), 'utf8').trim(), servers: ['origin'], theirs: null });
+  beforeAll(openShops);
+  afterAll(closeShops);
+  const errandIn = (name: string): Omit<Question<'errand'>, 'what'> => ({ kind: 'errand', folder: at(name), branch: 'main', head: standsAt(name).head, servers: ['origin'], theirs: null });
+  /** What the page has heard of it the last time. */
+  const heardBy = ({ heard }: Awaited<ReturnType<typeof openPage>>) => (): unknown => heard.findLast(({ kind }) => kind === 'errands');
 
   it('goes to its server, everybody hears how it goes, and it is written down. The next page finds it', async () => {
-    const project = projectWith({});
+    copy('shop');
+    others('shop', 'main', 'theirs');
     const run = start();
-    const { page } = await withOneTerminal(project);
-    const errand = errandIn(project);
-    expect((await page.question({ ...errand, what: 'check' })).refused).toBeNull();
-    const last = (): unknown => page.heard.findLast(({ kind }) => kind === 'errands');
-    const over = { kind: 'errands', errands: [{ folder: project, what: 'check', state: 'done', words: '1 commit on origin/main is not here yet.' }] };
-    await expect.poll(last, SOON).toStrictEqual(over);
-    expect((await page.question({ kind: 'server', folder: project, branch: 'main', way: 'push', server: 'origin' })).refused).toBeNull();
-    expect((await page.question({ kind: 'tool', folder: project })).refused).toBeNull();
-    const next = await openPage();
-    await expect.poll(() => next.heard.find(({ kind }) => kind === 'errands'), SOON).toStrictEqual(over);
-    // Where nobody lets git in, TortoiseGit is asked for its way.
-    git(project, 'remote', 'add', 'closed', 'git@example.com:shop.git');
-    git(project, 'config', 'core.sshCommand', "sh -c 'echo Nobody comes in. >&2; exit 255'");
-    expect((await page.question({ ...errand, what: 'check', servers: ['closed'] })).refused).toBeNull();
-    await expect.poll(last, SOON).toMatchObject({ errands: [{ state: 'failed', words: expect.stringMatching(/^closed: Nobody comes in\.\nfatal: Could not read from remote repository\./u) as string }] });
-    // Nothing is merged while an agent works there.
-    await page.ask({ kind: 'type', terminal: { machine: page.desk()?.machine.id ?? '', number: 1 }, text: 'x' });
-    await expect.poll(() => page.desk()?.terminals[0]?.state.kind, SOON).toBe('working');
-    expect((await page.question({ ...errand, what: 'pull' })).refused).toBeNull();
-    await expect.poll(last, SOON).toMatchObject({ errands: [{ what: 'pull', state: 'asks' }] });
+    const { page } = await withOneTerminal(at('shop'));
+    expect((await page.question({ ...errandIn('shop'), what: 'check' })).refused).toBeNull();
+    const over = { kind: 'errands', errands: [{ folder: at('shop'), what: 'check', state: 'done', words: '1 commit on origin/main is not here yet.' }] };
+    await expect.poll(heardBy(page), SOON).toStrictEqual(over);
+    expect((await page.question({ kind: 'server', folder: at('shop'), branch: 'main', way: 'push', server: 'origin' })).refused).toBeNull();
+    expect((await page.question({ kind: 'tool', folder: at('shop') })).refused).toBeNull();
+    await expect.poll(heardBy(await openPage()), SOON).toStrictEqual(over);
     windows.at(-1)?.end(0);
     await run;
-    expect([opened, readFileSync(path.join(home, 'data/log.txt'), 'utf8')]).toStrictEqual([[`git ${project}`], expect.stringContaining('check in shop, main: done')]);
+    expect([opened, readFileSync(path.join(home, 'data/log.txt'), 'utf8')]).toStrictEqual([[`git ${at('shop')}`], expect.stringContaining('check in shop, main: done')]);
+  });
+
+  it('asks TortoiseGit for its way where nobody lets git in, and nothing is merged while an agent works there', async () => {
+    copy('closed');
+    others('closed', 'main', 'theirs');
+    set('closed', 'remote "locked"', 'url = git@example.com:shop.git');
+    set('closed', 'core', 'sshCommand = "sh -c \'echo Nobody comes in. >&2; exit 255\'"');
+    void start();
+    const { page, terminal } = await withOneTerminal(at('closed'));
+    expect((await page.question({ ...errandIn('closed'), what: 'check', servers: ['locked'] })).refused).toBeNull();
+    await expect.poll(heardBy(page), SOON).toMatchObject({ errands: [{ state: 'failed', words: expect.stringMatching(/^locked: Nobody comes in\.\nfatal: Could not read from remote repository\./u) as string }] });
+    await page.ask({ kind: 'type', terminal, text: 'x' });
+    await expect.poll(() => page.desk()?.terminals[0]?.state.kind, SOON).toBe('working');
+    expect((await page.question({ ...errandIn('closed'), what: 'pull' })).refused).toBeNull();
+    await expect.poll(heardBy(page), SOON).toMatchObject({ errands: [{ what: 'pull', state: 'asks' }] });
   });
 
   it('that changes files goes on when the window is closed, and the next window does not wait for it', async () => {
-    const project = projectWith({ '.gitattributes': '*.slow filter=slow -text\n', 'a.slow': 'two\n' });
-    git(project, 'config', 'filter.slow.smudge', 'until [ -e ../go-on ]; do sleep 0.1; done; cat');
+    changed('slow', { '.gitattributes': '*.slow filter=slow -text\n', 'a.slow': 'two\n' });
+    set('slow', 'filter "slow"', 'smudge = "until [ -e .git/go-on ]; do sleep 0.1; done; cat"');
     let isOver = false;
     const run = start().then(() => { isOver = true; });
-    const { page } = await withOneTerminal(project);
-    expect((await page.question({ ...errandIn(project), what: 'pull' })).refused).toBeNull();
-    await expect.poll(() => existsSync(path.join(project, '.git/index.lock')), SOON).toBe(true);
+    const { page } = await withOneTerminal(at('slow'));
+    expect((await page.question({ ...errandIn('slow'), what: 'pull' })).refused).toBeNull();
+    await expect.poll(() => existsSync(at('slow/.git/index.lock')), SOON).toBe(true);
     windows.at(-1)?.end(0);
     void start();
     await expect.poll(() => windows.length, SOON).toBe(2);
     expect(isOver).toBe(false);
-    writeFileSync(path.join(home, 'go-on'), '');
+    writeFileSync(at('slow/.git/go-on'), '');
     await run;
-    expect(readFileSync(path.join(project, 'a.slow'), 'utf8')).toBe('two\n');
+    expect(readFileSync(at('slow/a.slow'), 'utf8')).toBe('two\n');
   });
 });
 

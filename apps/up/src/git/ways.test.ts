@@ -2,15 +2,17 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { type Server, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { NotNow } from '@gripterm/core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FullEnv } from '../programs/environment';
 import type { Login } from '../system/tortoise';
 import { NOBODY, at, closeShops, copy, openShops, others, set, standsAt } from '../testing/shops';
 import { AboutServers } from './about-servers';
 import { Git } from './git';
-import { settingsOf } from './servers';
 import { type End, ToServer } from './to-server';
 import { type Way, throughEach } from './ways';
+import { PATIENT } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 const NOT_IN = 'Permission denied (publickey).\nfatal: Could not read from remote repository.';
 const HINT = 'In a terminal git can ask you for what is missing: git fetch origin main';
@@ -20,51 +22,52 @@ const gitFor = (env: FullEnv): Git => new Git({ find: async () => await Promise.
 beforeAll(openShops);
 afterAll(closeShops);
 
+interface Given {
+  /** What is written down in the repository. */
+  readonly settings?: Readonly<Record<string, string>>;
+  /** What git says about where each server is. */
+  readonly addresses?: Readonly<Record<string, string>>;
+  readonly login?: Login;
+  readonly env?: FullEnv;
+  readonly server?: string;
+  readonly what?: 'push';
+}
 /** Which ways are gone when git hears these words each time, and what is said in the end. */
-async function goes(folder: string, words: string, over: { readonly login?: Login; readonly env?: FullEnv; readonly server?: string; readonly what?: 'push' } = {}): Promise<{ readonly ways: readonly Way[]; readonly answer: NotNow | string }> {
-  const [ways, env]: [Way[], FullEnv] = [[], { ...NOBODY, ...over.env }];
-  const world = { git: gitFor(env), env, login: async (): Promise<Login | null> => await Promise.resolve(over.login ?? null) };
-  const settings = await settingsOf(world.git, at(folder));
-  if ('refused' in settings) throw new Error(settings.refused);
-  const { answer } = await throughEach(world, { root: at(folder), server: over.server ?? 'origin', branch: 'main', what: over.what ?? 'fetch', settings }, async (way) => { ways.push(way); return await Promise.resolve({ refused: words }); });
+async function goes(words: string, { settings = {}, addresses = { origin: 'git@example.com:shop.git' }, login, env = {}, server = 'origin', what }: Given = {}): Promise<{ readonly ways: readonly Way[]; readonly answer: NotNow | string }> {
+  const ways: Way[] = [];
+  const text = async (_root: string, args: readonly string[]): Promise<NotNow | string> => await Promise.resolve(addresses[args.at(-1) ?? ''] ?? { refused: 'error: No such remote' });
+  const { answer } = await throughEach(
+    { git: { text }, env: { ...NOBODY, ...env }, login: async () => await Promise.resolve(login ?? null) },
+    { root: 'C:\\shop', server, branch: 'main', what: what ?? 'fetch', settings: new Map(Object.entries(settings).map(([name, value]) => [name, [value]])) },
+    async (way) => { ways.push(way); return await Promise.resolve({ refused: words }); },
+  );
   return { ways, answer };
 }
 /** The command a way tells git to log in with, and what kind of program that is. */
 const command = (way: Way | undefined): readonly (string | undefined)[] => [way?.env.GIT_SSH_COMMAND, way?.env.GIT_SSH_VARIANT];
-/** A shop whose server is reached by a program that logs in. */
-function overSsh(name: string, ...core: readonly string[]): void {
-  copy(name);
-  const config = at(`${name}/.git/config`);
-  writeFileSync(config, readFileSync(config, 'utf8').replace(/url = .*/u, `url = git@example.com:${at(`${name}-server`).replaceAll('\\', '/')}`));
-  if (core.length > 0) set(name, 'core', ...core);
-}
+const firstOf = async (given: Given): Promise<readonly (string | undefined)[]> => command((await goes('no', given)).ways[0]);
 
 describe('the way git goes by itself', () => {
   it('OpenSSH is told to ask nobody: it would wait for an answer in a console that is not there', async () => {
-    overSsh('plain');
-    expect(command((await goes('plain', 'no')).ways[0])).toStrictEqual(['ssh -o BatchMode=yes', 'ssh']);
+    expect(await firstOf({})).toStrictEqual(['ssh -o BatchMode=yes', 'ssh']);
   });
 
   it('what is written down counts, before that what the person has set for the moment, and a whole command before a program', async () => {
-    overSsh('written', 'sshCommand = \\"C:/my tools/ssh.exe\\" -i key');
-    expect(command((await goes('written', 'no')).ways[0])[0]).toBe('"C:/my tools/ssh.exe" -i key -o BatchMode=yes');
-    expect(command((await goes('written', 'no', { env: { GIT_SSH: 'C:\\other\\ssh.exe' } })).ways[0])[0]).toBe('"C:/my tools/ssh.exe" -i key -o BatchMode=yes');
-    expect(command((await goes('written', 'no', { env: { GIT_SSH_COMMAND: 'ssh -4' } })).ways[0])[0]).toBe('ssh -4 -o BatchMode=yes');
-    overSsh('program');
-    expect(command((await goes('program', 'no', { env: { GIT_SSH: 'C:\\other\\ssh.exe' } })).ways[0])[0]).toBe('"C:/other/ssh.exe" -o BatchMode=yes');
+    const settings = { 'core.sshcommand': '"C:/my tools/ssh.exe" -i key' };
+    expect((await firstOf({ settings }))[0]).toBe('"C:/my tools/ssh.exe" -i key -o BatchMode=yes');
+    expect((await firstOf({ settings, env: { GIT_SSH: 'C:\\other\\ssh.exe' } }))[0]).toBe('"C:/my tools/ssh.exe" -i key -o BatchMode=yes');
+    expect((await firstOf({ settings, env: { GIT_SSH_COMMAND: 'ssh -4' } }))[0]).toBe('ssh -4 -o BatchMode=yes');
+    expect((await firstOf({ env: { GIT_SSH: 'C:\\other\\ssh.exe' } }))[0]).toBe('"C:/other/ssh.exe" -o BatchMode=yes');
   });
 
   it.each(["'C:/my tools/TortoiseGitPlink.exe' -i key.ppk", 'my-own-way.sh'])('a program that speaks to the person itself is called as they have written it: %s', async (written) => {
-    overSsh(`own ${written.length}`);
-    expect(command((await goes(`own ${written.length}`, 'no', { env: { GIT_SSH_COMMAND: written } })).ways[0])).toStrictEqual([written, undefined]);
+    expect(await firstOf({ env: { GIT_SSH_COMMAND: written } })).toStrictEqual([written, undefined]);
   });
 });
 
 describe('when nobody lets git in', () => {
   it('the way of TortoiseGit is tried, with the key that is written down for it', async () => {
-    overSsh('key');
-    set('key', 'remote "origin"', 'puttykeyfile = C:\\\\my $keys\\\\shop.ppk');
-    const { ways, answer } = await goes('key', NOT_IN, { login: PLINK });
+    const { ways, answer } = await goes(NOT_IN, { login: PLINK, settings: { 'remote.origin.puttykeyfile': 'C:\\my $keys\\shop.ppk' } });
     expect(ways.map(({ whose }) => whose)).toStrictEqual(['git', 'TortoiseGit']);
     expect(command(ways[1])).toStrictEqual(['"C:/Program Files/TortoiseGit/bin/TortoiseGitPlink.exe" -i "C:/my \\$keys/shop.ppk"', 'tortoiseplink']);
     // The words of both, and what the person can do.
@@ -72,18 +75,22 @@ describe('when nobody lets git in', () => {
   });
 
   it('without a key of its own too, and an OpenSSH of TortoiseGit may ask in a window', async () => {
-    overSsh('keyless');
-    expect(command((await goes('keyless', NOT_IN, { login: PLINK })).ways[1])).toStrictEqual(['"C:/Program Files/TortoiseGit/bin/TortoiseGitPlink.exe"', 'tortoiseplink']);
-    const { ways } = await goes('keyless', NOT_IN, { login: { program: 'C:\\Windows\\ssh.exe', asks: 'C:\\asks.exe' }, env: { DISPLAY: '' } });
+    expect(command((await goes(NOT_IN, { login: PLINK })).ways[1])).toStrictEqual(['"C:/Program Files/TortoiseGit/bin/TortoiseGitPlink.exe"', 'tortoiseplink']);
+    const { ways } = await goes(NOT_IN, { login: { program: 'C:\\Windows\\ssh.exe', asks: 'C:\\asks.exe' }, env: { DISPLAY: '' } });
     expect(ways[1]?.env).toMatchObject({ GIT_SSH_COMMAND: '"C:/Windows/ssh.exe"', GIT_SSH_VARIANT: 'ssh', SSH_ASKPASS: 'C:\\asks.exe', SSH_ASKPASS_REQUIRE: 'force' });
   });
 
   it('what is sent may go to another address, and that one counts', async () => {
     copy('pushed');
     set('pushed', 'remote "origin"', 'pushurl = git@example.com:shop.git');
-    expect((await goes('pushed', NOT_IN, { login: PLINK })).ways).toHaveLength(1);
-    const { ways, answer } = await goes('pushed', NOT_IN, { login: PLINK, what: 'push' });
-    expect([ways.length, answer]).toStrictEqual([2, { refused: expect.stringMatching(/: git push origin main$/u) as string }]);
+    const world = { git: gitFor(NOBODY), env: NOBODY, login: async (): Promise<Login> => await Promise.resolve(PLINK) };
+    const went = async (what: 'fetch' | 'push'): Promise<readonly [number, NotNow | string]> => {
+      let count = 0;
+      const { answer } = await throughEach(world, { root: at('pushed'), server: 'origin', branch: 'main', what, settings: new Map() }, async () => { count += 1; return await Promise.resolve({ refused: NOT_IN }); });
+      return [count, answer];
+    };
+    expect(await went('fetch')).toStrictEqual([1, { refused: `${NOT_IN}\n${HINT}` }]);
+    expect(await went('push')).toStrictEqual([2, { refused: expect.stringMatching(/: git push origin main$/u) as string }]);
   });
 
   it.each<[string, string, Login | undefined, string]>([
@@ -92,16 +99,13 @@ describe('when nobody lets git in', () => {
     ['there is no TortoiseGit', NOT_IN, undefined, 'origin'],
     ['the server is a folder', NOT_IN, PLINK, 'folder'],
     ['the server has no such name', NOT_IN, PLINK, 'nobody'],
-  ])('no other key is tried when %s', async (why, words, login, server) => {
-    overSsh(why);
-    set(why, 'remote "folder"', 'url = C:/shops/server');
-    const { ways, answer } = await goes(why, words, { ...login === undefined ? {} : { login }, server });
+  ])('no other key is tried when %s', async (_why, words, login, server) => {
+    const { ways, answer } = await goes(words, { ...login === undefined ? {} : { login }, server, addresses: { origin: 'git@example.com:shop.git', folder: 'C:/shops/server' } });
     expect([ways.length, answer]).toStrictEqual([1, { refused: `${words}\n${HINT.replace('origin', server)}` }]);
   });
 
   it('another refusal is no question of who somebody is', async () => {
-    overSsh('refused');
-    const { ways, answer } = await goes('refused', 'error: failed to push some refs', { login: PLINK });
+    const { ways, answer } = await goes('error: failed to push some refs', { login: PLINK });
     expect([ways.length, answer]).toStrictEqual([1, { refused: 'error: failed to push some refs' }]);
   });
 });
@@ -114,7 +118,10 @@ describe('with a real git', () => {
     mkdirSync(at('tools'));
     // Each writes down how it was called. The server lies beside.
     const put = (name: string, then: string): string => { writeFileSync(at(`tools/${name}`), `#!/bin/sh\necho "${name} $*" >> '${at('tools/calls').replaceAll('\\', '/')}'\n${then}\n`); return at(`tools/${name}`); };
-    overSsh('ways', `sshCommand = \\"${put('ssh', 'echo "Permission denied (publickey)." >&2; exit 255').replaceAll('\\', '/')}\\"`);
+    copy('ways');
+    const config = at('ways/.git/config');
+    writeFileSync(config, readFileSync(config, 'utf8').replace(/url = .*/u, `url = git@example.com:${at('ways-server').replaceAll('\\', '/')}`));
+    set('ways', 'core', `sshCommand = \\"${put('ssh', 'echo "Permission denied (publickey)." >&2; exit 255').replaceAll('\\', '/')}\\"`);
     set('ways', 'remote "origin"', 'puttykeyfile = shop.ppk');
     others('ways', 'main', 'theirs');
     expect(await ask('ways', { program: put('TortoiseGitPlink', 'for last; do :; done; exec sh -c "$last"'), asks: '' })).toStrictEqual({ state: 'done', words: '1 commit on origin/main is not here yet.' });

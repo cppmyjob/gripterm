@@ -5,6 +5,9 @@ import { AboutServers } from './about-servers';
 import { Git } from './git';
 import { type KnownHistory, historyOf, tellHistory } from './history';
 import { NOBODY, at, begin, build, closeShops, commit, copy, fetched, goTo, now, numberOf, openShops, others, run, set, standsAt, wait } from '../testing/shops';
+import { PATIENT } from '../testing/patience';
+
+vi.setConfig(PATIENT);
 
 const git = new Git({ find: async () => await Promise.resolve('git'), env: NOBODY });
 
@@ -108,9 +111,8 @@ describe('which commits are not sent, which come, and which are on the server', 
     commit('second', 'three');
     build('main folder', [{ on: 'refs/remotes/origin/second', from: 'refs/heads/second~1' }]);
     rmSync(at('main folder/.git/logs'), { recursive: true });
-    expect(await seen('second')).toMatchObject({ push: 'origin/second', unsent: '1: three', sent: 'two, one' });
-    writeFileSync(at('main folder/.git/worktrees/second/FETCH_HEAD'), `${'1'.repeat(40)}\t\tbranch 'second' of ${at('main folder-server')}\n`);
-    expect((await told('second')).pull?.saidAgoMs).toBe(0);
+    writeFileSync(at('main folder/.git/worktrees/second/FETCH_HEAD'), `${'1'.repeat(40)}\t\tbranch 'second' of ${at('main folder-server').replaceAll('\\', '/')}\n`);
+    expect(await told('second')).toMatchObject({ push: { server: 'origin', isThere: true }, pull: { saidAgoMs: 0 }, unsent: { inAll: 1, commits: [{ title: 'three' }] }, sent: [{ title: 'two' }, { title: 'one' }] });
   });
 
   it('in a copy that begins in the middle', async () => {

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { KeptProgram } from './kept-program';
+import { clear } from '../testing/patience';
 
 const KEEPER = fileURLToPath(new URL('../keeper.ts', import.meta.url));
 const SIZE = { cols: 90, rows: 25 };
@@ -82,7 +83,7 @@ describe('a real program in a real terminal, behind its keeper', () => {
     await expect.poll(() => existsSync(path.join(folder, 'goodbye')), SOON).toBe(true);
     await expect.poll(() => alive(heard.pid ?? 0), SOON).toBe(false);
     expect(heard.end).toStrictEqual({ code: null, why: null });
-    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+    await clear(folder);
   });
 
   it('says why it could not start', async () => {
