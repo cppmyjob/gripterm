@@ -30,6 +30,8 @@ interface Kept extends Known {
   trouble: string | null;
   /** There is a reason to look again. */
   wanted: boolean;
+  /** And it does not wait for the turn of this repository. */
+  isUrgent: boolean;
   /** When somebody wanted to see the commits too, the last time. */
   commitsAt: number;
   /** The last look has brought them. */
@@ -66,6 +68,11 @@ export class Repositories {
     this._kept(root).wanted = true;
   }
 
+  /** Something has certainly changed there. Whoever asks next does not wait for the turn of this repository. */
+  public wantNow(root: string): void {
+    Object.assign(this._kept(root), { wanted: true, isUrgent: true });
+  }
+
   /** The same for all that are known, where this is true. */
   public wantWhere(is: (root: string) => boolean): void {
     for (const kept of this._all.values()) if (is(kept.root)) kept.wanted = true;
@@ -76,7 +83,7 @@ export class Repositories {
     const kept = this._kept(root);
     if (commits) kept.commitsAt = Date.now();
     // Whoever has just opened the list of commits does not wait for the turn of this repository.
-    if (misses(kept)) [kept.wanted, kept.lookedAt] = [true, -Infinity];
+    if (misses(kept)) this.wantNow(root);
     if (this._left(kept) <= 0) this._begin(kept);
     if (kept.looking !== null) await Promise.race([kept.looking, pause(PATIENCE_MS)]);
     if (kept.looking !== null) return PATIENCE_MS;
@@ -86,8 +93,9 @@ export class Repositories {
   }
 
   /** The person has just done something there and wants to see what came of it. */
-  public async lookNow(root: string): Promise<void> {
+  public async lookNow(root: string, commits = false): Promise<void> {
     const kept = this._kept(root);
+    if (commits) kept.commitsAt = Date.now();
     kept.wanted = true;
     // One that has begun before that may not have seen it.
     if (kept.looking !== null) await kept.looking;
@@ -96,13 +104,13 @@ export class Repositories {
   }
 
   private _left(kept: Kept): number {
-    return kept.lookedAt + (this._world.works(kept.root) ? PAUSE_WHILE_WORKING_MS : PAUSE_MS) - Date.now();
+    return kept.isUrgent ? 0 : kept.lookedAt + (this._world.works(kept.root) ? PAUSE_WHILE_WORKING_MS : PAUSE_MS) - Date.now();
   }
 
   /** Nothing begins without a reason, and nothing twice: somebody else may have waited for the same. */
   private _begin(kept: Kept): void {
     if (kept.looking !== null || !kept.wanted) return;
-    kept.wanted = false;
+    [kept.wanted, kept.isUrgent] = [false, false];
     const commits = wantsCommits(kept);
     kept.looking = this._world.look(kept.root, { before: kept.seen, count: !this._world.works(kept.root), commits }).then((found) => {
       kept.looking = null;
@@ -114,7 +122,7 @@ export class Repositories {
   }
 
   private _kept(root: string): Kept {
-    const kept = this._all.get(root.toLowerCase()) ?? { root, seen: null, trouble: null, wanted: true, commitsAt: -Infinity, hasCommits: false, lookedAt: -Infinity, looking: null };
+    const kept = this._all.get(root.toLowerCase()) ?? { root, seen: null, trouble: null, wanted: true, isUrgent: false, commitsAt: -Infinity, hasCommits: false, lookedAt: -Infinity, looking: null };
     this._all.set(root.toLowerCase(), kept);
     return kept;
   }

@@ -1,17 +1,20 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import type { NotNow } from '@gripterm/core';
 import type { FullEnv } from '../programs/environment';
-import { type Started, endTree } from '../system/end-tree';
+import { endTree } from '../system/end-tree';
 import { Turns } from './turns';
+import { inWords } from './words';
 
 /** An editor leaves a helper for passwords, and git would wait for it for ever. Another git leaves which repository it works in. */
 const LEFT_BEHIND = /^(?:GIT_(?:ASKPASS|COMMON_DIR|DIR|INDEX_FILE|NAMESPACE|OBJECT_DIRECTORY|PAGER|PREFIX|WORK_TREE)|SSH_ASKPASS|VSCODE_GIT_\w+)$/iu;
+/** Nobody sees a question it asks in a console, and its words are to be read here. */
+const OUT_OF_SIGHT = { GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C.UTF-8' };
 /**
  * The first: git would otherwise write down what it has seen and lock the repository for
- * that moment, and a command of the agent would fail. The second: nobody sees a question it
- * asks. The third: a copy that is not whole would fetch what is missing by itself.
+ * that moment, and a command of the agent would fail. The second: a copy that is not whole
+ * would fetch what is missing by itself.
  */
-const ONLY_LOOKS = { GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', GIT_ALLOW_PROTOCOL: 'none', LC_ALL: 'C.UTF-8' };
+const ONLY_LOOKS = { GIT_OPTIONAL_LOCKS: '0', GIT_ALLOW_PROTOCOL: 'none' };
 /**
  * A repository may name programs that git has to start: not from here. A long path would be
  * left out without a word. And `git diff` writes down what it has seen whatever it is told
@@ -19,6 +22,8 @@ const ONLY_LOOKS = { GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', GIT_ALLO
  */
 const ALWAYS = ['core.fsmonitor=false', 'log.showSignature=false', 'core.longpaths=true', 'diff.autoRefreshIndex=false'].flatMap((setting) => ['-c', setting]);
 const LONGEST_MS = 20_000;
+/** When git is over, what it has said last is read by then. */
+const A_MOMENT_MS = 1000;
 const SECOND = 1000;
 const LONGEST_ANSWER = 67_108_864;
 /** Git is a program that has to be started, and four of them at once keep a computer busy enough. */
@@ -43,7 +48,24 @@ function asEnvironment(settings: readonly Setting[], env: FullEnv): FullEnv {
   return settings.length === 0 ? env : { ...env, ...Object.fromEntries(each), GIT_CONFIG_COUNT: `${before + settings.length}` };
 }
 
-export const gitEnvironment = (env: FullEnv): FullEnv => ({ ...Object.fromEntries(Object.entries(env).filter(([name]) => !LEFT_BEHIND.test(name))), ...ONLY_LOOKS });
+/** In Windows git tidies up inside of the command and not after it, and a person would wait for that. */
+export const NO_TIDYING: readonly Setting[] = [['maintenance.auto', 'false'], ['gc.auto', '0']];
+
+/** For a git that does something. */
+export const goingEnvironment = (env: FullEnv): FullEnv => ({ ...Object.fromEntries(Object.entries(env).filter(([name]) => !LEFT_BEHIND.test(name))), ...OUT_OF_SIGHT });
+export const gitEnvironment = (env: FullEnv): FullEnv => ({ ...goingEnvironment(env), ...ONLY_LOOKS });
+
+/** How something is done that is more than a look. */
+interface Going {
+  readonly env: FullEnv;
+  readonly settings?: readonly Setting[];
+  /** Every piece of what git says, while it says it. */
+  readonly hears?: (piece: string) => void;
+  /** Nobody wants it any more. */
+  readonly stop?: AbortSignal;
+}
+const NO_GIT: NotNow = { refused: 'git is not on this computer.' };
+export const STOPPED: NotNow = { refused: 'It was stopped.' };
 
 interface World {
   /** Where git is on this computer; null when it is not. */
@@ -61,25 +83,34 @@ class Call {
   private _length = 0;
   private _complaint = '';
 
-  constructor(start: () => ChildProcessWithoutNullStreams, given: string) {
+  constructor(start: () => ChildProcessWithoutNullStreams, given: string, hears: (piece: string) => void = (): void => undefined) {
     // The clock first: whoever ends it goes by this time, and nothing that was born before it is ours.
     this._since = Date.now();
     const program = start();
     this._program = program;
     this.answer = new Promise((resolve) => {
+      const settle = (code: number | null): void => { resolve(code === 0 ? Buffer.concat(this._printed) : { refused: this._complaint.trim() || 'git has failed and does not say why.' }); };
       program.once('error', (error) => { resolve({ refused: error.message }); });
-      program.once('close', (code) => { resolve(code === 0 ? Buffer.concat(this._printed) : { refused: this._complaint.trim() || 'git has failed and does not say why.' }); });
+      program.once('close', settle);
+      program.once('exit', (code) => {
+        this._endedAt = Date.now();
+        // A hook may leave somebody behind who holds the outputs for as long as they live. Git itself is over.
+        const later = setTimeout(() => { setImmediate(settle, code); }, A_MOMENT_MS);
+        program.once('close', () => { clearTimeout(later); });
+      });
     });
-    program.once('exit', () => { this._endedAt = Date.now(); });
     program.stdout.on('data', (piece: Buffer) => { this._hear(piece); });
     program.stderr.on('data', (piece: Buffer) => { this._complaint += piece.toString(); });
+    for (const output of [program.stdout, program.stderr]) output.on('data', (piece: Buffer) => { hears(piece.toString()); });
     // It may have failed before it has read anything. That is heard of above.
     program.stdin.on('error', () => undefined).end(given);
   }
 
-  /** Itself and everything it has started. */
-  public get started(): Started {
-    return { pid: this._program.pid ?? 0, since: this._since, endedAt: this._endedAt };
+  /** Ends it with everything it has started. */
+  public async end(env: FullEnv): Promise<void> {
+    await endTree({ pid: this._program.pid ?? 0, since: this._since, endedAt: this._endedAt }, env);
+    // Not everywhere may somebody look who has started whom. Then at least git itself goes.
+    this._program.kill();
   }
 
   private _hear(piece: Buffer): void {
@@ -90,7 +121,7 @@ class Call {
   }
 }
 
-/** The git of the person: it knows their keys and their settings. Here it only looks and changes nothing. */
+/** The git of the person: it knows their keys and their settings. Here it only looks and changes nothing, unless they have pressed a button for more. */
 export class Git {
   private readonly _find: World['find'];
   private readonly _env: FullEnv;
@@ -112,11 +143,28 @@ export class Git {
   /** The same for a file: git gives it back as it was, in whatever letters that is. */
   public async bytes(folder: string, args: readonly string[], { settings = [], text = '' }: Given = {}): Promise<Buffer | NotNow> {
     const file = await this._find();
-    if (file === null) return { refused: 'git is not on this computer.' };
+    if (file === null) return NO_GIT;
     return await this._turns.take(async () => {
       const call = new Call(() => spawn(file, [...ALWAYS, ...asWords(settings), ...args], { cwd: folder, env: asEnvironment(settings, this._env), windowsHide: true }), text);
       return await this._inTime(call);
     });
+  }
+
+  /** Does something: it may go to a server and change files. It takes as long as it takes, and nobody waits for a turn. */
+  public async go(folder: string, args: readonly string[], { env, settings = [], hears, stop }: Going): Promise<NotNow | string> {
+    const file = await this._find();
+    if (file === null) return NO_GIT;
+    // It may have been stopped between two commands.
+    if (stop?.aborted === true) return STOPPED;
+    const { promise: stopped, resolve } = Promise.withResolvers<null>();
+    stop?.addEventListener('abort', () => { resolve(null); }, { once: true });
+    const said: string[] = [];
+    const call = new Call(() => spawn(file, [...asWords(settings), ...args], { cwd: folder, env, windowsHide: true }), '', (piece) => { said.push(piece); hears?.(piece); });
+    const answer = await Promise.race([call.answer, stopped]);
+    // A hook may tell why it refuses on the output git keeps for its answers.
+    if (answer !== null) return 'refused' in answer ? { refused: inWords(said.join('')) || answer.refused } : answer.toString();
+    await call.end(this._env);
+    return STOPPED;
   }
 
   private async _inTime(call: Call): Promise<Buffer | NotNow> {
@@ -125,7 +173,7 @@ export class Git {
     const answer = await Promise.race([call.answer, late]);
     clearTimeout(timer);
     if (answer !== null) return answer;
-    await endTree(call.started, this._env);
+    await call.end(this._env);
     return { refused: `git did not answer in ${this._longestMs / SECOND} seconds.` };
   }
 }

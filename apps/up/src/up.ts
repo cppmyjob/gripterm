@@ -13,7 +13,10 @@ import { allNames } from './files/names';
 import { Reach } from './files/reach';
 import { texts } from './files/texts';
 import { Works } from './files/works';
+import { buttons } from './git/buttons';
+import { Errands } from './git/errands';
 import { Git } from './git/git';
+import { ToServer } from './git/to-server';
 import { Journal } from './journal';
 import { answersFrom } from './link/answers';
 import { LocalLink, type Visitor } from './link/local-link';
@@ -27,6 +30,7 @@ import { DeskFile } from './storage/desk-file';
 import { onlyOne } from './storage/only-one';
 import { SettingsFile } from './storage/settings-file';
 import type { Elsewhere } from './system/elsewhere';
+import type { Tortoises } from './system/tortoise';
 import { KeptProgram } from './terminals/kept-program';
 import { Place } from './terminals/place';
 import { inWords } from './version';
@@ -50,6 +54,7 @@ export interface UpOptions {
   readonly folders: Folders;
   /** Whoever opens a file or a page of the web in another program of the person. */
   readonly programs: Pick<Elsewhere, 'open'>;
+  readonly tortoises: Pick<Tortoises, 'login' | 'nameFor' | 'open'>;
   /** For the person who started the program in a console. */
   readonly say: (line: string) => void;
   /** Gives away how to stop the program from outside. */
@@ -103,6 +108,7 @@ interface OpenDesk {
   readonly keeper: DeskKeeper;
   /** Answers what a page asks about the files of this computer. */
   readonly answer: ReturnType<typeof answersFrom>;
+  readonly errands: Errands;
   readonly letter: () => DeskLetter;
   /** Those who were running when it was left. */
   readonly running: readonly Address[];
@@ -118,23 +124,30 @@ function longName(folder: string): string {
 }
 
 /** The files of this computer, as they are seen from the terminals. */
-function filesAround(keeper: DeskKeeper, { env: given, home, agents, programs }: UpOptions, tell: Told['tell']): { readonly works: Works; readonly answer: OpenDesk['answer'] } {
+function filesAround(keeper: DeskKeeper, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works } {
   const env = ownEnvironment(given);
   const { locale } = Intl.DateTimeFormat().resolvedOptions();
   const reach = new Reach(() => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? [])]));
   const git = new Git({ find: async () => (await lookIn(env)('git'))?.file ?? null, env });
   const listing = new Listing(git, reach);
   const works = new Works({
-    git, reach, home, env, agents, locale,
+    git, reach, home, env, agents, locale, tortoises,
     temp: longName(tmpdir()),
     desk: () => keeper.desk,
     learn: (terminal, news) => { keeper.learn(terminal, news); },
     stirred: (terminal) => { tell({ kind: 'stirred', terminal }); },
   });
+  const about = (folder: string): ReturnType<Works['about']> => works.about(folder);
+  const errands = new Errands({
+    about, works: (folder) => works.isBusy(folder), over: (folder) => { works.over(folder); },
+    server: new ToServer({ git, env, login: async () => await tortoises.login() }),
+    tell: (all) => { tell({ kind: 'errands', errands: all }); },
+    journal: (line) => { journal.write(line); },
+  });
   const elsewhere: Knows['elsewhere'] = async (wanted) => (wanted.what === 'browser' ? await programs.open(wanted) : await reach.to(wanted.path, async () => await programs.open(wanted)));
   const roots = (): readonly string[] => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? []), ...(places?.found ?? [])]);
-  return { works, answer: answersFrom({
-    ...texts({ reach, home, locale }), ...committed({ git, reach, locale }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere,
+  return { works, errands, answer: answersFrom({
+    ...texts({ reach, home, locale }), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere,
     folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
     names: async ({ folders }) => ({ folders: await allNames(folders, { git, reach, keepers: new Keepers(home) }) }),
   }) };
@@ -164,8 +177,8 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
       tell(letter());
     },
   });
-  const { works, answer } = filesAround(keeper, options, tell);
-  return { keeper, letter, running, answer };
+  const { works, answer, errands } = filesAround(keeper, options, { journal, complain, tell });
+  return { keeper, letter, running, answer, errands };
 }
 
 /** What was chosen the last time; null when somebody else holds the file. That costs the sizes, and nobody has to go without the agents for it. */
@@ -222,12 +235,12 @@ export async function up(options: UpOptions): Promise<number> {
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
   const settings = openSettings(data, told);
-  const { keeper, letter, running, answer } = await openDesk(options, data, told);
+  const { keeper, letter, running, answer, errands } = await openDesk(options, data, told);
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
     visitor.onLeave(() => { visitors.delete(visitor.id); });
-    serve(visitor, { keeper, letter }, { settings, folders: options.folders, answer });
+    serve(visitor, { keeper, letter }, { settings, folders: options.folders, answer, errands: () => ({ kind: 'errands', errands: errands.now }) });
     window.connected();
   });
   await link.open();
@@ -254,10 +267,13 @@ export async function up(options: UpOptions): Promise<number> {
   const code = await ended;
   one.goes();
   keeper.close();
+  const isOver = errands.close();
   options.folders.close();
   window.close();
   await link.close();
   await one.leave();
+  // Files that are being changed are done first. Nobody sees a window for that long, and the next one may open.
+  await isOver;
   journal.write('stopped');
   return code;
 }

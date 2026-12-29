@@ -5,6 +5,7 @@ import { AGENTS } from './agents';
 import { ownEnvironment } from './programs/environment';
 import { dataFolder } from './storage/data-folder';
 import { Elsewhere } from './system/elsewhere';
+import { Tortoises } from './system/tortoise';
 import { FolderWindow } from './system/folder-window';
 import { showMessage } from './system/message';
 import { shortcut } from './system/shortcut';
@@ -75,6 +76,7 @@ async function openTheWindow({ env, say, exists }: World, hello: () => void): Pr
     pageFolder: path.join(import.meta.dirname, 'page'),
     openWindow: (address, data) => openWindow({ browser, extra, env: ownEnvironment(env) }, address, data),
     programs: new Elsewhere(ownEnvironment(env)),
+    tortoises: new Tortoises(ownEnvironment(env)),
     folders: new FolderWindow(ownEnvironment(env), path.join(import.meta.dirname, 'gripterm.ico')),
     say,
     onStop: whenItEnds,

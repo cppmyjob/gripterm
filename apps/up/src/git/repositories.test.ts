@@ -94,6 +94,12 @@ describe('looking at a repository', () => {
     await answered('three');
     await now;
     expect([looks[2]?.commits, all.of('/shop').seen?.history]).toStrictEqual([true, { refused: 'the commits of three' }]);
+    // Nobody has asked for them for long, because nothing has happened: the person was reading.
+    await vi.advanceTimersByTimeAsync(600_000);
+    const later = all.lookNow('/shop', true);
+    await answered('four');
+    await later;
+    expect([looks[3]?.commits, all.of('/shop').seen?.history]).toStrictEqual([true, { refused: 'the commits of four' }]);
   });
 
   it('another page that wants no commits does not take them away from the one that does, and after a minute nobody counts them for nothing', async () => {
@@ -120,6 +126,16 @@ describe('looking at a repository', () => {
     looks.at(-1)?.answer({ refused: 'index file corrupt' });
     // Nobody asks again and again when git refuses.
     expect([await second, looks[1]?.commits, looks.length]).toStrictEqual([null, true, 2]);
+  });
+
+  it('when something has certainly changed whoever asks next does not wait for its turn, also after a look that had begun before', async () => {
+    works = true;
+    void all.look('/shop');
+    all.wantNow('/shop');
+    await answered('before it');
+    expect([await Promise.race([all.look('/shop'), vi.advanceTimersByTimeAsync(300)]), looks.length]).toStrictEqual([300, 2]);
+    await answered('after it');
+    expect([await all.look('/shop'), looks.length, all.of('/shop').seen?.head]).toStrictEqual([null, 2, 'after it']);
   });
 
   it('a reason may hold for several of them', async () => {

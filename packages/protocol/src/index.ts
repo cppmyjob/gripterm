@@ -1,5 +1,6 @@
 /** The same small checks for a file on the disk. */
 export * as shape from './shape';
+export type { Errand } from './errands';
 export type { Commit, Commits, History, ServerBranch } from './history';
 export type { ChangedFile, CommittedFile, Draft, Entry, Listed, Mark, Named, Picture, Question, RecentFile, Subject, TextFile, Told, WorkFolder } from './questions';
 export { SCROLLBACK, type AgentView, type DeskLetter, type FolderChoice, type Link, type PageLetter, type ProgramLetter, type Reading, type ScreenPart, type Size, type TerminalView, type Version, deskLetter, isSettings, readPageLetter, readProgramLetter, writeLetter } from './letters';

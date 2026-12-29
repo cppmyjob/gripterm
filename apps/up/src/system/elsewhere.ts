@@ -20,7 +20,8 @@ type Start = (file: string, args: readonly string[], asWritten: boolean) => Prom
 /** Starts a program that has a window of its own and lives on without us. */
 export const starter = (env: FullEnv): Start => async (file, args, asWritten) => await new Promise((resolve) => {
   const own = Object.fromEntries(Object.entries(env).filter(([name]) => !OF_AN_EDITOR.test(name)));
-  const program = spawn(file, [...args], { env: own, detached: true, stdio: 'ignore', windowsVerbatimArguments: asWritten });
+  // Then nobody else puts its own name into quotes either, and it would end at the first space.
+  const program = spawn(file, [...args], { ...asWritten ? { argv0: `"${file}"` } : {}, env: own, detached: true, stdio: 'ignore', windowsVerbatimArguments: asWritten });
   program.once('error', (error) => { resolve(error.message); });
   program.once('spawn', () => { program.unref(); resolve(null); });
 });

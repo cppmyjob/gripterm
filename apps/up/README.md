@@ -44,7 +44,9 @@ the window say it too.
   name or moves it to the Recycle Bin.
 - **Git** has each project with what is not committed, what is not sent, and what the server had
   when somebody asked it the last time. A press on a commit shows its files, and one on a file what
-  was changed in it. This window only looks: it asks no server.
+  was changed in it. `Check now` asks the server, `Pull` brings what it has, and `Push` sends the
+  commits you see. Nothing is forced, and what you have not committed stays as it is. When git is
+  not let in, the way of your TortoiseGit is tried too.
 
 A file opens below the list. Code shows what has changed since the last commit, and every such
 place can be put back. Markdown is there to be read, and its boxes can be ticked. `Ctrl+S` saves.

@@ -10,7 +10,7 @@ work of the person. Those two things are what this page is about.
 | A web page in another browser of the person | talk to the program on this computer | listens on 127.0.0.1 only; letters need a key, the right `Host` and the right `Origin` |
 | Another user of the same computer | the same | the key is new at every start and never travels in an address a server sees |
 | Text an agent prints | steer the page or the terminal | it is drawn by a terminal, never as a page; the program answers its questions, the page does not |
-| Whoever has written a file: a document, a picture, a repository | run something in the window, start a program, learn who reads it | a document is drawn piece by piece and never as a page, a picture is known by its content and only drawn, neither fetches anything; git starts nothing that a repository names |
+| Whoever has written a file: a document, a picture, a repository | run something in the window, start a program, learn who reads it | a document is drawn piece by piece and never as a page, a picture is known by its content and only drawn, neither fetches anything; git starts nothing that a repository names when it only looks |
 | The relay, or whoever breaks into it | read screens, type, send old letters again | it carries closed envelopes and has neither the key nor the code that opens them |
 | Another machine | start something here | only what a process file on this disk describes |
 | A library | run code while it is installed, bring a fresh surprise | no install scripts, versions fixed in the lock file, nothing younger than a day |
@@ -38,10 +38,24 @@ a relay has none for them.
 - Paths come out of texts anybody may have written. The program does not look at a share of
   another computer, which would hear who asks, unless the person has opened a terminal there
   or has added the folder. Nor at devices, pipes and what hides behind the name of a file.
-- Git is the one of the person, and it only looks. It takes no lock, asks for no password,
-  does not go to a server, and what does not answer in 20 seconds is ended.
+- Git is the one of the person. By itself it only looks: it takes no lock, asks for no
+  password, does not go to a server, and what does not answer in 20 seconds is ended.
+- It goes to a server only when somebody presses Check now, Pull or Push, and then as in a
+  console: with the keys, the programs and the hooks that are set for it. Where nobody lets
+  it in, the program that logs in for TortoiseGit is tried, with the key that is written
+  down there for this server.
+- Only a program of the person asks them for a password or about a new server, in a window of
+  its own. Git and OpenSSH refuse instead. No password is read or kept here, and one that
+  stands in an address is left out of every message.
+- Push sends the commits the list has shown, into the branch of that name. No newer one goes
+  with them, and nothing goes at all when the server is not where the list has shown it.
+  Nothing is thrown away there. Where git does not write down what a server has, the list says
+  so. Pull only goes on from where the branch is, neither hides nor
+  writes over anything that is not committed, and asks once more while the turn of an agent
+  goes on in that folder. When the branch has become another one meanwhile nothing is done.
 - Another program is opened only when somebody presses for it: their browser for `http` and
-  `https`, their editor or a folder of Windows for a file. The file itself is never started.
+  `https`, their editor or a folder of Windows for a file, TortoiseGit or TortoiseSVN for a
+  project. The file itself is never started.
 - A path or a reply for an agent is put into its line only when the screen shows that line
   and no question. Enter is pressed only for a reply, and only when it is seen there.
 - Names of files are read off the screens, and only the folders they lead to are kept.
@@ -49,13 +63,15 @@ a relay has none for them.
 ## What never leaves
 
 Screens and key presses are not logged. The log has starts, stops, states and the
-complaints of the program itself. A test uses made-up data and an account that does not
+complaints of the program itself, and how every Check now, Pull and Push has ended, with
+the words of git when it was refused. A test uses made-up data and an account that does not
 exist.
 
 ## When it goes to the network
 
-The program calls nobody. It listens on this computer, and the agents in it do what they
-do anywhere. Only `gripterm update` goes out, when a person types it: npm asks its registry
+The program calls nobody by itself. It listens on this computer, and the agents in it do
+what they do anywhere. Git goes to the servers of a project when a person presses one of its
+three buttons. And `gripterm update` goes out when a person types it: npm asks its registry
 for the newest version and fetches it. The words of that command go through a shell, so the
 one thing a person may add, the number of a version, is let in only when it looks like one.
 

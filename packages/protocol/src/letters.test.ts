@@ -42,6 +42,7 @@ const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   { kind: 'browsed', id: 'a6', folder: '/other', refused: null },
   { kind: 'browsed', id: 'a7', folder: null, refused: 'no' },
   { kind: 'stirred', terminal: HOME },
+  { kind: 'errands', errands: [{ folder: 'C:\\shop', what: 'push', state: 'waits', words: 'Connecting' }, { folder: 'C:\\api', what: 'pull', state: 'asks', words: '' }] },
 ];
 
 describe('a letter arrives as it was written', () => {

@@ -87,6 +87,7 @@ export async function start(over: Partial<UpOptions> = {}): Promise<number> {
       return { onEnd: (listener) => { listeners.push(listener); }, close: () => { window.closed = true; } };
     },
     folders: { ask: async (near) => { chooses.push(near); return await Promise.resolve({ folder: `${near}/chosen`, refused: null }); }, close: () => { chooses.push('nobody'); } },
+    tortoises: { nameFor: async (keeper) => await Promise.resolve(keeper === 'git' ? 'TortoiseGit' : null), login: async () => await Promise.resolve(null), open: async (keeper, folder) => { opened.push(`${keeper} ${folder}`); return await Promise.resolve({}); } },
     programs: { open: async ({ what, path: file }) => { opened.push(`${what} ${file}`); return await Promise.resolve({}); } },
     say: (line) => { said.push(line); },
     onStop: (stop) => { stops.push(stop); },

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -37,6 +37,13 @@ it('a computer without git says so, and so does one that cannot start it', async
   expect(await gitAt(path.join(folder, 'no-git.exe')).text(folder, [])).toStrictEqual({ refused: expect.stringContaining('ENOENT') as string });
 });
 
+it('the same is said when something is to be done, and what was stopped before it has begun does not begin', async () => {
+  expect(await gitAt(null).go(folder, ['init'], { env: ENV })).toStrictEqual({ refused: 'git is not on this computer.' });
+  expect(await gitAt('git').go(folder, ['init'], { env: ENV, stop: AbortSignal.abort() })).toStrictEqual({ refused: 'It was stopped.' });
+  expect(readdirSync(folder)).toStrictEqual([]);
+  expect(await gitAt('git').go(folder, ['init', '-q'], { env: ENV })).toBe('');
+});
+
 it('one that hangs is ended after its time, together with what it has started, and the next one gets its turn', async () => {
   // As a git whose helper waits for somebody.
   const hangs = ['-c', 'alias.hangs=!sleep 30', 'hangs'];
@@ -47,6 +54,13 @@ it('one that hangs is ended after its time, together with what it has started, a
   expect(Date.now() - since).toBeLessThan(25_000);
   // A program that was still there would hold its folder.
   expect(() => { rmSync(folder, { recursive: true }); }).not.toThrow();
+});
+
+it('whoever a hook of the person leaves behind does not hold it', async () => {
+  const since = Date.now();
+  // It has gone out of the folder, or nobody could take that away.
+  expect(await gitAt('git').go(folder, ['-c', 'alias.leaves=!(cd / && sleep 15) & echo left', 'leaves'], { env: ENV })).toBe('left\n');
+  expect(Date.now() - since).toBeLessThan(12_000);
 });
 
 it('one that says too much is not listened to for ever', async () => {

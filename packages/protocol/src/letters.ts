@@ -1,5 +1,6 @@
 import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, type Machine, type Settings, type TerminalState, type Way } from '@gripterm/core';
 import { address } from './address';
+import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
 import { type Check, between, count, listOf, oneOf, orNull, record, text, whole, word, yesOrNo } from './shape';
 
@@ -102,6 +103,8 @@ export type ProgramLetter =
   | { readonly kind: 'browsed'; readonly id: string } & FolderChoice
   /** The answer to a question, or why there is none. */
   | { readonly kind: 'told'; readonly id: string; readonly refused: string | null; readonly told: Told | null }
+  /** What is under way with the servers, and how the last of it has ended. */
+  | ErrandsLetter
   /** There is something new about the files of this terminal. Whoever wants to know asks. */
   | { readonly kind: 'stirred'; readonly terminal: Address }
   | { readonly kind: 'screen'; readonly terminal: Address; readonly part: ScreenPart };
@@ -170,6 +173,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address) }),
   record<Extract<ProgramLetter, { kind: 'browsed' }>>({ kind: word('browsed'), id: text, folder: orNull(text), refused: orNull(text) }),
   record<Extract<ProgramLetter, { kind: 'told' }>>({ kind: word('told'), id: text, refused: orNull(text), told: orNull(isTold) }),
+  errandsLetter,
   record<Extract<ProgramLetter, { kind: 'stirred' }>>({ kind: word('stirred'), terminal: address }),
   record<Extract<ProgramLetter, { kind: 'screen' }>>({ kind: word('screen'), terminal: address, part }),
 );

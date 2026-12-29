@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { History } from '@gripterm/protocol';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AboutServers } from './about-servers';
 import { Git } from './git';
 import { type KnownHistory, historyOf, tellHistory } from './history';
 import { NOBODY, at, begin, build, closeShops, commit, copy, fetched, goTo, now, numberOf, openShops, others, run, set, standsAt, wait } from '../testing/shops';
@@ -146,11 +147,41 @@ describe('which commits are not sent, which come, and which are on the server', 
   });
 });
 
+describe('what a server has said to this window', () => {
+  it('counts more than what git still shows, and so does a server the person has chosen', async () => {
+    copy('window');
+    set('window', 'remote "mine"', 'url = https://example.com/shop.git', 'fetch = +refs/heads/*:refs/remotes/mine/*');
+    // A copy that was made by `git clone` has this one. It goes on to show what is gone.
+    writeFileSync(at('window/.git/refs/remotes/origin/HEAD'), 'ref: refs/remotes/origin/main\n');
+    const about = new AboutServers();
+    const all: KnownHistory[] = [];
+    const look = async (): Promise<History> => {
+      const found = await historyOf(git, at('window'), { here: standsAt('window'), before: all.at(-1) ?? null, about });
+      if ('refused' in found) throw new Error(found.refused);
+      all.push(found);
+      return await tellHistory(found, Date.now(), about);
+    };
+    about.hear('refs/remotes/origin/main', false, numberOf('window', 'refs/remotes/origin/main'));
+    const { push, unsent, elsewhere } = await look();
+    // What only that branch has held lies on no server any more.
+    expect([push?.isThere, (push?.saidAgoMs ?? Infinity) < 5000, unsent.inAll, elsewhere]).toStrictEqual([false, true, 2, 0]);
+    about.choose('main', 'push', 'mine');
+    expect(await look()).toMatchObject({ push: { server: 'mine', isThere: false, saidAgoMs: null }, pull: { server: 'origin', isThere: false }, unsent: { inAll: 2 }, elsewhere: 0 });
+    // Somebody sends it in a terminal, and nobody has told this window.
+    commit('window', 'three');
+    build('window', [{ on: 'refs/remotes/origin/main', from: 'refs/heads/main^0' }]);
+    expect(await look()).toMatchObject({ pull: { server: 'origin', isThere: true } });
+    // And there it is taken away once more.
+    about.hear('refs/remotes/origin/main', false, numberOf('window', 'refs/remotes/origin/main'));
+    expect(await look()).toMatchObject({ pull: { server: 'origin', isThere: false } });
+  });
+});
+
 describe('when a server has said something the last time', () => {
   it('nobody knows it of a fresh copy. A fetch that has brought nothing counts', async () => {
     copy('heard');
     rmSync(at('heard/.git/logs'), { recursive: true });
-    expect((await told('heard')).pull).toStrictEqual({ server: 'origin', isThere: true, saidAgoMs: null });
+    expect((await told('heard')).pull).toStrictEqual({ server: 'origin', isThere: true, head: numberOf('heard', 'refs/heads/main'), saidAgoMs: null });
     const before = Date.now();
     run('heard', 'fetch', '-q');
     const { pull } = await tellHistory(await known('heard'), Date.now());
@@ -162,7 +193,21 @@ describe('when a server has said something the last time', () => {
     commit('sends', 'three');
     run('sends', 'push', '-q');
     // Git writes the time of the person into its own log, and that is the one of this test.
-    expect((await told('sends')).push).toStrictEqual({ server: 'origin', isThere: true, saidAgoMs: 0 });
+    expect((await told('sends')).push).toStrictEqual({ server: 'origin', isThere: true, head: numberOf('sends', 'refs/heads/main'), saidAgoMs: 0 });
+  });
+
+  it.each<[string, readonly string[], boolean]>([
+    ['the same place by another way', ['url = https://example.com/ann/shop.git', 'pushurl = git@example.com:ann/Shop'], true],
+    ['the same place at a door of its own', ['url = https://example.com/ann/shop', 'pushurl = ssh://git@example.com:2222/ann/shop.git'], true],
+    ['another place', ['url = https://example.com/shop.git', 'pushurl = git@example.com:ann/shop.git'], false],
+    ['two places', ['url = https://example.com/shop.git', 'url = https://example.org/shop.git'], false],
+  ])('nobody knows where what is sent arrives when it goes to another place: %s', async (what, lines, isKnown) => {
+    const name = what.replaceAll(' ', '-');
+    copy(name);
+    const config = at(`${name}/.git/config`);
+    writeFileSync(config, readFileSync(config, 'utf8').replace(/url = .*/u, lines.join('\n\t')));
+    const { push, pull } = await told(name);
+    expect([push?.isThere, push?.head !== undefined, pull?.head]).toStrictEqual([true, isKnown, numberOf(name, 'refs/heads/main')]);
   });
 
   it('what it has said of another branch, or another server, does not count', async () => {
@@ -198,7 +243,7 @@ it('an address that git turns into another one is known by that one', async () =
   set('turned', 'url "https://example.com/"', 'insteadOf = shop:');
   rmSync(at('turned/.git/logs'), { recursive: true });
   fetched('turned', 'main', 'https://example.com/shop');
-  expect((await told('turned')).pull).toStrictEqual({ server: 'origin', isThere: true, saidAgoMs: 0 });
+  expect((await told('turned')).pull).toStrictEqual({ server: 'origin', isThere: true, head: numberOf('turned', 'refs/heads/main'), saidAgoMs: 0 });
 });
 
 it('nothing is counted again as long as git says the same', async () => {

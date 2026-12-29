@@ -23,6 +23,13 @@ const QUESTIONS: readonly Question[] = [
   { kind: 'commit', folder: 'C:\\shop', id: '1a2b' },
   { kind: 'change', folder: 'C:\\shop', id: '1a2b', path: 'C:\\shop\\a.ts', was: null },
   { kind: 'change', folder: 'C:\\shop', id: '1a2b', path: 'C:\\shop\\a.ts', was: 'C:\\shop\\b.ts' },
+  { kind: 'errand', folder: 'C:\\shop', what: 'push', branch: 'main', head: '1a2b', servers: ['origin'], theirs: '0f0f' },
+  { kind: 'errand', folder: 'C:\\shop', what: 'check', branch: 'main', head: null, servers: ['origin', 'mine'], theirs: null },
+  { kind: 'errand', folder: 'C:\\shop', what: 'pull', branch: 'main', head: '1a2b', servers: ['origin'], theirs: null },
+  { kind: 'sure', folder: 'C:\\shop' },
+  { kind: 'cancel', folder: 'C:\\shop' },
+  { kind: 'server', folder: 'C:\\shop', branch: 'main', way: 'push', server: 'mine' },
+  { kind: 'tool', folder: 'C:\\shop' },
   { kind: 'find', terminal: HERE, document: null, words: ['a.ts', 'b.ts'], everywhere: true },
   { kind: 'find', terminal: HERE, document: 'C:\\shop\\a.md', words: [], everywhere: false },
   { kind: 'picture', document: 'C:\\shop\\a.md', address: 'img/a.png' },
@@ -36,7 +43,7 @@ const QUESTIONS: readonly Question[] = [
 ];
 const COMMIT = { id: '1a2b', title: 'Change the limit', author: 'Ann', agoMs: 60_000 } as const;
 const HISTORY: History = {
-  branch: 'fix/limit', servers: ['origin', 'mine'], push: { server: 'mine', isThere: false, saidAgoMs: null }, pull: { server: 'origin', isThere: true, saidAgoMs: 7 },
+  branch: 'fix/limit', servers: ['origin', 'mine'], push: { server: 'mine', isThere: false, saidAgoMs: null }, pull: { server: 'origin', isThere: true, head: '0f0f', saidAgoMs: 7 },
   unsent: { commits: [COMMIT], inAll: 3 }, elsewhere: 200, coming: { commits: [], inAll: 0 }, sent: [COMMIT],
 };
 const NO_COMMITS: History = { branch: 'fix', servers: [], push: { server: 'https://example.com/fork.git', isThere: null, saidAgoMs: null }, pull: null, unsent: { commits: [], inAll: 0 }, elsewhere: 0, coming: { commits: [], inAll: 0 }, sent: [] };
@@ -44,9 +51,9 @@ const ANSWERS: readonly Told[] = [
   {
     kind: 'work', again: 5000,
     folders: [
-      { path: 'C:\\shop', why: 'own', keeper: 'git', head: '1a2b', changed: [{ path: 'C:\\shop\\a.ts', mark: 'new' }], changedInAll: 7, history: HISTORY, trouble: null },
-      { path: 'C:\\new', why: 'added', keeper: 'git', head: null, changed: [], changedInAll: 0, history: NO_COMMITS, trouble: null },
-      { path: 'C:\\old', why: 'added', keeper: 'svn', head: null, changed: [], changedInAll: 0, history: null, trouble: 'It is gone.' },
+      { path: 'C:\\shop', why: 'own', keeper: 'git', head: '1a2b', changed: [{ path: 'C:\\shop\\a.ts', mark: 'new' }], changedInAll: 7, history: HISTORY, tool: 'TortoiseGit', trouble: null },
+      { path: 'C:\\new', why: 'added', keeper: 'git', head: null, changed: [], changedInAll: 0, history: NO_COMMITS, tool: null, trouble: null },
+      { path: 'C:\\old', why: 'added', keeper: 'svn', head: null, changed: [], changedInAll: 0, history: null, tool: null, trouble: 'It is gone.' },
     ],
     recent: [{ path: 'C:\\shop\\a.ts', agoMs: 10, mark: 'added', lines: { more: 1, fewer: 0 }, boxes: null }, { path: 'C:\\plan.md', agoMs: 0, mark: null, lines: null, boxes: { ticked: 1, all: 2 } }],
   },
@@ -64,6 +71,10 @@ const ANSWERS: readonly Told[] = [
   { kind: 'commit', files: [{ path: 'C:\\shop\\a.ts', mark: 'moved', was: 'C:\\shop\\b.ts' }, { path: 'C:\\shop\\c.ts', mark: 'gone', was: null }], inAll: 9 },
   { kind: 'change', file: FILE, picture: null, before: 'b\n' },
   { kind: 'change', file: null, picture: PICTURE, before: null },
+  { kind: 'errand' },
+  { kind: 'cancel' },
+  { kind: 'server' },
+  { kind: 'tool' },
   { kind: 'find', files: [['C:\\shop\\a.ts'], [], ['C:\\shop\\b.ts', 'C:\\api\\b.ts']] },
   { kind: 'picture', picture: PICTURE },
   { kind: 'elsewhere' },

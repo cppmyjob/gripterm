@@ -60,6 +60,12 @@ const write = (folder: string, ref: string, titles: readonly string[]): void => 
 
 /** The number of the commit where a branch stands. */
 export const numberOf = (folder: string, ref: string): string => readFileSync(path.join(inside(folder), ref), 'utf8').trim();
+/** From now on it stands at this commit. */
+export function point(folder: string, ref: string, number: string): void {
+  const file = path.join(inside(folder), ref);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${number}\n`);
+}
 /** What is in the folder: this branch, or without one a commit by its number. The files are the same everywhere here. */
 export const goTo = (folder: string, where: string): void => { writeFileSync(path.join(inside(folder), 'HEAD'), where.startsWith('refs/') ? `ref: ${where}\n` : `${where}\n`); };
 /** As a person may write it into the settings. */
@@ -91,6 +97,14 @@ export function commit(folder: string, ...titles: readonly string[]): void {
   }
 }
 
+/** A commit that writes files. */
+export function save(folder: string, title: string, files: Readonly<Record<string, string>>): void {
+  for (const [name, text] of Object.entries(files)) writeFileSync(at(`${folder}/${name}`), text);
+  run(folder, 'add', '-A');
+  wait(MINUTE);
+  run(folder, 'commit', '-q', '-m', title);
+}
+
 /** An empty repository. A server has no files of its own. */
 export function begin(folder: string, kind: 'folder' | 'server' = 'folder'): void {
   const place = at(kind === 'server' ? folder : `${folder}/.git`);
@@ -105,6 +119,20 @@ export function copy(name: string): void {
   for (const part of ['-server', '']) cpSync(at(`first${part}`), at(`${name}${part}`), { recursive: true });
   const config = at(`${name}/.git/config`);
   writeFileSync(config, readFileSync(config, 'utf8').replace('first-server', `${name}-server`));
+}
+/** The server gets everything this folder has, and its branch stands where ours does. */
+export function give(name: string, branch = 'main'): void {
+  cpSync(at(`${name}/.git/objects`), at(`${name}-server/objects`), { recursive: true, force: false, errorOnExist: false });
+  point(`${name}-server`, `refs/heads/${branch}`, numberOf(name, `refs/heads/${branch}`));
+}
+/** A folder with two files, and a server where somebody has changed them, or others. */
+export function changed(name: string, theirs: Readonly<Record<string, string>>): void {
+  copy(name);
+  save(name, 'files', { 'a.txt': 'one\n', 'b.txt': 'one\n' });
+  const before = numberOf(name, 'refs/heads/main');
+  save(name, 'theirs', theirs);
+  give(name);
+  run(name, 'reset', '-q', '--hard', before);
 }
 /** Somebody else sends something to that server. */
 export const others = (name: string, branch: string, ...titles: readonly string[]): void => { write(`${name}-server`, `refs/heads/${branch}`, titles); };

@@ -14,6 +14,8 @@ it.each<[string, readonly string[], boolean]>([
   ['this one alone', ['+refs/heads/fix/limit:refs/remotes/origin/fix/limit'], true],
   ['some, and it is among them', ['+refs/heads/main:refs/remotes/origin/main', 'refs/heads/fix/*:refs/remotes/origin/fix/*'], true],
   ['only another one, as a copy that was made with `--depth`', ['+refs/heads/main:refs/remotes/origin/main'], false],
+  ['every branch by a name of its own', ['+refs/heads/*:refs/remotes/up/*'], false],
+  ['this one by a name of its own', ['refs/heads/fix/limit:refs/remotes/up/limit'], false],
   ['nothing', [], false],
 ])('a copy that follows %s', (_what, lines, isFollowed) => {
   expect(follows('origin', 'fix/limit', settings(...lines.map((line) => `remote.origin.fetch ${line}`)))).toBe(isFollowed);
@@ -34,6 +36,12 @@ describe('the servers git itself would take', () => {
     ['what is said of another branch does not count', [...TWO, 'branch.other.remote mine'], 'origin', 'origin'],
   ])('%s', (_what, lines, push, pull) => {
     expect(serversFor('main', settings(...lines))).toMatchObject({ push, pull });
+  });
+
+  it('what the person has chosen goes before all of that, as long as it is there', () => {
+    const lines = settings(...TWO, 'branch.main.remote origin');
+    expect(serversFor('main', lines, { push: 'mine' })).toMatchObject({ push: 'mine', pull: 'origin' });
+    expect(serversFor('main', lines, { push: 'lost', pull: 'mine' })).toMatchObject({ push: 'origin', pull: 'mine' });
   });
 
   it('all of them are named', () => {

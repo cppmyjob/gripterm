@@ -291,6 +291,60 @@ window takes none of these.
 - After every fetch, also one that has brought nothing, git writes down the branches it was told of
   and the address, in `FETCH_HEAD`. After `git clone` it does not. What was sent stands in the log
   of the branch of the server.
+- In a copy that follows only one branch git does not write down where another one is, not even
+  after it was sent. `git branch --set-upstream-to` refuses there; the two settings can be written.
+- Git tidies up inside of `git fetch` on Windows and not after it, unless `maintenance.auto` and
+  `gc.auto` are off.
+- `merge.autoStash=true` hides what is not committed until the hooks of the merge are done. With
+  `--no-autostash` it stays where it is.
+- A merge writes over a file that git ignores without a word, and `git pull` does the same. With
+  `--no-overwrite-ignore` it refuses and names the file. `branch.<name>.mergeOptions=--squash`
+  counts beside `--ff-only`: git says that it is done, and the branch has not moved. At a path of
+  more than 260 characters it stops in the middle of the files, unless `core.longpaths` is on
+  (2.45.1 and 2.56.1, 2026-12-28).
+- Before the first commit `--no-overwrite-ignore` does nothing: files that git ignores are written
+  over, and a folder of them goes when a file of that name comes. With `core.sparseCheckout` that
+  happens to every file git does not know: it warns, writes over them and says that it is done
+  (2.45.1 and 2.56.1, 2026-12-28).
+- A merge stops in the middle at a file another program has open: "unable to unlink old". What came
+  before that stays, and the next merge takes it for changes of the person. To give such a file the
+  name it has fails with `EBUSY`, and a free one stays as it is by that. A program that runs and a
+  library in use can get another name, and nobody can take them away: to open them for writing
+  fails (2026-12-28).
+- When a file comes in the place of a submodule, git takes the whole folder away, with what was
+  changed in it and with commits that were never sent (2.45.1 and 2.56.1, 2026-12-28).
+- With `diff.autoRefreshIndex=false` a `git diff --name-only` also names files whose text is the
+  same and only their time is not. `git hash-object --stdin-paths` compares the texts (2026-12-28).
+- `git push` sends all the server does not have, also a commit somebody has taken back there. With
+  `--force-with-lease=<branch>:<commit>` it refuses with "stale info" when the server is somewhere
+  else, before it sends anything (2.45.1 and 2.56.1, 2026-12-28).
+- `git clone` makes `refs/remotes/origin/HEAD`, which goes on to show the usual branch after that
+  one is gone, and `--remotes` counts it (2026-12-28).
+- A fetch that is ended while it writes down tags leaves the locks of some, up to 291 of 1500, and
+  then every fetch that brings tags fails (2026-12-28).
+- What the hook `pre-push` prints stands on the output git has for its answers, and only the last
+  words of git on the other one. When the name of an old branch of the server is in the way, the push
+  succeeds, and git does not write down where the new one is (2026-12-28).
+- Git LFS logs in by itself in the middle of a merge, and when it is refused half of the files are
+  new. After `git lfs fetch` the merge asks nobody. In a copy without all its content a `git diff`
+  to the other side brings what is missing.
+- `submodule.recurse=true` makes `git push` refuse a commit by its number, unless
+  `--recurse-submodules` is given.
+- A program that a hook has left in the background holds the outputs of git for as long as it lives:
+  the merge itself was over after 51 ms. The daemon of `core.fsmonitor=true` does not hold them
+  (git 2.45.1, 2026-12-28).
+- The branch has moved and `index.lock` is gone before the hook `post-merge` begins (2026-12-28).
+- A fetch and a push that are ended in the middle leave no lock here, 10 of 10. The push may have
+  arrived: a server moves the branch before it answers. A merge that is ended leaves its lock.
+- Whatever the program that logs in has said, the last words of git are "Could not read from remote
+  repository", and nothing was sent by then.
+- OpenSSH asks in its console. When nobody sees that, the one of Git refuses at once, and the one of
+  Windows waits for ever. With `BatchMode=yes` both refuse after 0.2 to 0.3 s.
+- TortoiseGitPlink (TortoiseGit 2.18) takes no notice of `-batch`. It speaks to the person in windows
+  of its own.
+- Where TortoiseGit is stands in the registry (`HKLM\SOFTWARE\TortoiseGit`, `ProcPath`), and so does
+  the program it logs in with (`HKCU\Software\TortoiseGit`, `SSH`). The key for a server stands in the
+  settings of the repository, `remote.<name>.puttykeyfile`. Each question takes 0.1 s.
 - The words of git are not the same in every version: a repository that is not where it should be is
   "not a git repository" for 2.45 and "gitfile does not point to a valid repository" for 2.56.
 - When git is ended, what it has started goes on. Its children have to be found by the number of

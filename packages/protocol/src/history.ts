@@ -1,4 +1,4 @@
-import { type Check, count, listOf, orNull, record, text, yesOrNo } from './shape';
+import { type Check, count, listOf, orMissing, orNull, record, text, yesOrNo } from './shape';
 
 /** Times are told by how long ago: two machines may disagree about the clock. */
 export interface Commit {
@@ -22,6 +22,8 @@ export interface ServerBranch {
   readonly server: string;
   /** Whether it is there, by what that server has said the last time. Null when git does not write that down here: a copy may follow only some branches, and an address none. */
   readonly isThere: boolean | null;
+  /** The commit it stood at then. The list goes by that one. Left out when nobody knows where what is sent arrives. */
+  readonly head?: string;
   /** How long ago that was; null when nobody knows. */
   readonly saidAgoMs: number | null;
 }
@@ -46,7 +48,7 @@ export interface History {
 
 const commits = listOf(record<Commit>({ id: text, title: text, author: text, agoMs: count }));
 const someOf = record<Commits>({ commits, inAll: count });
-const serverBranch = record<ServerBranch>({ server: text, isThere: orNull(yesOrNo), saidAgoMs: orNull(count) });
+const serverBranch = record<ServerBranch>({ server: text, isThere: orNull(yesOrNo), head: orMissing(text), saidAgoMs: orNull(count) });
 
 export const history: Check<History> = record<History>({
   branch: orNull(text), servers: listOf(text), push: orNull(serverBranch), pull: orNull(serverBranch), unsent: someOf, elsewhere: count, coming: someOf, sent: commits,

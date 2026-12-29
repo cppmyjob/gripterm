@@ -9,6 +9,7 @@ const TERMINAL = { machine: 'home', number: 1 };
 const SIZE = { cols: 80, rows: 24 };
 const USUAL: ProgramLetter = { kind: 'settings', settings: USUAL_SETTINGS };
 const DESK: DeskLetter = { kind: 'desk', version: { number: '0.1.0', commit: 'abc1234' }, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [] };
+const ERRANDS: ProgramLetter = { kind: 'errands', errands: [{ folder: '/work', what: 'push', state: 'runs', words: 'Writing objects' }] };
 
 it('letters become commands of the person here, and what happens becomes letters', async () => {
   const sent: ProgramLetter[] = [];
@@ -26,9 +27,9 @@ it('letters become commands of the person here, and what happens becomes letters
   const folders = { ask: async (near: string) => { did.push(['browse', near]); return await Promise.resolve({ folder: '/other', refused: null }); }, close: () => { did.push(['nobody chooses']); } };
   const settings = { letter: (): ProgramLetter => USUAL, turn: (...all: readonly unknown[]) => { did.push(['turn', ...all]); }, arrange: (files: unknown) => { did.push(['arrange', files]); } };
   const answer = async (question: Question): Promise<Answered> => { did.push(['asks', question]); return await Promise.resolve({ refused: 'not now', told: null }); };
-  serve({ id: 'page', send: (letter) => { sent.push(letter); }, onLetter: (listener) => { write = listener; }, onLeave: (listener) => { leave = listener; } }, { keeper: keeper as unknown as DeskKeeper, letter: () => DESK }, { settings, folders, answer });
+  serve({ id: 'page', send: (letter) => { sent.push(letter); }, onLetter: (listener) => { write = listener; }, onLeave: (listener) => { leave = listener; } }, { keeper: keeper as unknown as DeskKeeper, letter: () => DESK }, { settings, folders, answer, errands: () => ERRANDS });
   // How big things are comes first: the page measures its room for a terminal by it.
-  expect(sent).toStrictEqual([USUAL, DESK]);
+  expect(sent).toStrictEqual([USUAL, DESK, ERRANDS]);
 
   const deed: Deed = { kind: 'close', terminal: TERMINAL };
   write({ kind: 'command', id: 'a', deed });

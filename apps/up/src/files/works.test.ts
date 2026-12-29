@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { Desk, Places, Terminal, TerminalState } from '@gripterm/core';
 import { NO_PLACES } from '@gripterm/core';
 import type { Told } from '@gripterm/protocol';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Git } from '../git/git';
 import { Reach } from './reach';
 import { Works } from './works';
@@ -42,15 +42,18 @@ const terminal = (number: number, folder: string, over: { readonly places?: Part
 
 let terminals: readonly Terminal[] = [];
 let told: unknown[] = [];
+let world: Git;
 let works: Works;
 const desk = (): Desk => ({ machine: { id: 'home', name: 'Home' }, nextNumber: 9, terminals });
 beforeEach(() => {
   told = [];
+  world = new Git({ find: async () => await Promise.resolve('git'), env: ENV });
   works = new Works({
-    git: new Git({ find: async () => await Promise.resolve('git'), env: ENV }), reach: new Reach(() => []), home: at('home'), temp: at('nowhere'), env: {}, locale: 'en-US', desk,
+    git: world, reach: new Reach(() => []), home: at('home'), temp: at('nowhere'), env: {}, locale: 'en-US', desk,
     agents: [{ kind: 'first', title: 'First', command: 'first', launch: async () => await Promise.resolve({ refused: 'not here' }), line: () => null, papers: async () => await Promise.resolve(at('papers')) }],
     learn: ({ number }, news) => { told.push([number, news]); },
     stirred: ({ number }) => { told.push([number, 'stirred']); },
+    tortoises: { nameFor: async (keeper) => await Promise.resolve(keeper === 'svn' ? 'TortoiseSVN' : null) },
   });
 });
 
@@ -72,7 +75,7 @@ describe('where the agent of a terminal works', () => {
   it('the project the terminal was opened in, what the person has added, and what was found, each once and whole', async () => {
     terminals = [terminal(1, 'shop/src', { places: { added: [at('old'), at('api/src'), at('plain')], found: [at('api'), at('shop')] } })];
     const { folders } = await wholeWork();
-    expect(folders.map(({ path: folder, why, keeper, head }) => `${path.basename(folder)} ${why} ${keeper} ${head?.length}`)).toStrictEqual(['shop own git 40', 'old added svn undefined', 'api added git 40', 'plain added none undefined']);
+    expect(folders.map(({ path: folder, why, keeper, head, tool }) => `${path.basename(folder)} ${why} ${keeper} ${head?.length} ${tool}`)).toStrictEqual(['shop own git 40 null', 'old added svn undefined TortoiseSVN', 'api added git 40 null', 'plain added none undefined null']);
   });
 
   it('and a repository somebody looks into, as long as it is there', async () => {
@@ -85,7 +88,7 @@ describe('where the agent of a terminal works', () => {
 
   it('one that is gone says so, unless it was found by itself: then it is forgotten', async () => {
     terminals = [terminal(1, 'nowhere', { places: { added: [at('nothing')], found: [at('lost')] } })];
-    expect((await wholeWork()).folders).toStrictEqual(['nowhere', 'nothing'].map((folder, place) => ({ path: at(folder), why: place === 0 ? 'own' : 'added', keeper: 'none', head: null, changed: [], changedInAll: 0, history: null, trouble: 'This folder is not there.' })));
+    expect((await wholeWork()).folders).toStrictEqual(['nowhere', 'nothing'].map((folder, place) => ({ path: at(folder), why: place === 0 ? 'own' : 'added', keeper: 'none', head: null, changed: [], changedInAll: 0, history: null, tool: null, trouble: 'This folder is not there.' })));
     expect(told).toStrictEqual([[1, { kind: 'folder-gone', folder: at('lost') }]]);
   });
 
@@ -115,6 +118,51 @@ describe('the commits', () => {
       { path: at('plain'), history: null }, { path: at('broken'), history: null, trouble: expect.stringMatching(/^fatal: /u) as string },
       { path: at('api'), why: 'opened', history: null },
     ]);
+  });
+
+  it('a list that was made before the last commit is not told: Push would send that one unseen', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    terminals = [terminal(1, 'late')];
+    put('late/a.ts', 'one\n');
+    git('late', 'init', '-q', '-b', 'main');
+    git('late', 'commit', '-q', '--allow-empty', '-m', 'First');
+    expect((await wholeWork({ commits: true })).folders).toMatchObject([{ history: { unsent: { inAll: 1 } } }]);
+    // Nobody has looked at the commits for a while, and an agent makes one.
+    vi.advanceTimersByTime(70_000);
+    git('late', 'commit', '-q', '--allow-empty', '-m', 'Second');
+    await wholeWork({ touched: at('late') });
+    const text = world.text.bind(world);
+    const { promise: gate, resolve: open } = Promise.withResolvers<undefined>();
+    vi.spyOn(world, 'text').mockImplementation(async (folder, args, given) => { if (args[0] === 'for-each-ref') await gate; return await text(folder, args, given); });
+    expect(await work(1, { commits: true })).toMatchObject({ folders: [{ history: null, trouble: null }], again: 300 });
+    open(undefined);
+    expect((await wholeWork({ commits: true })).folders).toMatchObject([{ history: { unsent: { inAll: 2 } } }]);
+    vi.useRealTimers();
+  });
+
+  it('what the person has just done there is seen in the first answer, also when they have only read for a while before that', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    terminals = [terminal(1, 'shop')];
+    expect((await wholeWork({ commits: true })).folders).toMatchObject([{ history: { servers: [] } }]);
+    vi.advanceTimersByTime(600_000);
+    git('shop', 'config', 'remote.origin.url', at('nowhere'));
+    // A large repository: git needs longer than anybody else is kept waiting.
+    const text = world.text.bind(world);
+    vi.spyOn(world, 'text').mockImplementation(async (folder, args, given) => { if (args[0] === 'for-each-ref') await new Promise((resolve) => { setTimeout(resolve, 600); }); return await text(folder, args, given); });
+    const { folders } = await work(1, { touched: at('shop'), commits: true });
+    git('shop', 'config', '--remove-section', 'remote.origin');
+    expect(folders).toMatchObject([{ history: { servers: ['origin'] } }]);
+    vi.useRealTimers();
+  });
+
+  it('what has gone to a server is seen by whoever looks next, whatever the pause', async () => {
+    terminals = [terminal(1, 'shop')];
+    expect((await wholeWork({ commits: true })).folders).toMatchObject([{ history: { servers: [] } }]);
+    git('shop', 'config', 'remote.origin.url', at('nowhere'));
+    works.over(at('shop'));
+    const { folders } = await wholeWork({ commits: true });
+    git('shop', 'config', '--remove-section', 'remote.origin');
+    expect(folders).toMatchObject([{ history: { servers: ['origin'] } }]);
   });
 
   it('what git does not tell about them is said, and the files are there', async () => {
@@ -212,6 +260,14 @@ describe('which file somebody means', () => {
     terminals = [];
     expect(await found(null, 'a.ts')).toStrictEqual({ refused: 'This terminal is not here any more.' });
   });
+});
+
+it.each<[TerminalState['kind'], boolean]>([['working', true], ['unclear', true], ['waiting', true], ['idle', false], ['background', false], ['stopped', false]])('the turn of an agent that is %s is not over in its folders: %s', (state, isBusy) => {
+  terminals = [terminal(1, 'plain', { state, places: { found: [at('shop')] } })];
+  expect([works.isBusy(at('shop')), works.isBusy(at('api'))]).toStrictEqual([isBusy, false]);
+  // One that was opened in the folder around them may work in any of them.
+  terminals = [terminal(1, '.', { state })];
+  expect([works.isBusy(at('shop')), works.isBusy(at('api'))]).toStrictEqual([isBusy, isBusy]);
 });
 
 describe('when git is asked', () => {

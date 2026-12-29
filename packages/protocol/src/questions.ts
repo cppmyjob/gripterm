@@ -1,5 +1,6 @@
 import { type Address, LETTERS, type Letters, type LettersName } from '@gripterm/core';
 import { address } from './address';
+import type { Errand } from './errands';
 import { type History, history } from './history';
 import { type Check, count, listOf, oneOf, orMissing, orNull, record, text, word, yesOrNo } from './shape';
 
@@ -53,6 +54,8 @@ export interface WorkFolder {
   readonly changedInAll: number;
   /** Its commits. Null when nobody has asked for them, or nobody knows them yet. */
   readonly history: History | null;
+  /** A program of the person that shows more of it, by its name; null when they have none. */
+  readonly tool: string | null;
   /** Why git does not say what is there now, in its own words. What it said before stays. */
   readonly trouble: string | null;
 }
@@ -148,6 +151,22 @@ interface Subjects {
    * where it should be is looked for by its name, and so is one that is only a name.
    */
   readonly find: { readonly ask: { readonly terminal: Address; readonly document: string | null; readonly words: readonly string[]; readonly everywhere: boolean }; readonly told: { readonly files: readonly (readonly string[])[] } };
+  /**
+   * Begins what a person wants of the servers of a repository: to ask each of these, or to
+   * fetch from or send to the first of them. It is done with the branch and up to the commit
+   * they have seen, and with nothing when these are not there any more. `theirs` is where a
+   * push has to find the server: at this commit, without such a branch when it is empty, or
+   * anywhere when it is null. How it goes on is told by a letter of its own.
+   */
+  readonly errand: { readonly ask: { readonly folder: string; readonly what: Errand['what']; readonly branch: string; readonly head: string | null; readonly servers: readonly string[]; readonly theirs: string | null }; readonly told: object };
+  /** They are sure about what it has asked them. It goes on with the branch and the server it has asked about, whichever are shown by now. */
+  readonly sure: { readonly ask: { readonly folder: string }; readonly told: object };
+  /** Stops it, or takes away how it has ended. */
+  readonly cancel: { readonly ask: { readonly folder: string }; readonly told: object };
+  /** Another server than the one git would take. */
+  readonly server: { readonly ask: { readonly folder: string; readonly branch: string; readonly way: 'pull' | 'push'; readonly server: string }; readonly told: object };
+  /** Opens the folder in the program that shows more of it. */
+  readonly tool: { readonly ask: { readonly folder: string }; readonly told: object };
   /** One that a document shows, by the address that is written there. */
   readonly picture: { readonly ask: { readonly document: string; readonly address: string }; readonly told: { readonly picture: Picture } };
   /** Opens something in another program on that machine: a file in the editor of the person or in its folder, a page of the web in their browser. */
@@ -176,7 +195,7 @@ const picture = record<Picture>({ type: text, data: text, stamp: text });
 
 const mark: Check<Mark> = word('added', 'changed', 'clash', 'gone', 'moved', 'new');
 const workFolder = record<WorkFolder>({
-  path: text, why: word('added', 'found', 'opened', 'own'), keeper: word('git', 'none', 'svn'), head: orNull(text), changed: listOf(record<ChangedFile>({ path: text, mark })), changedInAll: count, history: orNull(history), trouble: orNull(text),
+  path: text, why: word('added', 'found', 'opened', 'own'), keeper: word('git', 'none', 'svn'), head: orNull(text), changed: listOf(record<ChangedFile>({ path: text, mark })), changedInAll: count, history: orNull(history), tool: orNull(text), trouble: orNull(text),
 });
 const recentFile = record<RecentFile>({
   path: text, agoMs: count, mark: orNull(mark),
@@ -198,6 +217,11 @@ export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'commit'>>({ kind: word('commit'), folder: text, id: text }),
   record<Question<'change'>>({ kind: word('change'), folder: text, id: text, path: text, was: orNull(text) }),
   record<Question<'find'>>({ kind: word('find'), terminal: address, document: orNull(text), words: listOf(text), everywhere: yesOrNo }),
+  record<Question<'errand'>>({ kind: word('errand'), folder: text, what: word('check', 'pull', 'push'), branch: text, head: orNull(text), servers: listOf(text), theirs: orNull(text) }),
+  record<Question<'sure'>>({ kind: word('sure'), folder: text }),
+  record<Question<'cancel'>>({ kind: word('cancel'), folder: text }),
+  record<Question<'server'>>({ kind: word('server'), folder: text, branch: text, way: word('pull', 'push'), server: text }),
+  record<Question<'tool'>>({ kind: word('tool'), folder: text }),
   record<Question<'picture'>>({ kind: word('picture'), document: text, address: text }),
   record<Question<'elsewhere'>>({ kind: word('elsewhere'), what: word('browser', 'editor', 'folder'), path: text, line: orNull(count) }),
   record<Question<'save'>>({ kind: word('save'), ...draftFields }),
@@ -217,6 +241,7 @@ export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'commit'>>({ kind: word('commit'), files: listOf(record<CommittedFile>({ path: text, mark, was: orNull(text) })), inAll: count }),
   record<Told<'change'>>({ kind: word('change'), file: orNull(textFile), picture: orNull(picture), before: orNull(text) }),
   record<Told<'find'>>({ kind: word('find'), files: listOf(listOf(text)) }),
+  record<{ readonly kind: 'cancel' | 'errand' | 'server' | 'sure' | 'tool' }>({ kind: word('cancel', 'errand', 'server', 'sure', 'tool') }),
   record<Told<'picture'>>({ kind: word('picture'), picture }),
   record<Told<'elsewhere'>>({ kind: word('elsewhere') }),
   record<Told<'save'>>({ kind: word('save'), stamp: orNull(text), now: orNull(textFile) }),

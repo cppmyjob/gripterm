@@ -1,3 +1,5 @@
+import type { Chosen } from './about-servers';
+
 const OF_A_SERVER = /^remote\.(.+)\.url$/su;
 /** Git takes it when nobody has said which one, and every copy has one of that name. */
 const THE_USUAL_ONE = 'origin';
@@ -19,20 +21,23 @@ export interface Servers {
   readonly pull: string | null;
 }
 
-/** Git writes down where this branch is on that server whenever it hears of it. A copy that was made with only one branch does that for no other. */
+/** Git writes down where this branch is on that server whenever it hears of it, by the usual name. A copy that was made with only one branch does that for no other, and a person may have chosen other names. */
 export function follows(server: string, branch: string, settings: ReadonlyMap<string, readonly string[]>): boolean {
   return (settings.get(`remote.${server}.fetch`) ?? []).some((line) => {
-    const [from = ''] = line.replace(/^\+/u, '').split(':');
-    return from.endsWith('*') ? `refs/heads/${branch}`.startsWith(from.slice(0, -1)) : from === `refs/heads/${branch}`;
+    const [from = '', to = ''] = line.replace(/^\+/u, '').split(':');
+    const isOne = !from.endsWith('*');
+    const [begins, name] = [from.replace(/\*$/u, ''), `refs/heads/${branch}`];
+    return (isOne ? name === from : name.startsWith(begins)) && `${to.replace(/\*$/u, '')}${isOne ? '' : name.slice(begins.length)}` === `refs/remotes/${server}/${branch}`;
   });
 }
 
-/** Some work with two: they fetch from the one everybody shares, and send to one of their own. */
-export function serversFor(branch: string, settings: ReadonlyMap<string, readonly string[]>): Servers {
+/** Some work with two: they fetch from the one everybody shares, and send to one of their own. What the person has chosen here goes before all that git knows. */
+export function serversFor(branch: string, settings: ReadonlyMap<string, readonly string[]>, chosen: Chosen = {}): Servers {
   const all = [...settings.keys()].flatMap((name) => OF_A_SERVER.exec(name)?.[1] ?? []);
   const usual = all.includes(THE_USUAL_ONE) ? THE_USUAL_ONE : all[0] ?? null;
   // A branch may be linked with another one of the same folder, which is a dot, and with a server that is gone.
   const first = (...names: readonly string[]): string | null => names.map((name) => settings.get(name)?.at(-1) ?? '').find((server) => all.includes(server) || IN_AN_ADDRESS.test(server)) ?? usual;
   const linked = `branch.${branch}.remote`;
-  return { all, push: first(`branch.${branch}.pushremote`, 'remote.pushdefault', linked), pull: first(linked) };
+  const [push, pull] = [chosen.push, chosen.pull].map((server) => (server !== undefined && all.includes(server) ? server : null));
+  return { all, push: push ?? first(`branch.${branch}.pushremote`, 'remote.pushdefault', linked), pull: pull ?? first(linked) };
 }

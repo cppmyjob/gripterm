@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { NotNow } from '@gripterm/core';
 import type { Mark } from '@gripterm/protocol';
+import { AboutServers } from './about-servers';
 import type { Git, Setting } from './git';
 import { type KnownHistory, historyOf } from './history';
 import { LOG_FORMAT, type Lines, filesBy, readLines } from './read-log';
@@ -46,6 +47,8 @@ export interface Look {
   /** The lines that have come and gone. */
   readonly count: boolean;
   readonly commits?: boolean;
+  /** What is known of the servers besides. */
+  readonly about?: AboutServers;
 }
 
 const orNothing = (text: NotNow | string): string => (typeof text === 'string' ? text : '');
@@ -100,13 +103,14 @@ async function workOfThePerson(git: Git, root: string, head: string | null, befo
 }
 
 /** Of the commits the old answer stays when nobody wants to see them now. */
-async function commitsOf(git: Git, root: string, { here, before, commits = false }: Pick<Look, 'before' | 'commits'> & { readonly here: Pick<ReturnType<typeof readStatus>, 'branch' | 'head'> }): Promise<Seen['history']> {
+async function commitsOf(git: Git, root: string, { here, before, commits = false, about = new AboutServers() }: Omit<Look, 'count'> & { readonly here: Pick<ReturnType<typeof readStatus>, 'branch' | 'head'> }): Promise<Seen['history']> {
   const known = before?.history ?? null;
-  return commits ? await historyOf(git, root, { here, before: known === null || 'refused' in known ? null : known }) : known;
+  return commits ? await historyOf(git, root, { here, about, before: known === null || 'refused' in known ? null : known }) : known;
 }
 
 /** Looks at a repository, or says in the words of git why not. Lines are only counted when nobody works there: that can disturb whoever writes a large file. */
-export async function lookAt(git: Git, root: string, { before, count, commits = false }: Look): Promise<NotNow | Seen> {
+export async function lookAt(git: Git, root: string, { count, ...how }: Look): Promise<NotNow | Seen> {
+  const { before } = how;
   const settings = await withoutItsFilters(git, root);
   if ('refused' in settings) return settings;
   const printed = await git.text(root, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all', '--ignore-submodules=dirty'], { settings });
@@ -116,7 +120,7 @@ export async function lookAt(git: Git, root: string, { before, count, commits = 
   const [mine, counted, history] = await Promise.all([
     workOfThePerson(git, root, head, before),
     head === null || !count ? before?.counted ?? new Map<string, Counted>() : countLines(git, root, { settings, changed }),
-    commitsOf(git, root, { here: { branch, head }, before, commits }),
+    commitsOf(git, root, { ...how, here: { branch, head } }),
   ]);
   return { head, changed, nested: nested.map((way) => path.join(root, way)), mine, counted, history };
 }
