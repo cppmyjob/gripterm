@@ -1,7 +1,7 @@
 import type { Author, Command, Deed } from '../command/command';
 import { wayTo } from '../files/paths';
 import { type Address, sameAddress } from '../terminal/address';
-import { NO_PLACES, withAdded, withDropped } from '../terminal/places';
+import { NO_PLACES, withAdded, withDropped, withSeen } from '../terminal/places';
 import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
@@ -125,7 +125,7 @@ function put(desk: Desk, { address, state }: Terminal, { text, send }: { readonl
   return done(desk, { kind: 'put', terminal: address, text, send });
 }
 
-function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, { kind: 'bring-back' | 'forget-folder' | 'open' }> }, now: Now): Outcome {
+function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
   switch (deed.kind) {
     case 'close': return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, { kind: 'stop', terminal: terminal.address });
     case 'let-go': return letGo(desk, terminal, now.now);
@@ -147,5 +147,7 @@ export function obey(desk: Desk, { by, deed }: Command, now: Now): Outcome {
   const left = findLeaving(desk, deed.terminal);
   if (left !== undefined && deed.kind === 'close') return done({ ...desk, leaving: withoutLeaving(desk, left) }, { kind: 'stop', terminal: deed.terminal });
   const terminal = find(desk, deed.terminal);
-  return terminal === undefined ? refused(NOT_HERE) : obeyFor(desk, terminal, { by, deed }, now);
+  if (terminal === undefined) return refused(NOT_HERE);
+  if (deed.kind === 'seen-folders') return done(terminal.places === undefined ? desk : change(desk, deed.terminal, { places: withSeen(terminal.places) }));
+  return obeyFor(desk, terminal, { by, deed }, now);
 }

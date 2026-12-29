@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { lastPart } from '@gripterm/core';
 import type { WorkFolder } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
@@ -18,6 +18,10 @@ const REASONS: Readonly<Record<WorkFolder['why'], string>> = { own: 'The termina
       </span>
     }
     <button type="button" class="quiet" (click)="add()">+ Add a folder</button>
+    @if (news()[0]; as first) {
+      <p class="news" role="status">{{ name(first) }} came by itself: the agent has named {{ first.news || 'a file' }} there.@if (news().length > 1) { So did {{ news().length - 1 }} more. }
+        <button type="button" (mousedown)="$event.preventDefault()" (click)="know(first)">OK</button></p>
+    }
     @if (refused() !== null) { <p role="alert">{{ refused() }}</p> }
     @for (folder of work.folders(); track folder.path) {
       @if (folder.trouble !== null) { <p role="status">{{ name(folder) }}: {{ folder.trouble }}</p> }
@@ -36,6 +40,8 @@ export class WorksIn {
   protected readonly work = inject(FolderWork);
   protected readonly reasons = REASONS;
   protected readonly refused = signal<string | null>(null);
+  /** Those that have come by themselves, and the person has not said yet that they know. The one the agent has named last comes first. */
+  protected readonly news = computed(() => this.work.places().filter(({ news }) => news !== undefined));
 
   private readonly _desk = inject(Desk);
 
@@ -49,6 +55,13 @@ export class WorksIn {
     const { folder, refused } = await this._desk.browse(terminal?.folder ?? '');
     this.refused.set(refused);
     if (folder !== null) await this.have('add-folder', folder, terminal);
+  }
+
+  /** The person knows of all of them now. */
+  protected async know({ path }: WorkFolder): Promise<void> {
+    const terminal = this._desk.chosen();
+    if (terminal !== null) await this._desk.ask({ kind: 'seen-folders', terminal: terminal.address });
+    this.work.touch(path);
   }
 
   protected async have(kind: 'add-folder' | 'drop-folder', folder: string, terminal = this._desk.chosen()): Promise<void> {

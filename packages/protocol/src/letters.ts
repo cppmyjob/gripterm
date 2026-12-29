@@ -153,6 +153,7 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'rename' }>>({ kind: word('rename'), terminal: address, name: text }),
   record<Extract<Deed, { kind: 'move' }>>({ kind: word('move'), terminal: address, before: orNull(address) }),
   record<Extract<Deed, { kind: 'add-folder' | 'drop-folder' }>>({ kind: word('add-folder', 'drop-folder'), terminal: address, folder: text }),
+  record<Extract<Deed, { kind: 'seen-folders' }>>({ kind: word('seen-folders'), terminal: address }),
   record<Extract<Deed, { kind: 'restart' }>>({ kind: word('restart'), terminal: address, fresh: yesOrNo }),
   record<Extract<Deed, { kind: 'type' }>>({ kind: word('type'), terminal: address, text }),
   record<Extract<Deed, { kind: 'put' }>>({ kind: word('put'), terminal: address, text, send: yesOrNo }),

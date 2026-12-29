@@ -135,6 +135,13 @@ describe('folders beside the one a terminal was opened in', () => {
     expect(done(folder('drop-folder', '/api', added.desk)).desk.terminals[0]?.places).toStrictEqual({ added: [], found: [], dropped: ['/api'] });
   });
 
+  it('those that have come by themselves are no news any more when the person knows of them', () => {
+    const before = desk(terminal(1, { places: { added: [], found: ['/api', '/web'], dropped: [], unseen: ['/web'] } }), terminal(2));
+    const after = done(command(before, { kind: 'seen-folders', terminal: at(1) }));
+    expect([after.effects, after.desk.terminals.map(({ places }) => places)]).toStrictEqual([[], [{ added: [], found: ['/api', '/web'], dropped: [] }, undefined]]);
+    expect(done(command(before, { kind: 'seen-folders', terminal: at(2) })).desk).toStrictEqual(before);
+  });
+
   it('the one it was opened in stays, and so does the project around it', () => {
     expect([why(folder('drop-folder', '/work')), why(folder('drop-folder', '/'))]).toStrictEqual(Array.from({ length: 2 }, () => 'The terminal was opened in this folder, so it stays.'));
   });

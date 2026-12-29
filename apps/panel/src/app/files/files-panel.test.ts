@@ -79,6 +79,26 @@ describe('where the agent works', () => {
     expect(find('.chip', 'api').title).toBe('C:\\work\\api\nThe agent has named a file in it');
   });
 
+  it('says which folder has come by itself and why, until the person says that they know. That leaves the keyboard where it is', async () => {
+    await shown();
+    const api = folder({ path: 'C:\\work\\api', why: 'found', news: 'free-delivery.ts' });
+    const known = async (touched: string): Promise<void> => {
+      expect(find('g-works-in .news button').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).toBe(false);
+      await click('g-works-in .news button');
+      expect([program.deeds.at(-1), inTheTerminal()]).toStrictEqual([{ kind: 'seen-folders', terminal: HERE }, true]);
+      program.answer();
+      await vi.waitFor(() => { expect(program.questions('work').at(-1)?.touched).toBe(touched); }, PATIENTLY);
+    };
+    await work([], { folders: [folder(), api] });
+    expect(text('g-works-in .news')).toBe('api came by itself: the agent has named free-delivery.ts there. OK');
+    await known('C:\\work\\api');
+    await work([], { folders: [folder(), folder({ path: 'C:\\web', why: 'found', news: '' }), api, folder({ path: 'C:\\docs', why: 'found', news: 'a.md' })] });
+    expect(text('g-works-in .news')).toBe('web came by itself: the agent has named a file there. So did 2 more. OK');
+    await known('C:\\web');
+    await work([], { folders: [folder(), folder({ path: 'C:\\web', why: 'found' })] });
+    expect(root().querySelector('g-works-in .news')).toBeNull();
+  });
+
   it('a folder is taken away, or chosen in the window of the system', async () => {
     await shown();
     await work([], { folders: [folder(), folder({ path: 'C:\\work\\api', why: 'found' })] });

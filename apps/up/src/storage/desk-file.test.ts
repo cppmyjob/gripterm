@@ -51,6 +51,24 @@ describe('the next time', () => {
     expect(readFileSync(file(), 'utf8').match(/places/gu)).toHaveLength(1);
   });
 
+  it('that a folder has come by itself and nobody has said yet that they know is there too, without the name of the file that has brought it', () => {
+    const machine = open().read(NOW).desk.machine.id;
+    const [first] = deskOf(machine, STOPPED).terminals;
+    if (first === undefined) throw new Error('nobody is there');
+    const places = { added: [], found: ['/web', '/api'], dropped: [], unseen: ['/web'] };
+    open().write({ ...deskOf(machine), terminals: [{ ...first, places }] });
+    expect(open().read(NOW).desk.terminals[0]?.places).toStrictEqual(places);
+    // A list of 0.1.3 does not have it, and everything in that one is known. One that has something else there cannot be read.
+    const written = (unseen: string): void => { writeFileSync(file(), readFileSync(file(), 'utf8').replace(/,\s*"unseen": \[[^\]]*\]/u, unseen)); };
+    written(',"unseen": []');
+    expect(open().read(NOW).putAside).toBeNull();
+    written('');
+    expect(open().read(NOW).desk.terminals[0]?.places).toStrictEqual({ added: [], found: ['/web', '/api'], dropped: [] });
+    open().write({ ...deskOf(machine), terminals: [{ ...first, places }] });
+    written(',"unseen": 7');
+    expect(open().read(NOW).putAside).not.toBeNull();
+  });
+
   it('the folders in which terminals were started are there too, and a list without them says nothing of it', () => {
     const machine = open().read(NOW).desk.machine.id;
     open().write(deskOf(machine));

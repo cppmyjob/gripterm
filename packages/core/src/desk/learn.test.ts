@@ -35,7 +35,7 @@ describe('news about a terminal', () => {
 
   it('folders the agent has named files in are remembered, also when it has ended meanwhile, and forgotten when they are gone', () => {
     const ended = learn(deskWith({ kind: 'stopped', code: 0, why: null }), at(1), { kind: 'works-in', folders: ['/api', '/web'] }, NOW);
-    expect(ended.terminals.map(({ places }) => places)).toStrictEqual([{ added: [], found: ['/api', '/web'], dropped: [] }, undefined]);
+    expect(ended.terminals.map(({ places }) => places)).toStrictEqual([{ added: [], found: ['/api', '/web'], dropped: [], unseen: ['/api', '/web'] }, undefined]);
     expect(learn(ended, at(1), { kind: 'works-in', folders: ['/web'] }, NOW)).toBe(ended);
     expect(learn(ended, at(1), { kind: 'folder-gone', folder: '/api' }, NOW).terminals[0]?.places?.found).toStrictEqual(['/web']);
   });

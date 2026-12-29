@@ -22,6 +22,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'command', id: 'a7', deed: { kind: 'move', terminal: HOME, before: null } },
   { kind: 'command', id: 'a8', deed: { kind: 'add-folder', terminal: HOME, folder: '/api' } },
   { kind: 'command', id: 'a9', deed: { kind: 'drop-folder', terminal: HOME, folder: '/api' } },
+  { kind: 'command', id: 'b4', deed: { kind: 'seen-folders', terminal: HOME } },
   { kind: 'room', size: SIZE },
   { kind: 'watch', terminal: HOME },
   { kind: 'unwatch', terminal: HOME },

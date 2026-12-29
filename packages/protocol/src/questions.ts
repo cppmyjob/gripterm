@@ -45,6 +45,8 @@ export interface WorkFolder {
   readonly path: string;
   /** Where it comes from: the terminal was opened there, the person has added it, the agent has named a file in it, or somebody has only opened it in the tree. */
   readonly why: 'added' | 'found' | 'opened' | 'own';
+  /** It has come by itself, and the person has not said yet that they know. This is the name of the file that has brought it, and nothing when nobody remembers that. Left out when it is no news. */
+  readonly news?: string | undefined;
   /** What keeps the versions of its files. */
   readonly keeper: 'git' | 'none' | 'svn';
   /** The number of the last commit; null when there is none. */
@@ -197,7 +199,7 @@ const picture = record<Picture>({ type: text, data: text, stamp: text });
 
 const mark: Check<Mark> = word('added', 'changed', 'clash', 'gone', 'moved', 'new');
 const workFolder = record<WorkFolder>({
-  path: text, why: word('added', 'found', 'opened', 'own'), keeper: word('git', 'none', 'svn'), head: orNull(text), changed: listOf(record<ChangedFile>({ path: text, mark })), changedInAll: count, history: orNull(history), tool: orNull(text), trouble: orNull(text),
+  path: text, why: word('added', 'found', 'opened', 'own'), news: orMissing(text), keeper: word('git', 'none', 'svn'), head: orNull(text), changed: listOf(record<ChangedFile>({ path: text, mark })), changedInAll: count, history: orNull(history), tool: orNull(text), trouble: orNull(text),
 });
 const recentFile = record<RecentFile>({
   path: text, agoMs: count, mark: orNull(mark),

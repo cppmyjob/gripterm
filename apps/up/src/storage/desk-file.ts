@@ -29,7 +29,7 @@ interface Kept {
 }
 
 const { record, text, count, whole, orNull, orMissing, yesOrNo, listOf } = shape;
-const isPlaces = record<Places>({ added: listOf(text), found: listOf(text), dropped: listOf(text) });
+const isPlaces = record<Places>({ added: listOf(text), found: listOf(text), dropped: listOf(text), unseen: orMissing(listOf(text)) });
 const isList = record<Kept>({
   version: whole,
   nextNumber: count,

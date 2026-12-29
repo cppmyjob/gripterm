@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { NO_PLACES, type Terminal } from '@gripterm/core';
+import { type Desk, type News, learn } from '@gripterm/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Git } from '../git/git';
 import { Reach } from './reach';
@@ -13,22 +13,27 @@ const at = (way: string): string => path.join(root, way);
 beforeAll(() => {
   root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-find-')));
   for (const project of ['plans', 'shop-api']) mkdirSync(at(`${project}/.git`), { recursive: true });
-  for (const file of ['plans/2026/findings.md', 'plans/a.ts', 'shop-api/src/free-delivery.ts', 'a.ts']) {
+  for (const file of ['plans/2026/findings.md', 'plans/a.ts', 'shop-api/src/free-delivery.ts', 'shop-api/src/other.ts', 'a.ts']) {
     mkdirSync(path.dirname(at(file)), { recursive: true });
     writeFileSync(at(file), '');
   }
 });
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
-let told: unknown[] = [];
+let told: News[] = [];
+let desk: Desk;
 let works: Works;
-beforeEach(() => {
-  told = [];
-  const terminal: Terminal = { address: HERE, name: 'task', agent: 'first', folder: at('plans/2026'), state: { kind: 'idle' }, since: 0, conversation: null, places: NO_PLACES };
+const start = (): void => {
   works = new Works({
     git: new Git({ find: async () => await Promise.resolve(null), env: {} }), reach: new Reach(() => []), home: at('home'), temp: at('nowhere'), env: {}, locale: 'en-US', agents: [],
-    desk: () => ({ machine: { id: 'home', name: 'Home' }, nextNumber: 2, terminals: [terminal] }), learn: (_terminal, news) => { told.push(news); }, stirred: () => undefined, tortoises: { nameFor: async () => await Promise.resolve(null) },
+    desk: () => desk, stirred: () => undefined, tortoises: { nameFor: async () => await Promise.resolve(null) },
+    learn: (terminal, news) => { told.push(news); desk = learn(desk, terminal, news, 0); },
   });
+};
+beforeEach(() => {
+  told = [];
+  desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 2, terminals: [{ address: HERE, name: 'task', agent: 'first', folder: at('plans/2026'), state: { kind: 'idle' }, since: 0, conversation: null }] };
+  start();
 });
 
 describe('a file in a project beside the one of the terminal, by the name of that project', () => {
@@ -48,4 +53,19 @@ describe('a file in a project beside the one of the terminal, by the name of tha
     await works.hear(HERE, ['shop-api/src/free-delivery.ts']);
     expect(told).toStrictEqual([{ kind: 'works-in', folders: [at('shop-api')] }]);
   });
+});
+
+it('a project that has come by itself is news, with the file that has brought it. After another start only that is known, and nothing when the person has said that they know', async () => {
+  const news = async (): Promise<unknown> => {
+    const answer = await works.knows.work({ terminal: HERE, anew: false, touched: null, opened: [] });
+    return 'folders' in answer ? answer.folders.map(({ path: folder, news: by }) => [path.basename(folder), by]) : answer;
+  };
+  expect(await news()).toStrictEqual([['plans', undefined]]);
+  await works.hear(HERE, ['shop-api/src/free-delivery.ts']);
+  await works.hear(HERE, ['shop-api/src/other.ts']);
+  expect(await news()).toStrictEqual([['plans', undefined], ['shop-api', 'free-delivery.ts']]);
+  start();
+  expect(await news()).toStrictEqual([['plans', undefined], ['shop-api', '']]);
+  desk = { ...desk, terminals: desk.terminals.map((terminal) => ({ ...terminal, places: { added: [], found: [at('shop-api')], dropped: [] } })) };
+  expect(await news()).toStrictEqual([['plans', undefined], ['shop-api', undefined]]);
 });

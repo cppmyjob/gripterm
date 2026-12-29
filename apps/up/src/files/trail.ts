@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { samePath, wayTo } from '@gripterm/core';
+import { lastPart, samePath, wayTo } from '@gripterm/core';
 import { Keepers } from './keepers';
 import { type Around, fileNamed } from './named-files';
 
@@ -59,6 +59,8 @@ export class Trail {
   /** In the order they were named the last time. */
   private readonly _files = new Map<string, NamedFile>();
   private readonly _projects = new Map<string, string>();
+  /** The first file that was named in each of them. */
+  private readonly _brought = new Map<string, string>();
   /** Names of files nobody has found yet, and since when. */
   private readonly _open = new Map<string, number>();
   private _triedAt = 0;
@@ -79,6 +81,11 @@ export class Trail {
   /** They are no other places, but git has to be asked in each of them what is changed there. */
   public get copies(): readonly string[] {
     return [...this._copies.values()].reverse().slice(0, MOST_COPIES);
+  }
+
+  /** The name of the file that has brought this project; null when nobody remembers one. */
+  public broughtBy(project: string): string | null {
+    return this._brought.get(keyOf(project)) ?? null;
   }
 
   /** Takes what may be names of files, in the order they are read. Tells whether one of them was a file nobody had named before. */
@@ -131,7 +138,12 @@ export class Trail {
     for (const [oldest] of [...this._files].slice(0, Math.max(0, this._files.size - MOST_FILES))) this._files.delete(oldest);
     if (keeper !== null && project !== null && !samePath(keeper, project)) putLast(this._copies, keeper, keeper);
     // Everything somebody has lies in their home, so a file there makes no project of it. And that of the terminal is known.
-    if (project !== null && ![around.home, ...around.chosen].some((folder) => samePath(folder, project))) putLast(this._projects, project, project);
+    if (project !== null && ![around.home, ...around.chosen].some((folder) => samePath(folder, project))) this._come(project, file);
     return isNew;
+  }
+
+  private _come(project: string, file: string): void {
+    if (!this._projects.has(keyOf(project))) this._brought.set(keyOf(project), lastPart(file));
+    putLast(this._projects, project, project);
   }
 }

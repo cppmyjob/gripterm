@@ -37,7 +37,7 @@ interface World {
   readonly tortoises: Pick<Tortoises, 'nameFor'>;
 }
 
-type Folder = Pick<WorkFolder, 'keeper' | 'path' | 'trouble' | 'why'>;
+type Folder = Pick<WorkFolder, 'keeper' | 'news' | 'path' | 'trouble' | 'why'>;
 
 /** It may be writing. Whoever does not say what it does may do that too. */
 const isWorking = ({ state }: Terminal): boolean => state.kind === 'working' || state.kind === 'unclear';
@@ -158,9 +158,11 @@ export class Works {
   private async _foldersOf({ address, folder, places = NO_PLACES }: Terminal, opened: readonly string[]): Promise<readonly Folder[]> {
     const keepers = new Keepers(this._world.home);
     const all = Object.entries({ own: [folder], added: places.added, found: places.found, opened }) as readonly (readonly [Folder['why'], readonly string[]])[];
+    const trail = this._trails.get(keyOf(address));
+    const newsOf = (one: string): Pick<Folder, 'news'> => (places.unseen?.some((other) => samePath(other, one)) === true ? { news: trail?.broughtBy(one) ?? '' } : {});
     const seen = await Promise.all(all.flatMap(([why, paths]) => paths.map(async (one): Promise<Folder | null> => {
       const isThere = await this._world.reach.allows(one) && await stat(one).then((found) => found.isDirectory(), () => false);
-      if (isThere) return { ...await keepers.above(one) ?? { path: one, keeper: 'none' }, why, trouble: null };
+      if (isThere) return { ...await keepers.above(one) ?? { path: one, keeper: 'none' }, why, trouble: null, ...newsOf(one) };
       if (why === 'found') this._world.learn(address, { kind: 'folder-gone', folder: one });
       return why === 'found' || why === 'opened' ? null : { path: one, keeper: 'none', why, trouble: 'This folder is not there.' };
     })));

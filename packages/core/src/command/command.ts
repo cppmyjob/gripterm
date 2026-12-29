@@ -23,6 +23,8 @@ export type Deed =
   | { readonly kind: 'move'; readonly terminal: Address; readonly before: Address | null }
   /** The person wants to see this folder beside the one the terminal was opened in, or does not want to any more. */
   | { readonly kind: 'add-folder' | 'drop-folder'; readonly terminal: Address; readonly folder: string }
+  /** The person knows of all the folders that have come there by themselves. */
+  | { readonly kind: 'seen-folders'; readonly terminal: Address }
   /** Starts the program of a stopped terminal again: in its conversation, or in a fresh one. */
   | { readonly kind: 'restart'; readonly terminal: Address; readonly fresh: boolean }
   | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }

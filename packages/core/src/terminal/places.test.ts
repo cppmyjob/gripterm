@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_PLACES, type Places, withAdded, withDropped, withFound, withoutGone } from './places';
+import { NO_PLACES, type Places, withAdded, withDropped, withFound, withSeen, withoutGone } from './places';
 
 const places = (over: Partial<Places>): Places => ({ ...NO_PLACES, ...over });
 const many = (from: number, to: number): readonly string[] => Array.from({ length: to - from + 1 }, (_, step) => `C:\\work\\${from + step}`);
@@ -44,6 +44,23 @@ describe('folders the agent has named files in', () => {
     const heard = ['C:\\work\\new', ...many(1, 9)];
     expect(withFound(full, heard).found).toStrictEqual(heard);
     expect(withFound(full, [...heard, 'C:\\work\\10']).found).toStrictEqual(heard);
+  });
+});
+
+describe('a folder that has come by itself', () => {
+  const came = withFound(withFound(places({ found: ['C:\\old'] }), ['C:\\a', 'C:\\old']), ['C:\\b', 'C:\\a']);
+
+  it('is news until the person has said that they know, the last one to come first. One from an older list is none', () => {
+    expect(came).toStrictEqual({ added: [], found: ['C:\\b', 'C:\\a', 'C:\\old'], dropped: [], unseen: ['C:\\b', 'C:\\a'] });
+    expect(withFound(came, ['C:\\a'])).toBe(came);
+    expect(withSeen(came)).toStrictEqual({ added: [], found: ['C:\\b', 'C:\\a', 'C:\\old'], dropped: [] });
+    expect(withFound(withSeen(came), ['C:\\c']).unseen).toStrictEqual(['C:\\c']);
+  });
+
+  it('is none any more when the person has taken it away or added it, and when it is gone or had to make room', () => {
+    expect([withDropped(came, 'C:\\a'), withAdded(came, 'c:/a'), withoutGone(came, 'C:\\a')].map(({ unseen }) => unseen)).toStrictEqual([['C:\\b'], ['C:\\b'], ['C:\\b']]);
+    expect(withFound(came, many(1, 10)).unseen).toStrictEqual(many(1, 10));
+    expect([withDropped(withDropped(came, 'C:\\a'), 'C:\\b'), withSeen(NO_PLACES)].map((one) => 'unseen' in one)).toStrictEqual([false, false]);
   });
 });
 
