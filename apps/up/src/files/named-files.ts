@@ -1,6 +1,6 @@
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { eachOnce } from '@gripterm/core';
+import { eachOnce, wayTo } from '@gripterm/core';
 import type { Reach } from './reach';
 
 /** What `git diff` puts before a path. */
@@ -16,6 +16,8 @@ export interface Around {
   readonly folder: string;
   /** Other folders it may be written from. */
   readonly others: readonly string[];
+  /** The folder in which the project of the terminal lies, and others may lie beside it. Null when nobody looks there. */
+  readonly beside: string | null;
   readonly home: string;
   readonly reach: Reach;
   /** The folder of the texts an agent writes for the person; null when it has none. */
@@ -52,19 +54,24 @@ function wholePath(words: string, home: string): string | null {
 /** A name from the folder, with the side of a comparison before it or without. */
 const placesIn = (folder: string, words: string): readonly string[] => (SIDE.test(words) ? [words, words.slice('a/'.length)] : [words]).map((way) => path.join(folder, way));
 
+/** The words begin with a folder that lies there. A name alone says nothing of another project. */
+const goesThrough = (folder: string, file: string): boolean => wayTo(folder, file)?.includes('/') === true;
+
 /**
  * The files that may be meant by these words. A name that is not whole begins in the folder
  * it is written from. Only when it is not there it may be in one of the others, and several
- * of them may have it.
+ * of them may have it. When none has it, it may begin with the name of a project beside them.
  */
 export async function filesNamed(words: string, around: Around): Promise<readonly string[]> {
-  const { folder, others, home, reach } = around;
+  const { folder, others, beside, home, reach } = around;
   const whole = wholePath(words, home);
   const sure = words.includes(SHORTENED) ? await amongPapers(words, around) : await firstOf(whole === null ? placesIn(folder, words) : [whole], reach);
   if (sure !== null) return [sure];
   if (whole !== null || words.includes(SHORTENED)) return [];
-  const elsewhere = await Promise.all(others.map(async (other) => await firstOf(placesIn(other, words), reach)));
-  return eachOnce(elsewhere.filter((file) => file !== null));
+  const elsewhere = (await Promise.all(others.map(async (other) => await firstOf(placesIn(other, words), reach)))).filter((file) => file !== null);
+  if (elsewhere.length > 0 || beside === null) return eachOnce(elsewhere);
+  const neighbour = await firstOf(placesIn(beside, words).filter((file) => goesThrough(beside, file)), reach);
+  return neighbour === null ? [] : [neighbour];
 }
 
 /** The one that is meant; null when nobody knows. */

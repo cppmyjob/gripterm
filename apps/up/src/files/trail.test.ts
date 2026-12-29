@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 const where = (over: Partial<Where> = {}): (() => Promise<Where>) => async () => await Promise.resolve({
-  folder: at('shop'), others: [], chosen: [at('shop')], home: at('home'), temp: at('nowhere'), reach: new Reach(() => []), papers: async () => await Promise.resolve(null), isItsOwn: () => false, copies: null, ...over,
+  folder: at('shop'), others: [], beside: null, chosen: [at('shop')], home: at('home'), temp: at('nowhere'), reach: new Reach(() => []), papers: async () => await Promise.resolve(null), isItsOwn: () => false, copies: null, ...over,
 });
 const short = (files: readonly string[]): readonly string[] => files.map((file) => path.relative(root, file).replaceAll('\\', '/'));
 const files = (): readonly string[] => short(trail.files.map(({ path: file }) => file));

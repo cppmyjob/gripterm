@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises';
+import path from 'node:path';
 import { type Address, type Agent, type Desk, NO_PLACES, type News, type Terminal, eachOnce, find, findLeaving, keyOf, sameAddress, samePath, wayTo } from '@gripterm/core';
 import type { History, WorkFolder } from '@gripterm/protocol';
 import { AboutServers } from '../git/about-servers';
@@ -150,7 +151,7 @@ export class Works {
     const keepers = new Keepers(home);
     const chosen = await Promise.all([folder, ...places.added].map(async (one) => (await keepers.above(one))?.path ?? one));
     const known = this._world.agents.find(({ kind }) => kind === agent);
-    return { folder, others: eachOnce([...chosen, ...places.found]), chosen, home, temp, reach, isItsOwn: (file) => known?.isItsOwn?.(file, env) === true, copies: known?.copies ?? null, papers: async () => await known?.papers?.({ env, folder }) ?? null };
+    return { folder, others: eachOnce([...chosen, ...places.found]), beside: path.dirname(chosen[0] ?? folder), chosen, home, temp, reach, isItsOwn: (file) => known?.isItsOwn?.(file, env) === true, copies: known?.copies ?? null, papers: async () => await known?.papers?.({ env, folder }) ?? null };
   }
 
   /** The folders of a terminal, each as a whole project and once. One that was found and is not there any more is forgotten. */

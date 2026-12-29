@@ -33,7 +33,7 @@ export async function find({ document, words, everywhere }: Parameters<Knows['fi
   const folder = document === null ? where.folder : path.dirname(document);
   const project = document === null ? folder : (await new Keepers(home).above(folder))?.path ?? folder;
   const around = document === null ? where : { ...where, folder, others: eachOnce([project, ...others]) };
-  const found = await Promise.all(words.map(async (word) => await (document !== null && FROM_THE_PROJECT.test(word) ? filesNamed(word.slice(1), { ...around, folder: project, others: [] }) : filesNamed(word, around))));
+  const found = await Promise.all(words.map(async (word) => await (document !== null && FROM_THE_PROJECT.test(word) ? filesNamed(word.slice(1), { ...around, folder: project, others: [], beside: null }) : filesNamed(word, around))));
   // An agent may write down no more than the name of what it has read, and the folder of the terminal may have another file of that name.
   const isSure = (place: number): boolean => (found[place]?.length ?? 0) > 0 && partsOf(words[place] ?? '').length > 1;
   if (!everywhere || words.every((_, place) => isSure(place))) return found;

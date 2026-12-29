@@ -9,7 +9,7 @@ let root = '';
 const at = (way: string): string => path.join(root, way);
 beforeAll(() => {
   root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-named-')));
-  for (const [place, file] of ['shop/docs/plan.md', 'shop/README.md', 'api/src/cart.ts', 'api/README.md', 'web/README.md', 'web/src/page.ts', 'api/b/only.ts', 'home/notes.md', 'papers/begin-bold-wolf.md', 'papers/finish-bold-wolf.md', 'papers/other.md'].entries()) {
+  for (const [place, file] of ['shop/docs/plan.md', 'shop/README.md', 'api/src/cart.ts', 'api/README.md', 'web/README.md', 'web/src/page.ts', 'api/b/only.ts', 'home/notes.md', 'papers/begin-bold-wolf.md', 'papers/finish-bold-wolf.md', 'papers/other.md', 'loose.md', 'src/page.ts'].entries()) {
     mkdirSync(path.dirname(at(file)), { recursive: true });
     writeFileSync(at(file), '');
     const then = new Date(1_800_000_000_000 - place * 1000);
@@ -19,7 +19,7 @@ beforeAll(() => {
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
 const named = async (words: string, over: Partial<Parameters<typeof fileNamed>[1]> = {}): Promise<string | null> => {
-  const file = await fileNamed(words, { folder: at('shop'), others: [at('api'), at('web')], home: at('home'), reach: new Reach(() => []), papers: async () => await Promise.resolve(at('papers')), ...over });
+  const file = await fileNamed(words, { folder: at('shop'), others: [at('api'), at('web')], beside: null, home: at('home'), reach: new Reach(() => []), papers: async () => await Promise.resolve(at('papers')), ...over });
   return file === null ? null : path.relative(root, file).replaceAll('\\', '/');
 };
 
@@ -35,6 +35,13 @@ describe('which file somebody means', () => {
   it('one that is not in the folder may be in another one, when it is there alone', async () => {
     expect([await named('src/cart.ts'), await named('README.md'), await named('README.md', { folder: at('home') })]).toStrictEqual(['api/src/cart.ts', 'shop/README.md', null]);
     expect(await named('README.md', { folder: at('home'), others: [at('api'), at('API')] })).toBe(process.platform === 'win32' ? 'api/README.md' : null);
+  });
+
+  it('one that begins with the name of another project lies beside this one. A name alone says nothing of that, and what is in the projects counts first', async () => {
+    const beside = async (...all: readonly string[]): Promise<unknown> => await Promise.all(all.map(async (words) => await named(words, { others: [], beside: root })));
+    expect(await beside('api/src/cart.ts', 'api\\src\\cart.ts', 'b/api/src/cart.ts', 'src/page.ts')).toStrictEqual(['api/src/cart.ts', 'api/src/cart.ts', 'api/src/cart.ts', 'src/page.ts']);
+    expect(await beside('loose.md', './loose.md', 'b/loose.md', 'api/nowhere.ts', 'api/src')).toStrictEqual([null, null, null, null, null]);
+    expect(await named('src/page.ts', { beside: root })).toBe('web/src/page.ts');
   });
 
   it('git writes a letter before the path when it compares', async () => {
