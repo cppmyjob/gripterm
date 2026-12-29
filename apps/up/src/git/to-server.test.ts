@@ -147,6 +147,26 @@ describe('sending', () => {
     expect(numberOf('squash-server', 'refs/heads/next')).toBe(numberOf('squash', 'refs/heads/next'));
   });
 
+  it.each([
+    ['the server does not tell which branches it has', 'ls-remote', 1],
+    ['git does not tell which branches of the servers it knows', 'refs/remotes/', 1],
+    ['git does not tell which of them are of this server', 'refs/remotes/origin/', 1],
+    ['git cannot count what would go', 'rev-list', 1],
+    ['git cannot count it again', 'rev-list', 2],
+  ])('when %s nothing goes to a branch that is new there, and it is said why', async (_case, word, which) => {
+    const folder = `mute-${word.replaceAll('/', '')}-${which}`;
+    copy(folder);
+    build(folder, [{ on: 'refs/heads/next', title: 'three', from: `${MAIN}^0` }]);
+    goTo(folder, 'refs/heads/next');
+    const [text, go] = [near.text.bind(near), near.go.bind(near)];
+    let asked = 0;
+    const isMute = (args: readonly string[]): boolean => { asked += args.includes(word) ? 1 : 0; return args.includes(word) && asked === which; };
+    vi.spyOn(near, 'text').mockImplementation(async (...given) => await (isMute(given[1]) ? Promise.resolve({ refused: 'fatal: no answer' }) : text(...given)));
+    vi.spyOn(near, 'go').mockImplementation(async (...given) => await (isMute(given[1]) ? Promise.resolve({ refused: 'fatal: no answer' }) : go(...given)));
+    expect(await beside.push(listed(folder, ''), 'origin')).toStrictEqual(failed(/^Nothing was sent: nobody could tell whether other branches are gone from origin, and then more would go than the list has shown\.\nfatal: no answer/u));
+    expect(existsSync(at(`${folder}-server/refs/heads/next`))).toBe(false);
+  });
+
   it('what the list has shown of the server is never thrown away there', async () => {
     copy('parted');
     others('parted', 'main', 'theirs');

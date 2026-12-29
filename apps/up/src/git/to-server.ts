@@ -167,7 +167,9 @@ export class ToServer {
   private async _leaseOf(trip: Going, server: string, head: string): Promise<End | readonly string[]> {
     const { root, shown: { branch, theirs = null } } = trip;
     if (theirs === null) return [];
-    if (theirs === '' && await this._hasShownLess(trip, server, head)) return failed(`Other branches are gone from ${server}, and the list did not know that. It shows now all that would be sent: look at it again.`);
+    const isLess = theirs === '' && await this._hasShownLess(trip, server, head);
+    if (typeof isLess !== 'boolean') return failed(`Nothing was sent: nobody could tell whether other branches are gone from ${server}, and then more would go than the list has shown.\n${isLess.refused}`);
+    if (isLess) return failed(`Other branches are gone from ${server}, and the list did not know that. It shows now all that would be sent: look at it again.`);
     if (theirs !== '' && typeof await this._world.git.text(root, ['merge-base', '--is-ancestor', theirs, head]) !== 'string') return failed(`${server}/${branch} and this branch have gone apart, so it would refuse these commits. Bring them together first, in a terminal, or ask the agent to.`);
     return [`--force-with-lease=refs/heads/${branch}:${theirs}`];
   }
@@ -185,27 +187,34 @@ export class ToServer {
     return 'refused' in ready ? failed(ready.refused) : { ready, count: news, way };
   }
 
-  /** A branch that is new there is compared with every other one of that server, and git goes on to show those that are gone. Nothing is said when it does not answer: then the list goes by what git has. */
+  /** A branch that is new there is compared with every other one of that server, and git goes on to show those that are gone. When it does not answer the list goes by what git has. */
   private async _askForAll({ root, about, stop }: Trip, server: string, { env }: Way): Promise<NotNow | string> {
-    const answer = await this._world.git.go(root, ['ls-remote', '--heads', '--', server], { env, stop });
+    const { git } = this._world;
+    const answer = await git.go(root, ['ls-remote', '--heads', '--', server], { env, stop });
     if (typeof answer !== 'string') return answer;
     const there = new Set(answer.split('\n').map((line) => line.split('\t')[1]?.replace('refs/heads/', nameOn(server, ''))));
-    const known = branchesIn(await this._read(root, [...ASKS_FOR_BRANCHES, nameOn(server, '')]));
-    for (const [name, id] of known) {
+    const known = await git.text(root, [...ASKS_FOR_BRANCHES, nameOn(server, '')]);
+    if (typeof known !== 'string') return known;
+    for (const [name, id] of branchesIn(known.trim())) {
       if (!there.has(name) && name !== nameOn(server, 'HEAD')) about.hear(name, false, id);
       else if (about.isMissing(name, id)) about.forget(name);
     }
     return answer;
   }
 
-  /** Whether more of it is new to the server than the list has shown. It is asked again, because nobody has told git which branches are gone there. */
-  private async _hasShownLess(trip: Going, server: string, head: string): Promise<boolean> {
+  /** Whether more of it is new to the server than the list has shown, or why nobody can tell. It is asked again, because nobody has told git which branches are gone there. */
+  private async _hasShownLess(trip: Going, server: string, head: string): Promise<NotNow | boolean> {
     const { root, about, settings, shown: { branch } } = trip;
-    const known = branchesIn(await this._read(root, [...ASKS_FOR_BRANCHES, 'refs/remotes/']));
-    const count = async (): Promise<number> => Number(await this._read(root, ['rev-list', '--count', head, '--not', ...withoutGone(known, about), `--remotes=${server}`, '--']));
+    const { git } = this._world;
+    const known = await git.text(root, [...ASKS_FOR_BRANCHES, 'refs/remotes/']);
+    if (typeof known !== 'string') return known;
+    const count = async (): Promise<NotNow | string> => await git.text(root, ['rev-list', '--count', head, '--not', ...withoutGone(branchesIn(known.trim()), about), `--remotes=${server}`, '--']);
     const before = await count();
-    await throughEach(this._world, { root, server, branch, what: 'fetch', settings }, async (way) => await this._askForAll(trip, server, way));
-    return await count() > before;
+    if (typeof before !== 'string') return before;
+    const { answer } = await throughEach(this._world, { root, server, branch, what: 'fetch', settings }, async (way) => await this._askForAll(trip, server, way));
+    if (typeof answer !== 'string') return answer;
+    const after = await count();
+    return typeof after === 'string' ? Number(after) > Number(before) : after;
   }
 
   /** The server has it now. Git does not write that down in a copy that follows other branches only. A branch that is linked with none is linked with this one when it would come from there too; what a person has linked stays. */
