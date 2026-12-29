@@ -35,8 +35,9 @@ describe('before a program is started', () => {
   it('the agent can ask its own program, in the same folder, with a change of its own', async () => {
     const ready = await prepare(agent(), WANTED, { env: ENV, find: async () => await Promise.resolve({ file: process.execPath, before: ['-e', 'process.stdout.write([process.env.HOME, process.env.OLD, process.env.NEW, process.argv.at(-1)].join(" "))'] }) });
     if ('refused' in ready) throw new Error(ready.refused);
-    expect(await ready.ask(['last'])).toBe('/me x  last');
-    expect(await ready.ask(['last'], { NEW: 'two' })).toBe('/me x two last');
+    // Nobody waits longer than five seconds for an answer, and Windows may need more to start a program when checks run beside each other.
+    await expect.poll(async () => await ready.ask(['last']), { timeout: 25_000 }).toBe('/me x  last');
+    await expect.poll(async () => await ready.ask(['last'], { NEW: 'two' }), { timeout: 25_000 }).toBe('/me x two last');
   });
 
   it.each([

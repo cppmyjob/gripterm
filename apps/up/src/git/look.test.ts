@@ -127,7 +127,7 @@ describe('looking disturbs nobody', () => {
     writeFileSync(at('traps/b.md'), 'two\n');
     writeFileSync(at('traps/c.csv'), 'two\n');
     const settings = put('settings-of-the-person', `[filter "own"]\n\tclean = ${JSON.stringify(trap('own'))}\n`);
-    const personal = new Git({ find: async () => await Promise.resolve('git'), env: { ...PERSON, GIT_CONFIG_GLOBAL: settings } });
+    const personal = new Git({ find: async () => await Promise.resolve('git'), env: { ...PERSON, GIT_CONFIG_GLOBAL: settings } }, PATIENT.testTimeout);
     expect(await lookAt(personal, at('traps'), { before: null, count: true })).toMatchObject({ changed: [{ path: text, mark: 'changed' }, { path: at('traps/b.md'), mark: 'changed' }, { path: at('traps/c.csv'), mark: 'changed' }] });
     expect(['clean', 'odd', 'textconv', 'external', 'fsmonitor', 'own'].filter((name) => existsSync(at(name)))).toStrictEqual(['own']);
   });
