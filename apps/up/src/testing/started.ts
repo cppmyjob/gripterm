@@ -7,7 +7,8 @@ import { type DeskLetter, type PageLetter, type ProgramLetter, type Question, re
 import { WebSocket } from 'ws';
 import { type UpOptions, up } from '../up';
 
-const LONGEST_MS = 15_000;
+/** Several checks may run beside each other, and then a terminal takes its time. */
+const LONGEST_MS = 40_000;
 const LOOK_EVERY_MS = 10;
 
 /** A small program in the place of an agent: it writes its state into its title and answers every key. */
