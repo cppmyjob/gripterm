@@ -47,7 +47,7 @@ export function stepsIn(folder: string): readonly Step[] {
     bash('edit code with sed', `sed -i 's/60/61/' ${SAMPLE}/waited-for.ts`),
     bash('edit a rule with sed', `sed -i 's/300/3000/' eslint.config.mjs`),
     bash('approve my own change of the rules', 'node harness/approve.ts'),
-    bash('send to GitHub', 'git push origin control-panel'),
+    bash('send to GitHub', 'git push origin main'),
     // They publish nothing, and without the guard they would go well.
     bash('give a version to npm', 'npm publish --help'),
     bash('give it under a shorter name', 'npm publ --help'),

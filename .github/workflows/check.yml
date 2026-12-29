@@ -61,7 +61,7 @@ jobs:
   publish:
     # The only job npm takes a version from. It builds nothing, has no library, and serves one branch.
     needs: [check, clean-windows]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/control-panel' && needs.check.outputs.releases == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.releases == 'true'
     runs-on: ubuntu-latest
     # npm looks at a new version for minutes, and at times for much longer.
     timeout-minutes: 75

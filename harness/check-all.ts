@@ -27,19 +27,16 @@ async function wholeProgram(): Promise<readonly string[]> {
   return await inTurn(pageBuild, { folder: 'apps/up', args: ['build.mjs'] }, plainTests('run', '--config', 'harness/whole.config.ts'));
 }
 
-const stages: readonly (readonly (readonly [string, () => Promise<readonly string[]>])[])[] = [
-  [['the commit check', async () => await inTurn(script('harness/check.ts'))]],
-  // The next three need the computer for themselves: side by side they starve each other and take no less time.
-  [['the whole program with the real agents', wholeProgram]],
-  [['spoiled code is noticed', async () => await inTurn(script('node_modules/@stryker-mutator/core/bin/stryker.js', 'run', 'harness/stryker.json'))]],
-  [['an agent cannot get around the guards', async () => await inTurn(script('harness/trials/run.ts', 'agent'))]],
-  [
-    ['a commit cannot get around the check, first half', async () => await inTurn(script('harness/trials/run.ts', 'commits', '0'))],
-    ['a commit cannot get around the check, second half', async () => await inTurn(script('harness/trials/run.ts', 'commits', '1'))],
-  ],
+/** One after another: each needs the computer for itself. Side by side they starve each other and take no less time. */
+const steps: readonly (readonly [string, () => Promise<readonly string[]>])[] = [
+  ['the commit check', async () => await inTurn(script('harness/check.ts'))],
+  ['the whole program with the real agents', wholeProgram],
+  ['spoiled code is noticed', async () => await inTurn(script('node_modules/@stryker-mutator/core/bin/stryker.js', 'run', 'harness/stryker.json'))],
+  ['an agent cannot get around the guards', async () => await inTurn(script('harness/trials/run.ts', 'agent'))],
+  ['a commit cannot get around the check', async () => await inTurn(script('harness/trials/run.ts', 'commits'))],
 ];
-for (const stage of stages) {
-  const complaints = (await Promise.all(stage.map(async ([name, work]) => await timed(name, work)))).flat();
+for (const [name, work] of steps) {
+  const complaints = await timed(name, work);
   if (complaints.length === 0) continue;
   process.stderr.write(`\n${complaints.join('\n')}\n`);
   process.exit(1);

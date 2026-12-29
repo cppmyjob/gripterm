@@ -24,12 +24,12 @@ const versionIn = (text: string): string => (JSON.parse(text) as { readonly vers
 
 const git = (...words: readonly string[]): string => execFileSync('git', words, { encoding: 'utf8', stdio: 'pipe' });
 
-/** The number of the version before the push, or null when there was none. When it cannot be found out this fails: a release that is left out must not look like a push without one. */
+/** The number of the version before the push, or null when there was none: the branch is new, or the program has only now come to it. When it cannot be found out this fails: a release that is left out must not look like a push without one. */
 function numberBefore(commit: string): string | null {
   if (NOTHING.test(commit)) return null;
   // GitHub fetches one commit only, and there one more does no harm. A whole repository would forget its history with it.
   if (git('rev-parse', '--is-shallow-repository').trim() === 'true') git('fetch', '--quiet', '--depth=1', 'origin', commit);
-  return versionIn(git('show', `${commit}:${NUMBER}`));
+  return git('ls-tree', '--name-only', commit, NUMBER) === '' ? null : versionIn(git('show', `${commit}:${NUMBER}`));
 }
 
 /** Makes the file, and tells the jobs after this one its name and whether it is a release. */

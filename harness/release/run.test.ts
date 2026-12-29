@@ -12,6 +12,8 @@ const single = path.join(root, 'single');
 const bin = path.join(root, 'bin');
 const ADDRESS = 'https://github.com/cppmyjob/gripterm';
 const commits: string[] = [];
+/** The last commit of a branch the program has not come to yet. */
+let without = '';
 /** The real npm takes seconds, and tests/package.test.ts has it make the real file. This one only says the name. */
 const PATH = Object.keys(CLEAN_ENV).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH';
 const ENV = { ...CLEAN_ENV, [PATH]: `${bin}${path.delimiter}${CLEAN_ENV[PATH] ?? ''}`, GITHUB_OUTPUT: undefined };
@@ -28,6 +30,9 @@ beforeAll(() => {
   git(whole, 'init', '--quiet');
   git(whole, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
   writeFileSync(path.join(whole, '.gitignore'), 'dist/\n*.tgz\n');
+  git(whole, 'add', '-A');
+  git(whole, 'commit', '--quiet', '-m', 'Another program');
+  without = git(whole, 'rev-parse', 'HEAD');
   for (const version of ['0.1.0', '0.1.1']) {
     writeFileSync(path.join(whole, 'apps/up/package.json'), JSON.stringify({ version }));
     git(whole, 'add', '-A');
@@ -54,6 +59,10 @@ describe('the file and what is said about it', () => {
 
   it('a new branch releases nothing', () => {
     expect(pack(whole, NEW_BRANCH)).toMatchObject({ code: 0, out: 'file=gripterm-0.1.1.tgz\nreleases=false\n' });
+  });
+
+  it.each([['a whole repository', whole], ['one commit, as on GitHub', single]])('in %s: the push that brings the program into a branch releases nothing, for there was no number', (_what, folder) => {
+    expect(pack(folder, without)).toMatchObject({ code: 0, out: 'file=gripterm-0.1.1.tgz\nreleases=false\n' });
   });
 
   it('a commit nobody can find is a failure, and not a push without a release: the version would never come out, and nobody would know', () => {
