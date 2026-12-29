@@ -2,11 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CLAUDE, handsOf, realAgents } from './real-agents.ts';
 import { OpenedWindow } from './window.ts';
 
-const SOON = { timeout: 20_000 };
+vi.setConfig(PATIENT);
+
 const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-git-tab-')));
 const at = (way: string): string => path.join(root, ...way.split('/'));
 const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Ann', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'Ann', GIT_COMMITTER_EMAIL: 'a@example.com' };

@@ -2,11 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { PATIENT, SOON, SOON_MS } from './patience.ts';
 import { goneAfter, startedBy } from './processes.ts';
 import { type Agents, CLAUDE, CODEX, handsOf, realAgents } from './real-agents.ts';
 import { OpenedWindow } from './window.ts';
 
-const SOON = { timeout: 20_000 };
+vi.setConfig(PATIENT);
 
 const root = mkdtempSync(path.join(tmpdir(), 'gripterm-list-'));
 const folder = path.join(root, 'work');
@@ -37,7 +38,7 @@ it('a program that is killed takes its agents and its window with it, and the ne
   const started = await startedBy(killed.pid);
   const since = Date.now();
   process.kill(killed.pid);
-  expect(await goneAfter(started, since, 10_000)).not.toBeNull();
+  expect(await goneAfter(started, since, SOON_MS)).not.toBeNull();
   await expect.poll(async () => await killed.isThere(), SOON).toBe(false);
   await killed.end();
 

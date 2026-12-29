@@ -1,11 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sitTheExam } from './exam.ts';
+import { PATIENT, SOON_MS } from './patience.ts';
 import { CLAUDE, CODEX, type RealAgent, realAgents } from './real-agents.ts';
 import { WatchedList } from './watched-list.ts';
 import { OpenedWindow } from './window.ts';
+
+vi.setConfig(PATIENT);
 
 describe.concurrent('the real programs, one by one, each in a window of its own', () => {
   it.each<[string, RealAgent, Readonly<Record<string, unknown>>]>([
@@ -21,7 +24,7 @@ describe.concurrent('the real programs, one by one, each in a window of its own'
     try {
       const list = await WatchedList.of(window);
       await window.newTerminal({ name: 'one', agent: agent.title });
-      expect(await list.when('one', 'idle', 20_000)).not.toBeNull();
+      expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
       for await (const { what, tookMs } of sitTheExam({ window, list, agents }, agent, 'one')) {
         const screen = tookMs.includes(null) ? await window.screen() : '';
         expect(tookMs, `${what}\n${screen}`).not.toContain(null);

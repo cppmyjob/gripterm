@@ -2,10 +2,12 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CLAUDE, CODEX, realAgents } from './real-agents.ts';
 import { OpenedWindow } from './window.ts';
 
-const SOON = { timeout: 20_000 };
+vi.setConfig(PATIENT);
+
 /** What Claude Code draws from one edge of its terminal to the other, whenever it draws anything. */
 const RULE = /\u2500{20,}/gu;
 const WORDS = 'alpha bravo charlie delta';

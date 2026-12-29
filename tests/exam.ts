@@ -1,10 +1,8 @@
 import { EXAM } from '../packages/testkit/src';
+import { SOON_MS } from './patience.ts';
 import { type Agents, type RealAgent, handsOf } from './real-agents.ts';
 import type { WatchedList } from './watched-list.ts';
 import type { OpenedWindow } from './window.ts';
-
-/** Longer than this is no delay any more: the list does not know. */
-const AT_MOST_MS = 15_000;
 
 /** Where the exam is held. */
 export interface Room {
@@ -27,7 +25,7 @@ export async function* sitTheExam({ window, list, agents }: Room, agent: RealAge
     await act(hands);
     const tookMs: (number | null)[] = [];
     for (const { kind, after } of shows) {
-      const shownAt = await list.when(name, kind, AT_MOST_MS);
+      const shownAt = await list.when(name, kind, SOON_MS);
       tookMs.push(shownAt === null ? null : shownAt - (after === 'person' ? hands.actedAt() : agents.spokeAt()));
     }
     yield { what, tookMs };

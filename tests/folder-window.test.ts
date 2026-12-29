@@ -1,11 +1,13 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { PATIENT, SOON } from './patience.ts';
 import { see } from './unseen-desktop.ts';
 import { OpenedWindow } from './window.ts';
 
-const SOON = { timeout: 20_000 };
+vi.setConfig(PATIENT);
+
 const TITLE = 'Folder for the new terminal';
 
 /** By its full name, as Windows tells it. The folder for such things may be known by a short one. */

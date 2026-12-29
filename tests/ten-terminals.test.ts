@@ -1,12 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sitTheExam } from './exam.ts';
+import { PATIENT, SOON, SOON_MS } from './patience.ts';
 import { goneAfter, startedBy } from './processes.ts';
 import { type Agents, CLAUDE, CODEX, type RealAgent, answerFor, handsOf, realAgents } from './real-agents.ts';
 import { WatchedList } from './watched-list.ts';
 import { OpenedWindow } from './window.ts';
+
+vi.setConfig(PATIENT);
 
 /** As a person with a full day has it: ten at once, half of them of each kind, every one in a folder of its own. */
 const NAMES = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -20,9 +23,9 @@ const KEYS = NAMES.map((_name, place) => `Alt+${(place + 1) % 10}`);
  *   node node_modules/vitest/vitest.mjs run --config harness/whole.config.ts tests/ten-terminals.test.ts
  */
 const JUDGED = process.env.GRIPTERM_JUDGE_TIME === '1';
-const SHOWN_WITHIN_MS = JUDGED ? 1000 : 15_000;
+const SHOWN_WITHIN_MS = JUDGED ? 1000 : SOON_MS;
 /** The system lets every program say goodbye for so long. */
-const GONE_WITHIN_MS = JUDGED ? 5000 : 30_000;
+const GONE_WITHIN_MS = JUDGED ? 5000 : SOON_MS;
 
 const root = mkdtempSync(path.join(tmpdir(), 'gripterm-ten-'));
 const folders = NAMES.map((name) => path.join(root, name));
@@ -63,28 +66,28 @@ async function onlyOneIsFree(free: number): Promise<void> {
   }
   const name = await goTo(free);
   if (await window.kind(name) === 'working') await handsOf(window, agentOf(free), name).interrupt();
-  await expect.poll(async () => await window.kind(name), { timeout: 10_000 }).toBe('idle');
+  await expect.poll(async () => await window.kind(name), SOON).toBe('idle');
 }
 
 describe('ten terminals at once', () => {
   it('all start, and each gets its own answer', async () => {
     for (const [place, name] of NAMES.entries()) await window.newTerminal({ name, agent: agentOf(place).title, folder: folders[place] ?? root });
-    await expect.poll(kinds, { timeout: 60_000 }).toStrictEqual(EVERYONE_IS_FREE);
+    await expect.poll(kinds, { timeout: 2 * SOON_MS }).toStrictEqual(EVERYONE_IS_FREE);
     for (const [place, name] of NAMES.entries()) {
       await goTo(place);
       await handsOf(window, agentOf(place), name).say('answer');
     }
-    await expect.poll(kinds, { timeout: 60_000 }).toStrictEqual(EVERYONE_IS_FREE);
+    await expect.poll(kinds, { timeout: 2 * SOON_MS }).toStrictEqual(EVERYONE_IS_FREE);
   });
 
   it('a key or a click brings each of them to the front, with its own words on it', async () => {
     for (const [place, name] of NAMES.entries()) {
       await goTo(place);
-      await expect.poll(async () => await window.screen(), { timeout: 10_000 }).toContain(answerFor(name));
+      await expect.poll(async () => await window.screen(), SOON).toContain(answerFor(name));
     }
     for (const name of NAMES.toReversed()) {
       await window.page.getByText(name, { exact: true }).first().click();
-      await expect.poll(async () => await window.screen(), { timeout: 10_000 }).toContain(answerFor(name));
+      await expect.poll(async () => await window.screen(), SOON).toContain(answerFor(name));
     }
   });
 
@@ -117,11 +120,11 @@ describe('the window is closed', () => {
 
   it('the next time all ten are there, in the same order, and know what was said', async () => {
     window = await OpenedWindow.open({ ...where, env: agents.env });
-    await expect.poll(async () => await window.names(), { timeout: 10_000 }).toStrictEqual(NAMES);
-    await expect.poll(kinds, { timeout: 60_000 }).toStrictEqual(EVERYONE_IS_FREE);
+    await expect.poll(async () => await window.names(), SOON).toStrictEqual(NAMES);
+    await expect.poll(kinds, { timeout: 2 * SOON_MS }).toStrictEqual(EVERYONE_IS_FREE);
     for (const [place, name] of NAMES.entries()) {
       await goTo(place);
-      await expect.poll(async () => await window.screen(), { timeout: 20_000 }).toContain(answerFor(name));
+      await expect.poll(async () => await window.screen(), SOON).toContain(answerFor(name));
     }
     expect(await window.close()).toStrictEqual({ asked: false, code: 0 });
   });

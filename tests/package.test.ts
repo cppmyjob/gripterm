@@ -2,12 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { Npm } from './npm.ts';
+import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CODEX, answerFor, handsOf, realAgents } from './real-agents.ts';
 import { OpenedWindow } from './window.ts';
 
-const SOON = { timeout: 20_000 };
+vi.setConfig(PATIENT);
 
 const root = mkdtempSync(path.join(tmpdir(), 'gripterm-package-'));
 const folder = path.join(root, 'work');

@@ -4,14 +4,16 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type Model, scriptedAnthropic } from './models/anthropic.ts';
 import { claudeEnvironment } from './models/claude-profile.ts';
+import { PATIENT, SOON, SOON_MS } from './patience.ts';
 import { CLAUDE, handsOf } from './real-agents.ts';
 import { WatchedList } from './watched-list.ts';
 import { OpenedWindow } from './window.ts';
 
+vi.setConfig(PATIENT);
+
 /** Beside the exam, which is the same for every agent: what only Claude Code can ask, and work that goes on when its turn is over. */
 const COLOURS = { questions: [{ question: 'Which colour?', header: 'Colour', multiSelect: false, options: [{ label: 'Red', description: 'warm' }, { label: 'Blue', description: 'cold' }] }] };
 const SIDE_WORK_MS = 5000;
-const SOON_MS = 15_000;
 /** Far more than fits on a screen. */
 const STORY = Array.from({ length: 80 }, (_, line) => `Line ${line} of a long story.`).join('\n\n');
 const PLAN_FILE = /[A-Za-z]:[^\s"'`]*plans[\\/][\w-]+\.md/u;
@@ -80,7 +82,7 @@ describe('it waits for the person', () => {
   it('with a question that has choices, until it is answered', async () => {
     await say('one', 'ask with choices');
     expect(await list.when('one', 'waiting', SOON_MS)).not.toBeNull();
-    await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toContain('Which colour?');
+    await expect.poll(async () => await window.screen(), SOON).toContain('Which colour?');
     await window.page.keyboard.press('Enter');
     expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
   });
@@ -88,7 +90,7 @@ describe('it waits for the person', () => {
   it('with a question of somebody it has started, although its own turn is over', async () => {
     await say('one', 'start somebody who asks');
     expect(await list.when('one', 'waiting', SOON_MS)).not.toBeNull();
-    await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(CLAUDE.question);
+    await expect.poll(async () => await window.screen(), SOON).toMatch(CLAUDE.question);
     await window.page.keyboard.press('1');
     expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
   });
@@ -111,7 +113,7 @@ describe('its turn is over and a command it has started is not', () => {
   const start = async (words: string): Promise<void> => {
     await say('one', words);
     expect(await list.when('one', 'waiting', SOON_MS)).not.toBeNull();
-    await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(CLAUDE.question);
+    await expect.poll(async () => await window.screen(), SOON).toMatch(CLAUDE.question);
     await window.page.keyboard.press('1');
     expect(await list.when('one', 'working', SOON_MS)).not.toBeNull();
   };
@@ -120,7 +122,7 @@ describe('its turn is over and a command it has started is not', () => {
     await start('build it');
     const left = await list.when('one', 'background', SOON_MS) ?? 0;
     expect(left).toBeGreaterThan(0);
-    await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(/1 (?:bash|shell)/u);
+    await expect.poll(async () => await window.screen(), SOON).toMatch(/1 (?:bash|shell)/u);
     expect(await list.when('one', 'working', SIDE_WORK_MS + SOON_MS)).toBeGreaterThan(left);
     expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
   });
@@ -137,13 +139,13 @@ it('is still known after it has started itself anew to draw in another way', asy
   await window.page.getByText('plans', { exact: true }).first().click();
   // It still asks about its plan, and would take the command for an answer.
   await window.page.keyboard.press('Escape');
-  await expect.poll(async () => await window.kind('plans'), { timeout: SOON_MS }).toBe('idle');
+  await expect.poll(async () => await window.kind('plans'), SOON).toBe('idle');
   // In full screen it listens to the mouse.
   const full = window.page.locator('.xterm.enable-mouse-events');
   expect(await full.count()).toBe(1);
   await say('plans', '/tui default');
-  await expect.poll(async () => await full.count(), { timeout: SOON_MS }).toBe(0);
-  await expect.poll(async () => await window.kind('plans'), { timeout: SOON_MS }).toBe('idle');
+  await expect.poll(async () => await full.count(), SOON).toBe(0);
+  await expect.poll(async () => await window.kind('plans'), SOON).toBe('idle');
   await say('plans', 'hello');
   expect(await list.when('plans', 'working', SOON_MS)).not.toBeNull();
   expect(await list.when('plans', 'idle', SOON_MS)).not.toBeNull();
@@ -151,51 +153,51 @@ it('is still known after it has started itself anew to draw in another way', asy
 
 it('is found where it was scrolled to when the person comes back. It draws line after line now, so there is something to scroll', async () => {
   await say('plans', 'tell a long story');
-  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toContain('Line 79 of');
-  await expect.poll(async () => await window.kind('plans'), { timeout: SOON_MS }).toBe('idle');
+  await expect.poll(async () => await window.screen(), SOON).toContain('Line 79 of');
+  await expect.poll(async () => await window.kind('plans'), SOON).toBe('idle');
   await window.page.keyboard.press('Shift+PageUp');
-  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).not.toContain('Line 79 of');
+  await expect.poll(async () => await window.screen(), SOON).not.toContain('Line 79 of');
   const seen = await window.screen();
   await window.page.keyboard.press('Alt+1');
-  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).not.toBe(seen);
+  await expect.poll(async () => await window.screen(), SOON).not.toBe(seen);
   await window.page.keyboard.press('Alt+2');
-  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toBe(seen);
+  await expect.poll(async () => await window.screen(), SOON).toBe(seen);
 });
 
 it('has the name in the list that the person gives the conversation, also in the middle of a turn', async () => {
   const names = async (): Promise<readonly string[]> => await window.names();
   await say('one', '/rename delivery');
-  await expect.poll(names, { timeout: SOON_MS }).toContain('delivery');
+  await expect.poll(names, SOON).toContain('delivery');
   await say('delivery', 'do the side work');
   await vi.waitUntil(async () => await window.kind('delivery') === 'working', SOON_MS);
   await handsOf(window, CLAUDE, 'delivery').write('/rename one');
-  await expect.poll(names, { timeout: SOON_MS }).toContain('one');
+  await expect.poll(names, SOON).toContain('one');
   expect(await window.kind('one')).toBe('working');
   // The server of another test may still run, so it is not free when its turn is over.
-  await expect.poll(async () => await window.kind('one'), { timeout: SOON_MS }).not.toBe('working');
+  await expect.poll(async () => await window.kind('one'), SOON).not.toBe('working');
 });
 
 it('goes on in the folder the person has moved it to, also after the next start', async () => {
   const where = async ({ page }: OpenedWindow): Promise<string> => await page.locator('g-terminal-head').innerText();
   await say('one', `/cd ${planned}`);
   // The first of the two answers is to stay.
-  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toContain('Yes, move here');
+  await expect.poll(async () => await window.screen(), SOON).toContain('Yes, move here');
   await window.page.keyboard.press('ArrowDown');
-  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toMatch(/\u276F Yes, move here/u);
+  await expect.poll(async () => await window.screen(), SOON).toMatch(/\u276F Yes, move here/u);
   // Nobody has read a question they answer at once, and the program does not take such an answer.
   await pause(1000);
   await window.page.keyboard.press('Enter');
-  await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).not.toContain('Yes, move here');
+  await expect.poll(async () => await window.screen(), SOON).not.toContain('Yes, move here');
   // Nothing more is said to it: the window may be closed right after the move. The agent writes the path in another form than Windows does for a test.
   const moved = path.join(path.basename(root), 'planned');
-  await expect.poll(async () => await where(window), { timeout: SOON_MS }).toContain(moved);
+  await expect.poll(async () => await where(window), SOON).toContain(moved);
   await window.close();
   const next = await OpenedWindow.open({ data, folder, env });
   try {
-    await expect.poll(async () => await next.kind('one'), { timeout: SOON_MS }).toBe('idle');
+    await expect.poll(async () => await next.kind('one'), SOON).toBe('idle');
     expect(await where(next)).toContain(moved);
     // The rules of that folder say so, and those of the old one do not.
-    await expect.poll(async () => await next.screen(), { timeout: SOON_MS }).toContain('plan mode');
+    await expect.poll(async () => await next.screen(), SOON).toContain('plan mode');
   } finally {
     await next.end();
   }

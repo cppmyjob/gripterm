@@ -3,11 +3,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Locator } from 'playwright-core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CLAUDE, CODEX, handsOf, realAgents } from './real-agents.ts';
 import { OpenedWindow } from './window.ts';
 
-const SOON = { timeout: 20_000 };
+vi.setConfig(PATIENT);
+
 /** How a terminal tells a program of a button of the mouse, after the first sign: one that is pressed, alone or with Ctrl. */
 const CLICK = /^\[<(?:[012]|1[678]);/u;
 const PLAN = 'my \u043F\u043B\u0430\u043D \u2116 2.md';
@@ -68,7 +70,11 @@ const listen = async (): Promise<void> => {
 };
 /** Only a click, and Escape. That somebody looks at it or does not any more, and where the mouse is, an agent may hear. */
 const clicksAndEscape = async (): Promise<readonly string[]> => (await window.page.evaluate<readonly string[]>('window.typed')).filter((text) => text === '\u001B' || CLICK.test(text.slice(1)));
-const wipe = async (): Promise<void> => { for (let sign = 0; sign < 200; sign += 1) await window.page.keyboard.press('Backspace'); };
+/** Takes away what stands in the line of the agent and begins so. On a busy computer the agent is still at these keys when the last one is pressed, and whoever comes next would find something begun there. */
+async function wipe(begins: string): Promise<void> {
+  for (let sign = 0; sign < 200; sign += 1) await window.page.keyboard.press('Backspace');
+  await expect.poll(lastWords, SOON).not.toContain(begins);
+}
 /** Where the words lead that the mouse is over. */
 async function over(words: string): Promise<string> {
   const { x, y } = await window.middleOf(words);
@@ -147,15 +153,14 @@ describe.each(BOTH)('%s', (name, agent) => {
     await page.keyboard.type('src/a.ts:2');
     await expect.poll(lastWords, SOON).toContain('src/a.ts:2');
     const { x, y } = await window.middleOf('src/a.ts:2');
-    await wipe();
-    await expect.poll(lastWords, SOON).not.toContain('src/a.ts:2');
+    await wipe('src');
     await page.mouse.move(x, y - 60);
     await page.mouse.move(x, y);
     // By then it is known that nothing stands there.
     await new Promise((resolve) => { setTimeout(resolve, 500); });
     await page.keyboard.type('src/a.ts:2');
     await expect.poll(async () => await over('src/a.ts:2'), SOON).toContain(`Ctrl+click opens ${at('work/src/a.ts')}, line 2`);
-    await wipe();
+    await wipe('src');
   });
 
   it('a path gets into its line with the keys and with the mouse, and nobody has pressed Enter', async () => {
@@ -165,11 +170,11 @@ describe.each(BOTH)('%s', (name, agent) => {
     await inTree(PLAN).focus();
     await page.keyboard.press('Alt+i');
     await expect.poll(lastWords, SOON).toContain(plain(`"${at(`work/docs/${PLAN}`)}"`));
-    await wipe();
+    await wipe(root.slice(0, 2));
     if (await inTree('a.ts').count() === 0) await inTree('src').click();
     await inTree('a.ts').dragTo(page.locator('g-screen-view'));
     await expect.poll(lastWords, SOON).toContain(plain(at('work/src/a.ts')));
-    await wipe();
+    await wipe(root.slice(0, 2));
     expect(await window.kind(name)).toBe('idle');
   });
 
