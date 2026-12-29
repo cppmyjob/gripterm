@@ -14,11 +14,18 @@ export type AgentNews =
 export type EnvChange = Readonly<Record<string, string | null>>;
 
 /**
+ * For a program that answers until nobody asks any more: what to say to it next, after all it
+ * has printed so far. Nothing while its answer is not whole, and null when there is no more to
+ * say. Then it goes.
+ */
+export type Talk = (printed: string) => string | null;
+
+/**
  * Starts the agent's own program once more, in the same folder, and brings back
  * what it printed; null when it failed. The environment is that of the terminal,
  * with `change` on top.
  */
-export type Ask = (args: readonly string[], change?: EnvChange) => Promise<string | null>;
+export type Ask = (args: readonly string[], change?: EnvChange, talk?: Talk) => Promise<string | null>;
 
 /** What the common code can offer an agent to learn its own state from. */
 export interface Running {
