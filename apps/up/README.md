@@ -24,7 +24,9 @@ This is an early version, made to be tried.
     gripterm up
 
 Close the window to stop the agents. The next time the list and the conversations are
-there again, and the window stands where you have closed it.
+there again, and the window stands where you have closed it. Words you have begun to write to
+an agent would be lost, so the window asks before it closes, and says above when there are
+such words somewhere you do not look.
 
 PowerShell may say that scripts are disabled on this system. The same commands work there
 with another ending:

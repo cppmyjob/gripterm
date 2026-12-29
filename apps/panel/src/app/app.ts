@@ -36,6 +36,12 @@ interface Begun {
   readonly kind: 'close' | 'new' | 'rename';
   readonly terminal: Address | undefined;
 }
+/** A message somebody has begun to write, and nobody sees it now. */
+interface Unsent {
+  readonly terminal: TerminalView;
+  /** Not in the line of the agent itself, but in the one below a file. */
+  readonly isBeside: boolean;
+}
 const SETTINGS: Action = { kind: 'settings' };
 const SHUT_FILE: Action = { kind: 'shut-file' };
 /** Where somebody writes a text. The keys of an editor are its own, also those a browser would take. */
@@ -90,6 +96,15 @@ export class App {
   protected readonly talking = computed(() => this.doing() === null && !this.adjusting() && !this.attention.amongFiles() && !this.wide());
   /** Escape takes a file away that has just come from the screen. The agent would stop its work for that key. */
   protected readonly shuts = computed(() => this.leads.isFresh() && this.files().open && this.talking() && this.which.asked() === null && this.menu.asked() === null);
+  /** A line of an agent is seen in its terminal, when that is in front and nothing covers it; the words below a file as long as that has the whole width. */
+  protected readonly unsent = computed<readonly Unsent[]>(() => {
+    const isHidden = (terminal: TerminalView, covers: boolean): boolean => terminal !== this.desk.chosen() || covers;
+    const lines = this.desk.terminals().filter((terminal) => terminal.begun && isHidden(terminal, this.covered()));
+    const below = this._replies.begun().filter((terminal) => isHidden(terminal, !this.wide()));
+    return [...lines.map((terminal) => ({ terminal, isBeside: false })), ...below.map((terminal) => ({ terminal, isBeside: true }))];
+  });
+  /** Whose they are. */
+  protected readonly unsentOf = computed(() => this.unsent().map(({ terminal }) => terminal.name).join(', '));
   protected readonly files = computed(() => this.sizes.files());
   /** How large everything is but the terminals. */
   protected readonly rest = computed(() => (this.sizes.now() ?? USUAL_SETTINGS).rest / 100);
@@ -155,6 +170,15 @@ export class App {
     const unsaved = this.sheets.unsaved();
     const next = unsaved[(unsaved.indexOf(this.sheets.front()?.path ?? '') + 1) % unsaved.length];
     if (next !== undefined) this.sheets.open(next);
+  }
+
+  /** The first message nobody sees is there again. A file that was closed meanwhile is opened for that. */
+  protected showUnsent({ terminal, isBeside }: Unsent): void {
+    this.choose(terminal.address);
+    const { beside } = this._replies.reply();
+    if (isBeside && this.sheets.front() === null && beside !== null) this.sheets.open(beside);
+    else if (isBeside && !this.files().open) this.showFiles(true);
+    this.sheets.widen(isBeside);
   }
 
   protected goToTheOneWhoWaits(): void {
@@ -269,7 +293,7 @@ export class App {
     // Alt that is let go would take the keys to the menu of the browser.
     const released = (event: KeyboardEvent): void => { if (event.key === 'Alt') event.preventDefault(); };
     const leaving = (event: Event): void => {
-      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun() || this.desk.terminals().some(({ state }) => inTheMiddle(state));
+      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this.desk.terminals().some(({ begun, state }) => begun || inTheMiddle(state));
       if (this.connection.open() && isLost) event.preventDefault();
     };
     // What the editor has not taken for itself.

@@ -14,7 +14,12 @@ type NewsOfPlaces =
   /** This one is not on the disk any more. */
   | { readonly kind: 'folder-gone'; readonly folder: string };
 
-export type News = AgentNews | NewsOfPlaces | { readonly kind: 'ended'; readonly code: number | null; readonly why: string | null };
+export type News =
+  | AgentNews
+  | NewsOfPlaces
+  /** The person has begun to write to the agent and has not sent it; or it is sent, or taken away. */
+  | { readonly kind: 'line'; readonly isBegun: boolean }
+  | { readonly kind: 'ended'; readonly code: number | null; readonly why: string | null };
 
 const sameState = (one: TerminalState, other: TerminalState): boolean => one.kind === other.kind && (one.kind !== 'waiting' || other.kind !== 'waiting' || one.about === other.about);
 
@@ -37,10 +42,14 @@ function rename(desk: Desk, terminal: Terminal, wanted: string): Desk {
   return terminal.name === name ? desk : change(desk, terminal.address, { name });
 }
 
+const learnLine = (desk: Desk, { address, begun = false }: Terminal, isBegun: boolean): Desk => (begun === isBegun ? desk : change(desk, address, { begun: isBegun }));
+
 function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfPlaces>, now: number): Desk {
   const { address } = terminal;
   switch (news.kind) {
-    case 'ended': return change(desk, address, { state: { kind: 'stopped', code: news.code, why: news.why }, since: now });
+    // What was not sent is gone with the program.
+    case 'ended': return change(desk, address, { state: { kind: 'stopped', code: news.code, why: news.why }, since: now, begun: false });
+    case 'line': return learnLine(desk, terminal, news.isBegun);
     case 'conversation': return terminal.conversation?.id === news.id ? desk : change(desk, address, { conversation: { id: news.id } });
     case 'name': return rename(desk, terminal, news.name);
     case 'folder': return terminal.folder === news.folder ? desk : change(desk, address, { folder: news.folder });

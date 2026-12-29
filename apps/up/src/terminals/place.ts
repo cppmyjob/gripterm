@@ -2,6 +2,7 @@ import type { News, Seen } from '@gripterm/core';
 import type { ScreenPart, Size } from '@gripterm/protocol';
 import type { Program } from '../programs/ask';
 import { Feed } from './feed';
+import { LineReader } from './line-reader';
 import { NameReader } from './name-reader';
 import { type Following, Run, type Start } from './run';
 import { Screen } from './screen';
@@ -30,6 +31,7 @@ export class Place {
   private _size: Size;
   private _screen: Screen;
   private _run: Run | null = null;
+  private _line: LineReader | null = null;
   private readonly _names: NameReader;
 
   constructor(options: Options) {
@@ -42,8 +44,11 @@ export class Place {
   /** Starts a program here, on a clean screen. Whoever is looking sees the new one from its first word. */
   public run(program: Program, following: Following): void {
     this._run?.stop();
+    this._line?.stop();
     this._screen.dispose();
     this._screen = this._newScreen();
+    const line = new LineReader(async () => following.line(await this.look()), (isBegun) => { this._options.learn({ kind: 'line', isBegun }); });
+    this._line = line;
     this._screen.onLink((address) => { this._names.link(address); });
     for (const [page, { send }] of this._viewers) this._look(page, send);
     this._run = new Run(program, {
@@ -58,12 +63,14 @@ export class Place {
       more: (piece) => {
         for (const { feed } of this._viewers.values()) feed.more(piece);
         this._names.moved();
+        line.moved();
       },
     });
   }
 
   public type(text: string): void {
     this._run?.type(text);
+    this._line?.typed();
   }
 
   public paste(text: string): void {
@@ -99,6 +106,7 @@ export class Place {
   /** Ends the program, if there is one, and everything around it. Nothing is told any more. */
   public close(): void {
     this._names.stop();
+    this._line?.stop();
     this._run?.stop();
     for (const page of [...this._viewers.keys()]) this.unwatch(page);
     this._screen.dispose();

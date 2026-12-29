@@ -57,6 +57,8 @@ export interface TerminalView {
   readonly state: TerminalState;
   /** How long the state has lasted. Not when it began: two machines may disagree about the time. */
   readonly forMs: number;
+  /** Something stands in the line of the agent that nobody has sent. What it is only its screen says. */
+  readonly begun: boolean;
 }
 
 /** Words on a screen that a program has made a link. */
@@ -189,7 +191,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count })),
   }),
@@ -234,6 +236,6 @@ export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'age
     ...around,
     visited: visitedOn(desk).map(({ folder, at }) => ({ folder, agoMs: at === null ? null : Math.max(0, now - at) })),
     leaving: (desk.leaving ?? []).map(({ terminal, since }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now) })),
-    terminals: desk.terminals.map(({ since, conversation: _conversation, places: _places, ...seen }) => ({ ...seen, forMs: Math.max(0, now - since) })),
+    terminals: desk.terminals.map(({ since, conversation: _conversation, places: _places, begun = false, ...seen }) => ({ ...seen, forMs: Math.max(0, now - since), begun })),
   };
 }

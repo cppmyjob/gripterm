@@ -6,7 +6,7 @@ const HOME = { machine: 'home', number: 1 };
 const SIZE = { cols: 120, rows: 40 };
 const VERSION = { number: '0.1.0', commit: 'abc1234' };
 /** A terminal in the list, whatever it does. */
-const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0 };
+const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0, begun: false };
 const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 
 const FROM_A_PAGE: readonly PageLetter[] = [
@@ -36,7 +36,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
     kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', found: true }],
-    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10 }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true }],
     visited: [{ folder: '/work', agoMs: 20 }, { folder: '/old', agoMs: null }],
     leaving: [{ address: HOME, name: 'x', leftMs: 7000 }],
   },
@@ -152,7 +152,7 @@ describe('the desk in a letter', () => {
   const around = { now: 9000, version: VERSION, windowsBuild: null, folder: '/work', agents: [] };
 
   it('says how long a state has lasted, because two machines may disagree about the time, and keeps the rest at home', () => {
-    expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000 }]);
+    expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false }]);
   });
 
   it('never says that a state began in the future', () => {

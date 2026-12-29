@@ -165,6 +165,38 @@ describe('the list in the real window, with a real agent', () => {
     await expect.poll(async () => await window.names(), SOON).toStrictEqual(['one']);
   });
 
+  it.each([[CLAUDE.title, CLAUDE], [CODEX.title, CODEX]] as const)('what somebody has begun to write to %s is not lost: closing the window asks, and from another terminal the header leads there', async (kind, agent) => {
+    const { page } = window;
+    const name = `a letter to ${kind}`;
+    const goThere = async (): Promise<void> => { await page.locator('g-terminal-list li button', { hasText: name }).click(); };
+    const unsent = page.locator('header .unsent');
+    const title = page.locator('h1');
+    await window.newTerminal({ name, agent: agent.title });
+    await expect.poll(async () => await window.kind(name), SOON).toBe('idle');
+    // Its line is empty again, and shows a hint of its own. That is nobody's message.
+    await page.keyboard.type('x');
+    await expect.poll(async () => await window.screen(), SOON).toMatch(/[\u276F\u203A]\s?x/u);
+    await page.keyboard.press('Backspace');
+    await page.waitForTimeout(1500);
+    await page.keyboard.press('Alt+1');
+    expect(await unsent.count()).toBe(0);
+    await goThere();
+    await page.keyboard.type('fix the cart', { delay: 45 });
+    await page.keyboard.press('Alt+1');
+    await expect.poll(async () => await unsent.allInnerTexts(), SOON).toStrictEqual(['1 message not sent']);
+    expect(await window.close(false)).toStrictEqual({ asked: true, code: null });
+    await unsent.click();
+    await expect.poll(async () => await title.innerText(), SOON).toBe(name);
+    await expect.poll(async () => await window.screen(), SOON).toContain('fix the cart');
+    expect(await unsent.count()).toBe(0);
+    for (let sign = 0; sign < 12; sign += 1) await page.keyboard.press('Backspace');
+    await page.keyboard.press('Alt+1');
+    await expect.poll(async () => await unsent.count(), SOON).toBe(0);
+    await goThere();
+    await page.keyboard.press('Alt+x');
+    await expect.poll(async () => await window.names(), SOON).not.toContain(name);
+  });
+
   it('one that has ended says so and is closed without a question', async () => {
     await handsOf(window, CODEX, 'one').write('/quit');
     await expect.poll(async () => await window.kind('one'), SOON).toBe('stopped');

@@ -207,7 +207,7 @@ export class DeskKeeper {
     if ('refused' in ready) { this.learn(address, { kind: 'ended', code: null, why: ready.refused }); return; }
     if (ready.launch.conversation !== null) this.learn(address, { kind: 'conversation', id: ready.launch.conversation });
     const place = this._placeOf(address);
-    place.run(ready.program, { follow: ready.launch.follow, ask: ready.ask });
+    place.run(ready.program, { follow: ready.launch.follow, ask: ready.ask, line: ready.line });
     if (early !== '') place.type(early);
   }
 

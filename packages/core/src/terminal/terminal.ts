@@ -19,4 +19,6 @@ export interface Terminal {
   /** When this state began, by the clock of the machine. */
   readonly since: number;
   readonly conversation: Conversation | null;
+  /** Something stands in the line of the agent that nobody has sent. Left out while nobody has looked. */
+  readonly begun?: boolean;
 }

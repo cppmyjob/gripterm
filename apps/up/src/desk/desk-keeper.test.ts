@@ -39,7 +39,7 @@ let places: PretendPlace[] = [];
 let desks: Desk[] = [];
 let saved: Desk[] = [];
 let ready: (name: string) => Ready | { refused: string } = (name) => ({
-  program: { file: 'x', args: [name], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), launch: { args: [], env: {}, conversation: `of ${name}`, follow: () => () => undefined },
+  program: { file: 'x', args: [name], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), line: () => null, launch: { args: [], env: {}, conversation: `of ${name}`, follow: () => () => undefined },
 });
 const usual = ready;
 let cannot: string | null = null;

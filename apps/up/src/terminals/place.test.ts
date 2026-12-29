@@ -58,7 +58,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); place.close(); });
 
 /** What the program around it knows of its agent. */
-const following = (): Parameters<Place['run']>[1] => ({ follow: agent.follow, ask });
+const following = (): Parameters<Place['run']>[1] => ({ follow: agent.follow, ask, line: ({ rows: [first = ''] }) => (first.startsWith('> ') ? first.slice('> '.length).trim() : null) });
 const run = (): PretendProgram => {
   place.run(PROGRAM, following());
   const program = programs.at(-1);
@@ -88,6 +88,18 @@ describe('names of files', () => {
     expect(named).toHaveLength(2);
     expect(news.map(({ kind }) => kind)).toStrictEqual(['state', 'ended']);
   });
+});
+
+it('that somebody has begun to write to the agent is told, and no more than that. After another start nothing is begun', async () => {
+  const program = run();
+  program.hears.text('> ');
+  place.type('fix');
+  program.hears.text('fix');
+  const line = (): readonly News[] => news.filter(({ kind }) => kind === 'line');
+  await expect.poll(line, { timeout: 40_000 }).toStrictEqual([{ kind: 'line', isBegun: true }]);
+  run().hears.text('> ');
+  place.type('x');
+  await expect.poll(line, { timeout: 40_000 }).toStrictEqual([{ kind: 'line', isBegun: true }, { kind: 'line', isBegun: false }]);
 });
 
 describe('a page that looks at a terminal', () => {

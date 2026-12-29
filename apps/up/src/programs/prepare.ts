@@ -11,6 +11,8 @@ export interface Ready {
   readonly program: Program;
   readonly launch: Launch;
   readonly ask: Ask;
+  /** Finds on its screen what somebody has begun to write to it. */
+  readonly line: Agent['line'];
 }
 
 interface Around {
@@ -42,5 +44,5 @@ export async function prepare(agent: Agent, { name, folder, conversation }: { re
   const asking: Ask = async (args, change = {}) => await ask({ file: found.file, args: [...found.before, ...args], folder, env: changed(env, change) });
   const launch = await agent.launch({ name, folder, conversation, freshId: randomUUID(), env, ask: asking });
   if ('refused' in launch) return launch;
-  return { program: { file: found.file, args: [...found.before, ...launch.args], folder, env: changed(env, launch.env) }, launch, ask: asking };
+  return { program: { file: found.file, args: [...found.before, ...launch.args], folder, env: changed(env, launch.env) }, launch, ask: asking, line: agent.line };
 }

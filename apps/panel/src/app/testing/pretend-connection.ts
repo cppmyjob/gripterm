@@ -51,7 +51,7 @@ export class PretendConnection implements Connection {
 }
 
 export const terminal = (number: number, state: TerminalState = { kind: 'idle' }, over: Partial<TerminalView> = {}): TerminalView => ({
-  address: { machine: 'home', number }, name: `task ${number}`, agent: 'first', folder: `C:\\work\\${number}`, state, forMs: 0, ...over,
+  address: { machine: 'home', number }, name: `task ${number}`, agent: 'first', folder: `C:\\work\\${number}`, state, forMs: 0, begun: false, ...over,
 });
 
 export const deskWith = (terminals: readonly TerminalView[], over: Partial<DeskLetter> = {}): DeskLetter => ({
