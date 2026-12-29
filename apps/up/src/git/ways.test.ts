@@ -8,6 +8,7 @@ import type { Login } from '../system/tortoise';
 import { NOBODY, at, closeShops, copy, openShops, others, set, standsAt } from '../testing/shops';
 import { AboutServers } from './about-servers';
 import { Git } from './git';
+import { settingsOf } from './servers';
 import { type End, ToServer } from './to-server';
 import { type Way, throughEach } from './ways';
 
@@ -23,7 +24,9 @@ afterAll(closeShops);
 async function goes(folder: string, words: string, over: { readonly login?: Login; readonly env?: FullEnv; readonly server?: string; readonly what?: 'push' } = {}): Promise<{ readonly ways: readonly Way[]; readonly answer: NotNow | string }> {
   const [ways, env]: [Way[], FullEnv] = [[], { ...NOBODY, ...over.env }];
   const world = { git: gitFor(env), env, login: async (): Promise<Login | null> => await Promise.resolve(over.login ?? null) };
-  const { answer } = await throughEach(world, { root: at(folder), server: over.server ?? 'origin', branch: 'main', what: over.what ?? 'fetch' }, async (way) => { ways.push(way); return await Promise.resolve({ refused: words }); });
+  const settings = await settingsOf(world.git, at(folder));
+  if ('refused' in settings) throw new Error(settings.refused);
+  const { answer } = await throughEach(world, { root: at(folder), server: over.server ?? 'origin', branch: 'main', what: over.what ?? 'fetch', settings }, async (way) => { ways.push(way); return await Promise.resolve({ refused: words }); });
   return { ways, answer };
 }
 /** The command a way tells git to log in with, and what kind of program that is. */

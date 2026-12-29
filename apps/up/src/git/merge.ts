@@ -10,6 +10,8 @@ export interface Step {
   readonly branch: string;
   /** Nothing is committed here yet. */
   readonly isFirst: boolean;
+  /** Only a part of the files is here. */
+  readonly isPart: boolean;
   /** The commit the server was at. Somebody else may fetch meanwhile, and nobody has looked at what comes then. */
   readonly theirs: string;
 }
@@ -44,12 +46,11 @@ export async function standsOn(git: Git, { root, isFirst }: Pick<Step, 'isFirst'
 
 /** Looks whether it can be done as a whole, or says what stands in the way. */
 export async function prepare(git: Git, step: Step): Promise<NotNow | Ready> {
-  const { root, isFirst, theirs } = step;
+  const { root, isFirst, isPart, theirs } = step;
   const printed = await git.text(root, ['diff-tree', '-r', '-z', '--no-renames', await standsOn(git, step), theirs]);
   if (typeof printed !== 'string') return printed;
   const changes = changesIn(printed);
   // Git itself looks after what it does not know, but not before the first commit, and not where only a part of the files is here.
-  const isPart = await git.text(root, ['config', '--type=bool', '--get', 'core.sparseCheckout']) === 'true\n';
   const lost = await inTheWay(root, { ...changes, come: [...changes.instead.map((way) => ({ way, isFolder: false })), ...isFirst || isPart ? changes.come : []] });
   if (lost.length > 0) return { refused: named('This is here already, and Pull would write over it. Move it away first:', lost) };
   // One that goes may stay when somebody holds it, and git finishes all the same.

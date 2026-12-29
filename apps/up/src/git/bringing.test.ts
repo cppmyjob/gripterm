@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { FullEnv } from '../programs/environment';
 import { NOBODY, at, begin, build, changed, closeShops, commit, copy, give, goTo, numberOf, openShops, others, run, save, set, standsAt } from '../testing/shops';
 import { git, pressed } from '../testing/trips';
-import { type End, ToServer } from './to-server';
+import { type End, ToServer, takesLarge } from './to-server';
 
 const MAIN = 'refs/heads/main';
 const server = new ToServer({ git, env: NOBODY, login: async () => await Promise.resolve(null) });
@@ -145,6 +145,16 @@ describe('fetching', () => {
     expect(asked).toStrictEqual(calls);
   });
 
+  it.each<[string, Readonly<Record<string, string>>, FullEnv, boolean]>([
+    ['when git gives them to Git LFS', { smudge: 'git-lfs smudge -- %f', process: 'git-lfs filter-process' }, {}, true],
+    ['not when git does not know its filter', {}, {}, false],
+    ['nor when the person has told it to leave them', { smudge: 'git-lfs smudge --skip -- %f', process: 'git-lfs filter-process --skip' }, {}, false],
+    ['nor when they have told it so for this moment', { smudge: 'git-lfs smudge -- %f' }, { GIT_LFS_SKIP_SMUDGE: '1' }, false],
+    ['a no for this moment is none', { smudge: 'git-lfs smudge -- %f' }, { GIT_LFS_SKIP_SMUDGE: '0' }, true],
+  ])('somebody goes for them %s', (_what, filters, env, isTaken) => {
+    expect(takesLarge(new Map(Object.entries(filters).map(([name, filter]) => [`filter.lfs.${name}`, [filter]])), env)).toBe(isTaken);
+  });
+
   it('when git does not say where the server is nothing is merged', async () => {
     copy('mute');
     others('mute', 'main', 'theirs');
@@ -179,7 +189,7 @@ describe('somebody does not want it any more', () => {
     expect(await server.pull(pressed('halted', { stop: during.signal, hears: () => { during.abort(); } }), 'origin', PLAIN)).toStrictEqual(failed(/^It was stopped\.$/u));
     // And in the last look before the merge.
     const [late, text] = [new AbortController(), git.text.bind(git)];
-    vi.spyOn(git, 'text').mockImplementation(async (folder, args, given) => { if (args[0] === 'symbolic-ref') late.abort(); return await text(folder, args, given); });
+    vi.spyOn(git, 'text').mockImplementation(async (folder, args, given) => { if (args[0] === 'for-each-ref') late.abort(); return await text(folder, args, given); });
     expect(await server.pull(pressed('halted', { stop: late.signal }), 'origin', PLAIN)).toStrictEqual(failed(/^It was stopped\.$/u));
     expect(standsAt('halted').head).toBe(head);
   });

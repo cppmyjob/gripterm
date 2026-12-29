@@ -202,14 +202,24 @@ describe('sending', () => {
     expect(numberOf('blocked-server', 'refs/heads/fix/one')).toBe(numberOf('blocked', 'refs/heads/fix/one'));
   });
 
-  it('when git does not tell what a branch is linked with nothing is written down', async () => {
+  it('when git does not tell what it is set to nobody goes anywhere', async () => {
     copy('silent');
-    build('silent', [{ on: 'refs/heads/fix', title: 'fixed', from: `${MAIN}^0` }]);
-    goTo('silent', 'refs/heads/fix');
-    const text = git.text.bind(git);
-    vi.spyOn(git, 'text').mockImplementation(async (folder, args, given) => await (args[0] === 'config' && args[1] === '--null' ? Promise.resolve({ refused: 'git did not answer in 20 seconds.' }) : text(folder, args, given)));
-    expect(await server.push(pressed('silent'), 'origin')).toMatchObject({ state: 'done' });
-    expect(read('silent/.git/config')).not.toContain('branch "fix"');
+    commit('silent', 'three');
+    const before = numberOf('silent-server', MAIN);
+    vi.spyOn(git, 'text').mockResolvedValue({ refused: 'git did not answer in 20 seconds.' });
+    expect(await server.push(pressed('silent'), 'origin')).toStrictEqual(failed(/^git did not answer in 20 seconds\.$/u));
+    expect(numberOf('silent-server', MAIN)).toBe(before);
+  });
+
+  it('git is asked once for all it is set to: every question starts a program. A link that somebody makes while the commits are on their way stays all the same', async () => {
+    copy('few');
+    build('few', [{ on: 'refs/heads/fix', title: 'fixed', from: `${MAIN}^0` }]);
+    goTo('few', 'refs/heads/fix');
+    const [asks, go] = [vi.spyOn(git, 'text'), git.go.bind(git)];
+    vi.spyOn(git, 'go').mockImplementation(async (folder, args, how) => { if (args[0] === 'push') set('few', 'branch "fix"', 'remote = theirs', 'merge = refs/heads/main'); return await go(folder, args, how); });
+    expect(await server.push(pressed('few'), 'origin')).toMatchObject({ state: 'done' });
+    expect(asks.mock.calls.map(([, [first]]) => first)).toStrictEqual(['config', 'for-each-ref', 'config', 'rev-parse']);
+    expect(run('few', 'config', 'branch.fix.remote')).toBe('theirs');
   });
 
   it('one that is linked with the same name on another server stays so, and tags stay here', async () => {
