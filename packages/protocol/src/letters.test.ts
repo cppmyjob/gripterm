@@ -5,6 +5,8 @@ import { type DeskLetter, type PageLetter, type ProgramLetter, deskLetter, readP
 const HOME = { machine: 'home', number: 1 };
 const SIZE = { cols: 120, rows: 40 };
 const VERSION = { number: '0.1.0', commit: 'abc1234' };
+/** A terminal in the list, whatever it does. */
+const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0 };
 const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 
 const FROM_A_PAGE: readonly PageLetter[] = [
@@ -63,7 +65,7 @@ describe('a letter arrives as it was written', () => {
   it.each([
     { kind: 'starting' }, { kind: 'working' }, { kind: 'waiting', about: 'permission prompt' }, { kind: 'idle' }, { kind: 'background' }, { kind: 'unclear' }, { kind: 'stopped', code: 1, why: null }, { kind: 'stopped', code: null, why: 'no such folder' },
   ] as const)('with the state $kind', (state) => {
-    const letter: ProgramLetter = { ...EMPTY, terminals: [{ address: HOME, name: 'x', agent: 'a', folder: '/', state, forMs: 0 }] };
+    const letter: ProgramLetter = { ...EMPTY, terminals: [{ ...SEEN, state }] };
     expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
   });
 });
@@ -103,7 +105,7 @@ describe('a letter nobody can trust is not read', () => {
 
   it.each([
     ['a desk that does not say which program it is', { ...EMPTY, version: undefined }],
-    ['a state nobody knows', { kind: 'desk', version: VERSION, machine: { id: 'h', name: 'H' }, windowsBuild: null, folder: '/', agents: [], terminals: [{ address: HOME, name: 'x', agent: 'a', folder: '/', state: { kind: 'dreaming' }, forMs: 0 }] }],
+    ['a state nobody knows', { kind: 'desk', version: VERSION, machine: { id: 'h', name: 'H' }, windowsBuild: null, folder: '/', agents: [], terminals: [{ ...SEEN, state: { kind: 'dreaming' } }] }],
     ['a part of a screen nobody knows', { kind: 'screen', terminal: HOME, part: { kind: 'half', text: 'x' } }],
     ['a letter of the other side', { kind: 'watch', terminal: HOME }],
   ])('from a program: %s', (_what, letter) => {

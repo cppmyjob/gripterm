@@ -57,8 +57,10 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); place.close(); });
 
+/** What the program around it knows of its agent. */
+const following = (): Parameters<Place['run']>[1] => ({ follow: agent.follow, ask });
 const run = (): PretendProgram => {
-  place.run(PROGRAM, { follow: agent.follow, ask });
+  place.run(PROGRAM, following());
   const program = programs.at(-1);
   if (program === undefined) throw new Error('nothing was started');
   program.hears.started(77);
@@ -251,7 +253,7 @@ describe('what becomes known', () => {
   });
 
   it('a program that could not even start has an end too', () => {
-    place.run(PROGRAM, { follow: agent.follow, ask });
+    place.run(PROGRAM, following());
     programs[0]?.hears.ended(null, 'no such program');
     expect(news).toStrictEqual([{ kind: 'ended', code: null, why: 'no such program' }]);
     expect(agent.running).toBeNull();
