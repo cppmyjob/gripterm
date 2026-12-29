@@ -13,7 +13,11 @@ vi.setConfig(PATIENT);
 
 /** Beside the exam, which is the same for every agent: what only Claude Code can ask, and work that goes on when its turn is over. */
 const COLOURS = { questions: [{ question: 'Which colour?', header: 'Colour', multiSelect: false, options: [{ label: 'Red', description: 'warm' }, { label: 'Blue', description: 'cold' }] }] };
+/** A turn that is over sooner passes the list by now and then: of those that lasted 0.7 s one in fifteen was never seen to work, and on a busy computer more than one in three. */
+const THINKS_MS = 2000;
 const SIDE_WORK_MS = 5000;
+/** That a turn is over while a command goes on the list says after two to six seconds: it looks several times before it believes that. The command has to be there still. */
+const BUILD_MS = 15_000;
 /** Far more than fits on a screen. */
 const STORY = Array.from({ length: 80 }, (_, line) => `Line ${line} of a long story.`).join('\n\n');
 const PLAN_FILE = /[A-Za-z]:[^\s"'`]*plans[\\/][\w-]+\.md/u;
@@ -38,7 +42,7 @@ const ORDERS: readonly (readonly [string, () => Use])[] = [
   ['write a file beside', () => ({ name: 'Write', input: { file_path: path.join(folder, `beside-${asked}.txt`), content: 'x' } })],
   ['start something beside', somebody('do the side work')],
   ['start somebody who asks', somebody('write a file beside')],
-  ['build it', () => ({ name: 'Bash', input: { command: `node -e "setTimeout(() => {}, ${SIDE_WORK_MS})"`, description: 'a build', run_in_background: true } })],
+  ['build it', () => ({ name: 'Bash', input: { command: `node -e "setTimeout(() => {}, ${BUILD_MS})"`, description: 'a build', run_in_background: true } })],
   ['leave a server running', () => ({ name: 'Bash', input: { command: 'node -e "setInterval(() => {}, 1000)"', description: 'a server', run_in_background: true } })],
 ];
 
@@ -52,7 +56,7 @@ beforeAll(async () => {
     asked += 1;
     planFile = PLAN_FILE.exec(text)?.[0] ?? planFile;
     if (text.includes('do the side work')) await pause(SIDE_WORK_MS);
-    await pause(700);
+    await pause(THINKS_MS);
     const [, use] = ORDERS.find(([words]) => text.includes(words)) ?? [];
     if (use !== undefined) return { type: 'tool_use', id: `tool_${asked}`, ...use() };
     // It wants to find a plan in the file it has named itself.
@@ -123,7 +127,7 @@ describe('its turn is over and a command it has started is not', () => {
     const left = await list.when('one', 'background', SOON_MS) ?? 0;
     expect(left).toBeGreaterThan(0);
     await expect.poll(async () => await window.screen(), SOON).toMatch(/1 (?:bash|shell)/u);
-    expect(await list.when('one', 'working', SIDE_WORK_MS + SOON_MS)).toBeGreaterThan(left);
+    expect(await list.when('one', 'working', BUILD_MS + SOON_MS)).toBeGreaterThan(left);
     expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
   });
 

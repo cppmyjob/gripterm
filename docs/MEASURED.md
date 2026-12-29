@@ -35,7 +35,9 @@ the code that rests on them, and write down what you find.
   sessions it names. Asked 200 times, half of them from a git repository, it left no
   process behind.
 - `/clear` turns the title to work for about 40 ms although nothing is being done.
-- A short turn, about 0.1 s, can pass without the list ever saying `busy`.
+- A short turn, about 0.1 s, can pass without the list ever saying `busy`. Of turns of 0.7 s our
+  window has not shown 8 in 120 as work, and with six windows at once 74 in 192. That a turn is
+  over while a command goes on it shows after 2 to 6 s (2026-12-29).
 - The mark in the title is a plugin the person can switch off since 2.1.333 (from
   the changelog).
 - `<session id>.jsonl` under `projects/` in its home folder appears with the first
