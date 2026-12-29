@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { type Arrangement, type DIALS, FILES_WIDTH, type Settings, USUAL_SETTINGS, type Way } from '@gripterm/core';
 import { CONNECTION } from '../connection/connection';
 
-/** How big things are in this window. The program counts and remembers: the page asks for a step and draws what it is told. */
+/** How big things are in this window, and how they open. The program counts and remembers: the page asks for a step and draws what it is told. */
 @Injectable()
 export class Sizes {
   /** Null until the program has said it. */
@@ -14,6 +14,8 @@ export class Sizes {
   });
   /** Somebody looks at the files, however wide they are. */
   public readonly areFilesOpen = computed(() => this.files().open);
+  /** How the next Markdown file opens. */
+  public readonly markdown = computed(() => (this._now() ?? USUAL_SETTINGS).markdown);
 
   private readonly _connection = inject(CONNECTION);
   private readonly _now = signal<Settings | null>(null);
@@ -38,5 +40,9 @@ export class Sizes {
 
   public arrange(change: Partial<Arrangement>): void {
     this._connection.send({ kind: 'arrange', files: { ...this.files(), ...change } });
+  }
+
+  public openMarkdown(opens: Settings['markdown']): void {
+    if (opens !== this.markdown()) this._connection.send({ kind: 'markdown', opens });
   }
 }

@@ -27,6 +27,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'turn', setting: 'terminalText', way: 'up' },
   { kind: 'turn', setting: 'rest', way: 'down' },
   { kind: 'arrange', files: { open: true, width: 700 } },
+  { kind: 'markdown', opens: 'read' },
   { kind: 'browse', id: 'a6', folder: '/work' },
   { kind: 'unbrowse' },
 ];
@@ -43,7 +44,7 @@ const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   { kind: 'screen', terminal: HOME, part: { kind: 'whole', text: 'x', size: SIZE, links: [{ words: 'the plan', address: 'docs/plan.md' }] } },
   { kind: 'screen', terminal: HOME, part: { kind: 'more', text: 'x' } },
   { kind: 'screen', terminal: HOME, part: { kind: 'size', size: SIZE } },
-  { kind: 'settings', settings: { terminalText: 10, rest: 200, files: { open: true, width: 320 } } },
+  { kind: 'settings', settings: { terminalText: 10, rest: 200, files: { open: true, width: 320 }, markdown: 'text' } },
   { kind: 'browsed', id: 'a6', folder: '/other', refused: null },
   { kind: 'browsed', id: 'a7', folder: null, refused: 'no' },
   { kind: 'stirred', terminal: HOME },
@@ -117,8 +118,14 @@ describe('a letter nobody can trust is not read', () => {
     ['a list that is too small', { terminalText: 14, rest: 79 }, false],
     ['a list that is too large', { terminalText: 14, rest: 201 }, false],
     ['one of them alone', { terminalText: 14 }, false],
-  ])('sizes are taken when they are within their limits: %s', (_what, settings, taken) => {
-    expect(readProgramLetter(JSON.stringify({ v: 1, kind: 'settings', settings: { ...settings, files: { open: false, width: 620 } } })).ok).toBe(taken);
+    ['Markdown that opens to be read', { terminalText: 14, rest: 100, markdown: 'read' }, true],
+    ['Markdown that opens in a way nobody knows', { terminalText: 14, rest: 100, markdown: 'pretty' }, false],
+  ])('settings are taken when a person can choose them: %s', (_what, settings, taken) => {
+    expect(readProgramLetter(JSON.stringify({ v: 1, kind: 'settings', settings: { markdown: 'text', ...settings, files: { open: false, width: 620 } } })).ok).toBe(taken);
+  });
+
+  it.each([['read', true], ['text', true], ['pretty', false]])('a page can want the next Markdown file so: %s', (opens, taken) => {
+    expect(readPageLetter(JSON.stringify({ v: 1, kind: 'markdown', opens })).ok).toBe(taken);
   });
 
   it.each([[319, false], [320, true], [4000, true], [4001, false], [500.5, false]])('so is the width of the files: %s', (width, taken) => {

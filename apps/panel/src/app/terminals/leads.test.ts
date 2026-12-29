@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { at, recent, textFile } from '../testing/files';
-import { appears, click, isText, tell, text, withFiles } from '../testing/files-page';
+import { appears, click, isText, tell, text, toRead, withFiles } from '../testing/files-page';
 import { inTheTerminal } from '../testing/look';
 import { find, inFront, key, lay, openPage, page, press, program, root } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
@@ -86,7 +86,7 @@ describe('a press goes there', () => {
   });
 
   it('a document has the keyboard too, and so has what cannot be read', async () => {
-    await withFiles();
+    await toRead();
     await follow(words('docs/plan.md', { files: [at('docs/plan.md')] }));
     await isText(textFile(at('docs/plan.md'), '# Plan\n'));
     expect(document.activeElement?.tagName).toBe('G-DOCUMENT');

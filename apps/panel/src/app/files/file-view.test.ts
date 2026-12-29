@@ -3,7 +3,7 @@ import { undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHOP, at, folder, recent, textFile } from '../testing/files';
-import { appears, click, isText, opened, shown, tell, text, withFiles, work } from '../testing/files-page';
+import { appears, click, isText, opened, shown, tell, text, toRead, withFiles, work } from '../testing/files-page';
 import { inTheTerminal } from '../testing/look';
 import { find, key, lay, openPage, page, press, program, root } from '../testing/open-page';
 import { PATIENTLY } from '../testing/patience';
@@ -143,16 +143,32 @@ describe('a file', () => {
 describe('a document', () => {
   const PLAN = at('docs/plan.md');
   const TEXT = '# Plan\n\n- [ ] one\n\nSee [the cart](../src/cart.ts#L7), `src/a.ts:3` and `nothing.ts`. ![the cart](cart.png)\n';
+  const ways = (): readonly (string | null)[] => [...root().querySelectorAll('.modes button')].map((way) => (way.getAttribute('aria-pressed') === 'true' ? `[${way.textContent}]` : way.textContent));
   async function plan(): Promise<void> {
-    await withFiles(recent('docs/plan.md'));
+    await toRead(recent('docs/plan.md'));
     await press('plan.md');
     await isText(textFile(PLAN, TEXT));
     await appears('g-document h1', 'Plan');
   }
 
-  it('is there to be read at once, and a box in it is saved in the file', async () => {
+  it('opens like any other file, and one press shows it as it is meant to be read. The buttons stay where they are', async () => {
+    await withFiles(recent('docs/plan.md', { mark: 'changed' }));
+    await press('plan.md');
+    await isText(textFile(PLAN, TEXT));
+    await tell('before', { text: '# Old\n' });
+    await appears('.cm-deletedChunk', '# Old');
+    expect(ways()).toStrictEqual(['Read', '[Changes]', 'Edit']);
+    await click('.modes button', 'Read');
+    await appears('g-document h1', 'Plan');
+    expect(ways()).toStrictEqual(['[Read]', 'Changes', 'Edit']);
+    await click('.modes button', 'Edit');
+    await appears('.cm-content', '- [ ] one');
+    expect(ways()).toStrictEqual(['Read', 'Changes', '[Edit]']);
+  });
+
+  it('is there to be read at once when the person has wanted that the last time, and a box in it is saved in the file', async () => {
     await plan();
-    expect([...root().querySelectorAll('.modes button')].map(({ textContent }) => textContent)).toStrictEqual(['Read', 'Edit']);
+    expect(ways()).toStrictEqual(['[Read]', 'Edit']);
     await click('g-document input');
     expect(program.questions('save').at(-1)).toMatchObject({ path: PLAN, text: TEXT.replace('[ ]', '[x]') });
     await tell('save', { stamp: '2', now: null });
@@ -214,7 +230,7 @@ describe('a document', () => {
   });
 
   it('a page of the web is for the browser of the person', async () => {
-    await withFiles(recent('docs/plan.md'));
+    await toRead(recent('docs/plan.md'));
     await press('plan.md');
     await isText(textFile(PLAN, 'See https://example.com/a'));
     (await appears('g-document .link')).click();

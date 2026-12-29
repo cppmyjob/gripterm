@@ -213,6 +213,8 @@ describe('the path of a file for the agent', () => {
 it('a file that is opened from another one has the keyboard, so Escape leaves it', async () => {
   await press('my notes.md');
   await isText(textFile(at('my notes.md'), '[the code](a.ts)'));
+  await tell('before', { text: null });
+  await click('.modes button', 'Read');
   await appears('g-document .link');
   await click('g-document .link');
   await tell('find', { files: [[at('a.ts')]] });

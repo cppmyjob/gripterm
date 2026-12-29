@@ -1,4 +1,4 @@
-import type { Arrangement, Author, DIALS, Way } from '@gripterm/core';
+import type { Arrangement, Author, DIALS, Settings, Way } from '@gripterm/core';
 import type { DeskLetter, FolderChoice, PageLetter, ProgramLetter, Question } from '@gripterm/protocol';
 import type { DeskKeeper } from '../desk/desk-keeper';
 import type { Answered } from './answers';
@@ -18,6 +18,7 @@ interface Around {
     readonly letter: () => ProgramLetter;
     readonly turn: (setting: keyof typeof DIALS, way: Way) => void;
     readonly arrange: (files: Arrangement) => void;
+    readonly openMarkdown: (how: Settings['markdown']) => void;
   };
   readonly folders: Folders;
   /** About the files of this computer. Only this door hears such questions: a relay has none for them. */
@@ -38,6 +39,7 @@ export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, { settin
     command: ({ id, deed }) => { void keeper.command(THE_PERSON_HERE, deed).then((done) => { visitor.send({ kind: 'answer', id, ...done }); }); },
     turn: ({ setting, way }) => { settings.turn(setting, way); },
     arrange: ({ files }) => { settings.arrange(files); },
+    markdown: ({ opens }) => { settings.openMarkdown(opens); },
     browse: ({ id, folder }) => { void folders.ask(folder).then((choice) => { visitor.send({ kind: 'browsed', id, ...choice }); }); },
     unbrowse: () => { folders.close(); },
     question: ({ id, question }) => { void answer(question).then((answered) => { visitor.send({ kind: 'told', id, ...answered }); }); },

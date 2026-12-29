@@ -5,6 +5,7 @@ import { at, folder, textFile } from '../testing/files';
 import { SAME, beginSheets, desk, endSheets, isFile, look, opened, program, settled, sheets, wasBefore } from '../testing/sheets';
 
 const PLAN = at('plan.md');
+const NOTES = at('notes.md');
 const CODE = at('src/a.ts');
 const UTF_8 = { name: 'utf-8', marked: false } as const;
 const kept = (): Draft | null | undefined => program.questions('draft').at(-1)?.draft;
@@ -19,7 +20,7 @@ describe('a file that is opened', () => {
     expect(sheets.front()).toBeNull();
     await opened(CODE, 'a\n');
     desk.chooseAt(0);
-    expect([sheets.front()?.path, sheets.sheet()?.file?.text, sheets.mode()]).toStrictEqual([PLAN, '# Plan\n', 'read']);
+    expect([sheets.front()?.path, sheets.sheet()?.file?.text, sheets.mode()]).toStrictEqual([PLAN, '# Plan\n', 'edit']);
   });
 
   it('opens the panel when that is closed, and git looks at its project at once', async () => {
@@ -48,6 +49,38 @@ describe('a file that is opened', () => {
     expect([sheets.mode(), sheets.goal()]).toStrictEqual(['changes', null]);
     sheets.stay(CODE, 40);
     expect([sheets.topOf(CODE), sheets.topOf(PLAN)]).toStrictEqual([40, 1]);
+  });
+
+  it('is shown as it is meant to be read when the person has wanted that of the last Markdown file, and as its text again after the next press', async () => {
+    const wishes = (): unknown => program.sent.filter(({ kind }) => kind === 'markdown').map((letter) => (letter as { readonly opens: string }).opens);
+    await opened(PLAN, 'new\n', 'old\n');
+    expect([sheets.modes(), sheets.mode()]).toStrictEqual([['read', 'changes', 'edit'], 'changes']);
+    desk.chooseAt(1);
+    await opened(PLAN, 'new\n', 'old\n');
+    sheets.show('read');
+    look(true, 'read');
+    // It is about the next one. What stands beside another terminal stays as the person has left it.
+    desk.chooseAt(0);
+    expect([sheets.mode(), wishes()]).toStrictEqual(['changes', ['read']]);
+    await opened(NOTES, 'new\n', 'old\n');
+    expect(sheets.mode()).toBe('read');
+    sheets.open(NOTES, 7);
+    expect([sheets.mode(), sheets.goal()?.line]).toStrictEqual(['read', 7]);
+    await opened(CODE, 'new\n', 'old\n');
+    expect(sheets.mode()).toBe('changes');
+    // Of code nobody can say how it is to be read.
+    sheets.show('edit');
+    expect(wishes()).toStrictEqual(['read']);
+    for (const mode of ['changes', 'edit'] as const) {
+      await opened(PLAN, 'new\n', 'old\n');
+      sheets.show(mode);
+    }
+    expect([wishes(), sheets.mode()]).toStrictEqual([['read', 'text', 'text'], 'edit']);
+    look(true);
+    // It is so already, and nothing has to be written down.
+    sheets.show('edit');
+    sheets.open(NOTES);
+    expect([wishes(), sheets.mode()]).toStrictEqual([['read', 'text', 'text'], 'changes']);
   });
 
   it('is the same one however its name is written', async () => {

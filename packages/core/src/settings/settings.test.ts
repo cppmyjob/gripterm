@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type DIALS, USUAL_SETTINGS, type Way, turned } from './settings';
 
-it('until somebody touches them the text of a terminal has 14 pixels, everything else its full size, and the files are out of sight', () => {
-  expect(USUAL_SETTINGS).toStrictEqual({ terminalText: 14, rest: 100, files: { open: false, width: 620 } });
+it('until somebody touches them the text of a terminal has 14 pixels, everything else its full size, the files are out of sight, and Markdown opens as a text', () => {
+  expect(USUAL_SETTINGS).toStrictEqual({ terminalText: 14, rest: 100, files: { open: false, width: 620 }, markdown: 'text' });
 });
 
 describe('one step', () => {

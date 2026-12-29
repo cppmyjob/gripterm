@@ -151,17 +151,18 @@ describe('how big things are in the window', () => {
     expect(await toldFirst()).toStrictEqual(now(18));
   });
 
-  it('and where the files are is remembered with it', async () => {
+  it('and where the files are is remembered with it, and how Markdown opens', async () => {
     const first = start();
     const page = await openPage();
     const files = { open: true, width: 700 };
     page.write({ kind: 'arrange', files });
-    await expect.poll(() => page.heard.at(-1), SOON).toStrictEqual({ kind: 'settings', settings: { ...USUAL_SETTINGS, files } });
+    page.write({ kind: 'markdown', opens: 'read' });
+    await expect.poll(() => page.heard.at(-1), SOON).toStrictEqual({ kind: 'settings', settings: { ...USUAL_SETTINGS, files, markdown: 'read' } });
     windows[0]?.end(0);
     await first;
     void start();
     await expect.poll(() => windows.length, SOON).toBe(2);
-    expect(await toldFirst()).toStrictEqual({ kind: 'settings', settings: { ...USUAL_SETTINGS, files } });
+    expect(await toldFirst()).toStrictEqual({ kind: 'settings', settings: { ...USUAL_SETTINGS, files, markdown: 'read' } });
   });
 
   it('is as usual when the file cannot be read, and the person hears where it is now', async () => {

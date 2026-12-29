@@ -1,4 +1,4 @@
-import { USUAL_SETTINGS } from '@gripterm/core';
+import { type Settings, USUAL_SETTINGS } from '@gripterm/core';
 import type { RecentFile, Subject, TextFile, Told } from '@gripterm/protocol';
 import { folder } from './files';
 import { find, page, press, program, root } from './open-page';
@@ -35,8 +35,8 @@ export async function tell<Kind extends Subject>(kind: Kind, answer: Omit<Told<K
 export const isText = async (file: TextFile): Promise<void> => { await tell('file', { isThere: true, file, picture: null }); };
 export const work = async (all: readonly RecentFile[] = [], over: Partial<Told<'work'>> = {}): Promise<void> => { await tell('work', { folders: [folder()], recent: all, again: null, ...over }); };
 
-export async function shown(open = true, width = USUAL_SETTINGS.files.width): Promise<void> {
-  program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, files: { open, width } } });
+export async function shown(open = true, width = USUAL_SETTINGS.files.width, markdown: Settings['markdown'] = 'text'): Promise<void> {
+  program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, files: { open, width }, markdown } });
   await page.whenStable();
 }
 
@@ -44,6 +44,12 @@ export async function shown(open = true, width = USUAL_SETTINGS.files.width): Pr
 export async function withFiles(...all: readonly RecentFile[]): Promise<void> {
   await shown();
   await work(all);
+}
+
+/** The same for a person who likes to read Markdown. */
+export async function toRead(...all: readonly RecentFile[]): Promise<void> {
+  await withFiles(...all);
+  await shown(true, USUAL_SETTINGS.files.width, 'read');
 }
 
 /** Opens a file of the list in the editor. */

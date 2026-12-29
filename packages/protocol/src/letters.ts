@@ -30,6 +30,8 @@ export type PageLetter =
   | { readonly kind: 'turn'; readonly setting: keyof typeof DIALS; readonly way: Way }
   /** The files are to be there from now on, also the next time. */
   | { readonly kind: 'arrange'; readonly files: Arrangement }
+  /** So the next Markdown file opens. */
+  | { readonly kind: 'markdown'; readonly opens: Settings['markdown'] }
   /** The person wants to choose a folder in a window of the system. It opens at this one. */
   | { readonly kind: 'browse'; readonly id: string; readonly folder: string }
   /** Nobody waits for that any more. */
@@ -135,8 +137,9 @@ const size = record<Size>({ cols: between(1, MOST_CELLS), rows: between(1, MOST_
 
 const within = ({ least, most }: { readonly least: number; readonly most: number }): Check<number> => between(least, most);
 const files = record<Arrangement>({ open: yesOrNo, width: within(FILES_WIDTH) });
+const markdown = word('read', 'text');
 /** Every setting is there and stands where a person can turn it. */
-export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files });
+export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown });
 const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
 const deed: Check<Deed> = oneOf<Deed>(
@@ -158,6 +161,7 @@ const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'room' }>>({ kind: word('room'), size }),
   record<Extract<PageLetter, { kind: 'turn' }>>({ kind: word('turn'), setting, way: word('down', 'up') }),
   record<Extract<PageLetter, { kind: 'arrange' }>>({ kind: word('arrange'), files }),
+  record<Extract<PageLetter, { kind: 'markdown' }>>({ kind: word('markdown'), opens: markdown }),
   record<Extract<PageLetter, { kind: 'browse' }>>({ kind: word('browse'), id: text, folder: text }),
   record<Extract<PageLetter, { kind: 'unbrowse' }>>({ kind: word('unbrowse') }),
   record<Extract<PageLetter, { kind: 'question' }>>({ kind: word('question'), id: text, question: isQuestion }),

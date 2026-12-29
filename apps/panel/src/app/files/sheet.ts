@@ -37,12 +37,18 @@ export function comparedWith(sheet: Sheet): string | null {
   return other === textOf(sheet) ? null : other;
 }
 
-/** The ways this file can be shown, the usual one first. A line somebody has named is looked for in the text itself, and when there are two texts both have to be seen. */
-export function modesOf(sheet: Sheet, line: number | null): readonly Mode[] {
+/** The ways this file can be shown. They stand in one order, so that a button does not move under the mouse. When there are two texts both have to be seen. */
+export function modesOf(sheet: Sheet): readonly Mode[] {
   const changes: readonly Mode[] = comparedWith(sheet) === null ? [] : ['changes'];
   if (sheet.theirs !== null) return changes.length === 0 ? ['edit'] : changes;
-  if (MARKDOWN.test(sheet.path)) return ['read', ...changes, 'edit'];
-  return line === null ? [...changes, 'edit'] : ['edit', ...changes];
+  const document: readonly Mode[] = MARKDOWN.test(sheet.path) ? ['read'] : [];
+  return [...document, ...changes, 'edit'];
+}
+
+/** How a file is shown until the person chooses: with its changes, when there are any. A line somebody has named is looked for in the text itself. */
+export function firstOf(modes: readonly Mode[], line: number | null): Mode {
+  const wanted = line === null ? 'changes' : 'edit';
+  return modes.includes(wanted) ? wanted : modes.at(-1) ?? 'edit';
 }
 
 /** One that is over is only looked at: what was changed in it, or all of it when nothing can be compared. */

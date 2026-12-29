@@ -18,10 +18,13 @@ it('the first time everything has its usual size, and nothing is written', () =>
   expect(existsSync(file())).toBe(false);
 });
 
-it('what was chosen is there the next time', () => {
+it('what was chosen is there the next time, also when that was in 0.1.3: there nobody could choose yet how Markdown opens', () => {
   const chosen = { terminalText: 18, rest: 120, files: { open: true, width: 700 } };
-  new SettingsFile(folder).write(chosen);
-  expect(read()).toStrictEqual({ settings: chosen, putAside: null });
+  writeFileSync(file(), JSON.stringify(chosen));
+  expect(read()).toStrictEqual({ settings: { ...chosen, markdown: 'text' }, putAside: null });
+  const now = { ...chosen, markdown: 'read' } as const;
+  new SettingsFile(folder).write(now);
+  expect(read()).toStrictEqual({ settings: now, putAside: null });
 });
 
 it('a file of another version is good too: what it does not say is as usual, and what we do not know stays in it', () => {
@@ -38,6 +41,7 @@ describe('a file nobody can read', () => {
     ['not a set of names', '[14, 100]'],
     ['a size nobody can choose', '{"terminalText":400}'],
     ['a word where a number belongs', '{"rest":"large"}'],
+    ['Markdown that opens in a way nobody knows', '{"markdown":"pretty"}'],
   ])('%s: is put aside and not lost, and the sizes are the usual ones', (_what, text) => {
     writeFileSync(file(), text);
     const { settings, putAside } = read();

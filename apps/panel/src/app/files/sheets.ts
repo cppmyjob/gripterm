@@ -6,7 +6,7 @@ import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
 import { Sizes } from '../settings/sizes';
 import { Fronts, type Past } from './fronts';
-import { type Mode, type Sheet, insisted, lost, met, modesOf, modesOfThePast, newSheet, saved, textOf, undone, written } from './sheet';
+import { type Mode, type Sheet, firstOf, insisted, lost, met, modesOf, modesOfThePast, newSheet, saved, textOf, undone, written } from './sheet';
 import { FolderWork } from './work';
 
 /** An agent writes while a person reads. So often the page looks whether the file in front is still the same. */
@@ -44,11 +44,10 @@ export class Sheets {
   public readonly wide = computed(() => (this.front()?.wide ?? false) && this._sizes.areFilesOpen());
   public readonly sheet = computed(() => this.past()?.sheet ?? this._sheets().get(this.path() ?? '') ?? null);
   public readonly modes = computed(() => {
-    const [sheet, line] = [this.sheet(), this.goal()?.line ?? null];
-    const ways = this.past() === null ? modesOf : modesOfThePast;
-    return sheet === null ? [] : ways(sheet, line);
+    const [sheet, ways] = [this.sheet(), this.past() === null ? modesOf : modesOfThePast];
+    return sheet === null ? [] : ways(sheet);
   });
-  public readonly mode = computed(() => this.modes().find((mode) => mode === this.front()?.mode) ?? this.modes()[0] ?? 'edit');
+  public readonly mode = computed(() => this.modes().find((mode) => mode === this.front()?.mode) ?? firstOf(this.modes(), this.goal()?.line ?? null));
   /** Paths of those with something that is not saved. */
   public readonly unsaved = computed<readonly string[]>(() => [...this._sheets().values()].filter(({ draft }) => draft !== null).map(({ path }) => path));
 
@@ -118,6 +117,8 @@ export class Sheets {
 
   public show(mode: Mode): void {
     this._fronts.change({ goal: null, mode });
+    // Whoever reads one document reads the next one too. Of code that says nothing.
+    if (this.modes().includes('read')) this._sizes.openMarkdown(mode === 'read' ? 'read' : 'text');
   }
 
   /** The file in front lies over its terminal from now on, or stands beside it. */
@@ -229,8 +230,9 @@ export class Sheets {
     for (const { path, ...draft } of told?.drafts.filter(isNew) ?? []) this._sheets.update((before) => new Map(before).set(path, { ...before.get(path) ?? newSheet(path), draft }));
   }
 
-  private _bring(front: Parameters<Fronts['bring']>[0]): void {
-    this._fronts.bring(front);
+  private _bring(front: Omit<Parameters<Fronts['bring']>[0], 'mode'>): void {
+    // Where nothing is there to be read this is no way to show it, and the usual one counts.
+    this._fronts.bring({ ...front, mode: this._sizes.markdown() === 'read' ? 'read' : null });
     if (!this._sizes.areFilesOpen()) this._sizes.arrange({ open: true });
   }
 

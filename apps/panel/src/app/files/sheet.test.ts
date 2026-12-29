@@ -1,7 +1,7 @@
 import type { TextFile } from '@gripterm/protocol';
 import { describe, expect, it } from 'vitest';
 import { textFile } from '../testing/files';
-import { type Sheet, comparedWith, insisted, lost, met, modesOf, newSheet, saved, textOf, undone, written } from './sheet';
+import { type Sheet, comparedWith, firstOf, insisted, lost, met, modesOf, newSheet, saved, textOf, undone, written } from './sheet';
 
 const FILE = 'C:\\a.ts';
 const [ONE, TWO] = [textFile(FILE, 'one'), textFile(FILE, 'two')];
@@ -37,7 +37,7 @@ describe('somebody else writes into the file', () => {
 
   it('with one both are there until the person has chosen, and theirs is what the text is compared with', () => {
     const both = met(sheet({ draft: mine('mine') }), TWO);
-    expect([both.file, both.theirs, textOf(both), comparedWith(both), modesOf(both, 7)]).toStrictEqual([ONE, { file: TWO }, 'mine', 'two', ['changes']]);
+    expect([both.file, both.theirs, textOf(both), comparedWith(both), modesOf(both)]).toStrictEqual([ONE, { file: TWO }, 'mine', 'two', ['changes']]);
     expect(undone(both)).toMatchObject({ file: TWO, draft: null, theirs: null });
     expect(insisted(both)).toMatchObject({ file: TWO, draft: mine('mine', TWO.stamp), theirs: null });
     expect(written(both, 'mine too')).toMatchObject({ draft: mine('mine too'), theirs: { file: TWO } });
@@ -77,11 +77,16 @@ describe('the file is gone', () => {
   });
 });
 
-it('a text is shown with its changes first, unless there are none or somebody has named a line', () => {
-  expect([modesOf(sheet({ before: 'zero' }), null), modesOf(sheet({ before: 'zero' }), 7), modesOf(sheet(), null), modesOf(sheet({ before: null }), null)]).toStrictEqual([['changes', 'edit'], ['edit', 'changes'], ['edit'], ['edit']]);
-});
+describe('how it is shown', () => {
+  const [code, plan] = [sheet({ before: 'zero' }), sheet({ path: 'C:\\plan.MD', before: 'zero' })];
+  const clash = met({ ...plan, draft: mine('mine') }, TWO);
 
-it('a document is there to be read, unless two have written into it', () => {
-  const plan = sheet({ path: 'C:\\plan.MD', before: 'zero' });
-  expect([modesOf(plan, 7), modesOf(sheet({ path: 'C:\\plan.md' }), null), modesOf(met({ ...plan, draft: mine('mine') }, TWO), null)]).toStrictEqual([['read', 'changes', 'edit'], ['read', 'edit'], ['changes']]);
+  it('the ways stand in one order, whichever of them it begins with, and only Markdown can be read. When two have written into it both have to be seen', () => {
+    expect([code, sheet(), sheet({ before: null }), plan, sheet({ path: 'C:\\plan.md' }), clash].map(modesOf)).toStrictEqual([['changes', 'edit'], ['edit'], ['edit'], ['read', 'changes', 'edit'], ['read', 'edit'], ['changes']]);
+  });
+
+  it('with its changes at first, unless there are none or somebody has named a line. Markdown does so too', () => {
+    const first = (one: Sheet, line: number | null): string => firstOf(modesOf(one), line);
+    expect([code, sheet(), plan, clash].map((one) => [first(one, null), first(one, 7)])).toStrictEqual([['changes', 'edit'], ['edit', 'edit'], ['changes', 'edit'], ['changes', 'changes']]);
+  });
 });

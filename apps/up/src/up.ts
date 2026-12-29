@@ -198,9 +198,10 @@ interface OpenSettings {
   readonly letter: () => ProgramLetter;
   readonly turn: (setting: keyof typeof DIALS, way: Way) => void;
   readonly arrange: (files: Arrangement) => void;
+  readonly openMarkdown: (how: Settings['markdown']) => void;
 }
 
-/** How big things are in the window and where. It holds for every page, and it is there the next time. */
+/** How big things are in the window, where they are and how they open. It holds for every page, and it is there the next time. */
 function openSettings(data: string, { complain, tell }: Told): OpenSettings {
   const file = new SettingsFile(data);
   const before = chosenBefore(file, complain);
@@ -217,6 +218,7 @@ function openSettings(data: string, { complain, tell }: Told): OpenSettings {
     letter,
     turn: (setting, way) => { become(turned(settings, setting, way)); },
     arrange: (files) => { become({ ...settings, files }); },
+    openMarkdown: (markdown) => { become({ ...settings, markdown }); },
   };
 }
 

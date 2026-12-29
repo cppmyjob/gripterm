@@ -64,8 +64,9 @@ changed where it really works. `✕` takes a project away, and then it does not 
   commits you see. Nothing is forced, and what you have not committed stays as it is. When git is
   not let in, the way of your TortoiseGit is tried too.
 
-A file opens below the list. Code shows what has changed since the last commit, and every such
-place can be put back. Markdown is there to be read, and its boxes can be ticked. `Ctrl+S` saves.
+A file opens below the list. It shows what has changed since the last commit, and every such
+place can be put back. `Read` shows Markdown as it is meant to be read, and its boxes can be
+ticked: the next Markdown file opens so too, until you press `Edit` or `Changes`. `Ctrl+S` saves.
 When the agent has written into the same file meanwhile, nothing is written over: you see both
 texts and say which one counts.
 

@@ -15,7 +15,7 @@ const rest = (): string => root().style.getPropertyValue('--rest');
 const wanted = (): readonly string[] => program.sent.flatMap((letter) => (letter.kind === 'turn' ? [`${letter.setting} ${letter.way}`] : []));
 const row = (words: string): string => [...find('g-settings [role=group]', words).children].map((part) => part.textContent.trim()).join(' ');
 
-async function say(sizes: Omit<Settings, 'files'>): Promise<void> {
+async function say(sizes: Pick<Settings, 'rest' | 'terminalText'>): Promise<void> {
   program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, ...sizes } });
   await page.whenStable();
 }

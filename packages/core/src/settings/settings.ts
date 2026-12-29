@@ -22,11 +22,13 @@ interface Sizes {
 }
 
 /**
- * How big things are in a window and where they are. That belongs to whoever looks
- * into it, not to the machine the agents work on.
+ * How big things are in a window, where they are and how they open. That belongs to
+ * whoever looks into it, not to the machine the agents work on.
  */
 export interface Settings extends Sizes {
   readonly files: Arrangement;
+  /** Markdown opens as it is meant to be read, or as its text like any other file: the way the person has wanted it the last time. */
+  readonly markdown: 'read' | 'text';
 }
 
 export type Way = 'down' | 'up';
@@ -39,7 +41,7 @@ export const DIALS: Readonly<Record<keyof Sizes, Dial>> = {
 /** Narrower than that nobody can read a file, and no screen is wider. */
 export const FILES_WIDTH = { least: 320, most: 4000, usual: 620 };
 
-export const USUAL_SETTINGS: Settings = { terminalText: DIALS.terminalText.usual, rest: DIALS.rest.usual, files: { open: false, width: FILES_WIDTH.usual } };
+export const USUAL_SETTINGS: Settings = { terminalText: DIALS.terminalText.usual, rest: DIALS.rest.usual, files: { open: false, width: FILES_WIDTH.usual }, markdown: 'text' };
 
 /** The same settings with one of them a step up or down. At its end it stays. */
 export function turned(settings: Settings, name: keyof Sizes, way: Way): Settings {

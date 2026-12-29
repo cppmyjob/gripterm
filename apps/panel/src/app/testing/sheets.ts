@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { USUAL_SETTINGS } from '@gripterm/core';
+import { type Settings, USUAL_SETTINGS } from '@gripterm/core';
 import type { TextFile } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Questions } from '../connection/questions';
@@ -18,7 +18,7 @@ export let program = new PretendConnection();
 export let sheets: Sheets;
 export let desk: Desk;
 
-export const look = (open: boolean): void => { program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, files: { open, width: 620 } } }); TestBed.tick(); };
+export const look = (open: boolean, markdown: Settings['markdown'] = 'text'): void => { program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, files: { open, width: 620 }, markdown } }); TestBed.tick(); };
 export const settled = async (): Promise<void> => { for (let turn = 0; turn < TURNS; turn += 1) await Promise.resolve(); TestBed.tick(); };
 export const isFile = async (file: TextFile): Promise<void> => { program.tell('file', { ...SAME, file }); await settled(); };
 export const wasBefore = async (text: string | null): Promise<void> => { program.tell('before', { text }); await settled(); };

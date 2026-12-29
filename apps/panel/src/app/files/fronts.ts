@@ -41,8 +41,8 @@ export class Fronts {
   }
 
   /** The next one has the width of the one before. */
-  public bring(front: Pick<Front, 'goal' | 'past' | 'path'>): void {
-    this._all.update((before) => new Map(before).set(this._key(), { ...front, mode: null, wide: before.get(this._key())?.wide ?? false }));
+  public bring(front: Omit<Front, 'wide'>): void {
+    this._all.update((before) => new Map(before).set(this._key(), { ...front, wide: before.get(this._key())?.wide ?? false }));
   }
 
   public change(over: Partial<Pick<Front, 'goal' | 'mode' | 'wide'>>): void {

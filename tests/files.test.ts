@@ -90,6 +90,9 @@ it('a file with a long name keeps to its place, and nothing pushes the window as
   await window.newTerminal({ name: 'long', agent: CLAUDE.title });
   await page.keyboard.press('Alt+f');
   await page.locator('g-recent-files .name').first().click({ timeout: SOON.timeout });
+  // Markdown opens like any other file, and is there to be read after one press.
+  await page.locator('g-file-view .cm-content').waitFor(SOON);
+  await page.getByRole('button', { name: 'Read' }).click();
   await page.locator('g-file-view g-document').waitFor(SOON);
   const button = page.getByRole('button', { name: 'Close the file' });
   await button.focus();
