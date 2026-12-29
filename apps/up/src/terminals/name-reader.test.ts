@@ -49,6 +49,16 @@ describe('names on the screen of a terminal', () => {
     expect(told).toStrictEqual([['src/a.ts'], ['src/b.ts']]);
   });
 
+  it('those in the last words are read, also when a look was due just before these come', () => {
+    becomes('working');
+    vi.advanceTimersByTime(990);
+    becomes('idle');
+    vi.advanceTimersByTime(20);
+    screen = ['Look at src/last.ts'];
+    vi.advanceTimersByTime(60_000);
+    expect(told).toStrictEqual([['src/last.ts']]);
+  });
+
   it('the last ones are read when the program ends, and none when the terminal is closed', () => {
     becomes('working');
     screen = ['src/a.ts'];

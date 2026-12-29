@@ -39,7 +39,8 @@ export class NameReader {
     if (news.kind === 'ended') this._read();
     if (news.kind !== 'state' || READS.has(news.state.kind) === this._reads) return;
     this._reads = !this._reads;
-    // The question is there already, or the last words are only coming.
+    // The last words are only coming, a few hundredths of a second after the agent has said that it rests. A look that was due sooner may fall between, so it waits for them.
+    if (!this._reads) this.stop();
     this._wait();
   }
 
