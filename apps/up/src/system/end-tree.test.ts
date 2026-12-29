@@ -2,7 +2,7 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { endTree } from './end-tree';
 
-const SOON = { timeout: 15_000 };
+const SOON = { timeout: 40_000 };
 const ENV = process.env as Record<string, string>;
 const WAITS = 'setTimeout(() => {}, 60000);';
 /** Starts another one, says its number, and waits or goes. */

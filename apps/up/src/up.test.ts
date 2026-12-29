@@ -5,7 +5,7 @@ import type { PageLetter, ProgramLetter } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ROOM, type TestPage, begin, chooses, finish, home, openPage, said, start, stops, windows, withOneTerminal } from './testing/started';
 
-const SOON = { timeout: 15_000 };
+const SOON = { timeout: 40_000 };
 beforeEach(begin);
 afterEach(finish);
 

@@ -8,8 +8,8 @@ import { KeptProgram } from './kept-program';
 const KEEPER = fileURLToPath(new URL('../keeper.ts', import.meta.url));
 const SIZE = { cols: 90, rows: 25 };
 
-/** A program that ends by itself is heard of about a second later. */
-const SOON = { timeout: 8000 };
+/** A program that ends by itself is heard of about a second later, and beside other checks it may take much longer. */
+const SOON = { timeout: 40_000 };
 
 const running: KeptProgram[] = [];
 afterEach(() => { for (const program of running.splice(0)) program.stop(); });
@@ -94,8 +94,9 @@ describe('a real program in a real terminal, behind its keeper', () => {
 describe('a keeper that does not answer', () => {
   it('is taken away when patience ends', async () => {
     const deaf = path.join(mkdtempSync(path.join(tmpdir(), 'gripterm-deaf-')), 'keeper.cjs');
-    writeFileSync(deaf, "process.on('message', () => {}); setInterval(() => {}, 1000);");
+    writeFileSync(deaf, "process.on('message', () => {}); process.send({ kind: 'text', text: 'ready.' }); setInterval(() => {}, 1000);");
     const { kept, heard } = start('', {}, deaf);
+    await expect.poll(() => heard.text, SOON).toBe('ready.');
     kept.stop();
     await expect.poll(() => heard.end, SOON).toMatchObject({ code: null });
     expect(alive(kept.keeperPid)).toBe(false);

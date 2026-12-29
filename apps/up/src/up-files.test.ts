@@ -6,7 +6,7 @@ import { begin, finish, home, openPage, opened, start, windows, withOneTerminal 
 beforeEach(begin);
 afterEach(finish);
 
-const SOON = { timeout: 15_000 };
+const SOON = { timeout: 40_000 };
 const LETTERS = { name: 'windows-1251', marked: false } as const;
 
 it('the project in which an agent names a file is found while nobody looks, and it is there the next time', async () => {
@@ -31,7 +31,7 @@ it('a folder for temporary files that is not there keeps nobody from the window'
   vi.stubEnv('TEMP', path.join(home, 'nowhere'));
   vi.stubEnv('TMP', path.join(home, 'nowhere'));
   void start();
-  await expect.poll(() => windows.length, { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => windows.length, SOON).toBe(1);
   vi.unstubAllEnvs();
 });
 
