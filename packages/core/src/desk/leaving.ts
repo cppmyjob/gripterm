@@ -1,0 +1,22 @@
+import { type Address, sameAddress } from '../terminal/address';
+import type { Terminal } from '../terminal/terminal';
+
+/** Closed a moment ago. Its program still runs, so the person can have it back as it was. */
+export interface Leaving {
+  readonly terminal: Terminal;
+  /** Who stood below it in the list, the nearest one first. Some of them may leave too. */
+  readonly below: readonly Address[];
+  readonly since: number;
+}
+
+/** Long enough to see that it was the wrong one. */
+export const LEAVES_AFTER_MS = 10_000;
+
+interface Around {
+  readonly terminals: readonly Terminal[];
+  readonly leaving?: readonly Leaving[];
+}
+
+export const findLeaving = ({ leaving = [] }: Around, address: Address): Leaving | undefined => leaving.find(({ terminal }) => sameAddress(terminal.address, address));
+export const withoutLeaving = ({ leaving = [] }: Around, one: Leaving): readonly Leaving[] => leaving.filter((other) => other !== one);
+export const withLeaving = ({ terminals, leaving = [] }: Around, terminal: Terminal, since: number): readonly Leaving[] => [...leaving, { terminal, below: terminals.slice(terminals.indexOf(terminal) + 1).map(({ address }) => address), since }];

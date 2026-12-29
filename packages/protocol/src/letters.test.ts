@@ -5,12 +5,14 @@ import { type DeskLetter, type PageLetter, type ProgramLetter, deskLetter, readP
 const HOME = { machine: 'home', number: 1 };
 const SIZE = { cols: 120, rows: 40 };
 const VERSION = { number: '0.1.0', commit: 'abc1234' };
-const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [] };
+const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 
 const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'command', id: 'a1', deed: { kind: 'open', name: '', agent: 'first-agent', folder: '/work' } },
   { kind: 'command', id: 'a2', deed: { kind: 'close', terminal: HOME } },
   { kind: 'command', id: 'b1', deed: { kind: 'forget-folder', folder: '/old' } },
+  { kind: 'command', id: 'b2', deed: { kind: 'let-go', terminal: HOME } },
+  { kind: 'command', id: 'b3', deed: { kind: 'bring-back', terminal: HOME } },
   { kind: 'command', id: 'a3', deed: { kind: 'rename', terminal: HOME, name: 'x' } },
   { kind: 'command', id: 'a4', deed: { kind: 'restart', terminal: HOME, fresh: true } },
   { kind: 'command', id: 'a5', deed: { kind: 'type', terminal: HOME, text: '\u001B[A' } },
@@ -33,6 +35,7 @@ const FROM_A_PROGRAM: readonly ProgramLetter[] = [
     kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', found: true }],
     terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10 }],
     visited: [{ folder: '/work', agoMs: 20 }, { folder: '/old', agoMs: null }],
+    leaving: [{ address: HOME, name: 'x', leftMs: 7000 }],
   },
   EMPTY,
   { kind: 'answer', id: 'a1', refused: null, opened: HOME },
@@ -151,6 +154,14 @@ describe('the desk in a letter', () => {
     const visited = [{ folder: '/api', at: 8000 }, { folder: '/late', at: 9500 }, { folder: '/old', at: null }];
     expect(deskLetter({ ...desk, visited }, around).visited).toStrictEqual([{ folder: '/api', agoMs: 1000 }, { folder: '/late', agoMs: 0 }, { folder: '/old', agoMs: null }]);
     expect(deskLetter(desk, around).visited).toStrictEqual([{ folder: '/work', agoMs: null }]);
+  });
+
+  it('says who can still be brought back, and for how long', () => {
+    const [terminal] = desk.terminals;
+    if (terminal === undefined) throw new Error('nobody is there');
+    const leaving = [{ terminal, below: [], since: 2000 }];
+    expect(deskLetter({ ...desk, terminals: [], leaving }, around).leaving).toStrictEqual([{ address: HOME, name: 'x', leftMs: 3000 }]);
+    expect(deskLetter({ ...desk, terminals: [], leaving }, { ...around, now: 99_000 }).leaving[0]?.leftMs).toBe(0);
   });
 
   it('carries what the page needs to open another terminal', () => {

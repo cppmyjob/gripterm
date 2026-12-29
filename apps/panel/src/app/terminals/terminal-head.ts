@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, output
 import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { FocusFirst } from '../look/focus-first';
+import { isFirst } from './presses';
 
 /** Which terminal this is, and what can be done with it as a whole. */
 @Component({
@@ -19,7 +20,7 @@ import { FocusFirst } from '../look/focus-first';
     }
     <p>{{ desk.titleOf(terminal().agent) }}</p>
     <p class="folder" [title]="terminal().folder"><bdi>{{ terminal().folder }}</bdi></p>
-    <button type="button" class="quiet" (click)="closing.emit()">Close</button>
+    <button type="button" class="quiet" (click)="isFirst($event) && closing.emit()">Close</button>
   `,
   styles: `
     :host, form { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -46,6 +47,7 @@ export class TerminalHead {
   public readonly named = output<string | null>();
 
   protected readonly desk = inject(Desk);
+  protected readonly isFirst = isFirst;
   /** The name it had when somebody began to write another one. The conversation may get a new one meanwhile, and that must not take the place of what is written. */
   protected readonly begun = linkedSignal<boolean, string>({ source: () => this.naming(), computation: () => untracked(this.terminal).name });
 

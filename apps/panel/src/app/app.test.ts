@@ -1,4 +1,3 @@
-import type { TerminalView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyDown } from './testing/keys';
 import { inTheTerminal, rowsIn } from './testing/look';
@@ -210,34 +209,6 @@ describe('a name', () => {
   });
 });
 
-describe('closing a terminal', () => {
-  it('one that has ended goes at once', async () => {
-    await lay([terminal(1, { kind: 'stopped', code: 0, why: null })]);
-    await key('KeyX', ALT);
-    expect(program.deeds).toStrictEqual([{ kind: 'close', terminal: at(1) }]);
-  });
-
-  it.each<[TerminalView['state'], string]>([
-    [{ kind: 'idle' }, 'The agent ends, and the terminal leaves the list.'],
-    [{ kind: 'working' }, 'It is in the middle of something'],
-  ])('one that is there is asked about first: %o', async (state, words) => {
-    await lay([terminal(1, state, { name: 'shop' })]);
-    await press('Close');
-    expect(find('[role=alertdialog]').textContent).toContain('Close “shop”?');
-    expect(find('[role=alertdialog]').textContent).toContain(words);
-    expect(program.deeds).toStrictEqual([]);
-    await key('Escape');
-    expect([root().querySelector('[role=alertdialog]'), inTheTerminal()]).toStrictEqual([null, true]);
-    await key('KeyX', ALT);
-    await press('Keep it');
-    expect([root().querySelector('[role=alertdialog]'), program.deeds]).toStrictEqual([null, []]);
-    await key('KeyX', ALT);
-    expect(document.activeElement?.textContent).toContain('Close it');
-    await press('Close it');
-    expect(program.deeds).toStrictEqual([{ kind: 'close', terminal: at(1) }]);
-  });
-});
-
 describe('a terminal whose program has ended', () => {
   it('says why and offers what can be done, and Enter goes on', async () => {
     await lay([terminal(1, { kind: 'stopped', code: null, why: 'There is no folder "C:\\gone".' })]);
@@ -247,7 +218,7 @@ describe('a terminal whose program has ended', () => {
     await press('Start over');
     find('g-stopped-bar button', 'Close').click();
     expect(program.deeds).toStrictEqual([
-      { kind: 'restart', terminal: at(1), fresh: false }, { kind: 'restart', terminal: at(1), fresh: true }, { kind: 'close', terminal: at(1) },
+      { kind: 'restart', terminal: at(1), fresh: false }, { kind: 'restart', terminal: at(1), fresh: true }, { kind: 'let-go', terminal: at(1) },
     ]);
     await lay([terminal(1, { kind: 'starting' })]);
     expect(inTheTerminal()).toBe(true);

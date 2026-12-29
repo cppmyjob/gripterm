@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Desk, Places, Terminal, TerminalState } from '@gripterm/core';
+import type { Desk, Leaving, Places, Terminal, TerminalState } from '@gripterm/core';
 import { NO_PLACES } from '@gripterm/core';
 import type { Told } from '@gripterm/protocol';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,10 +45,11 @@ const terminal = (number: number, folder: string, over: { readonly places?: Part
 });
 
 let terminals: readonly Terminal[] = [];
+let leaving: readonly Leaving[] = [];
 let told: unknown[] = [];
 let world: Git;
 let works: Works;
-const desk = (): Desk => ({ machine: { id: 'home', name: 'Home' }, nextNumber: 9, terminals });
+const desk = (): Desk => ({ machine: { id: 'home', name: 'Home' }, nextNumber: 9, terminals, leaving });
 beforeEach(() => {
   told = [];
   world = new Git({ find: async () => await Promise.resolve('git'), env: ENV });
@@ -206,9 +207,18 @@ describe('what the agents name', () => {
   });
 
   it('is forgotten with the terminal', async () => {
-    terminals = [terminal(1, 'plain')];
+    const here = [terminal(1, 'plain')];
+    terminals = here;
     await works.hear(address(1), ['../papers/plan.md']);
-    expect(names((await work()).recent)).toStrictEqual(['papers/plan.md']);
+    // One that is leaving may come back, and names something meanwhile: its screen is read a moment after its turn.
+    put('papers/last.md');
+    [leaving, terminals] = [here.map((one) => ({ terminal: one, below: [], since: 0 })), []];
+    works.changed(desk());
+    await works.hear(address(1), ['../papers/last.md']);
+    [terminals, leaving] = [here, []];
+    works.changed(desk());
+    expect(new Set(names((await work()).recent))).toStrictEqual(new Set(['papers/plan.md', 'papers/last.md']));
+    rmSync(at('papers/last.md'));
     works.changed({ ...desk(), terminals: [] });
     expect((await work()).recent).toStrictEqual([]);
   });

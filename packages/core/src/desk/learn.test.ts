@@ -74,6 +74,15 @@ describe('news about a terminal', () => {
     expect(learn(before, at(1), news, NOW)).toBe(before);
   });
 
+  it('about one that is leaving is there when it comes back', () => {
+    const { terminals: [first, second], ...around } = deskWith({ kind: 'working' });
+    if (first === undefined || second === undefined) throw new Error('nobody is there');
+    const before: Desk = { ...around, terminals: [second], leaving: [{ terminal: first, below: [at(2)], since: THEN }] };
+    const later = learn(before, at(1), { kind: 'state', state: { kind: 'idle' } }, NOW);
+    expect([later.terminals, later.leaving]).toStrictEqual([[second], [{ terminal: { ...first, state: { kind: 'idle' }, since: NOW }, below: [at(2)], since: THEN }]]);
+    expect(learn(later, at(1), { kind: 'state', state: { kind: 'idle' } }, NOW)).toBe(later);
+  });
+
   it('about a terminal that is gone changes nothing', () => {
     const before = deskWith({ kind: 'idle' });
     expect(learn(before, at(9), { kind: 'state', state: { kind: 'working' } }, NOW)).toBe(before);

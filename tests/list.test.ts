@@ -58,7 +58,6 @@ it.each([[CLAUDE, ['ArrowDown', 'Enter']], [CODEX, ['Enter']]] as const)('a ques
   }
   await expect.poll(async () => await window.kind(agent.title.slice(0, 3)), SOON).toBe('idle');
   await window.page.keyboard.press('Alt+x');
-  await window.page.keyboard.press('Enter');
   await expect.poll(async () => await window.names(), SOON).toStrictEqual(['one', 'two']);
 });
 
@@ -128,14 +127,36 @@ describe('the list in the real window, with a real agent', () => {
     await expect.poll(async () => await window.screen(), SOON).toContain('\u00ABone\u00BB \u2026 \u2116 2');
   });
 
-  it('one whose agent is there is closed after a question, and "Keep it" keeps it', async () => {
-    const question = window.page.getByRole('alertdialog');
-    await window.page.keyboard.press('Alt+x');
+  it('one that is free is closed with a press, and comes back as it was: with what was written and not sent', async () => {
+    const { page } = window;
+    const written = '\u00ABone\u00BB \u2026 \u2116 2';
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect.poll(async () => await window.names(), SOON).toStrictEqual(['one']);
+    await page.keyboard.press('Alt+z');
+    await expect.poll(async () => await window.names(), SOON).toStrictEqual(['one', 'sales report']);
+    await expect.poll(async () => await page.locator('h1').innerText(), SOON).toBe('sales report');
+    await expect.poll(async () => await window.screen(), SOON).toContain(written);
+    await page.keyboard.type('!');
+    await expect.poll(async () => await window.screen(), SOON).toContain(`${written}!`);
+    expect(await window.kind('sales report')).toBe('idle');
+  });
+
+  it('one whose agent is busy is asked about below the button, and "Keep it" keeps it', async () => {
+    const { page } = window;
+    const question = page.getByRole('alertdialog');
+    await handsOf(window, CODEX, 'two').say('think');
+    await expect.poll(async () => await window.kind('sales report'), SOON).toBe('working');
+    const button = page.getByRole('button', { name: 'Close', exact: true });
+    await button.click();
+    const [box, asked] = [await button.boundingBox(), await question.getByRole('button', { name: 'Close it' }).boundingBox()];
+    // The mouse goes down a little, and not through the whole window.
+    expect([Math.abs((asked?.x ?? 0) - (box?.x ?? 0)) < 150, (asked?.y ?? 0) - (box?.y ?? 0) < 150]).toStrictEqual([true, true]);
+    await page.waitForTimeout(500);
     await question.getByRole('button', { name: 'Keep it' }).click();
     expect(await window.names()).toStrictEqual(['one', 'sales report']);
-    await window.page.keyboard.press('Alt+x');
+    await page.keyboard.press('Alt+x');
     await expect.poll(async () => await question.innerText(), SOON).toContain('Close “sales report”?');
-    await window.page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
     await expect.poll(async () => await window.names(), SOON).toStrictEqual(['one']);
   });
 

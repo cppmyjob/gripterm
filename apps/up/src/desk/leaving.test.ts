@@ -1,0 +1,64 @@
+import type { Agent, Author, Desk } from '@gripterm/core';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { DeskKeeper } from './desk-keeper';
+
+const HERE: Author = { kind: 'person', at: 'here' };
+const terminal = { machine: 'home', number: 1 };
+const AGENT: Agent = { kind: 'first', title: 'First', command: 'first', launch: async () => await Promise.resolve({ refused: 'not used here' }), line: () => null };
+const EMPTY: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 1, terminals: [] };
+
+let did: string[] = [];
+let saved: Desk[] = [];
+/** Looking for a program takes time. A test may hold it here. */
+let looking = Promise.resolve();
+let keeper: DeskKeeper;
+const nothing = (): void => undefined;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  [did, saved, looking] = [[], [], Promise.resolve()];
+  keeper = new DeskKeeper(EMPTY, {
+    agents: [AGENT],
+    prepare: async () => { await looking; return { program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), launch: { args: [], env: {}, conversation: null, follow: () => nothing } }; },
+    cannotStart: async () => await Promise.resolve(null),
+    place: () => ({ run: () => { did.push('run'); }, close: () => { did.push('close'); }, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), type: nothing, paste: nothing, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing }),
+    save: (desk) => { saved.push(desk); },
+    changed: nothing,
+  });
+  await Promise.resolve();
+});
+afterEach(() => { vi.useRealTimers(); });
+
+const open = async (): Promise<void> => {
+  await keeper.command(HERE, { kind: 'open', name: 'shop', agent: 'first', folder: '/' });
+  await vi.advanceTimersByTimeAsync(1);
+};
+
+it('one that is let go ends ten seconds later, and not when it was brought back meanwhile', async () => {
+  await open();
+  const seen: unknown[] = [];
+  for (const [kind, ms] of [['let-go', 9000], ['bring-back', 20_000], ['let-go', 9999], [null, 1]] as const) {
+    if (kind !== null) await keeper.command(HERE, { kind, terminal });
+    await vi.advanceTimersByTimeAsync(ms);
+    seen.push([keeper.desk.terminals.length, keeper.desk.leaving?.length, did.join(' ')]);
+  }
+  expect(seen).toStrictEqual([[0, 1, 'run'], [1, 0, 'run'], [0, 1, 'run'], [0, 0, 'run close']]);
+});
+
+it('one that is let go while its program is being looked for has it when it comes back', async () => {
+  let found = nothing;
+  looking = new Promise((resolve) => { found = resolve; });
+  await open();
+  await keeper.command(HERE, { kind: 'let-go', terminal });
+  found();
+  await vi.advanceTimersByTimeAsync(1);
+  await keeper.command(HERE, { kind: 'bring-back', terminal });
+  expect([did, keeper.desk.terminals.length]).toStrictEqual([['run'], 1]);
+});
+
+it('one that is leaving when the window is closed ends with the others and is not remembered', async () => {
+  await open();
+  await keeper.command(HERE, { kind: 'let-go', terminal });
+  keeper.close();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect([did, saved.at(-1)?.terminals]).toStrictEqual([['run', 'close'], []]);
+});

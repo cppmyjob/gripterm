@@ -4,6 +4,7 @@ import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
+import { findLeaving } from './leaving';
 import { nameFor } from './names';
 
 /** Where an agent works. The files it has named are looked for on the disk, and that takes a moment. */
@@ -47,10 +48,19 @@ function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfPlac
   }
 }
 
+/** One that is leaving goes on for a moment, and may come back. */
+function learnLeaving(desk: Desk, address: Address, news: News, now: number): Desk {
+  const { leaving = [] } = desk;
+  const left = findLeaving(desk, address);
+  if (left === undefined) return desk;
+  const [terminal = left.terminal] = learn({ ...desk, terminals: [left.terminal], leaving: [] }, address, news, now).terminals;
+  return terminal === left.terminal ? desk : { ...desk, leaving: leaving.map((one) => (one === left ? { ...left, terminal } : one)) };
+}
+
 /** News about a terminal and the desk before it: the desk after it. The very same desk when nothing is new. */
 export function learn(desk: Desk, address: Address, news: News, now: number): Desk {
   const terminal = find(desk, address);
-  if (terminal === undefined) return desk;
+  if (terminal === undefined) return learnLeaving(desk, address, news, now);
   // Also after the end: what it has named before that is found on the disk a moment later.
   if (isAboutPlaces(news)) return learnPlaces(desk, terminal, news);
   // After the end only a new start counts: what comes now was said before it.

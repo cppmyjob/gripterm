@@ -82,6 +82,42 @@ describe('from another machine, from a rule and from an agent', () => {
   });
 });
 
+describe('letting go', () => {
+  const [first, second, third] = [terminal(1), terminal(2, { name: 'shop' }), terminal(3)];
+  const without = done(command(desk(first, second, third), { kind: 'let-go', terminal: at(2) }));
+  const names = (one: Desk): readonly string[] => one.terminals.map(({ name }) => name);
+
+  it('takes the terminal off the list, and its program goes on for ten seconds', () => {
+    expect([names(without.desk), without.desk.leaving, without.effects]).toStrictEqual([['task 1', 'task 3'], [{ terminal: second, below: [at(3)], since: NOW }], [{ kind: 'close-later', terminal: at(2), afterMs: 10_000 }]]);
+  });
+
+  it('can be taken back until then: the terminal is as it was, where it stood', () => {
+    const { desk: after, effects, opened } = done(command(without.desk, { kind: 'bring-back', terminal: at(2) }));
+    expect([after.terminals, after.leaving, effects, opened]).toStrictEqual([[first, second, third], [], [{ kind: 'stay', terminal: at(2) }], at(2)]);
+    expect(why(command(after, { kind: 'bring-back', terminal: at(2) }))).toBe('This terminal is not here any more.');
+  });
+
+  it('two that stood one above the other come back to their places, whoever comes first', () => {
+    const both = done(command(done(command(desk(first, second, third), { kind: 'let-go', terminal: at(1) })).desk, { kind: 'let-go', terminal: at(2) })).desk;
+    for (const [one, other] of [[1, 2], [2, 1]] as const) {
+      const half = done(command(both, { kind: 'bring-back', terminal: at(one) })).desk;
+      expect([names(half).at(-1), names(done(command(half, { kind: 'bring-back', terminal: at(other) })).desk)]).toStrictEqual(['task 3', ['task 1', 'shop', 'task 3']]);
+    }
+  });
+
+  it('comes back to the end when its neighbour has gone, and with a number when somebody has its name', () => {
+    const alone = done(command(without.desk, { kind: 'close', terminal: at(3) })).desk;
+    const taken = done(command(alone, { kind: 'rename', terminal: at(1), name: 'shop' })).desk;
+    expect(names(done(command(taken, { kind: 'bring-back', terminal: at(2) })).desk)).toStrictEqual(['shop', 'shop 2']);
+  });
+
+  it('is over when it is closed for good, and nothing else can be done with the terminal meanwhile', () => {
+    expect(why(command(without.desk, { kind: 'type', terminal: at(2), text: 'y' }))).toBe('This terminal is not here any more.');
+    const { desk: after, effects } = done(command(without.desk, { kind: 'close', terminal: at(2) }));
+    expect([after.leaving, effects]).toStrictEqual([[], [{ kind: 'stop', terminal: at(2) }]]);
+  });
+});
+
 describe('closing', () => {
   it('takes the terminal off the list and ends its program', () => {
     const { desk: after, effects } = done(command(desk(terminal(1), terminal(2)), { kind: 'close', terminal: at(1) }));

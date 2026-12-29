@@ -16,6 +16,8 @@ const NO_CHOICE: FolderChoice = { refused: NOBODY_THERE, folder: null };
 export class Desk {
   public readonly letter = computed(() => this._letter());
   public readonly terminals = computed(() => this._letter()?.terminals ?? []);
+  /** Closed a moment ago, the last one at the end. */
+  public readonly leaving = computed(() => this._letter()?.leaving ?? []);
   public readonly waiting = computed(() => this.terminals().filter(({ state }) => state.kind === 'waiting').length);
   /** The terminal in front. */
   public readonly chosen = computed(() => {

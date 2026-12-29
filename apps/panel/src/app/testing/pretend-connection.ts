@@ -56,5 +56,5 @@ export const terminal = (number: number, state: TerminalState = { kind: 'idle' }
 
 export const deskWith = (terminals: readonly TerminalView[], over: Partial<DeskLetter> = {}): DeskLetter => ({
   kind: 'desk', version: { number: '0.1.0', commit: 'abc1234' }, machine: { id: 'home', name: 'My computer' }, windowsBuild: null, folder: 'C:\\work',
-  agents: [{ kind: 'first', title: 'First Agent', found: true }, { kind: 'second', title: 'Second Agent', found: true }], terminals, visited: [], ...over,
+  agents: [{ kind: 'first', title: 'First Agent', found: true }, { kind: 'second', title: 'Second Agent', found: true }], terminals, visited: [], leaving: [], ...over,
 });

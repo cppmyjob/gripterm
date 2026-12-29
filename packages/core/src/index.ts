@@ -2,6 +2,7 @@ export type { Agent, AgentNews, Ask, EnvChange, Launch, LaunchPlan, NotNow, Runn
 export type { Author, Command, Deed } from './command/command';
 export { type Desk, type Machine, find } from './desk/desk';
 export { type News, learn } from './desk/learn';
+export { LEAVES_AFTER_MS, type Leaving, findLeaving } from './desk/leaving';
 export { nextWaiting } from './desk/next-waiting';
 export { type Effect, type Outcome, obey } from './desk/obey';
 export { stepFrom } from './desk/step';

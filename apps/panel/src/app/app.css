@@ -29,7 +29,10 @@ g-stopped-bar { grid-row: 3; }
 g-files { grid-area: files; isolation: isolate; }
 /* The terminal stays as it is under the file. Another size would make its program draw itself anew. */
 g-files.wide { grid-column: terminal / files; z-index: 1; }
-g-new-terminal, g-close-question { position: absolute; inset: 0; padding: 28px 32px; overflow: auto; background: var(--base); }
+g-new-terminal { position: absolute; inset: 0; padding: 28px 32px; overflow: auto; background: var(--base); }
+/* Below the button that closes a terminal, and over a file that has the whole width. */
+g-leaving-ones { z-index: 2; grid-area: terminal; place-self: start end; margin: 54px 12px 0 0; }
+g-leaving-ones.below { margin-top: 250px; }
 
 footer { grid-area: keys; display: flex; align-items: center; gap: 20px; padding: 0 16px; overflow: hidden; background: var(--side); color: var(--dim); font-size: 12px; white-space: nowrap; }
 footer p { margin: 0; overflow: hidden; color: var(--ink); text-overflow: ellipsis; }

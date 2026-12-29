@@ -68,7 +68,7 @@ it.each([
 });
 
 it('an Enter that is held presses nothing it has not begun with: the question it has opened waits for another one', async () => {
-  await lay([terminal(1)]);
+  await lay([terminal(1, { kind: 'working' })]);
   const button = find('g-terminal-head button', 'Close');
   button.focus();
   await key('Enter');
@@ -115,7 +115,7 @@ it('the menu of the browser never opens: what it offers opens another window bes
 });
 
 it('a question about one is never answered for another', async () => {
-  await lay([terminal(1), terminal(2)]);
+  await lay([terminal(1, { kind: 'working' }), terminal(2)]);
   await key('KeyX', ALT);
   await lay([terminal(2)]);
   expect([inFront(), root().querySelector('[role=alertdialog]')]).toStrictEqual(['task 2', null]);

@@ -1,5 +1,6 @@
 import { type Address, sameAddress } from '../terminal/address';
 import type { Terminal } from '../terminal/terminal';
+import type { Leaving } from './leaving';
 import type { Visited } from './visited';
 
 export interface Machine {
@@ -17,6 +18,8 @@ export interface Desk {
   readonly terminals: readonly Terminal[];
   /** Where the person has started terminals. Left out when nobody has noted it down yet: `visitedOn` knows what to say then. */
   readonly visited?: readonly Visited[];
+  /** Not on the list any more, and not over yet. */
+  readonly leaving?: readonly Leaving[];
 }
 
 export const find = (desk: Desk, address: Address): Terminal | undefined => desk.terminals.find((terminal) => sameAddress(terminal.address, address));

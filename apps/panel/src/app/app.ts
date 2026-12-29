@@ -1,6 +1,7 @@
 import { ApplicationRef, ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { type Address, USUAL_SETTINGS, inTheMiddle, sameAddress } from '@gripterm/core';
+import type { TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from './connection/connection';
 import { Questions } from './connection/questions';
 import { Desk } from './desk/desk';
@@ -21,6 +22,7 @@ import { CloseQuestion } from './terminals/close-question';
 import { HandOver } from './terminals/hand-over';
 import { type Action, actionOf, belongsToTheBrowser } from './terminals/keys';
 import { Leads } from './terminals/leads';
+import { LeavingOnes } from './terminals/leaving-ones';
 import { NewTerminal } from './terminals/new-terminal';
 import { Replies } from './terminals/replies';
 import { ScreenView } from './terminals/screen-view';
@@ -49,7 +51,7 @@ const same = (one: Address | undefined, other: Address | undefined): boolean => 
 @Component({
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CloseQuestion, FileMenuList, FilesPanel, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList],
+  imports: [CloseQuestion, FileMenuList, FilesPanel, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList],
   providers: [Attention, Desk, Errands, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Sheets, Sizes, Tree, WhichFile],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -91,11 +93,14 @@ export class App {
   private readonly _handOver = inject(HandOver);
   private readonly _replies = inject(Replies);
   private readonly _begun = signal<Begun | null>(null);
+  /** The key for that was pressed when there was somebody to bring back. */
+  private _bringsBack = false;
   private readonly _deeds: { readonly [Kind in Action['kind']]: (action: Extract<Action, { kind: Kind }>) => void } = {
     settings: () => { this.adjusting.update((open) => !open); },
     new: () => { this.begin('new'); },
     rename: () => { this.begin('rename'); },
     close: () => { this.askToClose(); },
+    'bring-back': () => { const last = this.desk.leaving().at(-1); if (last !== undefined) void this.bringBack(last.address); },
     move: ({ way }) => { this.desk.step(way); },
     files: () => { this.showFiles(!this.files().open); },
     'full-width': () => { this._turnWidth(); },
@@ -144,15 +149,25 @@ export class App {
     this._do({ kind: 'next-waiting' });
   }
 
+  /** Nothing is lost with one that is free, and whoever has closed the wrong one has it back with a press. */
   protected askToClose(): void {
-    this.begin('close');
-    if (this.ended() !== null) this.close(true);
+    const terminal = this.desk.chosen();
+    // Behind the form for a new one nobody sees which one that would be.
+    if (terminal === null || this.creating()) return;
+    const isBusy = inTheMiddle(terminal.state);
+    this.begin(isBusy ? 'close' : null);
+    if (!isBusy) this._end(terminal);
+  }
+
+  protected async bringBack(terminal: Address): Promise<void> {
+    const { opened } = await this.desk.ask({ kind: 'bring-back', terminal });
+    if (opened !== null) this.choose(opened);
   }
 
   protected close(sure: boolean): void {
-    const terminal = this._begun()?.terminal;
+    const terminal = this.desk.chosen();
     this.begin(null);
-    if (sure && terminal !== undefined) void this.desk.ask({ kind: 'close', terminal });
+    if (sure && terminal !== null) this._end(terminal);
   }
 
   protected rename(name: string | null): void {
@@ -175,6 +190,11 @@ export class App {
     if (carries(event)) void this._handOver.give(carried(event));
   }
 
+  /** Whoever closes a busy one wants it to stop now. It may have become free while they were asked. */
+  private _end({ address, state }: TerminalView): void {
+    void this.desk.ask({ kind: inTheMiddle(state) ? 'close' : 'let-go', terminal: address });
+  }
+
   /** What an agent asks is answered in its terminal. A file that lies over it steps aside. */
   private _uncover(): void {
     if (this.desk.chosen()?.state.kind === 'waiting') this.sheets.widen(false);
@@ -192,9 +212,18 @@ export class App {
     else void this._handOver.give(asWords(path));
   }
 
+  /** While nobody can be brought back that key is for the agent. When it is still held after it has done its work it is not. */
+  private _meantBy(event: KeyboardEvent): Action | null {
+    if (this.adjusting() && event.key === 'Escape') return SETTINGS;
+    const action = actionOf(event);
+    if (action?.kind !== 'bring-back') return action;
+    if (!event.repeat) this._bringsBack = this.desk.leaving().length > 0;
+    return this._bringsBack ? action : null;
+  }
+
   private _do(action: Action): void {
     // The others are about the terminal in front.
-    if (this.desk.chosen() === null && action.kind !== 'settings' && action.kind !== 'new') return;
+    if (this.desk.chosen() === null && !['bring-back', 'new', 'settings'].includes(action.kind)) return;
     (this._deeds[action.kind] as (action: Action) => void)(action);
   }
 
@@ -212,7 +241,7 @@ export class App {
       if (!event.repeat) began = event.target;
       if (hasStrayed(event, began)) { take(event); return; }
       if ((belongsToTheBrowser(event) && !writes(event.target)) || event.key === 'Alt') event.preventDefault();
-      const action = this.adjusting() && event.key === 'Escape' ? SETTINGS : actionOf(event);
+      const action = this._meantBy(event);
       if (action === null) return;
       take(event);
       if (!event.repeat) this._do(action);

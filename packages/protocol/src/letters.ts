@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, type Machine, type Settings, type TerminalState, type Way, visitedOn } from '@gripterm/core';
+import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Settings, type TerminalState, type Way, visitedOn } from '@gripterm/core';
 import { address } from './address';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
@@ -76,6 +76,12 @@ export interface Version {
   readonly commit: string;
 }
 
+export interface LeavingView {
+  readonly address: Address;
+  readonly name: string;
+  readonly leftMs: number;
+}
+
 export interface VisitedView {
   readonly folder: string;
   readonly agoMs: number | null;
@@ -93,6 +99,8 @@ export interface DeskLetter {
   readonly terminals: readonly TerminalView[];
   /** Where terminals were started, the last one first, and how long ago; null when nobody knows. */
   readonly visited: readonly VisitedView[];
+  /** Closed a moment ago, and for how long they can still be brought back. */
+  readonly leaving: readonly LeavingView[];
 }
 
 /** What came of the window for folders: nothing when the person has thought better of it, and the reason when it could not open. */
@@ -135,6 +143,8 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text }),
   record<Extract<Deed, { kind: 'forget-folder' }>>({ kind: word('forget-folder'), folder: text }),
   record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
+  record<Extract<Deed, { kind: 'let-go' }>>({ kind: word('let-go'), terminal: address }),
+  record<Extract<Deed, { kind: 'bring-back' }>>({ kind: word('bring-back'), terminal: address }),
   record<Extract<Deed, { kind: 'rename' }>>({ kind: word('rename'), terminal: address, name: text }),
   record<Extract<Deed, { kind: 'move' }>>({ kind: word('move'), terminal: address, before: orNull(address) }),
   record<Extract<Deed, { kind: 'add-folder' | 'drop-folder' }>>({ kind: word('add-folder', 'drop-folder'), terminal: address, folder: text }),
@@ -177,6 +187,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     agents: listOf(record<AgentView>({ kind: text, title: text, found: yesOrNo })),
     terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
+    leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count })),
   }),
   record<Extract<ProgramLetter, { kind: 'settings' }>>({ kind: word('settings'), settings: isSettings }),
   record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address) }),
@@ -218,6 +229,7 @@ export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'age
     machine: desk.machine,
     ...around,
     visited: visitedOn(desk).map(({ folder, at }) => ({ folder, agoMs: at === null ? null : Math.max(0, now - at) })),
+    leaving: (desk.leaving ?? []).map(({ terminal, since }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now) })),
     terminals: desk.terminals.map(({ since, conversation: _conversation, places: _places, ...seen }) => ({ ...seen, forMs: Math.max(0, now - since) })),
   };
 }

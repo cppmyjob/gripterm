@@ -96,8 +96,9 @@ it('a file with a long name keeps to its place, and nothing pushes the window as
   })()`)).toStrictEqual({ isInside: true, moved: [0, 0, 0] });
   await button.click();
   await page.keyboard.press('Alt+g');
+  await becomes('long', 'idle');
   await page.keyboard.press('Alt+x');
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Close' }).first().click();
+  await expect.poll(async () => await window.names(), SOON).toStrictEqual([]);
   rmSync(at('work/a folder with quite a long name'), { recursive: true });
 });
 
@@ -126,8 +127,8 @@ describe.each(BOTH)('%s', (name, agent) => {
     const { page } = window;
     await expect.poll(async () => await over('src/a.ts:3'), SOON).toContain(`Ctrl+click opens ${at('work/src/a.ts')}, line 3`);
     await window.newTerminal({ name: 'second', agent: agent.title });
+    await becomes('second', 'idle');
     await page.keyboard.press('Alt+x');
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Close' }).first().click();
     await expect.poll(async () => await window.names(), SOON).not.toContain('second');
     await expect.poll(async () => await over('src/a.ts:3'), SOON).toContain('line 3');
     await listen();

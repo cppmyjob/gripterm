@@ -1,5 +1,5 @@
 import { stat } from 'node:fs/promises';
-import { type Address, type Agent, type Desk, NO_PLACES, type News, type Terminal, eachOnce, find, keyOf, sameAddress, samePath, wayTo } from '@gripterm/core';
+import { type Address, type Agent, type Desk, NO_PLACES, type News, type Terminal, eachOnce, find, findLeaving, keyOf, sameAddress, samePath, wayTo } from '@gripterm/core';
 import type { History, WorkFolder } from '@gripterm/protocol';
 import { AboutServers } from '../git/about-servers';
 import type { Git } from '../git/git';
@@ -113,7 +113,7 @@ export class Works {
 
   /** What stood on the screen of a terminal that may be the name of a file. */
   public async hear(address: Address, words: readonly string[]): Promise<void> {
-    const terminal = find(this._world.desk(), address);
+    const terminal = find(this._world.desk(), address) ?? findLeaving(this._world.desk(), address)?.terminal;
     if (terminal === undefined) return;
     const trail = this._trails.get(keyOf(address)) ?? new Trail();
     this._trails.set(keyOf(address), trail);
@@ -123,11 +123,12 @@ export class Works {
   }
 
   /** The desk is another one now. An agent that has finished may have changed what others look at too. */
-  public changed({ terminals }: Desk): void {
+  public changed({ terminals, leaving = [] }: Desk): void {
     const working = new Map(terminals.filter(isWorking).map((terminal) => [keyOf(terminal.address), terminal]));
     const finished = [...this._working].filter(([key]) => !working.has(key)).map(([, terminal]) => terminal);
     this._working = working;
-    const known = new Set(terminals.map(({ address }) => keyOf(address)));
+    // One that is leaving may come back, and then it has the files it had.
+    const known = new Set([...terminals, ...leaving.map(({ terminal }) => terminal)].map(({ address }) => keyOf(address)));
     for (const key of this._trails.keys()) if (!known.has(key)) this._trails.delete(key);
     for (const one of finished) {
       this._repositories.wantWhere((root) => this._isAt(one, root));

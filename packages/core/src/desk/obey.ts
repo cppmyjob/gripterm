@@ -5,12 +5,16 @@ import { NO_PLACES, withAdded, withDropped } from '../terminal/places';
 import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
+import { LEAVES_AFTER_MS, findLeaving, withLeaving, withoutLeaving } from './leaving';
 import { nameFor } from './names';
 import { withVisited, withoutVisited } from './visited';
 
 /** What has to be done in the world. The program does it and decides nothing. */
 export type Effect =
   | { readonly kind: 'start' | 'stop'; readonly terminal: Address }
+  /** Closes it when so much time is over, unless it stays after all. */
+  | { readonly kind: 'close-later'; readonly terminal: Address; readonly afterMs: number }
+  | { readonly kind: 'stay'; readonly terminal: Address }
   | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }
   | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean };
 
@@ -66,6 +70,22 @@ function rename(desk: Desk, terminal: Terminal, wanted: string): Outcome {
   return done(change(desk, terminal.address, { name: nameFor(wanted, terminal.folder, others.map(({ name }) => name)) }));
 }
 
+function letGo(desk: Desk, terminal: Terminal, now: number): Outcome {
+  const { address } = terminal;
+  return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal), leaving: withLeaving(desk, terminal, now) }, { kind: 'close-later', terminal: address, afterMs: LEAVES_AFTER_MS });
+}
+
+/** To where it stood: above the nearest of those below it who is still there. Meanwhile somebody else may have got its name. */
+function bringBack(desk: Desk, wanted: Address): Outcome {
+  const left = findLeaving(desk, wanted);
+  if (left === undefined) return refused(NOT_HERE);
+  const { terminal, below } = left;
+  const [place = desk.terminals.length] = below.map((address) => desk.terminals.findIndex((other) => sameAddress(other.address, address))).filter((found) => found !== -1);
+  const back = { ...terminal, name: nameFor(terminal.name, terminal.folder, desk.terminals.map(({ name }) => name)) };
+  const terminals = desk.terminals.toSpliced(place, 0, back);
+  return { kind: 'done', desk: { ...desk, terminals, leaving: withoutLeaving(desk, left) }, effects: [{ kind: 'stay', terminal: wanted }], opened: wanted };
+}
+
 /** The place is named by the neighbour and not by a number: while the person was dragging, somebody else may have come or gone. */
 function move(desk: Desk, terminal: Terminal, before: Address | null): Outcome {
   if (before !== null && sameAddress(before, terminal.address)) return done(desk);
@@ -105,9 +125,10 @@ function put(desk: Desk, { address, state }: Terminal, { text, send }: { readonl
   return done(desk, { kind: 'put', terminal: address, text, send });
 }
 
-function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, { kind: 'forget-folder' | 'open' }> }, now: Now): Outcome {
+function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, { kind: 'bring-back' | 'forget-folder' | 'open' }> }, now: Now): Outcome {
   switch (deed.kind) {
     case 'close': return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, { kind: 'stop', terminal: terminal.address });
+    case 'let-go': return letGo(desk, terminal, now.now);
     case 'rename': return rename(desk, terminal, deed.name);
     case 'move': return move(desk, terminal, deed.before);
     case 'add-folder': return addFolder(desk, terminal, deed.folder);
@@ -122,6 +143,9 @@ function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Au
 export function obey(desk: Desk, { by, deed }: Command, now: Now): Outcome {
   if (deed.kind === 'open') return open(desk, by, deed, now);
   if (deed.kind === 'forget-folder') return done({ ...desk, visited: withoutVisited(desk, deed.folder) });
+  if (deed.kind === 'bring-back') return bringBack(desk, deed.terminal);
+  const left = findLeaving(desk, deed.terminal);
+  if (left !== undefined && deed.kind === 'close') return done({ ...desk, leaving: withoutLeaving(desk, left) }, { kind: 'stop', terminal: deed.terminal });
   const terminal = find(desk, deed.terminal);
   return terminal === undefined ? refused(NOT_HERE) : obeyFor(desk, terminal, { by, deed }, now);
 }

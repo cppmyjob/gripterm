@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, find, keyOf, learn, obey } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, find, findLeaving, keyOf, learn, obey } from '@gripterm/core';
 import type { ScreenPart, Size } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Place } from '../terminals/place';
@@ -41,6 +41,8 @@ export class DeskKeeper {
   private _size: Size | null = null;
   /** What was typed into those whose program is not there yet. It gets it with its first breath, as in any terminal. */
   private readonly _early = new Map<string, string>();
+  /** Those that are closed when their time is over. */
+  private readonly _leaving = new Map<string, ReturnType<typeof setTimeout>>();
   /** Already "starting" on the desk, and waiting for their turn. */
   private readonly _queue: Address[] = [];
   /** Those being started from the queue, and how each of them stops being one. */
@@ -112,7 +114,7 @@ export class DeskKeeper {
   public learn(address: Address, news: News): void {
     if (this._over) return;
     this._become(learn(this._desk, address, news, Date.now()));
-    if (find(this._desk, address)?.state.kind !== 'starting') this._started(keyOf(address));
+    if (this._find(address)?.state.kind !== 'starting') this._started(keyOf(address));
   }
 
   /** The page is gone. */
@@ -126,6 +128,7 @@ export class DeskKeeper {
     if (this._over) return;
     this._world.save(this._desk);
     this._over = true;
+    for (const timer of this._leaving.values()) clearTimeout(timer);
     for (const place of this._places.values()) place.close();
   }
 
@@ -142,6 +145,11 @@ export class DeskKeeper {
     return agent === undefined || deed.kind !== 'open' ? null : await this._world.cannotStart(agent, deed.folder);
   }
 
+  /** Also one that is leaving: its program has to be there if it comes back. */
+  private _find(address: Address): Terminal | undefined {
+    return find(this._desk, address) ?? findLeaving(this._desk, address)?.terminal;
+  }
+
   private _agent(kind: string): Agent | undefined {
     return this._world.agents.find((agent) => agent.kind === kind);
   }
@@ -154,13 +162,22 @@ export class DeskKeeper {
       case 'put': return terminal === undefined ? null : await this._put(terminal, effect);
       case 'start': if (terminal !== undefined) void this._start(terminal); break;
       case 'type': this._type(key, effect.text); break;
+      case 'close-later': this._leaving.set(key, setTimeout(() => { void this.command(THE_PERSON_HERE, { kind: 'close', terminal: effect.terminal }); }, effect.afterMs)); break;
+      case 'stay': this._stays(key); break;
       case 'stop':
+        this._stays(key);
         this._places.get(key)?.close();
         this._places.delete(key);
         this._early.delete(key);
         this._started(key);
     }
     return null;
+  }
+
+  /** It is not closed later: it has come back, or it is closed now. */
+  private _stays(key: string): void {
+    clearTimeout(this._leaving.get(key));
+    this._leaving.delete(key);
   }
 
   /** The state on the desk may be older than the screen, so the agent looks at that first. */
@@ -186,7 +203,7 @@ export class DeskKeeper {
     const ready = await this._prepare(terminal).catch((error: unknown): NotNow => ({ refused: error instanceof Error ? error.message : String(error) }));
     const early = this._early.get(key) ?? '';
     this._early.delete(key);
-    if (this._over || find(this._desk, address) === undefined) return;
+    if (this._over || this._find(address) === undefined) return;
     if ('refused' in ready) { this.learn(address, { kind: 'ended', code: null, why: ready.refused }); return; }
     if (ready.launch.conversation !== null) this.learn(address, { kind: 'conversation', id: ready.launch.conversation });
     const place = this._placeOf(address);
@@ -218,7 +235,7 @@ export class DeskKeeper {
     while (this._size !== null && !this._over && this._starting.size < AT_ONCE) {
       const next = this._queue.shift();
       if (next === undefined) return;
-      const terminal = find(this._desk, next);
+      const terminal = this._find(next);
       if (terminal === undefined) continue;
       const key = keyOf(next);
       this._starting.set(key, setTimeout(() => { this._started(key); }, LONGEST_START_MS));

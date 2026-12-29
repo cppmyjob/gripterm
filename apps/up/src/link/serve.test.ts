@@ -8,7 +8,7 @@ import { serve } from './serve';
 const TERMINAL = { machine: 'home', number: 1 };
 const SIZE = { cols: 80, rows: 24 };
 const USUAL: ProgramLetter = { kind: 'settings', settings: USUAL_SETTINGS };
-const DESK: DeskLetter = { kind: 'desk', version: { number: '0.1.0', commit: 'abc1234' }, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [] };
+const DESK: DeskLetter = { kind: 'desk', version: { number: '0.1.0', commit: 'abc1234' }, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 const ERRANDS: ProgramLetter = { kind: 'errands', errands: [{ folder: '/work', what: 'push', state: 'runs', words: 'Writing objects' }] };
 
 it('letters become commands of the person here, and what happens becomes letters', async () => {

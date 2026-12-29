@@ -41,6 +41,9 @@ through them while you write the name, a part of a name finds them, and `Enter` 
 A press on the name above a terminal, or `Alt+E`, writes another one. When you rename the
 conversation in Claude Code with `/rename`, the terminal gets that name too.
 
+`Alt+X` or `Close` closes a terminal. One that is free goes at once, and for ten seconds `Alt+Z`
+brings it back as it was. One whose agent is busy is asked about first.
+
 ## Files
 
 `Alt+G` opens the files of the terminal in front, on the right.
