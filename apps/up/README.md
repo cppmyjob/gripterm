@@ -39,8 +39,10 @@ the window say it too.
 
 ## Terminals
 
-`Alt+N` opens another one. The last folders you have worked in stand below the form: the arrows go
-through them while you write the name, a part of a name finds them, and `Enter` starts the agent.
+`Alt+N` opens another one. Below the folder stand the last ones you have worked in, and below the
+name the conversations the agent has had there. `Enter` begins a new one. The arrows go to an old
+one, and `Enter` goes on with it: one that is open already is shown where it is. The arrows go
+through the list of the field you are in, and a part of a name finds a folder or a conversation.
 
 A terminal is called what its conversation is called. At first that is what you have said there,
 then the title the agent finds for it, and with `/rename` or `/resume` in the agent the name you

@@ -113,7 +113,7 @@ export class OpenedWindow {
     const form = this.page.locator('g-new-terminal');
     if (!await form.isVisible()) await this.page.keyboard.press('Alt+n');
     await form.locator('[name=name]').fill(name);
-    await form.getByText(agent).click();
+    await form.getByLabel(agent, { exact: true }).click();
     if (folder !== undefined) await form.locator('[name=folder]').fill(folder);
     await form.getByRole('button', { name: 'Start' }).click();
     await form.waitFor({ state: 'detached' });

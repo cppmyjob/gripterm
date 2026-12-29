@@ -33,8 +33,11 @@ describe('the folders in which terminals were started', () => {
     expect(program.deeds).toStrictEqual([{ kind: 'open', name: '', agent: 'first', folder: 'C:\\shop\\api' }]);
   });
 
-  it('are gone through with the arrows while the name is written, and there is an end to them. The agents have arrows of their own', async () => {
+  it('are gone through with the arrows while the keyboard is in the path, and there is an end to them. The agents have arrows of their own', async () => {
     expect((document.activeElement as HTMLInputElement).name).toBe('name');
+    await key('ArrowDown');
+    expect(field().value).toBe('C:\\work\\1');
+    field().focus();
     const places: string[] = [];
     for (const code of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp']) { await key(code); places.push(field().value); }
     expect(places).toStrictEqual(['C:\\shop\\api', 'D:\\old\\api', 'D:\\old\\api', 'C:\\shop\\api']);
@@ -42,6 +45,10 @@ describe('the folders in which terminals were started', () => {
     await key('ArrowDown');
     await key('ArrowDown', ALT);
     expect(field().value).toBe('C:\\shop\\api');
+    await write('folder', 'nothing like it');
+    field().focus();
+    await key('ArrowDown');
+    expect(field().value).toBe('nothing like it');
   });
 
   it('are found by a part of the name: Enter starts in the first that fits, or in the one the arrows have come to', async () => {

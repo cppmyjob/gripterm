@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { samePath } from '@gripterm/core';
-import type { VisitedView } from '@gripterm/protocol';
+import type { EarlierView, VisitedView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { FocusFirst } from '../look/focus-first';
+import { Conversations } from './conversations';
+import { Earlier } from './earlier';
 import { VisitedFolders } from './visited-folders';
 
 /** Windows puts a path into quotes when it copies one. */
@@ -10,17 +12,24 @@ const asCopied = (folder: string): string => folder.trim().replace(/^"(.*)"$/u, 
 /** It begins where a disk begins, so it is a path and not a part of a name. */
 const FROM_THE_BEGINNING = /^(?:[a-z]:|[\\/~])/iu;
 const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
+/** So long somebody rests who has written a path or has gone through the folders. */
+const REST_MS = 150;
 
-/** Asks for the three things a terminal needs. */
+/** Asks for the three things a terminal needs, and offers what the agent has talked about there before. */
 @Component({
   selector: 'g-new-terminal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FocusFirst, VisitedFolders],
+  imports: [Conversations, FocusFirst, VisitedFolders],
+  providers: [Earlier],
   template: `
-    <form aria-labelledby="new" (submit)="$event.preventDefault(); start(name.value)" (keydown)="walk($event)">
+    <form aria-labelledby="new" (submit)="$event.preventDefault(); start()" (keydown)="walk($event)">
       <h2 id="new">New terminal</h2>
-      <label for="name">Name</label>
-      <input id="name" name="name" #name gFocusFirst autocomplete="off" maxlength="60" placeholder="Empty: the agent names it, or the folder">
+      <label for="folder">Folder</label>
+      <div class="folder">
+        <input id="folder" name="folder" #folder autocomplete="off" spellcheck="false" [value]="place()" (input)="write(folder.value)" (focus)="at.set('folder')">
+        <button type="button" (click)="browse(folder)">Browse…</button>
+      </div>
+      @if (found().length > 0) { <g-visited-folders [folders]="found()" [picked]="visited()" [sought]="sought()" [active]="at() === 'folder'" (choose)="place.set($event)" (begin)="start()" /> }
       <fieldset>
         <legend>Agent</legend>
         @for (agent of agents(); track agent.kind) {
@@ -31,12 +40,9 @@ const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
           </label>
         }
       </fieldset>
-      <label for="folder">Folder</label>
-      <div class="folder">
-        <input id="folder" name="folder" #folder autocomplete="off" spellcheck="false" [value]="place()" (input)="write(folder.value)">
-        <button type="button" (click)="browse(folder)">Browse…</button>
-      </div>
-      @if (found().length > 0) { <g-visited-folders [folders]="found()" [picked]="visited()" [sought]="sought()" (choose)="place.set($event)" (begin)="start(name.value)" /> }
+      <label for="name">Name</label>
+      <input id="name" name="name" #name gFocusFirst autocomplete="off" maxlength="60" placeholder="Empty: the agent names it, or the folder" (input)="typed.set(name.value.trim())" (focus)="at.set('name')">
+      @if (earlier.all().length > 0) { <g-conversations [conversations]="fitting()" [picked]="taken()" [folder]="where()" [sought]="typed()" [active]="at() === 'name'" (choose)="taken.set($event)" (begin)="start()" /> }
       @if (picked() === null) { <p role="alert">None of these agents is on this computer. Install one and start Gripterm again.</p> }
       @if (refused() !== null) { <p role="alert">{{ refused() }}</p> }
       <footer>
@@ -53,6 +59,9 @@ export class NewTerminal {
   public readonly done = output();
 
   protected readonly desk = inject(Desk);
+  protected readonly earlier = inject(Earlier);
+  /** The field where the keyboard is. The arrows go through its list. */
+  protected readonly at = signal<'folder' | 'name'>('name');
   protected readonly refused = signal<string | null>(null);
   /** Asked for, and not answered yet. A folder far away may take its time. */
   protected readonly pending = signal(false);
@@ -73,6 +82,13 @@ export class NewTerminal {
     const fits = this.sought() !== '' && this.sought() === written && !FROM_THE_BEGINNING.test(written);
     return this.found().find(({ folder }) => samePath(folder, written)) ?? (fits ? this.found()[0] ?? null : null);
   });
+  /** The folder in which it will start. */
+  protected readonly where = computed(() => this.visited()?.folder ?? asCopied(this.place()));
+  /** The name, as far as it is written. */
+  protected readonly typed = signal('');
+  protected readonly fitting = computed(() => this.earlier.all().filter(({ called }) => called.toLowerCase().includes(this.typed().toLowerCase())));
+  /** The conversation to go on with; null for a new one, and any change above it brings that back. */
+  protected readonly taken = linkedSignal<readonly EarlierView[], EarlierView | null>({ source: this.fitting, computation: () => null });
 
   private _gone = false;
 
@@ -81,6 +97,13 @@ export class NewTerminal {
       this._gone = true;
       this.desk.stopBrowsing();
     });
+    effect((onCleanup) => {
+      const [agent, folder] = [this.picked(), this.where()];
+      this.earlier.forget();
+      if (agent === null) return;
+      const rest = setTimeout(() => { void this.earlier.ask(agent, folder); }, REST_MS);
+      onCleanup(() => { clearTimeout(rest); });
+    });
   }
 
   protected write(text: string): void {
@@ -88,14 +111,13 @@ export class NewTerminal {
     this.sought.set(asCopied(text));
   }
 
-  /** The arrows go through the folders while the name is written. The choice of the agent has arrows of its own. */
+  /** The arrows go through the list below the field while somebody writes there. The choice of the agent has arrows of its own. */
   protected walk(event: KeyboardEvent): void {
     const step = STEPS[event.key];
     if (step === undefined || event.altKey || event.ctrlKey || event.shiftKey || !(event.target instanceof HTMLInputElement) || event.target.type === 'radio') return;
     event.preventDefault();
-    const [all, visited] = [this.found(), this.visited()];
-    const next = visited === null ? all.at(step > 0 ? 0 : -1) : all[all.indexOf(visited) + step];
-    if (next !== undefined) this.place.set(next.folder);
+    if (this.at() === 'folder') this._walkFolders(step);
+    else this._walkConversations(step);
   }
 
   /** Pressed again it opens anew: the program closes the window of the first time, and that brings back nothing. */
@@ -110,12 +132,14 @@ export class NewTerminal {
     field.focus();
   }
 
-  protected async start(name: string): Promise<void> {
-    const agent = this.picked();
+  protected async start(): Promise<void> {
+    const [agent, taken] = [this.picked(), this.taken()];
     if (agent === null || this.pending()) return;
     this.refused.set(null);
     this.pending.set(true);
-    const { refused, opened } = await this.desk.ask({ kind: 'open', name, agent, folder: this.visited()?.folder ?? asCopied(this.place()) });
+    // What is written there has found that conversation, and is not to be its new name.
+    const talk = taken === null ? { name: this.typed() } : { name: '', conversation: { id: taken.id, called: taken.called } };
+    const { refused, opened } = await this.desk.ask({ kind: 'open', agent, folder: this.where(), ...talk });
     // The person has gone on to something else, or the first terminal has taken the place of this form.
     if (this._gone) return;
     this.pending.set(false);
@@ -123,5 +147,17 @@ export class NewTerminal {
     if (refused !== null) return;
     if (opened !== null) this.desk.choose(opened);
     this.done.emit();
+  }
+
+  private _walkFolders(step: number): void {
+    const [all, visited] = [this.found(), this.visited()];
+    const next = visited === null ? all.at(step > 0 ? 0 : -1) : all[all.indexOf(visited) + step];
+    if (next !== undefined) this.place.set(next.folder);
+  }
+
+  private _walkConversations(step: number): void {
+    const all = [null, ...this.fitting()];
+    const next = all[all.indexOf(this.taken()) + step];
+    if (next !== undefined) this.taken.set(next);
   }
 }
