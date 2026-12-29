@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AgentNews } from '@gripterm/core';
@@ -29,9 +29,11 @@ function write(id: string, ...lines: readonly object[]): void {
 }
 /** What the program writes beside a conversation when it gets a name. */
 function record(id: string, customTitle: string, by: string): void {
-  const folder = fileOf(id).slice(0, -'.jsonl'.length);
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(path.join(folder, 'custom-title.json'), JSON.stringify({ customTitle, by, at: new Date().toISOString() }));
+  const file = path.join(fileOf(id).slice(0, -'.jsonl'.length), 'custom-title.json');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ customTitle, by, at: new Date().toISOString() }));
+  // By the clock of the test. By that of the disk two of them may be written in the same moment.
+  utimesSync(file, new Date(), new Date());
 }
 const said = (content: string, over: object = {}): object => ({ type: 'user', message: { role: 'user', content }, cwd: FOLDER, origin: { kind: 'human' }, ...over });
 const titled = (aiTitle: string): object => ({ type: 'ai-title', aiTitle });
