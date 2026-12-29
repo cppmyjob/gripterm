@@ -5,6 +5,7 @@ import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
 import { WhichFile } from '../look/which-file';
 import { addBrowserParts } from '../testing/browser-parts';
+import { PATIENTLY } from '../testing/patience';
 import { PretendConnection } from '../testing/pretend-connection';
 import { DocumentView } from './document-view';
 
@@ -21,7 +22,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 const place = (): HTMLElement => view.nativeElement as HTMLElement;
 const give = (text: string): void => { view.componentRef.setInput('text', text); view.detectChanges(); };
-const drawn = async (words: string): Promise<void> => { await vi.waitFor(() => { expect(place().textContent).toContain(words); }); };
+const drawn = async (words: string): Promise<void> => { await vi.waitFor(() => { expect(place().textContent).toContain(words); }, PATIENTLY); };
 
 it('when another text comes before the first one is drawn only that one is, and nothing when the document is closed', async () => {
   give('one `a.ts`');

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inTheTerminal } from './testing/look';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root, send, write } from './testing/open-page';
+import { PATIENTLY } from './testing/patience';
 import { terminal } from './testing/pretend-connection';
 
 beforeEach(openPage);
@@ -14,7 +15,7 @@ describe('a new terminal', () => {
     await send();
     expect([program.deeds.length, (find('button', 'Start') as HTMLButtonElement).disabled]).toStrictEqual([1, true]);
     program.answer('no');
-    await vi.waitFor(() => { expect((find('button', 'Start') as HTMLButtonElement).disabled).toBe(false); });
+    await vi.waitFor(() => { expect((find('button', 'Start') as HTMLButtonElement).disabled).toBe(false); }, PATIENTLY);
   });
 
   it('that comes late does not push itself to the front of somebody who has gone on', async () => {

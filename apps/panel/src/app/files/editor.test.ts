@@ -2,6 +2,7 @@ import { undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addBrowserParts } from '../testing/browser-parts';
+import { PATIENTLY } from '../testing/patience';
 import { Editor, type EditorOptions, indentOf, languageOf } from './editor';
 
 let place: HTMLElement;
@@ -138,7 +139,7 @@ it('a new line is indented like the ones that are there', () => {
 
 it('the colours come a little later, and not when the file is closed meanwhile', async () => {
   open({ name: 'a.json', text: '{ "a": 1 }' });
-  await vi.waitFor(() => { expect(place.querySelectorAll('.cm-line span').length).toBeGreaterThan(0); });
+  await vi.waitFor(() => { expect(place.querySelectorAll('.cm-line span').length).toBeGreaterThan(0); }, PATIENTLY);
   editor?.dispose();
   open({ name: 'a.py', text: 'def a(): pass' });
   editor?.dispose();

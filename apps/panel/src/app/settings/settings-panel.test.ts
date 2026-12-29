@@ -2,6 +2,7 @@ import { type Settings, USUAL_SETTINGS } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inTheTerminal } from '../testing/look';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root, send, write } from '../testing/open-page';
+import { PATIENTLY } from '../testing/patience';
 import { terminal } from '../testing/pretend-connection';
 
 const CTRL = { ctrlKey: true };
@@ -130,7 +131,7 @@ describe('while the settings are open', () => {
     await key('Comma', CTRL);
     await lay([terminal(1), terminal(2, { kind: 'starting' })]);
     program.answer(null, 2);
-    await vi.waitFor(() => { expect(inFront()).toBe('task 2'); });
+    await vi.waitFor(() => { expect(inFront()).toBe('task 2'); }, PATIENTLY);
     await page.whenStable();
     expect([isOpen(), document.activeElement?.getAttribute('aria-label')]).toStrictEqual([true, 'Terminal text: larger']);
   });

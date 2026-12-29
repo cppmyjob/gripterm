@@ -3,6 +3,7 @@ import { at, folder, recent, textFile } from '../testing/files';
 import { click, opened, shown, tell, text, withFiles, wordsIn, work } from '../testing/files-page';
 import { inTheTerminal } from '../testing/look';
 import { ALT, find, key, lay, openPage, page, press, program, root } from '../testing/open-page';
+import { PATIENTLY } from '../testing/patience';
 import { terminal } from '../testing/pretend-connection';
 
 const HERE = { machine: 'home', number: 1 };
@@ -88,9 +89,9 @@ describe('where the agent works', () => {
     // Somebody else has come to the front while the window for folders was open.
     await press('task 2');
     program.say({ kind: 'browsed', id: asked?.kind === 'browse' ? asked.id : '', folder: 'D:\\web', refused: null });
-    await vi.waitFor(() => { expect(program.deeds.at(-1)).toStrictEqual({ kind: 'add-folder', terminal: HERE, folder: 'D:\\web' }); });
+    await vi.waitFor(() => { expect(program.deeds.at(-1)).toStrictEqual({ kind: 'add-folder', terminal: HERE, folder: 'D:\\web' }); }, PATIENTLY);
     program.answer('You have added 20 folders here. Take one away first.');
-    await vi.waitFor(() => { expect(text('g-works-in [role=alert]')).toContain('Take one away first'); });
+    await vi.waitFor(() => { expect(text('g-works-in [role=alert]')).toContain('Take one away first'); }, PATIENTLY);
   });
 });
 

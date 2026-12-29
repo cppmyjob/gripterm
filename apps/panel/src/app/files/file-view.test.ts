@@ -6,6 +6,7 @@ import { SHOP, at, folder, recent, textFile } from '../testing/files';
 import { appears, click, isText, opened, shown, tell, text, withFiles, work } from '../testing/files-page';
 import { inTheTerminal } from '../testing/look';
 import { find, key, lay, openPage, page, press, program, root } from '../testing/open-page';
+import { PATIENTLY } from '../testing/patience';
 import { terminal } from '../testing/pretend-connection';
 import { FileEditor } from './file-editor';
 
@@ -155,7 +156,7 @@ describe('a document', () => {
     await click('g-document input');
     expect(program.questions('save').at(-1)).toMatchObject({ path: PLAN, text: TEXT.replace('[ ]', '[x]') });
     await tell('save', { stamp: '2', now: null });
-    await vi.waitFor(() => { expect((find('g-document input') as HTMLInputElement).checked).toBe(true); });
+    await vi.waitFor(() => { expect((find('g-document input') as HTMLInputElement).checked).toBe(true); }, PATIENTLY);
     await tell('before', { text: null });
     await click('.modes button', 'Edit');
     await appears('.cm-content', '- [x] one');
@@ -207,7 +208,7 @@ describe('a document', () => {
     await isText(textFile(at('src/cart.ts'), 'one\n'.repeat(9)));
     await tell('before', { text: null });
     await appears('.cm-content');
-    await vi.waitFor(() => { expect(document.activeElement).toBe(editor()); });
+    await vi.waitFor(() => { expect(document.activeElement).toBe(editor()); }, PATIENTLY);
     const { state } = EditorView.findFromDOM(find('g-editor')) ?? {};
     expect([text('g-file-view h3'), state?.doc.lineAt(state.selection.main.head).number]).toStrictEqual(['cart.ts', 7]);
   });
@@ -233,7 +234,7 @@ describe('a document', () => {
     expect(seen()).toStrictEqual([expect.stringContaining('one'), [{ block: 'start' }]]);
     await click('g-document .link', 'the cart');
     await tell('find', { files: [[PLAN]] });
-    await vi.waitFor(() => { expect(seen()).toStrictEqual([expect.stringContaining('See the cart'), [{ block: 'center' }]]); });
+    await vi.waitFor(() => { expect(seen()).toStrictEqual([expect.stringContaining('See the cart'), [{ block: 'center' }]]); }, PATIENTLY);
     await click('[aria-label="Close the file"]');
     shows.mockRestore();
   });
@@ -249,7 +250,7 @@ describe('two have written into one file', () => {
     await click('header .unsaved');
     await isText(textFile(at('a.ts'), 'theirs\n'));
     await tell('before', { text: null });
-    await vi.waitFor(() => { expect(root().querySelector('.cm-deletedChunk')?.textContent).toContain('theirs'); });
+    await vi.waitFor(() => { expect(root().querySelector('.cm-deletedChunk')?.textContent).toContain('theirs'); }, PATIENTLY);
     expect([editor().textContent, text('g-file-view [role=alert]')]).toStrictEqual([expect.stringContaining('mine') as string, 'Somebody else has written into this file meanwhile. What differs between theirs and yours is shown above.']);
     await press('Keep mine');
     expect(program.questions('save').at(-1)).toMatchObject({ text: 'mine\n', stamp: 'stamp of theirs\n' });

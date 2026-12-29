@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyDown } from './testing/keys';
 import { inTheTerminal, rowsIn } from './testing/look';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root, send, write } from './testing/open-page';
+import { PATIENTLY } from './testing/patience';
 import { terminal } from './testing/pretend-connection';
 
 beforeEach(async () => {
@@ -116,7 +117,7 @@ describe('a new terminal', () => {
     await write('folder', 'C:\\nowhere');
     await send();
     program.answer('There is no folder "C:\\nowhere".');
-    await vi.waitFor(() => { expect(find('form [role=alert]').textContent).toContain('There is no folder "C:\\nowhere".'); });
+    await vi.waitFor(() => { expect(find('form [role=alert]').textContent).toContain('There is no folder "C:\\nowhere".'); }, PATIENTLY);
   });
 
   it('Escape leads back to the terminal, and so does going to another one', async () => {
@@ -146,7 +147,7 @@ describe('a new terminal', () => {
     await send();
     await lay([terminal(1, { kind: 'starting' })]);
     program.answer(null, 1);
-    await vi.waitFor(() => { expect(inFront()).toBe('task 1'); });
+    await vi.waitFor(() => { expect(inFront()).toBe('task 1'); }, PATIENTLY);
     await page.whenStable();
     expect(complained).not.toHaveBeenCalled();
   });

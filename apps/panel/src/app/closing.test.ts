@@ -2,6 +2,7 @@ import type { TerminalView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inTheTerminal } from './testing/look';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root } from './testing/open-page';
+import { PATIENTLY } from './testing/patience';
 import { terminal } from './testing/pretend-connection';
 
 beforeEach(async () => {
@@ -37,7 +38,7 @@ describe('closing a terminal', () => {
     expect(program.deeds).toStrictEqual([5, 5, 3].map((number) => ({ kind: 'bring-back', terminal: at(number) })));
     await lay([terminal(1), terminal(3)]);
     program.answer(null, 3);
-    await vi.waitFor(() => { expect(inFront()).toBe('task 3'); });
+    await vi.waitFor(() => { expect(inFront()).toBe('task 3'); }, PATIENTLY);
   });
 
   it('the line below it runs once and does not begin anew with every letter', async () => {

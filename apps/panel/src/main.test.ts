@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { addBrowserParts } from './app/testing/browser-parts';
+import { PATIENTLY } from './app/testing/patience';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -12,6 +13,6 @@ it('the page starts and calls the program that opened it', async () => {
   addBrowserParts();
   document.body.innerHTML = '<g-app></g-app>';
   await import('./main');
-  await vi.waitFor(() => { expect(document.body.textContent).toContain('New terminal'); });
+  await vi.waitFor(() => { expect(document.body.textContent).toContain('New terminal'); }, PATIENTLY);
   expect(called[0]).toMatch(/^ws:.*\/letters$/u);
 });

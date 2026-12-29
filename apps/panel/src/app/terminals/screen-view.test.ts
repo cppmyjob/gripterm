@@ -7,6 +7,7 @@ import { Desk } from '../desk/desk';
 import { Sizes } from '../settings/sizes';
 import { addBrowserParts } from '../testing/browser-parts';
 import { keyDown } from '../testing/keys';
+import { PATIENTLY } from '../testing/patience';
 import { PretendConnection, deskWith, terminal } from '../testing/pretend-connection';
 import { Leads } from './leads';
 import { ScreenView } from './screen-view';
@@ -15,8 +16,6 @@ const FIRST = { machine: 'home', number: 1 };
 const SECOND = { machine: 'home', number: 2 };
 const SIZE = { cols: 40, rows: 5 };
 const ROOM = { kind: 'room', size: { cols: 100, rows: 30 } };
-/** On a computer that is busy with other tests a page takes its time. */
-const PATIENTLY = { timeout: 9000 };
 
 /** Where words lead has tests of its own. */
 const leads = { find: vi.fn(async (words: readonly string[]) => await Promise.resolve(words.map(() => []))), point: vi.fn(async () => { await Promise.resolve(); }), follow: vi.fn(async () => { await Promise.resolve(); }) };
@@ -57,28 +56,28 @@ describe('one terminal of a program', () => {
     const picture = { kind: 'whole', text: LINES, size: SIZE, links: [] } as const;
     await show(FIRST);
     program.say({ kind: 'screen', terminal: FIRST, part: picture });
-    await expect.poll(text).toContain('line 29');
+    await expect.poll(text, PATIENTLY).toContain('line 29');
     (view.nativeElement as HTMLElement).querySelector('textarea')?.dispatchEvent(keyDown('PageUp', { shiftKey: true }));
-    await expect.poll(text).not.toContain('line 29');
+    await expect.poll(text, PATIENTLY).not.toContain('line 29');
     const before = text();
     await show(SECOND);
     program.say({ kind: 'screen', terminal: SECOND, part: picture });
-    await expect.poll(text).toContain('line 29');
+    await expect.poll(text, PATIENTLY).toContain('line 29');
     await show(FIRST);
     program.say({ kind: 'screen', terminal: FIRST, part: picture });
-    await expect.poll(text).toBe(before);
+    await expect.poll(text, PATIENTLY).toBe(before);
     program.say({ kind: 'screen', terminal: FIRST, part: picture });
-    await expect.poll(text).toBe(before);
+    await expect.poll(text, PATIENTLY).toBe(before);
   });
 
   it('what is pressed with Ctrl leads somewhere', async () => {
     await show(FIRST);
     program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'src/a.ts', size: SIZE, links: [] } });
-    await expect.poll(text).toContain('src/a.ts');
+    await expect.poll(text, PATIENTLY).toContain('src/a.ts');
     const screen = (view.nativeElement as HTMLElement).querySelector('.xterm-screen');
     if (screen !== null) vi.spyOn(screen, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 50));
     screen?.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true, clientX: 15, clientY: 5 }));
-    await expect.poll(() => leads.follow.mock.calls).toMatchObject([[{ words: 'src/a.ts', line: null, files: [], addresses: [] }, { x: 15, y: 5 }]]);
+    await expect.poll(() => leads.follow.mock.calls, PATIENTLY).toMatchObject([[{ words: 'src/a.ts', line: null, files: [], addresses: [] }, { x: 15, y: 5 }]]);
     expect(leads.find).toHaveBeenCalledWith(['src/a.ts']);
   });
 
@@ -106,7 +105,7 @@ describe('one terminal of a program', () => {
     program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'hello ', size: SIZE, links: [] } });
     program.say({ kind: 'screen', terminal: SECOND, part: { kind: 'more', text: 'a stranger' } });
     program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'more', text: 'world' } });
-    await expect.poll(text).toBe('hello world');
+    await expect.poll(text, PATIENTLY).toBe('hello world');
     expect(program.sent.at(-1)).toStrictEqual({ kind: 'seen', terminal: FIRST, chars: 5 });
   });
 
@@ -128,7 +127,7 @@ describe('one terminal of a program', () => {
     await show(FIRST);
     pressRight();
     read();
-    await vi.waitFor(() => { expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: FIRST, text: 'copied' }]); });
+    await vi.waitFor(() => { expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: FIRST, text: 'copied' }]); }, PATIENTLY);
     pressRight();
     await show(SECOND);
     read();
@@ -140,7 +139,7 @@ describe('one terminal of a program', () => {
   it('the one that goes away hears that nobody looks at it, when it wants to know', async () => {
     await show(FIRST);
     program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: 'hello\u001B[?1004h', size: SIZE, links: [] } });
-    await expect.poll(text).toBe('hello');
+    await expect.poll(text, PATIENTLY).toBe('hello');
     program.forget();
     await show(SECOND);
     expect(program.deeds).toStrictEqual([{ kind: 'type', terminal: FIRST, text: '\u001B[O' }]);

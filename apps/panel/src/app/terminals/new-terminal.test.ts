@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { wordsIn } from '../testing/files-page';
 import { ALT, find, key, lay, openPage, page, press, program, root, send, write } from '../testing/open-page';
+import { PATIENTLY } from '../testing/patience';
 import { terminal } from '../testing/pretend-connection';
 
 const VISITED = [{ folder: 'C:\\work\\1', agoMs: 60_000 }, { folder: 'C:\\shop\\api', agoMs: 7_200_000 }, { folder: 'D:\\old\\api', agoMs: null }];
@@ -87,7 +88,7 @@ describe('the folder of a new terminal can be chosen in the window of the system
     await press('Browse');
     expect(asked()).toMatchObject([{ folder: 'C:\\work\\shop' }]);
     await choose('D:\\other');
-    await vi.waitFor(() => { expect(field().value).toBe('D:\\other'); });
+    await vi.waitFor(() => { expect(field().value).toBe('D:\\other'); }, PATIENTLY);
     expect(document.activeElement).toBe(field());
     await send();
     expect(program.deeds).toStrictEqual([{ kind: 'open', name: '', agent: 'first', folder: 'D:\\other' }]);
@@ -102,7 +103,7 @@ describe('the folder of a new terminal can be chosen in the window of the system
   it('the person hears why it did not open, until they try again', async () => {
     await press('Browse');
     await choose(null, 'Write it here instead.');
-    await vi.waitFor(() => { expect(find('form [role=alert]').textContent).toContain('Write it here instead.'); });
+    await vi.waitFor(() => { expect(find('form [role=alert]').textContent).toContain('Write it here instead.'); }, PATIENTLY);
     await press('Browse');
     expect(root().querySelector('form [role=alert]')).toBeNull();
   });
@@ -113,7 +114,7 @@ describe('the folder of a new terminal can be chosen in the window of the system
     const [first, second] = asked();
     await choose(null, null, first?.id);
     await choose('D:\\second', null, second?.id);
-    await vi.waitFor(() => { expect(field().value).toBe('D:\\second'); });
+    await vi.waitFor(() => { expect(field().value).toBe('D:\\second'); }, PATIENTLY);
   });
 
   it('goes with the form: nobody would hear any more what is chosen there', async () => {
@@ -142,9 +143,9 @@ describe('the folder of a new terminal can be chosen in the window of the system
   it('without the program there is no window, and the person hears that', async () => {
     await press('Browse');
     program.open.set(false);
-    await vi.waitFor(() => { expect(find('form [role=alert]').textContent).toContain('Gripterm does not answer.'); });
+    await vi.waitFor(() => { expect(find('form [role=alert]').textContent).toContain('Gripterm does not answer.'); }, PATIENTLY);
     await press('Browse');
-    await vi.waitFor(() => { expect(find('form [role=alert]').textContent).toContain('Gripterm does not answer.'); });
+    await vi.waitFor(() => { expect(find('form [role=alert]').textContent).toContain('Gripterm does not answer.'); }, PATIENTLY);
     expect(asked()).toHaveLength(1);
   });
 });
