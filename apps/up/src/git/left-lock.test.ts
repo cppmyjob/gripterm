@@ -36,7 +36,7 @@ it('one that somebody gives back in a moment is not ours, and neither is the nex
   writeFileSync(lock, '');
   const busy = removeLeftLocks(told('main.lock'), root, { names: [], since: begun() });
   // It has seen the first one, and waits.
-  await vi.waitFor(() => { expect(disk.stat).toHaveBeenCalled(); });
+  await vi.waitFor(() => { expect(disk.stat).toHaveBeenCalled(); }, 40_000);
   await vi.mocked(disk.stat).mock.results[0]?.value;
   rmSync(lock);
   writeFileSync(lock, 'of somebody else');

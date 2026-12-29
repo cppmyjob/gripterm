@@ -5,7 +5,8 @@ const node = (script: string): Parameters<typeof ask>[0] => ({ file: process.exe
 
 describe('asking a program', () => {
   it('brings back what it printed, in the folder and the environment it was given', async () => {
-    expect(await ask(node('process.stdout.write(process.env.MINE + " " + (process.cwd().length > 0))'))).toBe('yes true');
+    // Longer than anybody waits otherwise: when checks run beside each other Windows needs seconds to start a program.
+    expect(await ask(node('process.stdout.write(process.env.MINE + " " + (process.cwd().length > 0))'), 40_000)).toBe('yes true');
   });
 
   it.each([

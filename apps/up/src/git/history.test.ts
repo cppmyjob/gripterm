@@ -163,10 +163,11 @@ describe('what a server has said to this window', () => {
       all.push(found);
       return await tellHistory(found, Date.now(), about);
     };
+    const before = Date.now();
     about.hear('refs/remotes/origin/main', false, numberOf('window', 'refs/remotes/origin/main'));
     const { push, unsent, elsewhere } = await look();
     // What only that branch has held lies on no server any more.
-    expect([push?.isThere, (push?.saidAgoMs ?? Infinity) < 5000, unsent.inAll, elsewhere]).toStrictEqual([false, true, 2, 0]);
+    expect([push?.isThere, (push?.saidAgoMs ?? Infinity) <= Date.now() - before, unsent.inAll, elsewhere]).toStrictEqual([false, true, 2, 0]);
     about.choose('main', 'push', 'mine');
     expect(await look()).toMatchObject({ push: { server: 'mine', isThere: false, saidAgoMs: null }, pull: { server: 'origin', isThere: false }, unsent: { inAll: 2 }, elsewhere: 0 });
     // Somebody sends it in a terminal, and nobody has told this window.

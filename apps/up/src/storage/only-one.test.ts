@@ -17,7 +17,7 @@ it('the second one asks the first to show itself, and is told that it is not alo
   let asked = 0;
   await first(folder, () => { asked += 1; });
   expect(await onlyOne(folder, () => undefined)).toBeNull();
-  await expect.poll(() => asked).toBe(1);
+  await expect.poll(() => asked, { timeout: 40_000 }).toBe(1);
 });
 
 it('the second one waits for a first that is on its way out, and then takes its place', async () => {

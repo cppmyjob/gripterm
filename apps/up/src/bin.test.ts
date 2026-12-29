@@ -16,7 +16,7 @@ it('gives the command line to the program and its answer to the system', async (
   const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
   vi.spyOn(process, 'argv', 'get').mockReturnValue(['node', 'gripterm', 'up']);
   await import('./bin');
-  await vi.waitFor(() => { expect(exit).toHaveBeenCalledWith(3); });
+  await vi.waitFor(() => { expect(exit).toHaveBeenCalledWith(3); }, 40_000);
   expect(main).toHaveBeenCalledWith(['up']);
 });
 

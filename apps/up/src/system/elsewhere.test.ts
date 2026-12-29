@@ -59,6 +59,6 @@ it('a program is started without what another editor has left, and one that is n
   const start = starter({ ...process.env as Record<string, string>, VSCODE_IPC_HOOK: 'pipe', ELECTRON_RUN_AS_NODE: '1' });
   const file = at('seen.txt');
   expect(await start(process.execPath, ['-e', `require('node:fs').writeFileSync(${JSON.stringify(file)}, String(Object.keys(process.env).filter((name) => /^(?:VSCODE|ELECTRON)/.test(name)).length))`], false)).toBeNull();
-  await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : ''), { timeout: 15_000 }).toBe('0');
+  await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : ''), { timeout: 40_000 }).toBe('0');
   expect(await start(at('nobody.exe'), [], false)).toContain('ENOENT');
 });

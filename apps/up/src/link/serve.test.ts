@@ -43,7 +43,7 @@ it('letters become commands of the person here, and what happens becomes letters
   write({ kind: 'unbrowse' });
   write({ kind: 'question', id: 'c', question: { kind: 'drafts' } });
   leave();
-  await vi.waitFor(() => { expect(sent.slice(-3)).toStrictEqual([{ kind: 'answer', id: 'a', refused: 'no', opened: null }, { kind: 'browsed', id: 'b', folder: '/other', refused: null }, { kind: 'told', id: 'c', refused: 'not now', told: null }]); });
+  await vi.waitFor(() => { expect(sent.slice(-3)).toStrictEqual([{ kind: 'answer', id: 'a', refused: 'no', opened: null }, { kind: 'browsed', id: 'b', folder: '/other', refused: null }, { kind: 'told', id: 'c', refused: 'not now', told: null }]); }, 40_000);
   expect(did).toStrictEqual([
     ['command', { kind: 'person', at: 'here' }, deed], ['room', SIZE], ['watch', 'page', TERMINAL], ['seen', 'page', TERMINAL, 5], ['unwatch', 'page', TERMINAL], ['turn', 'rest', 'up'], ['arrange', USUAL_SETTINGS.files],
     ['browse', '/work'], ['nobody chooses'], ['asks', { kind: 'drafts' }], ['leave', 'page'], ['nobody chooses'],

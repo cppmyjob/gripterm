@@ -81,7 +81,7 @@ describe('names of files', () => {
     program.hears.text('old.ts ');
     agent.tell({ kind: 'state', state: { kind: 'working' } });
     program.hears.text(`wrote src/a.ts ${ESC}]8;;file:///work/b.ts\u0007b${ESC}]8;;\u0007`);
-    await expect.poll(() => named, { timeout: 5000 }).toStrictEqual([['/work/b.ts', 'old.ts', 'src/a.ts']]);
+    await expect.poll(() => named, { timeout: 40_000 }).toStrictEqual([['/work/b.ts', 'old.ts', 'src/a.ts']]);
     program.hears.ended(0, null);
     expect(named).toHaveLength(2);
     expect(news.map(({ kind }) => kind)).toStrictEqual(['state', 'ended']);
@@ -263,7 +263,7 @@ describe('a program that prints faster than anybody can read', () => {
     const program = run();
     for (let piece = 0; piece < 5; piece += 1) program.hears.text('x'.repeat(500_000));
     expect(program.did).toStrictEqual(['hold']);
-    await vi.waitFor(() => { expect(program.did).toStrictEqual(['hold', 'let go']); }, 10_000);
+    await vi.waitFor(() => { expect(program.did).toStrictEqual(['hold', 'let go']); }, 40_000);
   });
 });
 

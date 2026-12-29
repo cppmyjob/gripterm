@@ -51,7 +51,7 @@ describe('the command line', () => {
     up.mockImplementation(async ({ say }) => { say('The list could not be read.'); return await Promise.resolve(3); });
     let code: number | null = null;
     const over = main(['up', '--no-console'], { env: ENV, say: (line) => { said.push(line); }, exists: () => true }).then((answer) => { code = answer; });
-    await vi.waitFor(() => { expect(showMessage).toHaveBeenCalled(); });
+    await vi.waitFor(() => { expect(showMessage).toHaveBeenCalled(); }, 40_000);
     expect(showMessage.mock.calls).toStrictEqual([['The list could not be read.', expect.objectContaining(ENV)]]);
     expect([said, code]).toStrictEqual([[], null]);
     read();

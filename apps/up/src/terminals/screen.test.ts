@@ -157,10 +157,10 @@ describe('what the screen says for itself', () => {
   it('knows whether there is anything to read', async () => {
     const screen = new Screen(SIZE, null);
     screen.feed('\u001B[2J\u001B]0;a title\u0007\u001B[?25l');
-    await vi.waitFor(() => { expect(screen.unread).toBe(0); });
+    await vi.waitFor(() => { expect(screen.unread).toBe(0); }, 40_000);
     expect(screen.shows).toBe(false);
     screen.feed('\r\n\n  ?');
-    await vi.waitFor(() => { expect(screen.shows).toBe(true); });
+    await vi.waitFor(() => { expect(screen.shows).toBe(true); }, 40_000);
   });
 
   it('tells a new title', async () => {

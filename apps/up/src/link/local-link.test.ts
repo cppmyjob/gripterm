@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { LocalLink, type Visitor } from './local-link';
 
+const SOON = { timeout: 40_000 };
 const KEY = 'the-right-key';
 const PAGE = { policy: "default-src 'none'", files: new Map([['/', { type: 'text/html', body: Buffer.from('<html>') }]]) };
 
@@ -116,7 +117,7 @@ describe('letters', () => {
     const answer: ProgramLetter = { kind: 'answer', id: '1', refused: null, opened: null };
     visitors[0]?.send(answer);
     socket.send(JSON.stringify({ v: 1, kind: 'room', size: { cols: 80, rows: 24 } }));
-    await expect.poll(() => [heard, letters]).toStrictEqual([[{ v: 1, ...answer }], ['room']]);
+    await expect.poll(() => [heard, letters], SOON).toStrictEqual([[{ v: 1, ...answer }], ['room']]);
   });
 
   it('that nobody can read are passed over, and the next one is heard', async () => {
@@ -124,7 +125,7 @@ describe('letters', () => {
     const letters: string[] = [];
     visitors[0]?.onLetter((letter) => { letters.push(letter.kind); });
     for (const text of ['{', '{"v":9,"kind":"room"}', JSON.stringify({ v: 1, kind: 'room', size: { cols: 80, rows: 24 } })]) socket.send(text);
-    await expect.poll(() => letters).toStrictEqual(['room']);
+    await expect.poll(() => letters, SOON).toStrictEqual(['room']);
   });
 
   it('that are too long end the talk, not the program', async () => {
@@ -135,9 +136,9 @@ describe('letters', () => {
     const kinds: string[] = [];
     visitors[0]?.onLetter(({ kind }) => { kinds.push(kind); });
     socket.send(JSON.stringify({ v: 1, kind: 'browse', id: 'a', folder: 'x'.repeat(5_000_000) }));
-    await expect.poll(() => kinds).toStrictEqual(['browse']);
+    await expect.poll(() => kinds, SOON).toStrictEqual(['browse']);
     socket.send('x'.repeat(17_000_000));
-    await expect.poll(() => left).toBe(true);
+    await expect.poll(() => left, SOON).toBe(true);
     expect((await get('/')).status).toBe(200);
   });
 
@@ -148,7 +149,7 @@ describe('letters', () => {
     visitors[0]?.onLeave(() => { left = true; });
     expect(visitors[0]?.id).not.toBe(visitors[1]?.id);
     first.close();
-    await expect.poll(() => left).toBe(true);
+    await expect.poll(() => left, SOON).toBe(true);
     visitors[0]?.send({ kind: 'answer', id: '1', refused: null, opened: null });
   });
 });

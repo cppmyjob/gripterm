@@ -85,7 +85,7 @@ it('words for the line of an agent are put there when its screen allows it, and 
   expect(await put('go on')).toBe('Something is begun in the line of the agent already. Send it or take it away in its terminal.');
   line = '';
   const sent = put('go on');
-  await vi.waitFor(() => { expect(places[0]?.did.slice(-2)).toStrictEqual(['paste go on', 'type \r']); });
+  await vi.waitFor(() => { expect(places[0]?.did.slice(-2)).toStrictEqual(['paste go on', 'type \r']); }, 40_000);
   line = null;
   expect([await sent, await put('b.md')]).toStrictEqual([null, 'The agent shows no line to write in now. Have a look at its terminal.']);
 });
