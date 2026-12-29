@@ -51,6 +51,15 @@ describe('the next time', () => {
     expect(readFileSync(file(), 'utf8').match(/places/gu)).toHaveLength(1);
   });
 
+  it('the folders in which terminals were started are there too, and a list without them says nothing of it', () => {
+    const machine = open().read(NOW).desk.machine.id;
+    open().write(deskOf(machine));
+    expect(open().read(NOW).desk).not.toHaveProperty('visited');
+    const visited = [{ folder: '/work', at: 7 }, { folder: '/old', at: null }];
+    open().write({ ...deskOf(machine), visited });
+    expect(open().read(NOW).desk.visited).toStrictEqual(visited);
+  });
+
   it('a change that is nothing to remember is not written', () => {
     const keeper = open();
     const machine = keeper.read(NOW).desk.machine.id;

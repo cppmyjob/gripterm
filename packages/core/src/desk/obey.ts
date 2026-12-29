@@ -6,6 +6,7 @@ import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
 import { nameFor } from './names';
+import { withVisited, withoutVisited } from './visited';
 
 /** What has to be done in the world. The program does it and decides nothing. */
 export type Effect =
@@ -56,7 +57,7 @@ function open(desk: Desk, by: Author, deed: Extract<Deed, { kind: 'open' }>, { n
     since: now,
     conversation: null,
   };
-  return { kind: 'done', desk: { ...desk, nextNumber: desk.nextNumber + 1, terminals: [...desk.terminals, terminal] }, effects: [{ kind: 'start', terminal: address }], opened: address };
+  return { kind: 'done', desk: { ...desk, nextNumber: desk.nextNumber + 1, terminals: [...desk.terminals, terminal], visited: withVisited(desk, deed.folder, now) }, effects: [{ kind: 'start', terminal: address }], opened: address };
 }
 
 function rename(desk: Desk, terminal: Terminal, wanted: string): Outcome {
@@ -104,7 +105,7 @@ function put(desk: Desk, { address, state }: Terminal, { text, send }: { readonl
   return done(desk, { kind: 'put', terminal: address, text, send });
 }
 
-function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, { kind: 'open' }> }, now: Now): Outcome {
+function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, { kind: 'forget-folder' | 'open' }> }, now: Now): Outcome {
   switch (deed.kind) {
     case 'close': return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, { kind: 'stop', terminal: terminal.address });
     case 'rename': return rename(desk, terminal, deed.name);
@@ -120,6 +121,7 @@ function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Au
 /** A command and the desk before it: the desk after it and what has to be done, or why not. */
 export function obey(desk: Desk, { by, deed }: Command, now: Now): Outcome {
   if (deed.kind === 'open') return open(desk, by, deed, now);
+  if (deed.kind === 'forget-folder') return done({ ...desk, visited: withoutVisited(desk, deed.folder) });
   const terminal = find(desk, deed.terminal);
   return terminal === undefined ? refused(NOT_HERE) : obeyFor(desk, terminal, { by, deed }, now);
 }

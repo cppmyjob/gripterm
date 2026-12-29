@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { find, lay, openPage, page, press, program, root, send, write } from '../testing/open-page';
+import { wordsIn } from '../testing/files-page';
+import { ALT, find, key, lay, openPage, page, press, program, root, send, write } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
+
+const VISITED = [{ folder: 'C:\\work\\1', agoMs: 60_000 }, { folder: 'C:\\shop\\api', agoMs: 7_200_000 }, { folder: 'D:\\old\\api', agoMs: null }];
 
 beforeEach(async () => {
   await openPage();
-  await lay([terminal(1)]);
+  await lay([terminal(1)], { visited: VISITED });
   await press('New terminal');
 });
 afterEach(() => { page.destroy(); });
@@ -15,6 +18,68 @@ async function choose(folder: string | null, refused: string | null = null, id =
   program.say({ kind: 'browsed', id, folder, refused });
   await page.whenStable();
 }
+
+describe('the folders in which terminals were started', () => {
+  const rows = (): readonly string[] => [...root().querySelectorAll('g-visited-folders li')].map((row) => `${row.querySelector('[aria-selected=true]') === null ? '' : '> '}${wordsIn(row)}`);
+  const row = (words: string): HTMLElement => find('g-visited-folders [role=option]', words);
+
+  it('are offered below, the last one first. The one that is written there is marked, a press takes another one, and Enter starts there', async () => {
+    expect(rows()).toStrictEqual(['> 1 C:\\work 1 min ×', 'api C:\\shop 2 h ×', 'api D:\\old ×']);
+    row('C:\\shop').click();
+    await page.whenStable();
+    expect([field().value, rows()[1]]).toStrictEqual(['C:\\shop\\api', '> api C:\\shop 2 h ×']);
+    await send();
+    expect(program.deeds).toStrictEqual([{ kind: 'open', name: '', agent: 'first', folder: 'C:\\shop\\api' }]);
+  });
+
+  it('are gone through with the arrows while the name is written, and there is an end to them. The agents have arrows of their own', async () => {
+    expect((document.activeElement as HTMLInputElement).name).toBe('name');
+    const places: string[] = [];
+    for (const code of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp']) { await key(code); places.push(field().value); }
+    expect(places).toStrictEqual(['C:\\shop\\api', 'D:\\old\\api', 'D:\\old\\api', 'C:\\shop\\api']);
+    find('input[type=radio]').focus();
+    await key('ArrowDown');
+    await key('ArrowDown', ALT);
+    expect(field().value).toBe('C:\\shop\\api');
+  });
+
+  it('are found by a part of the name: Enter starts in the first that fits, or in the one the arrows have come to', async () => {
+    await write('folder', 'API');
+    expect(rows()).toStrictEqual(['> api C:\\shop 2 h ×', 'api D:\\old ×']);
+    expect([...root().querySelectorAll('g-visited-folders mark')].map((mark) => mark.textContent).filter((text) => text !== '')).toStrictEqual(['api', 'api']);
+    field().focus();
+    await key('ArrowDown');
+    expect([field().value, rows().length]).toStrictEqual(['D:\\old\\api', 2]);
+    await write('folder', 'api');
+    await send();
+    expect(program.deeds).toStrictEqual([{ kind: 'open', name: '', agent: 'first', folder: 'C:\\shop\\api' }]);
+  });
+
+  it('a path that is written from its beginning is meant as it stands, also when one of them begins like it', async () => {
+    await write('folder', 'C:\\shop');
+    expect(rows()).toStrictEqual(['api C:\\shop 2 h ×']);
+    await send();
+    await write('folder', 'nothing like it');
+    expect(root().querySelector('g-visited-folders')).toBeNull();
+    await key('ArrowDown');
+    expect(program.deeds).toMatchObject([{ folder: 'C:\\shop' }]);
+  });
+
+  it('two presses start there at once, and the keyboard stays where the person writes', async () => {
+    const held = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    row('D:\\old').dispatchEvent(held);
+    row('D:\\old').click();
+    row('D:\\old').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await page.whenStable();
+    expect([held.defaultPrevented, program.deeds]).toStrictEqual([true, [{ kind: 'open', name: '', agent: 'first', folder: 'D:\\old\\api' }]]);
+  });
+
+  it('one can be taken off the list, and that chooses nothing', async () => {
+    (row('C:\\shop').nextElementSibling as HTMLElement).click();
+    await page.whenStable();
+    expect([program.deeds, field().value]).toStrictEqual([[{ kind: 'forget-folder', folder: 'C:\\shop\\api' }], 'C:\\work\\1']);
+  });
+});
 
 describe('the folder of a new terminal can be chosen in the window of the system', () => {
   it('which opens at the one that is written. The choice takes its place, and Enter starts the terminal there', async () => {

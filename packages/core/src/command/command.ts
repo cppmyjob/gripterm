@@ -11,6 +11,8 @@ export type Author =
 
 export type Deed =
   | { readonly kind: 'open'; readonly name: string; readonly agent: string; readonly folder: string }
+  /** Takes it off the list of folders that is offered for a new terminal. Nothing happens to the folder. */
+  | { readonly kind: 'forget-folder'; readonly folder: string }
   | { readonly kind: 'close'; readonly terminal: Address }
   | { readonly kind: 'rename'; readonly terminal: Address; readonly name: string }
   /** To another place in the list: before this one, or to the end. */

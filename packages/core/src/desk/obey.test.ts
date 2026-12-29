@@ -44,6 +44,22 @@ describe('a new terminal', () => {
     expect(after.terminals[1]?.name).toBe('shop 2');
   });
 
+  it('its folder is offered for the next one: the last one first, each once, and not more than ten', () => {
+    const folders = (before: Desk): readonly unknown[] => (before.visited ?? []).map(({ folder, at: when }) => [folder, when]);
+    // Nobody has noted down where these were started, or when.
+    const first = done(command(desk(terminal(1, { folder: '/old' }), terminal(2), terminal(3, { folder: '/old' })), open)).desk;
+    expect(folders(first)).toStrictEqual([['/work/shop', NOW], ['/old', null], ['/work', null]]);
+    expect(folders(done(command(first, { ...open, folder: '/old/' })).desk)).toStrictEqual([['/old/', NOW], ['/work/shop', NOW], ['/work', null]]);
+    const many = Array.from({ length: 12 }, (_, number) => `/${number}`).reduce((before, folder) => done(command(before, { ...open, folder })).desk, first);
+    expect([many.visited?.length, many.visited?.at(-1)?.folder]).toStrictEqual([10, '/2']);
+  });
+
+  it('a folder that is taken off that list comes back when a terminal is started there', () => {
+    const first = done(command(desk(terminal(1), terminal(2, { folder: '/api' })), { kind: 'forget-folder', folder: '/work' })).desk;
+    expect([first.visited, first.terminals.length]).toStrictEqual([[{ folder: '/api', at: null }], 2]);
+    expect(done(command(first, { ...open, folder: '/work' })).desk.visited?.map(({ folder }) => folder)).toStrictEqual(['/work', '/api']);
+  });
+
   it('is refused for an agent nobody knows', () => {
     expect(why(command(desk(), { ...open, agent: 'third-agent' }))).toBe('This program does not know the agent "third-agent".');
   });

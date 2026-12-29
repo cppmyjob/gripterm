@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Address, type Desk, NO_PLACES, type Places } from '@gripterm/core';
+import { type Address, type Desk, NO_PLACES, type Places, type Visited } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
 import { readKept, writeWhole } from './whole-file';
 
@@ -24,6 +24,8 @@ interface Kept {
   readonly version: number;
   readonly nextNumber: number;
   readonly terminals: readonly KeptTerminal[];
+  /** Left out by every program that did not know it. */
+  readonly visited?: readonly Visited[] | undefined;
 }
 
 const { record, text, count, whole, orNull, orMissing, yesOrNo, listOf } = shape;
@@ -32,18 +34,20 @@ const isList = record<Kept>({
   version: whole,
   nextNumber: count,
   terminals: listOf(record<KeptTerminal>({ number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo, places: orMissing(isPlaces) })),
+  visited: orMissing(listOf(record<Visited>({ folder: text, at: orNull(count) }))),
 });
 const isKept = (value: unknown): value is Kept => isList(value) && value.version === VERSION;
 
 const isEmpty = ({ added, found, dropped }: Places = NO_PLACES): boolean => added.length + found.length + dropped.length === 0;
 
-const written = ({ nextNumber, terminals }: Desk): string => {
+const written = ({ nextNumber, terminals, visited }: Desk): string => {
   const kept: Kept = {
     version: VERSION,
     nextNumber,
     terminals: terminals.map(({ address, name, agent, folder, places, conversation, state }) => ({
       number: address.number, name, agent, folder, conversation: conversation?.id ?? null, running: state.kind !== 'stopped', ...(isEmpty(places) ? {} : { places }),
     })),
+    ...(visited === undefined ? {} : { visited }),
   };
   return `${JSON.stringify(kept, null, 2)}\n`;
 };
@@ -73,7 +77,7 @@ export class DeskFile {
   public read(now: number): Remembered {
     const { id: machine, fresh } = this._machine();
     const { kept, putAside } = readKept(this._file, isKept, now);
-    const { nextNumber, terminals } = kept ?? { nextNumber: fresh ? 1 : Math.ceil(now / SECOND), terminals: [] };
+    const { nextNumber, terminals, visited }: Omit<Kept, 'version'> = kept ?? { nextNumber: fresh ? 1 : Math.ceil(now / SECOND), terminals: [] };
     const at = (number: number): Address => ({ machine, number });
     return {
       desk: {
@@ -82,6 +86,7 @@ export class DeskFile {
         terminals: terminals.map(({ number, name, agent, folder, places, conversation }) => ({
           address: at(number), name, agent, folder, state: { kind: 'stopped', code: null, why: null }, since: now, conversation: conversation === null ? null : { id: conversation }, ...(places === undefined ? {} : { places }),
         })),
+        ...(visited === undefined ? {} : { visited }),
       },
       running: terminals.filter(({ running }) => running).map(({ number }) => at(number)),
       putAside,

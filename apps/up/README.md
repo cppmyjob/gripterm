@@ -33,6 +33,14 @@ with another ending:
 `gripterm --version` says which version this is and what it was built from. The settings in
 the window say it too.
 
+## Terminals
+
+`Alt+N` opens another one. The last folders you have worked in stand below the form: the arrows go
+through them while you write the name, a part of a name finds them, and `Enter` starts the agent.
+
+A press on the name above a terminal, or `Alt+E`, writes another one. When you rename the
+conversation in Claude Code with `/rename`, the terminal gets that name too.
+
 ## Files
 
 `Alt+G` opens the files of the terminal in front, on the right.

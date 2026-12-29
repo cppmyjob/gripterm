@@ -5,6 +5,7 @@ export { type News, learn } from './desk/learn';
 export { nextWaiting } from './desk/next-waiting';
 export { type Effect, type Outcome, obey } from './desk/obey';
 export { stepFrom } from './desk/step';
+export { type Visited, visitedOn } from './desk/visited';
 export { eachOnce, lastPart, samePath, wayTo } from './files/paths';
 export { boxesIn, ticked } from './files/boxes';
 export { LETTERS, type Letters, type LettersName, likelyLetters } from './files/letters';
