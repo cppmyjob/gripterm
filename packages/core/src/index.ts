@@ -1,9 +1,9 @@
 export type { Agent, AgentNews, Ask, Earlier, EnvChange, Launch, LaunchPlan, NotNow, Running, Seen, Talk } from './agent/agent';
 export type { Author, Command, Deed } from './command/command';
-export { type Desk, type Machine, find } from './desk/desk';
+export { type Desk, type Machine, find, holderOf } from './desk/desk';
 export { type News, learn } from './desk/learn';
 export { LEAVES_AFTER_MS, type Leaving, findLeaving } from './desk/leaving';
-export { isOfTheFolder, nameToTell } from './desk/names';
+export { asName, isOfTheFolder, nameToTell } from './desk/names';
 export { nextWaiting } from './desk/next-waiting';
 export { type Effect, type Outcome, obey } from './desk/obey';
 export { stepFrom } from './desk/step';

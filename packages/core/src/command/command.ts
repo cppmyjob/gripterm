@@ -10,7 +10,8 @@ export type Author =
   | { readonly kind: 'agent'; readonly terminal: Address };
 
 export type Deed =
-  | { readonly kind: 'open'; readonly name: string; readonly agent: string; readonly folder: string }
+  /** With an earlier conversation of this agent, and how the person has read it is called, or with a fresh one. */
+  | { readonly kind: 'open'; readonly name: string; readonly agent: string; readonly folder: string; readonly conversation?: { readonly id: string; readonly called: string } | undefined }
   /** Takes it off the list of folders that is offered for a new terminal. Nothing happens to the folder. */
   | { readonly kind: 'forget-folder'; readonly folder: string }
   /** Ends its program at once. */

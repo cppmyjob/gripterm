@@ -11,6 +11,7 @@ const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home
 
 const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'command', id: 'a1', deed: { kind: 'open', name: '', agent: 'first-agent', folder: '/work' } },
+  { kind: 'command', id: 'b5', deed: { kind: 'open', name: '', agent: 'first-agent', folder: '/work', conversation: { id: 'c1', called: 'main talk' } } },
   { kind: 'command', id: 'a2', deed: { kind: 'close', terminal: HOME } },
   { kind: 'command', id: 'b1', deed: { kind: 'forget-folder', folder: '/old' } },
   { kind: 'command', id: 'b2', deed: { kind: 'let-go', terminal: HOME } },

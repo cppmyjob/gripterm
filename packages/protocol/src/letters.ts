@@ -2,7 +2,7 @@ import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDT
 import { address } from './address';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
-import { type Check, between, count, listOf, oneOf, orNull, record, text, whole, word, yesOrNo } from './shape';
+import { type Check, between, count, listOf, oneOf, orMissing, orNull, record, text, whole, word, yesOrNo } from './shape';
 
 /** Machines are not updated together, so every letter says which version it speaks. */
 const LETTER_VERSION = 1;
@@ -145,7 +145,7 @@ export const isSettings = record<Settings>({ terminalText: within(DIALS.terminal
 const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
 const deed: Check<Deed> = oneOf<Deed>(
-  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text }),
+  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text, conversation: orMissing(record<{ readonly id: string; readonly called: string }>({ id: text, called: text })) }),
   record<Extract<Deed, { kind: 'forget-folder' }>>({ kind: word('forget-folder'), folder: text }),
   record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
   record<Extract<Deed, { kind: 'let-go' }>>({ kind: word('let-go'), terminal: address }),

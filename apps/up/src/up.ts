@@ -24,6 +24,7 @@ import { readPage } from './link/page-files';
 import { type Folders, serve } from './link/serve';
 import { type FullEnv, ownEnvironment } from './programs/environment';
 import { type Found, findProgram } from './programs/find-program';
+import { earlier } from './programs/earlier';
 import { cannotStart, prepare } from './programs/prepare';
 import { dataFolder } from './storage/data-folder';
 import { DeskFile } from './storage/desk-file';
@@ -147,7 +148,7 @@ function filesAround(keeper: DeskKeeper, { env: given, home, agents, programs, t
   const elsewhere: Knows['elsewhere'] = async (wanted) => (wanted.what === 'browser' ? await programs.open(wanted) : await reach.to(wanted.path, async () => await programs.open(wanted)));
   const roots = (): readonly string[] => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? []), ...(places?.found ?? [])]);
   return { works, errands, answer: answersFrom({
-    ...texts({ reach, home, locale }), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere,
+    ...texts({ reach, home, locale }), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
     folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
     names: async ({ folders }) => ({ folders: await allNames(folders, { git, reach, keepers: new Keepers(home) }) }),
   }) };

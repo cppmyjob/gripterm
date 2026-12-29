@@ -15,14 +15,15 @@ export interface Ready {
   readonly line: Agent['line'];
 }
 
-interface Around {
+export interface Around {
   readonly env: FullEnv;
   readonly find: (command: string) => Promise<Found | null>;
 }
 
 const isFolder = async (folder: string): Promise<boolean> => await stat(folder).then((found) => found.isDirectory(), () => false);
 
-async function lookFor({ title, command }: Agent, folder: string, { find }: Around): Promise<Found | NotNow> {
+/** The program of an agent for this folder, or why there is none. */
+export async function lookFor({ title, command }: Agent, folder: string, { find }: Around): Promise<Found | NotNow> {
   const found = await find(command);
   if (found === null) return { refused: `${title} is not on this computer. Install it, then try again: Gripterm looks for "${command}".` };
   // Tomorrow the program may be started somewhere else.
@@ -36,13 +37,16 @@ export async function cannotStart(agent: Agent, folder: string, around: Around):
   return 'refused' in found ? found.refused : null;
 }
 
+/** Starts that program once more in this folder, to ask it something. */
+export const askerOf = ({ file, before }: Found, folder: string, env: FullEnv): Ask => async (args, change, talk) => await ask({ file, args: [...before, ...args], folder, env: changed(env, change ?? {}), talk });
+
 /** Everything it takes to start the agent of a terminal. */
 export async function prepare(agent: Agent, terminal: Pick<Terminal, 'conversation' | 'folder' | 'written'>, around: Around): Promise<NotNow | Ready> {
   const { folder, conversation } = terminal;
   const found = await lookFor(agent, folder, around);
   if ('refused' in found) return found;
   const { env } = around;
-  const asking: Ask = async (args, change, talk) => await ask({ file: found.file, args: [...found.before, ...args], folder, env: changed(env, change ?? {}), talk });
+  const asking = askerOf(found, folder, env);
   const launch = await agent.launch({ name: nameToTell(terminal), folder, conversation, freshId: randomUUID(), env, ask: asking });
   if ('refused' in launch) return launch;
   return { program: { file: found.file, args: [...found.before, ...launch.args], folder, env: changed(env, launch.env) }, launch, ask: asking, line: agent.line };

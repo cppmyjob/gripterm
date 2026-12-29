@@ -4,7 +4,7 @@ import { type Address, sameAddress } from '../terminal/address';
 import { NO_PLACES, withAdded, withDropped, withSeen } from '../terminal/places';
 import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
-import { type Desk, change, find } from './desk';
+import { type Desk, change, find, holderOf } from './desk';
 import { LEAVES_AFTER_MS, findLeaving, withLeaving, withoutLeaving } from './leaving';
 import { nameFor } from './names';
 import { withVisited, withoutVisited } from './visited';
@@ -43,26 +43,36 @@ const TAKES_NOTHING: Readonly<Partial<Record<TerminalState['kind'], string>>> = 
   unclear: 'Nobody can say what the agent is doing now. Have a look at its terminal.',
 };
 const refused = (why: string): Outcome => ({ kind: 'refused', why });
-const done = (desk: Desk, ...effects: readonly Effect[]): Outcome => ({ kind: 'done', desk, effects, opened: null });
+const done = (desk: Desk, ...effects: readonly Effect[]): Extract<Outcome, { kind: 'done' }> => ({ kind: 'done', desk, effects, opened: null });
+
+type Opening = Extract<Deed, { kind: 'open' }>;
 
 /** From anywhere else only what a file on this disk describes may be started. There are no such files yet. */
 const mayStart = (by: Author): boolean => by.kind === 'person' && by.at === 'here';
 
-function open(desk: Desk, by: Author, deed: Extract<Deed, { kind: 'open' }>, { now, agents }: Now): Outcome {
-  if (!mayStart(by)) return refused('Only a person at this computer can start this.');
-  if (!agents.includes(deed.agent)) return refused(`This program does not know the agent "${deed.agent}".`);
-  const address = { machine: desk.machine.id, number: desk.nextNumber };
-  const written = deed.name.trim();
-  const terminal: Terminal = {
-    address,
-    name: nameFor(deed.name, deed.folder, desk.terminals.map(({ name }) => name)),
-    agent: deed.agent,
-    folder: deed.folder,
+function newTerminal({ machine, nextNumber, terminals }: Desk, { name, agent, folder, conversation }: Opening, now: number): Terminal {
+  const written = name.trim();
+  const id = conversation?.id ?? null;
+  return {
+    address: { machine: machine.id, number: nextNumber },
+    name: nameFor(written || (conversation?.called ?? ''), folder, terminals.map((other) => other.name)),
+    agent,
+    folder,
     state: { kind: 'starting' },
     since: now,
-    conversation: null,
-    ...(written === '' ? {} : { written: { name: written, at: now, conversation: null, isKnown: false } }),
+    conversation: id === null ? null : { id },
+    ...(written === '' ? {} : { written: { name: written, at: now, conversation: id, isKnown: false } }),
   };
+}
+
+/** Whoever goes on with a conversation that is there already is led to it. */
+function open(desk: Desk, by: Author, deed: Opening, { now, agents }: Now): Outcome {
+  if (!mayStart(by)) return refused('Only a person at this computer can start this.');
+  if (!agents.includes(deed.agent)) return refused(`This program does not know the agent "${deed.agent}".`);
+  const there = deed.conversation === undefined ? undefined : holderOf(desk, deed.agent, deed.conversation.id);
+  if (there !== undefined) return find(desk, there.address) === undefined ? bringBack(desk, there.address) : { ...done(desk), opened: there.address };
+  const terminal = newTerminal(desk, deed, now);
+  const { address } = terminal;
   return { kind: 'done', desk: { ...desk, nextNumber: desk.nextNumber + 1, terminals: [...desk.terminals, terminal], visited: withVisited(desk, deed.folder, now) }, effects: [{ kind: 'start', terminal: address }], opened: address };
 }
 

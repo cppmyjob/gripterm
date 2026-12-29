@@ -8,7 +8,10 @@ const LONGEST_NAME = 60;
 /** Counts what a person sees as one sign: some are made of several. */
 const signs = new Intl.Segmenter('en', { granularity: 'grapheme' });
 
-const cut = (text: string, most: number): string => Array.from(signs.segment(text), ({ segment }) => segment).slice(0, most).join('').trimEnd();
+/** Longer ones are possible, and then there are fewer of them. Nobody counts through a whole page for one line. */
+const LONGEST_SIGN = 20;
+
+const cut = (text: string, most: number): string => Array.from(signs.segment(text.slice(0, most * LONGEST_SIGN)), ({ segment }) => segment).slice(0, most).join('').trimEnd();
 
 /** What is written over several lines, or has keys in it, is one line in the list. */
 const inOneLine = (text: string): string => text.replace(/[\s\p{Cc}]+/gu, ' ').trim();
@@ -19,6 +22,9 @@ function withNumber(name: string, number: number): string {
   const ending = number === 1 ? '' : ` ${number}`;
   return `${cut(name, LONGEST_NAME - ending.length)}${ending}`;
 }
+
+/** These words as they would stand in the list. */
+export const asName = (words: string): string => cut(inOneLine(words), LONGEST_NAME);
 
 /** What a terminal is called, or the name of the folder when that is nothing; and a number when somebody has it already. */
 export function nameFor(wanted: string, folder: string, taken: readonly string[]): string {

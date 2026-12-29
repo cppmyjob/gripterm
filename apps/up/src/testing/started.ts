@@ -27,6 +27,7 @@ const STAND_IN: Agent = {
     },
   }),
   line: ({ rows }) => (rows.join('').includes('hello') ? '' : null),
+  earlier: async ({ folder }) => await Promise.resolve([{ id: 'c1', called: `said in ${path.basename(folder)}`, isNamed: false, at: 0 }]),
 };
 
 interface TestWindow {

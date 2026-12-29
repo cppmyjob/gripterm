@@ -95,6 +95,17 @@ export interface Listed {
   readonly trouble: string | null;
 }
 
+/** A conversation an agent has had, as a person looks for it. */
+export interface EarlierView {
+  readonly id: string;
+  /** Its name, or its first words when it has none: as a terminal with it would be called. */
+  readonly called: string;
+  readonly isNamed: boolean;
+  readonly agoMs: number;
+  /** A terminal has it, and its program runs. */
+  readonly isOpen: boolean;
+}
+
 /** Files of a folder by their way from there, with / between the parts. */
 export interface Named {
   readonly path: string;
@@ -113,7 +124,7 @@ export interface Draft {
 }
 
 /**
- * What a page may ask about the files of a machine, and what it hears.
+ * What a page may ask about the files of a machine and the agents on it, and what it hears.
  *
  * These are no commands: nothing on the desk changes, and the core has nothing to decide.
  */
@@ -129,6 +140,8 @@ interface Subjects {
     readonly ask: { readonly terminal: Address; readonly anew: boolean; readonly touched: string | null; readonly opened: readonly string[]; readonly commits?: true };
     readonly told: { readonly folders: readonly WorkFolder[]; readonly recent: readonly RecentFile[]; readonly again: number | null };
   };
+  /** Which conversations this agent has had in a folder, the last one first and not all of them. None when it cannot say. */
+  readonly earlier: { readonly ask: { readonly agent: string; readonly folder: string }; readonly told: { readonly conversations: readonly EarlierView[] } };
   /** `known` is the stamp of what the page has. When the file is still that, neither a text nor a picture comes back. The person may say in which letters to read it. */
   readonly file: {
     readonly ask: { readonly path: string; readonly known: string | null; readonly letters: LettersName | null };
@@ -212,6 +225,7 @@ const entry = record<Entry>({ name: text, isFolder: yesOrNo, isIgnored: yesOrNo,
 
 export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'work'>>({ kind: word('work'), terminal: address, anew: yesOrNo, touched: orNull(text), opened: listOf(text), commits: orMissing(yes) }),
+  record<Question<'earlier'>>({ kind: word('earlier'), agent: text, folder: text }),
   record<Question<'folders'>>({ kind: word('folders'), paths: listOf(text) }),
   record<Question<'names'>>({ kind: word('names'), folders: listOf(text) }),
   record<Question<'make'>>({ kind: word('make'), folder: text, name: text, what: word('file', 'folder') }),
@@ -236,6 +250,7 @@ export const isQuestion: Check<Question> = oneOf<Question>(
 
 export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'work'>>({ kind: word('work'), folders: listOf(workFolder), recent: listOf(recentFile), again: orNull(count) }),
+  record<Told<'earlier'>>({ kind: word('earlier'), conversations: listOf(record<EarlierView>({ id: text, called: text, isNamed: yesOrNo, agoMs: count, isOpen: yesOrNo })) }),
   record<Told<'file'>>({ kind: word('file'), isThere: yesOrNo, file: orNull(textFile), picture: orNull(picture) }),
   record<Told<'folders'>>({ kind: word('folders'), folders: listOf(record<Listed>({ path: text, entries: listOf(entry), inAll: count, trouble: orNull(text) })) }),
   record<Told<'names'>>({ kind: word('names'), folders: listOf(record<Named>({ path: text, files: listOf(text) })) }),

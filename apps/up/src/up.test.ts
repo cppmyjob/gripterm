@@ -50,6 +50,19 @@ describe('from the start to the end', () => {
     await expect.poll(() => page.screen(), SOON).toContain('hello again true');
   });
 
+  it('a page asks which conversations an agent has had in a folder, and a terminal goes on with one of them', async () => {
+    void start();
+    const page = await openPage();
+    page.write(ROOM);
+    const { told } = await page.question({ kind: 'earlier', agent: 'stand-in', folder: home });
+    expect(told).toMatchObject({ conversations: [{ id: 'c1', called: `said in ${path.basename(home)}`, isOpen: false }] });
+    const terminal = (await page.ask({ kind: 'open', name: '', agent: 'stand-in', folder: home, conversation: { id: 'c1', called: 'said before' } })).opened;
+    page.write({ kind: 'watch', terminal: terminal ?? { machine: '', number: 0 } });
+    await expect.poll(() => page.screen(), SOON).toContain('hello again true');
+    expect(page.desk()?.terminals.map(({ name }) => name)).toStrictEqual(['said before']);
+    expect((await page.question({ kind: 'earlier', agent: 'stand-in', folder: home })).told).toMatchObject({ conversations: [{ isOpen: true }] });
+  });
+
   it('a program that ends by itself is told with its code', async () => {
     void start();
     const { page, terminal } = await withOneTerminal();
