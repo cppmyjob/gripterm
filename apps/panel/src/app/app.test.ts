@@ -178,9 +178,23 @@ describe('a name', () => {
     expect(inTheTerminal()).toBe(true);
   });
 
+  /** What stands in the head of the terminal is where it is written. */
+  const pressTheName = async (): Promise<void> => {
+    find('g-terminal-head h1 button', 'old').click();
+    await page.whenStable();
+  };
+
+  it('is written where it stands after a press on it, and the rest of the head stays', async () => {
+    await lay([terminal(1, { kind: 'idle' }, { name: 'old' })]);
+    await pressTheName();
+    expect((document.activeElement as HTMLInputElement).value).toBe('old');
+    expect(find('g-terminal-head').textContent).toContain('First Agent');
+    expect([...root().querySelectorAll('g-terminal-head button')].map((button) => button.textContent.trim())).toStrictEqual(['Close']);
+  });
+
   it.each([['Escape', 'other'], ['nothing new', 'old'], ['nothing at all', '  ']])('stays after %s', async (how, text) => {
     await lay([terminal(1, { kind: 'idle' }, { name: 'old' })]);
-    await press('Rename');
+    await pressTheName();
     await write('title', text);
     await (how === 'Escape' ? key('Escape') : send());
     expect([program.deeds, inTheTerminal()]).toStrictEqual([[], true]);
@@ -188,7 +202,7 @@ describe('a name', () => {
 
   it('is kept when the person goes away from it without a word', async () => {
     await lay([terminal(1, { kind: 'idle' }, { name: 'old' })]);
-    await press('Rename');
+    await pressTheName();
     await write('title', 'new');
     find('input[name=title]').dispatchEvent(new FocusEvent('blur'));
     await page.whenStable();

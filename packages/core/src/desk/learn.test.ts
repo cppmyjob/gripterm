@@ -54,6 +54,13 @@ describe('news about a terminal', () => {
     expect(learn(before, at(1), { kind: 'folder', folder: '/work' }, NOW)).toBe(before);
   });
 
+  it('the name the person has given the conversation is that of the terminal, with a number when somebody has it', () => {
+    const before = deskWith({ kind: 'working' });
+    const named = (name: string): readonly string[] => learn(before, at(1), { kind: 'name', name }, NOW).terminals.map((terminal) => terminal.name);
+    expect([named('delivery'), named('Task 2')]).toStrictEqual([['delivery', 'task 2'], ['Task 2 2', 'task 2']]);
+    expect(learn(before, at(1), { kind: 'name', name: 'task 1' }, NOW)).toBe(before);
+  });
+
   it('the end of the program is told with its code', () => {
     expect(after({ kind: 'working' }, { kind: 'ended', code: 1, why: null })).toMatchObject({ state: { kind: 'stopped', code: 1, why: null }, since: NOW, conversation: { id: 'old' } });
   });

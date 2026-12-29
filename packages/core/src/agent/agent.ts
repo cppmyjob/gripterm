@@ -5,6 +5,8 @@ import type { Conversation } from '../terminal/terminal';
 export type AgentNews =
   | { readonly kind: 'state'; readonly state: Exclude<TerminalState, { kind: 'stopped' }> }
   | { readonly kind: 'conversation'; readonly id: string }
+  /** The person has given the conversation another name there. */
+  | { readonly kind: 'name'; readonly name: string }
   /** It works in another one now, and that is where it has to be started next time. */
   | { readonly kind: 'folder'; readonly folder: string };
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, output, untracked } from '@angular/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { FocusFirst } from '../look/focus-first';
@@ -11,28 +11,29 @@ import { FocusFirst } from '../look/focus-first';
   template: `
     @if (naming()) {
       <form (submit)="$event.preventDefault(); finish(title.value)">
-        <label for="title">Name</label>
-        <input id="title" name="title" #title gFocusFirst autocomplete="off" maxlength="60" [value]="terminal().name" (keydown.escape)="finish(null)" (blur)="finish(title.value)">
+        <input name="title" #title gFocusFirst aria-label="Name" autocomplete="off" maxlength="60" [value]="begun()" (keydown.escape)="finish(null)" (blur)="finish(title.value)">
         <span><kbd>Enter</kbd> save <kbd>Esc</kbd> leave it</span>
       </form>
     } @else {
-      <h1 [title]="terminal().name">{{ terminal().name }}</h1>
-      <p>{{ desk.titleOf(terminal().agent) }}</p>
-      <p class="folder" [title]="terminal().folder"><bdi>{{ terminal().folder }}</bdi></p>
-      <button type="button" class="quiet" (click)="rename.emit()">Rename</button>
-      <button type="button" class="quiet" (click)="closing.emit()">Close</button>
+      <h1><button type="button" [title]="terminal().name + '\n\nPress it to write another name (Alt+E)'" (click)="rename.emit()">{{ terminal().name }}</button></h1>
     }
+    <p>{{ desk.titleOf(terminal().agent) }}</p>
+    <p class="folder" [title]="terminal().folder"><bdi>{{ terminal().folder }}</bdi></p>
+    <button type="button" class="quiet" (click)="closing.emit()">Close</button>
   `,
   styles: `
     :host, form { display: flex; align-items: center; gap: 12px; min-width: 0; }
     :host { padding: 0 12px 0 16px; border-bottom: 1px solid var(--field); }
-    form { flex: 1; }
-    h1 { flex: 0 1 auto; margin: 0; overflow: hidden; font: 600 16px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
-    p { margin: 0; overflow: hidden; color: var(--dim); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    form { flex: 0 1 auto; }
+    h1 { display: flex; flex: 0 1 auto; min-width: 0; margin: 0 -9px; }
+    /* The name is written where it stands: the letters do not move when the field comes. */
+    h1 button { min-height: 0; padding: 3px 8px; overflow: hidden; background: none; font: 600 16px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+    h1 button:hover { background: var(--field); }
+    p { flex: none; margin: 0; overflow: hidden; color: var(--dim); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
     /* The end of a path says more than its beginning, so the beginning is what is cut. */
     .folder { flex: 1 1 0; direction: rtl; text-align: left; }
-    input { width: 320px; }
-    form span { color: var(--dim); font-size: 13px; }
+    input[name=title] { flex: 0 1 320px; min-width: 100px; margin-left: -11px; font: 600 16px/1.3 var(--text); }
+    form span { flex: none; color: var(--dim); font-size: 13px; }
   `,
 })
 export class TerminalHead {
@@ -45,11 +46,13 @@ export class TerminalHead {
   public readonly named = output<string | null>();
 
   protected readonly desk = inject(Desk);
+  /** The name it had when somebody began to write another one. The conversation may get a new one meanwhile, and that must not take the place of what is written. */
+  protected readonly begun = linkedSignal<boolean, string>({ source: () => this.naming(), computation: () => untracked(this.terminal).name });
 
   /** The field may say goodbye once more when it is taken away. */
   protected finish(written: string | null): void {
     if (!this.naming()) return;
     const name = written?.trim() ?? '';
-    this.named.emit(name === '' || name === this.terminal().name ? null : name);
+    this.named.emit(name === '' || name === this.begun() ? null : name);
   }
 }

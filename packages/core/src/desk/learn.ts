@@ -4,6 +4,7 @@ import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
+import { nameFor } from './names';
 
 /** Where an agent works. The files it has named are looked for on the disk, and that takes a moment. */
 type NewsOfPlaces =
@@ -28,11 +29,19 @@ function learnPlaces(desk: Desk, { address, places: before = NO_PLACES }: Termin
   return places === before ? desk : change(desk, address, { places });
 }
 
+/** Two terminals with one name nobody can tell apart, so it may get a number here that it does not have there. */
+function rename(desk: Desk, terminal: Terminal, wanted: string): Desk {
+  const others = desk.terminals.filter((other) => other !== terminal);
+  const name = nameFor(wanted, terminal.folder, others.map((other) => other.name));
+  return terminal.name === name ? desk : change(desk, terminal.address, { name });
+}
+
 function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfPlaces>, now: number): Desk {
   const { address } = terminal;
   switch (news.kind) {
     case 'ended': return change(desk, address, { state: { kind: 'stopped', code: news.code, why: news.why }, since: now });
     case 'conversation': return terminal.conversation?.id === news.id ? desk : change(desk, address, { conversation: { id: news.id } });
+    case 'name': return rename(desk, terminal, news.name);
     case 'folder': return terminal.folder === news.folder ? desk : change(desk, address, { folder: news.folder });
     case 'state': return enter(desk, terminal, news.state, now);
   }

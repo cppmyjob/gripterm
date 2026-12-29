@@ -162,6 +162,19 @@ it('is found where it was scrolled to when the person comes back. It draws line 
   await expect.poll(async () => await window.screen(), { timeout: SOON_MS }).toBe(seen);
 });
 
+it('has the name in the list that the person gives the conversation, also in the middle of a turn', async () => {
+  const names = async (): Promise<readonly string[]> => await window.names();
+  await say('one', '/rename delivery');
+  await expect.poll(names, { timeout: SOON_MS }).toContain('delivery');
+  await say('delivery', 'do the side work');
+  await vi.waitUntil(async () => await window.kind('delivery') === 'working', SOON_MS);
+  await handsOf(window, CLAUDE, 'delivery').write('/rename one');
+  await expect.poll(names, { timeout: SOON_MS }).toContain('one');
+  expect(await window.kind('one')).toBe('working');
+  // The server of another test may still run, so it is not free when its turn is over.
+  await expect.poll(async () => await window.kind('one'), { timeout: SOON_MS }).not.toBe('working');
+});
+
 it('goes on in the folder the person has moved it to, also after the next start', async () => {
   const where = async ({ page }: OpenedWindow): Promise<string> => await page.locator('g-terminal-head').innerText();
   await say('one', `/cd ${planned}`);

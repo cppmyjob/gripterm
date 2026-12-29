@@ -4,7 +4,7 @@ import { LISTING, type Listed, WITH_THE_VIEW, readListing, stateOf } from './lis
 type State = Extract<AgentNews, { kind: 'state' }>['state'];
 type Mark = 'rest' | 'work';
 
-/** The title begins with a sign: a star at rest, a turning half-moon at work. */
+/** The title begins with a sign: a star at rest, a turning half-moon at work. After it comes the name of the conversation. */
 function markOf(title: string): Mark | null {
   if (title.startsWith('\u2733')) return 'rest';
   return /^[\u25D0-\u25D3]/u.test(title) ? 'work' : null;
@@ -18,6 +18,8 @@ const TYPED = { firstMs: 300, secondMs: 700 };
 const MOVED = { withMarkMs: 30_000, withoutMs: 2000 };
 const FAILED = { afterMs: 500, times: 3, thenMs: 5000 };
 const MISSING = { afterMs: 1000, once: 2, never: 5 };
+/** The program writes down the number of a new conversation first, and up to 0.2 s later the name it has made up for it. */
+const NAMED_WITHIN_MS = 1000;
 /** It makes copies of a repository for itself, and they are in there. */
 const COPY = /^(.+)[\\/]\.claude[\\/]worktrees[\\/]/u;
 
@@ -43,6 +45,11 @@ class Follower {
   private _state: State | null = null;
   private _conversation: string | null = null;
   private _folder: string | null = null;
+  private _name: string | null = null;
+  /** Until then a name is that of the conversation that has just begun; null when none has. */
+  private _namedBy: number | null = null;
+  /** What the title says behind its mark. */
+  private _words: string | null = null;
   private _pid: number;
 
   private _asking = false;
@@ -66,7 +73,7 @@ class Follower {
     this._running = running;
     this._tell = tell;
     this._pid = running.pid;
-    running.onTitle((title) => { this._titled(markOf(title)); });
+    running.onTitle((title) => { this._titled(markOf(title), title.slice(1).trim()); });
     running.onFlow((flow) => { this._moved(flow); });
     running.onTyped(() => { this._typed(); });
   }
@@ -76,8 +83,12 @@ class Follower {
     clearTimeout(this._next?.timer);
   }
 
-  private _titled(mark: Mark | null): void {
-    if (mark === null || mark === this._mark) return;
+  private _titled(mark: Mark | null, words: string): void {
+    if (mark === null) return;
+    // The listing is behind this too.
+    if (this._words !== null && this._words !== words) this._askIn(AGREE.afterMs);
+    this._words = words;
+    if (mark === this._mark) return;
     this._mark = mark;
     this._hasWorked ||= mark === 'work';
     this._disputes = 0;
@@ -133,10 +144,7 @@ class Follower {
     this._seen = true;
     this._missing = 0;
     this._pid = mine.pid ?? this._pid;
-    if (mine.sessionId !== null && mine.sessionId !== this._conversation) {
-      this._conversation = mine.sessionId;
-      this._tell({ kind: 'conversation', id: mine.sessionId });
-    }
+    this._noticeConversation(mine);
     this._noticeFolder(mine.cwd);
     if (this._isBehind(mine.status)) return;
     const state = this._meantBy(mine);
@@ -148,6 +156,23 @@ class Follower {
     if (mine.status === null && this._mark === null) return null;
     // Its turn is over, and a command it has left in the background goes on: a build, or a server for the whole day.
     return mine.status === 'busy' && this._mark === 'rest' && this._hasWorked ? { kind: 'background' } : stateOf(mine);
+  }
+
+  /** A name that comes with another conversation was made up by the program, or belongs to that one. The first one is ours. */
+  private _noticeConversation({ sessionId, name }: Listed): void {
+    if (sessionId !== null && sessionId !== this._conversation) {
+      this._conversation = sessionId;
+      this._tell({ kind: 'conversation', id: sessionId });
+      this._namedBy = this._askedAt + NAMED_WITHIN_MS;
+    }
+    if (name !== null && name !== this._name) {
+      if (this._namedBy === null) this._tell({ kind: 'name', name });
+      this._name = name;
+    }
+    if (this._namedBy === null) return;
+    // The look that comes after that moment is the last one that tells how the conversation was called in the beginning.
+    if (this._askedAt >= this._namedBy) this._namedBy = null;
+    else this._askIn(this._namedBy - Date.now());
   }
 
   /** The person can move it with /cd. The first folder is no news: we have started it there. */

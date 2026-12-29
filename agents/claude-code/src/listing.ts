@@ -15,13 +15,15 @@ export interface Listed {
   readonly waitingFor: string | null;
   /** Where it works now. */
   readonly cwd: string | null;
+  /** What the conversation is called. */
+  readonly name: string | null;
 }
 
 const textOf = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
 
 function listed(entry: unknown): Listed {
-  const { pid, sessionId, status, waitingFor, cwd } = (entry ?? {}) as Readonly<Record<string, unknown>>;
-  return { pid: typeof pid === 'number' ? pid : null, sessionId: textOf(sessionId), status: textOf(status), waitingFor: textOf(waitingFor), cwd: textOf(cwd) };
+  const { pid, sessionId, status, waitingFor, cwd, name } = (entry ?? {}) as Readonly<Record<string, unknown>>;
+  return { pid: typeof pid === 'number' ? pid : null, sessionId: textOf(sessionId), status: textOf(status), waitingFor: textOf(waitingFor), cwd: textOf(cwd), name: textOf(name) };
 }
 
 /** Null when it is not a listing at all. An empty machine is an empty list, and that is something else. */
