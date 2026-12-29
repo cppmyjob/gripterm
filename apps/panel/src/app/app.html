@@ -15,7 +15,7 @@
   <p class="gone" role="alert">Gripterm is not running any more. Start it again: it opens a window of its own.</p>
 }
 
-<g-terminal-list (choose)="choose($event)" (startNew)="begin('new')" />
+<g-terminal-list (choose)="choose($event)" (startNew)="begin('new')" (dragged)="goOn()" />
 
 <main (pointerdown)="adjusting.set(false)" (focusin)="attention.toTheTerminal()" (dragover)="over($event)" (drop)="take($event)">
   <div class="terminal" [attr.inert]="covered() ? '' : null">

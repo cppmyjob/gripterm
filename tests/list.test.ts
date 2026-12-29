@@ -90,6 +90,10 @@ describe('the list in the real window, with a real agent', () => {
     for (const x of [99, 100, 101]) await page.mouse.move(to.x + x, to.y + 4);
     await page.mouse.up();
     await expect.poll(async () => await window.names(), SOON).toStrictEqual(['two', 'one']);
+    // The next words are for the terminal in front, and not for nobody.
+    await page.keyboard.type('go on', { delay: 45 });
+    await expect.poll(async () => await window.screen(), SOON).toContain('go on');
+    for (let sign = 0; sign < 5; sign += 1) await page.keyboard.press('Backspace');
     await page.keyboard.press('Alt+1');
     await page.keyboard.press('Alt+PageDown');
     await expect.poll(async () => await window.names(), SOON).toStrictEqual(['one', 'two']);

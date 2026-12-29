@@ -64,6 +64,8 @@ const A_TERMINAL = 'application/x-gripterm-terminal';
 export class TerminalList {
   public readonly choose = output<Address>();
   public readonly startNew = output();
+  /** One was dragged, wherever it is now. The press that has begun that has taken the keyboard. */
+  public readonly dragged = output();
 
   protected readonly desk = inject(Desk);
   protected readonly keyOf = keyOf;
@@ -115,5 +117,6 @@ export class TerminalList {
   protected letGo(): void {
     this._lifted.set(null);
     this._place.set(null);
+    this.dragged.emit();
   }
 }

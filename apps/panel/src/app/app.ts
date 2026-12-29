@@ -138,6 +138,13 @@ export class App {
     this._uncover();
   }
 
+  /** The person goes on with the terminal in front, wherever the keyboard is now. */
+  protected goOn(): void {
+    const terminal = this.desk.chosen();
+    this.attention.toTheTerminal();
+    if (terminal !== null) this.desk.choose(terminal.address);
+  }
+
   protected showFiles(open: boolean): void {
     if (!open) this.attention.toTheTerminal();
     this.sizes.arrange({ open });

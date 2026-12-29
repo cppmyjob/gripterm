@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recent } from '../testing/files';
+import { withFiles } from '../testing/files-page';
 import { inTheTerminal } from '../testing/look';
-import { ALT, key, lay, openPage, page, program, root } from '../testing/open-page';
+import { ALT, find, key, lay, openPage, page, program, root } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
 
 const HEIGHT = 50;
@@ -73,6 +75,20 @@ describe('a terminal is dragged to another place', () => {
     await drag('dragend', second);
     expect(line()).toBe('...');
     expect(program.deeds).toStrictEqual([]);
+  });
+
+  it.each(['drop', 'dragend'] as const)('then the person goes on writing to the terminal in front, although the press on the list has taken the keyboard, and also from among the files: %s', async (end) => {
+    await withFiles(recent('a.ts'));
+    for (const from of ['g-terminal-list li button', 'g-file-row button']) {
+      const [first, , third] = rows();
+      if (first === undefined || third === undefined) throw new Error('no rows');
+      find(from).focus();
+      expect(inTheTerminal()).toBe(false);
+      await drag('dragstart', third);
+      await drag('dragover', first, 110);
+      await drag(end, end === 'drop' ? first : third, 110);
+      expect(inTheTerminal()).toBe(true);
+    }
   });
 
   it('something else that is dragged over the window is not taken, neither here nor over a terminal', async () => {
