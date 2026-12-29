@@ -1,6 +1,8 @@
-import type { Agent, Ask, EnvChange } from '@gripterm/core';
+import path from 'node:path';
+import { type Agent, type Ask, type EnvChange, wayTo } from '@gripterm/core';
 import { hasSomethingToGoOnWith } from './conversation-file';
 import { follow } from './follow';
+import { homeOf } from './home';
 import { lineOnScreen } from './line';
 import { LISTING, WITH_THE_VIEW, readListing } from './listing';
 import { plansFolder } from './plans-folder';
@@ -37,6 +39,9 @@ async function isOpenSomewhere(id: string, ask: Ask): Promise<boolean> {
   }
 }
 
+/** What it has noted down for the next time. It lies beside the conversations of a project, and is there to be read. */
+const NOTES = 'memory';
+
 /** Everything Gripterm knows about Claude Code. How it asks for permission is the person's own setting. */
 export const claudeCode: Agent = {
   kind: 'claude-code',
@@ -54,5 +59,9 @@ export const claudeCode: Agent = {
   },
   line: lineOnScreen,
   papers: plansFolder,
+  isItsOwn: (file, env) => {
+    const [, place = NOTES] = wayTo(path.join(homeOf(env), 'projects'), file)?.split('/') ?? [];
+    return place !== NOTES;
+  },
   copies: '.claude/worktrees',
 };

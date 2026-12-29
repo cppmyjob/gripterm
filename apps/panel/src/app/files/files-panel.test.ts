@@ -99,7 +99,7 @@ describe('the recent files', () => {
     await shown();
     expect(text('g-recent-files')).toBe('Looking…');
     await work([]);
-    expect(text('g-recent-files')).toContain('Nothing was written here yet');
+    expect(text('g-recent-files')).toBe('Nothing is changed here now. A file that is written appears by itself.');
     globalThis.dispatchEvent(new Event('focus'));
     await work([
       recent('docs/plan.md', { boxes: { ticked: 3, all: 5 }, mark: 'changed', lines: { more: 12, fewer: 3 } }),
@@ -107,6 +107,28 @@ describe('the recent files', () => {
       { ...recent('x'), path: 'C:\\Users\\me\\plans\\idea.md' },
     ]);
     expect(rows()).toStrictEqual(['plan.md docs 3 of 5 +12 −3 2 min M', 'a.ts +4 2 h U', 'idea.md C:\\Users\\me\\plans 2 min']);
+  });
+
+  it('those of the last commits are folded away below them: a press shows them, and they are there when the person comes back to the list', async () => {
+    const names = (): readonly string[] => rows().map((row) => row.slice(0, 4));
+    await withFiles(recent('a.ts', { mark: 'changed' }), recent('b.ts', { committed: true }), recent('c.ts', { committed: true, agoMs: 86_400_000 }));
+    expect([names(), text('g-recent-files .past')]).toStrictEqual([['a.ts'], 'From your last commits 2']);
+    await click('g-recent-files .past');
+    expect(names()).toStrictEqual(['a.ts', 'b.ts', 'c.ts']);
+    await press('All files');
+    await press('Recent');
+    expect(names()).toStrictEqual(['a.ts', 'b.ts', 'c.ts']);
+    await click('g-recent-files .past');
+    expect(names()).toStrictEqual(['a.ts']);
+  });
+
+  it('there may be none but those of the last commits, and these too stay where they are while the mouse is over them', async () => {
+    await withFiles(recent('b.ts', { committed: true }));
+    expect(text('g-recent-files')).toBe('Nothing is changed here now. A file that is written appears by itself. From your last commits 1');
+    find('g-recent-files').dispatchEvent(new MouseEvent('pointermove', { bubbles: true }));
+    globalThis.dispatchEvent(new Event('focus'));
+    await work([recent('a.ts', { agoMs: 0 }), recent('b.ts', { committed: true })]);
+    expect([rows(), text('.fresh')]).toStrictEqual([[], '1 new']);
   });
 
   it('why there are none', async () => {

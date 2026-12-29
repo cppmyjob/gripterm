@@ -1,5 +1,6 @@
-import type { Agent } from '@gripterm/core';
-import { wholeId } from './conversation-file';
+import path from 'node:path';
+import { type Agent, wayTo } from '@gripterm/core';
+import { homeOf, wholeId } from './conversation-file';
 import { lineOnScreen } from './line';
 import { SAY_IT_IN_THE_TITLE, readTitle } from './title';
 
@@ -32,4 +33,5 @@ export const codex: Agent = {
     };
   }),
   line: lineOnScreen,
+  isItsOwn: (file, env) => wayTo(path.join(homeOf(env), 'sessions'), file) !== null,
 };

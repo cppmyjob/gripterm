@@ -111,6 +111,10 @@ it('leaves nothing behind when it is told to stop', async () => {
   expect(running.questions).toStrictEqual([]);
 });
 
+it('keeps its conversations for itself, and not its settings', () => {
+  expect(['sessions/2026/12/29/rollout.jsonl', 'config.toml'].map((file) => codex.isItsOwn?.(path.join(home, file), { CODEX_HOME: home }))).toStrictEqual([true, false]);
+});
+
 it('has a name for people and a program to look for', () => {
   expect([codex.kind, codex.title, codex.command]).toStrictEqual(['codex', 'Codex', 'codex']);
 });

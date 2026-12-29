@@ -110,6 +110,11 @@ describe('what it writes beside the project', () => {
     expect(await folderOf({ 'shop/.claude/settings.local.json': `{ "plansDirectory": ${JSON.stringify(path.join(home, 'elsewhere'))} }` })).toBe(path.join(home, 'elsewhere'));
   });
 
+  it('its conversations and what its commands have printed are its own. Its plans and its notes are there to be read', () => {
+    const files = ['projects/shop/1a2b.jsonl', 'projects/shop/1a2b/tool-results/b4.txt', 'projects/shop/memory/prices.md', 'plans/delivery.md', 'settings.json'];
+    expect(files.map((file) => claudeCode.isItsOwn?.(path.join('home', 'me', file), { CLAUDE_CONFIG_DIR: path.join('home', 'me') }))).toStrictEqual([true, true, false, false, false]);
+  });
+
   it('copies of a repository it works in lie inside of it', () => {
     expect(claudeCode.copies).toBe('.claude/worktrees');
   });

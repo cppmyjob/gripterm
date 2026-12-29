@@ -53,6 +53,9 @@ const showsCommits = ({ why }: Pick<Folder, 'why'>): boolean => why !== 'opened'
 
 const NOTHING: Seen = { head: null, changed: [], nested: [], mine: new Map(), counted: new Map(), history: null };
 
+/** Git has not told yet, or refuses to. */
+const unseen = (trouble: string | null): Seen | null => (trouble === null ? NOTHING : null);
+
 /** The commits as a page hears them, or why git does not tell them. A list that was made before the last commit does not show it, and Push would send it unseen. */
 async function historyIn({ head, history }: Seen, now: number, about: AboutServers): Promise<{ readonly history: History | null; readonly refused: string | null }> {
   if (history !== null && 'refused' in history) return { history: null, ...history };
@@ -87,7 +90,7 @@ export class Works {
     this._world = world;
     this._repositories = new Repositories({
       look: async (root, how) => await lookAt(world.git, root, { ...how, about: this.about(root) }),
-      works: (root) => this._world.desk().terminals.some((terminal) => isWorking(terminal) && worksIn(terminal, root)),
+      works: (root) => this._world.desk().terminals.some((terminal) => isWorking(terminal) && this._isAt(terminal, root)),
     });
   }
 
@@ -127,9 +130,18 @@ export class Works {
     const known = new Set(terminals.map(({ address }) => keyOf(address)));
     for (const key of this._trails.keys()) if (!known.has(key)) this._trails.delete(key);
     for (const one of finished) {
-      this._repositories.wantWhere((root) => worksIn(one, root));
+      this._repositories.wantWhere((root) => this._isAt(one, root));
       for (const other of terminals) if (!sameAddress(one.address, other.address) && meet(one, other)) this._world.stirred(other.address);
     }
+  }
+
+  /** It works there, or in a copy it has made for itself. */
+  private _isAt(terminal: Terminal, root: string): boolean {
+    return worksIn(terminal, root) || this._copiesOf(terminal.address).some((copy) => samePath(copy, root));
+  }
+
+  private _copiesOf(address: Address): readonly string[] {
+    return this._trails.get(keyOf(address))?.copies ?? [];
   }
 
   private async _where({ agent, folder, places = NO_PLACES }: Terminal): Promise<Where> {
@@ -137,7 +149,7 @@ export class Works {
     const keepers = new Keepers(home);
     const chosen = await Promise.all([folder, ...places.added].map(async (one) => (await keepers.above(one))?.path ?? one));
     const known = this._world.agents.find(({ kind }) => kind === agent);
-    return { folder, others: eachOnce([...chosen, ...places.found]), chosen, home, temp, reach, copies: known?.copies ?? null, papers: async () => await known?.papers?.({ env, folder }) ?? null };
+    return { folder, others: eachOnce([...chosen, ...places.found]), chosen, home, temp, reach, isItsOwn: (file) => known?.isItsOwn?.(file, env) === true, copies: known?.copies ?? null, papers: async () => await known?.papers?.({ env, folder }) ?? null };
   }
 
   /** The folders of a terminal, each as a whole project and once. One that was found and is not there any more is forgotten. */
@@ -169,16 +181,20 @@ export class Works {
     const commits = wanted === true;
     const folders = await this._foldersOf(terminal, opened);
     const roots = folders.filter(({ keeper }) => keeper === 'git').map((folder) => folder.path);
-    if (anew) for (const root of roots) this._repositories.want(root);
+    // What is changed in a copy the agent has made for itself is its work too. That is no other place, so nothing else is told of it.
+    const copies = this._copiesOf(address).filter((copy) => !roots.some((root) => samePath(root, copy)));
+    if (anew) for (const root of [...roots, ...copies]) this._repositories.want(root);
     // The nearest one around it: one repository may lie in another.
-    const [near] = roots.filter((root) => touched !== null && wayTo(root, touched) !== null).sort((one, other) => other.length - one.length);
+    const [near] = [...roots, ...copies].filter((root) => touched !== null && wayTo(root, touched) !== null).sort((one, other) => other.length - one.length);
     if (near !== undefined) await this._repositories.lookNow(near, commits && folders.some((folder) => folder.path === near && showsCommits(folder)));
-    const waits = (await Promise.all(folders.filter(({ path: root }) => roots.includes(root)).map(async (folder) => await this._repositories.look(folder.path, commits && showsCommits(folder))))).filter((wait) => wait !== null);
-    const known = new Map(roots.map((root) => [root, this._repositories.of(root)]));
+    const looks = [...folders.filter(({ path: root }) => roots.includes(root)).map((folder) => ({ root: folder.path, commits: commits && showsCommits(folder) })), ...copies.map((root) => ({ root, commits: false }))];
+    const waits = (await Promise.all(looks.map(async (look) => await this._repositories.look(look.root, look.commits)))).filter((wait) => wait !== null);
+    const known = new Map(looks.map(({ root }) => [root, this._repositories.of(root)]));
     const now = Date.now();
     return {
       folders: await Promise.all(folders.map(async (folder) => await toldOf({ ...folder, tool: await this._toolFor(folder) }, known.get(folder.path), { now, commits, about: this.about(folder.path) }))),
-      recent: await this._recent.of([...known.values()].map(({ seen }) => seen).filter((seen) => seen !== null), this._trails.get(keyOf(address))?.files ?? [], now),
+      // One that git has not told about yet has nothing to show: a file of it that is named would be there for a moment.
+      recent: await this._recent.of([...known].map(([root, { seen, trouble }]) => ({ root, seen: seen === null ? unseen(trouble) : { ...seen, ...copies.includes(root) ? { mine: NOTHING.mine } : {} } })), this._trails.get(keyOf(address))?.files ?? [], now),
       again: waits.length === 0 ? null : Math.min(...waits),
     };
   }

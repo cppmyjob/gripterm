@@ -87,6 +87,8 @@ export interface Agent {
   readonly line: (seen: Seen) => string | null;
   /** The folder of the texts it writes for the person outside their projects, plans for example. It may show no more than the end of their names. */
   readonly papers?: (where: Pick<LaunchPlan, 'env' | 'folder'>) => Promise<string>;
+  /** A file it keeps for itself: a conversation, or what a command has printed. Nobody works on these, although it names them now and then. */
+  readonly isItsOwn?: (file: string, env: LaunchPlan['env']) => boolean;
   /** Where in a repository it puts the copies it makes of it to work in. Such a copy is no other place: it counts as the repository. */
   readonly copies?: string;
 }

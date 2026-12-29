@@ -102,7 +102,7 @@ it('a file with a long name keeps to its place, and nothing pushes the window as
 });
 
 describe.each(BOTH)('%s', (name, agent) => {
-  it('works in two repositories: what it names is found when the panel is opened, and until then nobody has asked git', async () => {
+  it('works in two repositories: both are found when the panel is opened, and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it', async () => {
     const { page } = window;
     await window.newTerminal({ name, agent: agent.title });
     await becomes(name, 'idle');
@@ -115,7 +115,11 @@ describe.each(BOTH)('%s', (name, agent) => {
     expect(asksOfGit() - before).toBe(0);
     await page.keyboard.press('Alt+g');
     await expect.poll(async () => await page.locator('g-works-in').innerText(), SOON).toContain('other-shop');
-    await expect.poll(rows, SOON).toContain('delivery.ts');
+    await expect.poll(async () => await page.locator('g-recent-files').innerText(), SOON).toContain('Nothing is changed here now.');
+    writeFileSync(FAR, 'export const free = 60;\n');
+    await page.evaluate("window.dispatchEvent(new Event('focus'))");
+    await expect.poll(rows, SOON).toStrictEqual(['delivery.ts']);
+    writeFileSync(FAR, 'export const free = 50;\n');
   });
 
   it('a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The agent hears nothing of it', async () => {

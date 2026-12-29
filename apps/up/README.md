@@ -37,8 +37,9 @@ the window say it too.
 
 `Alt+G` opens the files of the terminal in front, on the right.
 
-- **Recent** has what was written last: by the agent, also in other projects it has worked in,
-  and what you have committed yourself.
+- **Recent** has what is changed and not committed yet, in every project the agent works in. Two
+  terminals in one folder show the same. A plan of the agent that lies outside of git is there too,
+  and what git leaves out is not. The files of your last commits are folded away below.
 - **All files** has the whole project, with the marks git has in an editor, and finds a file by a
   part of its name. The right button of the mouse or `Shift+F10` makes a file, gives it another
   name or moves it to the Recycle Bin.

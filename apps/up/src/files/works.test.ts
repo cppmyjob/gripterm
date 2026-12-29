@@ -175,15 +175,34 @@ describe('the commits', () => {
 });
 
 describe('what the agents name', () => {
-  it('leads to its project and stands among the recent files, also what lies in no project', async () => {
+  it('leads to its project, and stands among the recent files when no git can tell whether somebody has written into it', async () => {
     terminals = [terminal(1, 'shop')];
     await works.hear(address(1), ['src/a.ts', at('api/src/a.ts'), '\u2026plan.md']);
     expect(told).toStrictEqual([[1, { kind: 'works-in', folders: [at('api')] }], [1, 'stirred']]);
+    terminals = [terminal(1, 'shop', { places: { found: [at('api')] } })];
     const { recent } = await wholeWork();
-    expect(new Set(names(recent))).toStrictEqual(new Set(['shop/src/a.ts', 'api/src/a.ts', 'papers/plan.md']));
-    expect(recent.find(({ path: file }) => file === at('papers/plan.md'))?.boxes).toStrictEqual({ ticked: 1, all: 2 });
+    expect(recent[0]).toMatchObject({ path: at('papers/plan.md'), boxes: { ticked: 1, all: 2 } });
+    expect(new Set(recent.map(({ path: file, committed }) => `${short(file)} ${committed}`))).toStrictEqual(new Set(['papers/plan.md undefined', 'shop/src/a.ts true', 'api/src/a.ts true']));
     await works.hear(address(1), ['src/a.ts']);
     expect(told.slice(2)).toStrictEqual([[1, { kind: 'works-in', folders: [at('api')] }]]);
+  });
+
+  it('is all there is when git refuses to tell, and is not shown for a moment while git has not told yet', async () => {
+    put('broken/.git', 'gitdir: nowhere');
+    put('broken/a.ts');
+    terminals = [terminal(1, 'shop', { places: { found: [at('broken'), at('api')] } })];
+    await works.hear(address(1), [at('broken/a.ts'), at('api/src/a.ts')]);
+    let let_go = (): void => undefined;
+    const bytes = world.bytes.bind(world);
+    vi.spyOn(world, 'bytes').mockImplementation(async (folder, args, given) => {
+      if (folder === at('api')) await new Promise<void>((resolve) => { let_go = resolve; });
+      return await bytes(folder, args, given);
+    });
+    const { recent } = await work();
+    vi.restoreAllMocks();
+    let_go();
+    expect(names(recent.filter(({ committed }) => committed !== true))).not.toContain('api/src/a.ts');
+    expect(names((await wholeWork()).recent.filter(({ committed }) => committed !== true))).toStrictEqual(['broken/a.ts']);
   });
 
   it('is forgotten with the terminal', async () => {

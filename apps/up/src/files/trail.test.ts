@@ -27,10 +27,11 @@ afterEach(() => {
 });
 
 const where = (over: Partial<Where> = {}): (() => Promise<Where>) => async () => await Promise.resolve({
-  folder: at('shop'), others: [], chosen: [at('shop')], home: at('home'), temp: at('nowhere'), reach: new Reach(() => []), papers: async () => await Promise.resolve(null), copies: null, ...over,
+  folder: at('shop'), others: [], chosen: [at('shop')], home: at('home'), temp: at('nowhere'), reach: new Reach(() => []), papers: async () => await Promise.resolve(null), isItsOwn: () => false, copies: null, ...over,
 });
 const short = (files: readonly string[]): readonly string[] => files.map((file) => path.relative(root, file).replaceAll('\\', '/'));
-const known = (): readonly (readonly string[])[] => [short(trail.files), short(trail.projects)];
+const files = (): readonly string[] => short(trail.files.map(({ path: file }) => file));
+const known = (): readonly (readonly string[])[] => [files(), short(trail.projects)];
 
 describe('what an agent has named', () => {
   it('files and the projects they lie in, the last one first. The project of the terminal is no news', async () => {
@@ -71,8 +72,17 @@ describe('what an agent has named', () => {
     const many = Array.from({ length: 405 }, (_, number) => `many/${number}.ts`);
     put(...many.map((way) => `shop/${way}`));
     await trail.hear(many, where());
-    expect([trail.files.length, short(trail.files)[0], short(trail.files).at(-1)]).toStrictEqual([400, 'shop/many/404.ts', 'shop/many/5.ts']);
+    expect([files().length, files()[0], files().at(-1)]).toStrictEqual([400, 'shop/many/404.ts', 'shop/many/5.ts']);
   });
+});
+
+it('knows in which repository git can tell of a file whether somebody has written into it. Of a plan it cannot, that may lie in a folder git leaves out', async () => {
+  mkdirSync(at('old/.svn'), { recursive: true });
+  put('old/e.vb', 'shop/plans/next.md');
+  await trail.hear(['a.ts', at('notes/plan.md'), at('old/e.vb'), '~/.settings', 'plans/next.md'], where({ papers: async () => await Promise.resolve(at('shop/plans')) }));
+  expect(trail.files.map(({ path: file, keeper }) => [...short([file]), keeper === null ? null : path.basename(keeper)])).toStrictEqual([
+    ['shop/plans/next.md', null], ['home/.settings', null], ['old/e.vb', null], ['notes/plan.md', null], ['shop/a.ts', 'shop'],
+  ]);
 });
 
 describe('what is no place of work', () => {
@@ -88,12 +98,19 @@ describe('what is no place of work', () => {
     expect(known()).toStrictEqual([['shop/a.ts'], []]);
   });
 
+  it('what the agent keeps for itself, also when the terminal was opened in a folder around it', async () => {
+    await trail.hear([at('notes/plan.md'), 'a.ts'], where({ isItsOwn: (file) => file.startsWith(at('notes')), chosen: [root] }));
+    expect(files()).toStrictEqual(['shop/a.ts']);
+  });
+
   it('a copy an agent has made for itself: it counts as the repository it lies in', async () => {
     mkdirSync(at('api/.agent/copies/one'), { recursive: true });
     writeFileSync(at('api/.agent/copies/one/.git'), 'gitdir: elsewhere');
     put('api/.agent/copies/one/src/b.ts', 'copies/two/.git/x', 'copies/two/d.ts');
     await trail.hear([at('api/.agent/copies/one/src/b.ts'), at('copies/two/d.ts')], where({ copies: '.agent/copies' }));
     expect(known()).toStrictEqual([['copies/two/d.ts', 'api/.agent/copies/one/src/b.ts'], ['copies/two', 'api']]);
+    // Git has to be asked in the copy itself what is changed there.
+    expect([trail.files.map(({ keeper }) => keeper), trail.copies]).toStrictEqual([[at('copies/two'), at('api/.agent/copies/one')], [at('api/.agent/copies/one')]]);
   });
 });
 

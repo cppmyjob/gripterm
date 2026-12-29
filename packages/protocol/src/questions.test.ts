@@ -100,6 +100,11 @@ describe('questions about files', () => {
     expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
   });
 
+  it('a file is one of the last commits or it is not, and an answer that says something else is not taken', () => {
+    const taken = (committed: boolean): boolean => readProgramLetter(JSON.stringify({ v: 1, kind: 'told', id: '1', refused: null, told: { kind: 'work', folders: [], recent: [{ path: 'a', agoMs: 1, mark: null, lines: null, boxes: null, committed }], again: null } })).ok;
+    expect([taken(true), taken(false)]).toStrictEqual([true, false]);
+  });
+
   it.each([
     ['nobody knows what it asks', { kind: 'everything' }, { kind: 'drafts' }],
     ['it does not say which file', { kind: 'file', known: null, letters: null }, { kind: 'file', path: 'a', known: null, letters: null }],

@@ -15,6 +15,9 @@ const keyOf = (folder: string, { id }: Pick<Commit, 'id'>): string => `${folder}
 /** The commits somebody has opened. What is in a commit never changes, and it is there again when the person comes back to the list. */
 @Injectable()
 export class OpenCommits {
+  /** The files of the person's last commits are shown among the recent ones. */
+  public readonly lastOnes = signal(false);
+
   private readonly _questions = inject(Questions);
   private readonly _sheets = inject(Sheets);
   private readonly _open = signal<ReadonlyMap<string, Content>>(new Map());

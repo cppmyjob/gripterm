@@ -70,6 +70,8 @@ export interface RecentFile {
   readonly lines: { readonly more: number; readonly fewer: number } | null;
   /** The boxes in a list of things to do; null when it has none. */
   readonly boxes: { readonly ticked: number; readonly all: number } | null;
+  /** Nobody has touched it since the person has committed it, and that was not long ago. These come after all others. */
+  readonly committed?: true;
 }
 
 export interface Entry {
@@ -201,6 +203,7 @@ const recentFile = record<RecentFile>({
   path: text, agoMs: count, mark: orNull(mark),
   lines: orNull(record<NonNullable<RecentFile['lines']>>({ more: count, fewer: count })),
   boxes: orNull(record<NonNullable<RecentFile['boxes']>>({ ticked: count, all: count })),
+  committed: orMissing(yes),
 });
 
 const entry = record<Entry>({ name: text, isFolder: yesOrNo, isIgnored: yesOrNo, isRepository: yesOrNo });
