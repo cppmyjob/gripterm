@@ -134,7 +134,8 @@ export class Editor {
       lineNumbers(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(), highlightActiveLine(), search({ top: true }), EditorView.lineWrapping,
       this._lock.of(lock(locked)), EditorState.tabSize.of(TAB_SIZE), indentUnit.of(indentOf(text)), LOOK, syntaxHighlighting(INKS), language.of([]), this._against.of(comparison(against, locked)),
       EditorView.contentAttributes.of({ 'aria-label': name, spellcheck: 'false' }),
-      keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+      // It would go back a piece of the text for this key. Beside a file it leads back to the file before, and that is not the editor's to do.
+      keymap.of([{ key: 'Alt-ArrowLeft', run: () => true }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
       EditorView.updateListener.of(({ docChanged, state }) => { if (docChanged && !this._given) written(state.doc.toString()); }),
     ];
     this._view = new EditorView({ parent: place, state: this._begin(text, extensions) });

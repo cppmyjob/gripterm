@@ -1,10 +1,9 @@
 import { type Signal, computed, signal } from '@angular/core';
 import type { Mode, Sheet } from './sheet';
 
-/** A line somebody has named, and which wish that was: the same line may be wanted again. */
+/** A line somebody has named. The same line may be wanted again, and that is another wish. */
 interface Goal {
   readonly line: number;
-  readonly wish: number;
 }
 
 /** A file as it was once, and when that was. It stays like that, and nobody can change it. */
@@ -13,17 +12,26 @@ export interface Past {
   readonly sheet: Sheet;
 }
 
-/** The file a person looks at beside a terminal. */
-interface Front {
+/** A file as a person looks at it. */
+interface Look {
   readonly path: string;
   /** Null when it is the one that lies on the disk now. */
   readonly past: Past | null;
   readonly goal: Goal | null;
   /** Null while the person has not chosen one. */
   readonly mode: Mode | null;
+}
+
+/** The file a person looks at beside a terminal. */
+interface Front extends Look {
   /** It lies over the terminal. */
   readonly wide: boolean;
+  /** The one that was there before, as the person has left it. What was there before that one nobody remembers. */
+  readonly before: Look | null;
 }
+
+const lookAt = ({ path, past, goal, mode }: Look): Look => ({ path, past, goal, mode });
+const isTheSame = (one: Look, other: Look): boolean => one.path === other.path && one.past?.words === other.past?.words;
 
 /** Which file stands beside each terminal. It is there again when the person comes back to that terminal. */
 export class Fronts {
@@ -41,13 +49,21 @@ export class Fronts {
   }
 
   /** The next one has the width of the one before. */
-  public bring(front: Omit<Front, 'wide'>): void {
-    this._all.update((before) => new Map(before).set(this._key(), { ...front, wide: before.get(this._key())?.wide ?? false }));
+  public bring(next: Look): void {
+    const last = this.now();
+    const isAnother = last !== null && !isTheSame(last, next);
+    this._put({ ...next, wide: last?.wide ?? false, before: isAnother ? lookAt(last) : last?.before ?? null });
+  }
+
+  /** The one that was there before comes again, and then this one is the one before it. */
+  public back(): void {
+    const last = this.now();
+    if (last !== null && last.before !== null) this._put({ ...last.before, wide: last.wide, before: lookAt(last) });
   }
 
   public change(over: Partial<Pick<Front, 'goal' | 'mode' | 'wide'>>): void {
     const front = this.now();
-    if (front !== null) this._all.update((before) => new Map(before).set(this._key(), { ...front, ...over }));
+    if (front !== null) this._put({ ...front, ...over });
   }
 
   public shut(): void {
@@ -61,11 +77,19 @@ export class Fronts {
 
   /** What was in a file once is known now. It may be behind another terminal by then, or gone. */
   public fill(past: Past, sheet: Sheet): void {
-    this._all.update((before) => new Map([...before].map(([key, front]) => [key, front.past === past ? { ...front, past: { ...past, sheet } } : front])));
+    this._each((look) => (look.past === past ? { ...look, past: { ...past, sheet } } : look));
   }
 
   /** Files have other names now. What a commit has left keeps the name it had. */
   public rename(now: (path: string) => string): void {
-    this._all.update((before) => new Map([...before].map(([key, front]) => [key, front.past === null ? { ...front, path: now(front.path) } : front])));
+    this._each((look) => (look.past === null ? { ...look, path: now(look.path) } : look));
+  }
+
+  private _put(front: Front): void {
+    this._all.update((before) => new Map(before).set(this._key(), front));
+  }
+
+  private _each(how: (look: Look) => Look): void {
+    this._all.update((all) => new Map([...all].map(([key, front]) => [key, { ...front, ...how(lookAt(front)), before: front.before === null ? null : how(front.before) }])));
   }
 }

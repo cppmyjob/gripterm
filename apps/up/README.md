@@ -74,7 +74,8 @@ texts and say which one counts.
 mouse puts the path of a file into the line of the agent. `Ctrl` and a click on a path in the
 terminal opens that file beside it, and you go on writing to the agent. `Esc` closes the file as
 long as you have written nothing: after that it is for the agent again. `F6` goes from the
-terminal to the list, to the file and back.
+terminal to the list, to the file and back. The button before the name of a file leads to the one
+you have looked at before it, and so does `Alt+←` in the file.
 
 ## On the desktop
 

@@ -20,6 +20,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
   template: `
     @if (sheets.sheet(); as sheet) {
       <header (contextmenu)="menu.ask({ path: sheet.path, isFolder: false, stands: 'list' }, $event)">
+        @if (sheets.front()?.before; as before) { <button type="button" class="quiet back" [title]="'Back to ' + before.path + ': Alt+←'" (click)="back()">← {{ name(before) }}</button> }
         <h3 [title]="sheet.path" (dblclick)="sheets.widen(!sheets.wide())">@if (sheet.draft !== null) { <span title="Not saved yet">●</span> } {{ name(sheet) }}</h3>
         <p [title]="sheets.past()?.words ?? sheet.path">{{ sheets.past()?.words ?? where(sheet) }}</p>
         @if (sheets.modes().length > 1 && ready()) {
@@ -78,6 +79,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
     h3 { flex: none; max-width: 60%; margin: 0; overflow: hidden; font: 600 14px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
     header p { flex: 1; margin: 0; overflow: hidden; color: var(--dim); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
     header button { flex: none; }
+    header .back { flex: 0 1 auto; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .modes { display: flex; flex: none; border: 1px solid var(--field); border-radius: 6px; overflow: hidden; }
     .modes button { border: 0; border-radius: 0; background: none; color: var(--dim); }
     .modes button[aria-pressed=true] { background: var(--pick); color: var(--ink); }
@@ -90,7 +92,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
     label, select { color: var(--dim); font-size: 12px; }
     select { height: 24px; border: 1px solid var(--field); border-radius: 4px; background: var(--side); }
   `,
-  host: { '(keydown.escape)': 'leave($event)' },
+  host: { '(keydown.escape)': 'leave($event)', '(keydown.alt.arrowLeft)': 'step($event)' },
 })
 export class FileView {
   protected readonly sheets = inject(Sheets);
@@ -116,7 +118,7 @@ export class FileView {
     });
   }
 
-  protected name({ path }: Sheet): string {
+  protected name({ path }: Pick<Sheet, 'path'>): string {
     return lastPart(path);
   }
 
@@ -141,6 +143,17 @@ export class FileView {
   protected go({ path, line }: Place): void {
     this.sheets.open(path, line);
     this.attention.toTheFile();
+  }
+
+  protected back(): void {
+    this.sheets.back();
+    this.attention.toTheFile();
+  }
+
+  /** The browser would leave this page for the one before it. */
+  protected step(event: Event): void {
+    event.preventDefault();
+    if (this.sheets.front()?.before) this.back();
   }
 
   /** What there is to say about it. */

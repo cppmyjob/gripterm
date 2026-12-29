@@ -66,7 +66,6 @@ export class Sheets {
   /** One file is saved one time after the other: each needs the stamp of the one before. */
   private readonly _saving = new Map<string, Promise<void>>();
   private readonly _keeping = new Map<string, ReturnType<typeof setTimeout>>();
-  private _wishes = 0;
 
   constructor() {
     const clock = setInterval(() => { this._lookAgain(); }, LOOK_EVERY_MS);
@@ -85,11 +84,15 @@ export class Sheets {
   public open(named: string, line: number | null = null): void {
     // An agent may write the name of a file with other large and small letters, and it is the same file.
     const path = [...this._sheets().keys()].find((known) => samePath(known, named)) ?? named;
-    this._wishes += 1;
-    if (!this._sheets().has(path)) this._sheets.update((before) => new Map(before).set(path, newSheet(path)));
-    this._bring({ path, past: null, goal: line === null ? null : { line, wish: this._wishes } });
-    void this._look(path);
-    this._work.touch(path);
+    this._bring({ path, past: null, goal: line === null ? null : { line } });
+    this._lookAnew(path);
+  }
+
+  /** The file that was in front before this one comes again, as the person has left it. */
+  public back(): void {
+    this._fronts.back();
+    const path = this.path();
+    if (path !== null) this._lookAnew(path);
   }
 
   /** Shows a file as it was once. What that was comes a little later. */
@@ -239,6 +242,13 @@ export class Sheets {
     // Where nothing is there to be read this is no way to show it, and the usual one counts.
     this._fronts.bring({ ...front, mode: this._sizes.markdown() === 'read' ? 'read' : null });
     if (!this._sizes.areFilesOpen()) this._sizes.arrange({ open: true });
+  }
+
+  /** Whoever opens a file wants it as it is now, and nobody may have it any more. */
+  private _lookAnew(path: string): void {
+    if (!this._sheets().has(path)) this._sheets.update((before) => new Map(before).set(path, newSheet(path)));
+    void this._look(path);
+    this._work.touch(path);
   }
 
   private _lookAgain(): void {

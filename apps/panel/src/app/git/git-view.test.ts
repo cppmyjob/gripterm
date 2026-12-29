@@ -215,7 +215,7 @@ describe('a file that is not committed', () => {
     expect(program.questions('before').at(-1)).toStrictEqual({ kind: 'before', path: at('b.ts'), letters: null });
     await tell('before', { text: 'the old text\n' });
     await appears('.cm-content', 'the old text');
-    expect([text('g-file-view header'), text('g-file-view footer')]).toStrictEqual(['b.ts deleted since the last commit \u2922 \u2715', 'This file was deleted. This is how the last commit has it.']);
+    expect([text('g-file-view header'), text('g-file-view footer')]).toStrictEqual(['\u2190 a.ts b.ts deleted since the last commit \u2922 \u2715', 'This file was deleted. This is how the last commit has it.']);
     await press('c.png');
     await tell('before', { text: null });
     expect(text('g-file-view')).toContain('It was no text, so it cannot be shown here.');
