@@ -139,6 +139,51 @@ the code that rests on them, and write down what you find.
   one for the shell `<bash-input>`. `/clear` leaves such a line in the new file with
   `rowSource: local`.
 
+### What stands on its screen when it stops, 2026-12-29
+
+Seen at 200, 160, 120 and 90 columns, in both looks, with a scripted model.
+
+- What it says begins with `●` at the left edge, and every row after that stands two signs further
+  in. The next sign at the left edge ends it: `✻ Baked for 0s · done 4:48 PM` (gone with
+  `showTurnDuration: false`), `∷ API Error: …`, `∷ Interrupted · What should Claude do instead?`,
+  `※ recap: …`, the frame `╭─` with "Resize your terminal to at least 110 columns to show the
+  diff panel", the `▔` above a window of its own. An answer without words leaves nothing there.
+- What it has done begins with `●` too and has a row with `⎿` below it. These begin so and have
+  none: `● Background command "…" completed (exit code 0)`, `● Task "…" still running in
+  background` (below a compaction), and the survey `● How is Claude doing this session? (optional)`,
+  which came after 10 minutes, 2.6 s after the end of a turn.
+- A hook of the person that fails at the end of a turn, or blocks it, stands between the answer and
+  the time: `∷ Ran 1 stop hook` with `⎿ Stop hook failed` below. Older versions had `●` there (reports
+  on GitHub). What a hook says (`systemMessage`) hangs on the answer itself: `⎿ Stop says: …`.
+- Code, a table and a list stand as text, a link without its address, a quotation behind a pale `▎`.
+  The words of the person begin with `❯` at the left edge; when an answer is longer than the full
+  screen they stay in the first row.
+- Its panel of changes stands behind a `│` in one and the same column of all rows, from the first
+  to the line above the one to write in. It opens when the agent has changed a file.
+- The recap came 181 s after the terminal had lost the focus.
+- Scrolled up in full screen, the last row above the line to write in says `Jump to bottom
+  (ctrl+end) ↓` or `1 new message (ctrl+end) ↓`.
+- A command that needs a permission stands between two rows of `╌`, below its title (`Bash
+  command`) and what it is for; a long one has `│` before each of its rows. Below that is a
+  question (`Do you want to proceed?`, `Do you want to make this edit to cart.ts?`, for a plan
+  `Would you like to proceed?`) and then the answers, the first of them behind `❯`. A question with
+  choices stands right above them, without the `╌`.
+- `/btw` and `/status` make the list say `waiting` with `dialog open`, also when a turn ends
+  below them: `idle` comes when they are closed.
+- `/compact`, and a conversation that is made shorter by itself: `busy`, then `idle`; the same
+  `sessionId`, the same name. Below the command stands `⎿ Compacted`. When it comes by itself in the
+  middle of a turn nothing is left of it in full screen. The ordinary look is drawn anew: `∷
+  Conversation compacted` on top, below it the last old answer once more.
+- Words sent while it works, or while it makes a conversation shorter: it goes from one to the other
+  without a moment of `idle`.
+- With up to ten agents at once `working` was known 0.2 to 1.2 s after Enter, and `idle` 0.2 to 1.9 s
+  after Esc, with a command in the background 1.6 to 1.9 s in five tries.
+- Esc before the first word of an answer puts the words of the person back into the line and takes
+  them off the screen: the last answer there is an old one then.
+- With a command in the background a question about a permission is `waiting` like any other.
+- `/plan` writes the plan into the conversation. The panel for it, which the documentation has since
+  2.1.346, did not open at 160 columns, and the list of the built-in plugins does not name it.
+
 ## Codex 0.129.0 and 0.180.0, Windows 11, 2026-12-27
 
 Where no version is named it was seen with 0.129.0. Both pass the exam. 0.129.0 offers the
@@ -212,6 +257,37 @@ newer one on its first screen, and "Update now" is chosen already.
   when it is asked so (`modelProviders: []`, `currentAccountOnly: true`), as its own list does.
 - At its start it calls github.com and chatgpt.com. With a proxy nobody listens at it answers as
   fast, and nothing goes out.
+
+### What stands on its screen when it stops, 2026-12-29
+
+Seen in both versions at 120 and 90 columns, with a scripted model.
+
+- What it says begins with a pale `•` at the left edge, and the rows after that stand two signs
+  further in. So do `• Edited 2 files (+3 -1)`, `• Proposed Plan`, `• Context compacted` and
+  `• Model changed to …`. `• Ran …` and `• Working (…)` have a bright one; in 0.180.0 what it has
+  run is pale as a whole and has no `•`.
+- Below an answer 0.180.0 writes `Worked for <1s • 4:44 PM`, all of it pale, and at times
+  `└ Tip: …`, of which only the sign is. Both stand two signs further in, like the answer itself.
+  0.129.0 writes nothing there.
+- A mishap begins with `■` at the left edge, a warning with `⚠`, a refusal with `✗`.
+- 0.180.0 fills the screen: the words of the person stay in the first row, scrolled up the last row
+  says `↓ Back to bottom · esc`, and `/status` lies over the end of the answer until Esc, while the
+  title goes on saying `Ready`.
+- A command that needs a permission stands behind `$`, its next rows one sign further in, below
+  `Would you like to run the following command?`. For files the question is `Would you like to make
+  the following edits?`. A question with choices stands above them, below `Question 1/1`. All three
+  are `Action Required`.
+- The plan mode ends with `Implement this plan?` and three answers, and the title says `Ready`. The
+  key `1` begins the work without Enter; `3` and Esc take the question off the screen, and the title
+  says nothing of that. `n` refuses a command like Esc.
+- On a busy computer 0.129.0 said `Ready` more than 0.7 s before the answer was drawn.
+- `/compact`, and a conversation that is made shorter by itself: `Working`, then `Ready`; the number
+  stays.
+- `Working` is known 13 to 140 ms after Enter or Tab, `Ready` 12 to 30 ms after Esc, in 0.180.0 135 to
+  207 ms. There Esc at a question brings `Working` first.
+- Words that wait for the end of a turn (Tab), or were sent while it makes a conversation shorter:
+  0.180.0 says `Ready` for 38 to 72 ms before it goes on with them, 0.129.0 does not. Those sent with
+  Enter go into the turn that is under way.
 
 ## Keys the agents use with Alt, 2026-12-27
 
