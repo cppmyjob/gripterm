@@ -235,7 +235,8 @@ export class Turns {
     const how = isHidden ? 'nothing' : this._howWithoutWords();
     // What was stopped has left an old answer on the screen, and that may be drawn anew at any time.
     if (how === 'stopped') this._dueUntil = this._overAt + WORDS_WITHIN_MS;
-    if (this._told === 'stopped' || this._told === how) return;
+    // It is certain once, also when somebody has scrolled up since.
+    if (this._told === 'stopped' || this._told === 'silent' || this._told === how) return;
     this._told = how;
     this._around.tell({ kind: 'turn-over', how, at: this._overAt }, null);
   }

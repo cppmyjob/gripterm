@@ -27,6 +27,13 @@ describe('a terminal has finished', () => {
     expect(worked('nothing', over('silent'))).toBe(true);
   });
 
+  it('and that it was certain only later that it had no words takes nothing back: the person may have looked by then, or have put the question before it aside', () => {
+    const reasonOf = (...news: readonly News[]): unknown => after(desk(terminal(1)), ...news).terminals[0]?.reason?.kind;
+    const turn = [state('working'), state('idle'), over('nothing')];
+    expect([reasonOf(...turn), reasonOf(...turn, over('silent')), reasonOf(...turn, { kind: 'looked' }, over('silent'))]).toStrictEqual(['unseen', 'unseen', undefined]);
+    expect(worked('nothing', { kind: 'looked' }, over('silent'))).toBe(true);
+  });
+
   it('not when it has begun something new, and it is as before when the conversation was only made shorter', () => {
     expect([worked('words', state('working')), worked('words', state('working'), state('idle'), over('shortened')), worked('stopped', state('working'), state('idle'), over('shortened'))]).toStrictEqual([false, true, false]);
   });

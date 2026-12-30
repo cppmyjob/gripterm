@@ -51,7 +51,8 @@ export function learnTurn(terminal: Turned, news: NewsOfTurns): Turned | null {
     case 'answered': return answered ? null : { reason: null, answered: { before: reason } };
     case 'question-gone': return without('asks', terminal);
     case 'looked': return without('unseen', terminal);
-    case 'turn-over': return learnTheEnd(terminal, news);
+    // That there are no words is only certain now. The person may have looked at it meanwhile.
+    case 'turn-over': return news.how === 'silent' && terminal.ended?.at === news.at ? null : learnTheEnd(terminal, news);
   }
 }
 

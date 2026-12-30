@@ -16,6 +16,14 @@ describe('a turn without words', () => {
     expect(told).toStrictEqual(['nothing at 0', 'silent at 0']);
   });
 
+  it('stays certain when the person scrolls up and down again', async () => {
+    const { is, shows, told } = watched();
+    is('working', 'idle');
+    await seconds(9);
+    for (const said of [null, NOTHING, null]) { shows(said); await seconds(1); }
+    expect(told).toStrictEqual(['nothing at 0', 'silent at 0']);
+  });
+
   it('is certain only when that is to be seen again, and words that come still later are read', async () => {
     const { is, shows, told } = watched();
     is('working', 'idle');
