@@ -12,7 +12,10 @@ gone.
    while a command of it runs in the background. What the agent does not tell of itself,
    the window looks for in its last words and calls by a word of its own: `asks you`. When
    it finds no question there, it says `not seen yet` until the person has looked, and not
-   that the agent is free. Everything else gives way to this.
+   that the agent is free. As long as a command of it goes on it says `working`. Only a
+   question comes before that, and what the person has not seen of an answer to them or of
+   a refusal of its service. A menu of the agent that the person has opened themselves calls
+   nobody. Everything else gives way to this.
 2. **Any agent.** None is special. Each passes the same exam, and what is known
    about one of them stays in its own folder.
 3. **A real terminal.** An agent has the whole computer, as if it had been started
@@ -38,7 +41,9 @@ gone.
    whether it has done its work; the group it stands in, who has opened it and which answers
    they wait for; the note the person has written on it; and its name. When nobody has given
    it one, that is what the agent calls its conversation, and as long as the agent does not
-   call it anything the first words of the person.
+   call it anything the first words of the person. The note outlives a terminal that is
+   closed. It stays with its conversation, together with the name and the folder, and is
+   there again when somebody goes on with that.
 8. **One command to start, one window to close.** No service, no account, nothing
    to set up first.
 

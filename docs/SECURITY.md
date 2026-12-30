@@ -88,14 +88,17 @@ a relay has none for them.
 ## Earlier conversations
 
 The form for a new terminal shows which conversations an agent has had in a folder and how
-long ago: by their names, and by the first words of the person where there is no name.
+long ago: by their names, and by the first words of the person where there is no name. A
+note of the person stands beside it.
 
 - They are read from the files of the agent, or its own program tells them. Nothing is
   written there. What has another form than expected is left out.
 - Only the door of this computer hears that question, and a relay has none for it. The list
   is not written down and not logged.
 - The name of a terminal is another thing. It is kept with the terminal, and whoever sees the
-  list of terminals sees it, also when it is the first words of the person.
+  list of terminals sees it, also when it is the first words of the person. A note keeps it
+  longer: in a small file for that conversation, with the folder and the time, until the
+  person takes the note away.
 - Codex tells its conversations only when it is started once more. That happens while the
   form is open, and for a moment when a terminal of Codex has gone to another conversation or
   has another name. It would call its makers then, so its plugins are off and its way to the
@@ -108,6 +111,15 @@ logged. The log has starts, stops, states and the complaints of the program itse
 terminal has opened which, by their numbers, and how every Check now, Pull and Push has
 ended, with the words of git when it was refused. First words are not in it, and no answer
 one agent has given another. A test uses made-up data and an account that does not exist.
+
+## What lies on this disk
+
+In its folder in the profile of the person Gripterm keeps the list of terminals, the settings,
+the log, the notes and what the browser of its window needs. Two things from elsewhere lie there
+too. What somebody has written into a file and not saved is kept until it is saved or taken
+back, so that a fall of the program does not cost it. And a picture that is dropped on a
+terminal is copied, because the browser does not say where it lies: the agent gets the path of
+the copy, and after a month that is thrown away.
 
 ## When it goes to the network
 
