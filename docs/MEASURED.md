@@ -199,18 +199,23 @@ Seen with `--mcp-config=<json>`: `type: http` on 127.0.0.1, a key in a header th
   the tools and the instructions, also with 9 of 16 processors busy. After going on with a
   conversation the first question had them 5 times in 7. No switch for a window makes it wait
   (documentation).
-- The tools that come later are marked `defer_loading`, and those it had stay as they were.
+- The tools that come later are marked `defer_loading`, and those it had stay as they were. With
+  `alwaysLoad` it shows them to the model by a block `tool_addition` each and says that they are ready
+  to use. Without it the model is told to look for them with `ToolSearch`.
 - After `/tui`, in both directions, the tools are there.
 - **It asks the person also about a tool that is declared harmless** (`destructiveHint: false`,
   `openWorldHint: false`). `--allowedTools=<tool>` stops that, but not in the plan mode, and a rule
   of the person for this tool, `ask` or `deny`, holds all the same. The question shows every field
-  of the call.
+  of the call. With `bypassPermissions` nobody is asked, with `dontAsk` the call is refused. Without a
+  word in its settings it starts with `auto mode on`, where a judge decides (documentation).
 - A call that took 45 s was waited for.
 - With `HTTP_PROXY` and `HTTPS_PROXY` it goes through the proxy to 127.0.0.1 too, and the server is
   never asked. With `NO_PROXY=127.0.0.1` it is.
 - Its start is not slower: 0.5 to 1.7 s to the first question with the server, 0.5 to 2.1 s without
   one, six starts each.
-- Tabs in the first words arrive.
+- Tabs in the first words arrive. It sends no `Origin` to such a server, and neither does Codex.
+- `NO_PROXY` without a proxy changes other programs: Python 3.12 finds something in the environment
+  then, and does not look at the proxy in the settings of Windows any more.
 
 ## Codex 0.129.0 and 0.180.0, Windows 11, 2026-12-27
 
@@ -344,7 +349,8 @@ Seen in both versions with `-c mcp_servers.<name>.url="…"` and
 - Two at once, with one home and a key each: every call came with the key of its own window.
 - With a proxy in the environment it is as in Claude Code: the server is asked only with
   `NO_PROXY=127.0.0.1`.
-- Tabs in the first words arrive.
+- First words arrive letter for letter in both: rows, tabs, quotes, `%PATH%`, Cyrillic, a beginning
+  like `--`, and 7889 signs.
 - 0.180.0 offers a newer model before it begins (`Try new model`, `Use existing model`), without a
   title of its own. The first words wait behind that and arrive after the answer.
 
