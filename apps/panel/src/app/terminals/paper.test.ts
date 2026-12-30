@@ -45,6 +45,18 @@ function key(code: string, held: KeyboardEventInit = {}): KeyboardEvent {
 }
 const CTRL = { ctrlKey: true };
 
+it('text that comes without keys is typed, also when the key that has led here was let go in another field', () => {
+  const says = (data: string): void => { place.querySelector('textarea')?.dispatchEvent(new InputEvent('input', { data, inputType: 'insertText', bubbles: true, cancelable: true, composed: true })); };
+  paper.focus();
+  says('one');
+  key('AltLeft', { key: 'Alt', altKey: true });
+  const form = place.appendChild(document.createElement('input'));
+  form.focus();
+  paper.focus();
+  says('two');
+  expect(typed).toStrictEqual(['one', 'two']);
+});
+
 describe('drawing', () => {
   it('goes on with the stream and tells how much of it has been drawn', async () => {
     whole('one ');

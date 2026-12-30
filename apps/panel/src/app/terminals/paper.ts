@@ -77,6 +77,8 @@ export class Paper {
     terminal.onData(listeners.typed);
     terminal.attachCustomKeyEventHandler((event) => !this._isForTheBrowser(event) && !this._beginsALine(event) && !this._copies(event));
     terminal.open(place);
+    // The key that has led here may have been let go in another field. Until the library hears of that it drops all text that comes without keys: what somebody dictates, or picks from a panel.
+    terminal.textarea?.addEventListener('focus', ({ target }) => { target?.dispatchEvent(new KeyboardEvent('keyup')); });
     // It has been copied, so the next Ctrl+C is for the agent again.
     place.addEventListener('copy', () => { terminal.clearSelection(); });
     place.addEventListener('contextmenu', (event) => { this._rightPressed(event); }, { capture: true });
