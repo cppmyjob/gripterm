@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import type { Address } from '@gripterm/core';
+import type { EarlierView } from '@gripterm/protocol';
 
 /**
  * A new terminal somebody has begun to describe. The form for it comes and goes. As long as
@@ -11,8 +12,8 @@ export class Draft {
   public readonly agent = signal<string | null>(null);
   public readonly folder = signal('');
   public readonly name = signal('');
-  /** The number of the conversation to go on with; null for a new one. */
-  public readonly conversation = signal<string | null>(null);
+  /** The conversation to go on with; null for a new one. */
+  public readonly conversation = signal<EarlierView | null>(null);
   /** The first in the group of the terminal that was in front when this was begun. The new one can stand below it. */
   public readonly under = signal<Address | null>(null);
   public readonly isUnder = signal(false);

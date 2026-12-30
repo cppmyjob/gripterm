@@ -46,7 +46,7 @@ const REST_MS = 150;
         @if (above(); as first) { <label class="under"><input type="checkbox" name="under" [checked]="draft.isUnder()" (change)="draft.isUnder.set(!draft.isUnder())"> Under {{ first.name }}</label> }
       </p>
       <input id="name" name="name" #name [gFocusFirst]="!isBegun" autocomplete="off" maxlength="60" placeholder="Empty: the agent names it, or the folder" [value]="draft.name()" (input)="call(name.value)" (focus)="at.set('name')">
-      @if (earlier.all().length > 0) { <g-conversations [conversations]="fitting()" [picked]="taken()" [folder]="where()" [sought]="typed()" [active]="at() === 'name'" (choose)="draft.conversation.set($event?.id ?? null)" (begin)="start()" /> }
+      @if (earlier.all().length > 0) { <g-conversations [conversations]="fitting()" [picked]="taken()" [folder]="where()" [sought]="typed()" [active]="at() === 'name'" (choose)="draft.conversation.set($event)" (begin)="start()" /> }
       <p class="above"><label for="words">First words</label><span><kbd>Enter</kbd> start <kbd>Shift+Enter</kbd> new line</span></p>
       <textarea id="words" name="words" #words [gFocusFirst]="isBegun" rows="1" placeholder="What the agent does first. Empty: it waits for you" [value]="draft.words()" (input)="draft.words.set(words.value)" (focus)="at.set('words')" (keydown.enter)="enter($event)"></textarea>
       @if (picked() === null) { <p role="alert">None of these agents is on this computer. Install one and start Gripterm again.</p> }
@@ -96,8 +96,8 @@ export class NewTerminal {
   /** The name, as far as it is written. */
   protected readonly typed = computed(() => this.draft.name().trim());
   protected readonly fitting = computed(() => this.earlier.all().filter(({ called }) => called.toLowerCase().includes(this.typed().toLowerCase())));
-  /** The conversation to go on with; null for a new one, and any change above it brings that back. */
-  protected readonly taken = computed<EarlierView | null>(() => this.fitting().find(({ id }) => id === this.draft.conversation()) ?? null);
+  /** The conversation to go on with; null for a new one, and any change above it brings that back. When the form has come back it is known before the list is. */
+  protected readonly taken = computed<EarlierView | null>(() => { const chosen = this.draft.conversation(); return this.fitting().find(({ id }) => id === chosen?.id) ?? chosen; });
 
   private _gone = false;
 
@@ -199,6 +199,6 @@ export class NewTerminal {
   private _walkConversations(step: number): void {
     const all = [null, ...this.fitting()];
     const next = all[all.indexOf(this.taken()) + step];
-    if (next !== undefined) this.draft.conversation.set(next?.id ?? null);
+    if (next !== undefined) this.draft.conversation.set(next);
   }
 }

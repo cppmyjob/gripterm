@@ -75,6 +75,17 @@ describe('words that are begun in the form', () => {
     expect(program.deeds).toStrictEqual([{ ...OPEN, conversation: { id: 'c3', called: 'main talk' }, words: 'go on' }]);
   });
 
+  it('also when they press Enter before the conversations of that folder are there again', async () => {
+    await vi.waitFor(() => { expect(program.questions('earlier')).toHaveLength(1); }, PATIENTLY);
+    await tell('earlier', { conversations: [{ id: 'c3', called: 'main talk', isNamed: true, agoMs: 1, isOpen: false }] });
+    find('g-conversations [role=option]', 'main talk').click();
+    await say('go on');
+    await press('Cancel');
+    await press('New terminal');
+    await key('Enter');
+    expect(program.deeds).toStrictEqual([{ ...OPEN, conversation: { id: 'c3', called: 'main talk' }, words: 'go on' }]);
+  });
+
   it('are a message that is not sent: it is counted while nobody sees it, and the window asks before it closes', async () => {
     expect(asks()).toBe(false);
     await say('go on');
