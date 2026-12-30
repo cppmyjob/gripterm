@@ -1,0 +1,49 @@
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { Draft } from '@gripterm/protocol';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { Drafts } from './drafts';
+
+const draft = (way: string, text: string): Draft => ({ path: `C:\\shop\\${way}`, text, stamp: 'one', letters: { name: 'utf-8', marked: false } });
+let folder = '';
+let complaints: string[] = [];
+/** The program as it is after a start. */
+const open = (): Drafts => new Drafts(folder, (words) => { complaints.push(words); });
+const names = (): readonly string[] => readdirSync(path.join(folder, 'drafts'));
+
+beforeEach(() => { folder = mkdtempSync(path.join(tmpdir(), 'gripterm-drafts-')); complaints = []; });
+afterEach(() => { rmSync(folder, { recursive: true, force: true }); });
+
+it('what was not saved is there again when the program has fallen, as it was written last, until it is saved or taken back', () => {
+  const before = open();
+  before.keep(draft('src\\Cart.ts', 'half'));
+  before.keep(draft('SRC\\cart.ts', 'half a phrase'));
+  before.keep(draft('README.md', '# Shop'));
+  expect(open().all.map(({ text }) => text).toSorted()).toStrictEqual(['# Shop', 'half a phrase']);
+  expect(open().of('c:\\shop\\src\\cart.ts')).toStrictEqual(draft('SRC\\cart.ts', 'half a phrase'));
+  open().forget('C:\\SHOP\\src\\cart.ts');
+  expect([open().all.map(({ text }) => text), names()]).toStrictEqual([['# Shop'], [expect.stringMatching(/^[\da-f]+\.json$/u)]]);
+  expect(complaints).toStrictEqual([]);
+});
+
+it('one that cannot be read is put aside and told, and costs no other one', () => {
+  open().keep(draft('a.ts', 'one'));
+  const [name = ''] = names();
+  open().keep(draft('b.ts', 'two'));
+  writeFileSync(path.join(folder, 'drafts', name), '{ half');
+  expect(open().all.map(({ text }) => text)).toStrictEqual(['two']);
+  expect(complaints).toStrictEqual([expect.stringMatching(/^What was written into a file and not saved could not be read\. It was put aside: .*unreadable/u)]);
+  expect(open().all).toHaveLength(1);
+});
+
+it('a disk that refuses costs only what a fall would cost, and that is said once', () => {
+  // A folder has the place of the file.
+  open().keep(draft('a.ts', 'one'));
+  const [name = ''] = names();
+  rmSync(path.join(folder, 'drafts', name));
+  mkdirSync(path.join(folder, 'drafts', name));
+  const now = open();
+  for (const text of ['two', 'three']) now.keep(draft('a.ts', text));
+  expect([now.all.map(({ text }) => text), complaints]).toStrictEqual([['three'], [expect.stringMatching(/^What is written into a file and not saved is not on the disk, and would be lost with the program: /u)]]);
+});

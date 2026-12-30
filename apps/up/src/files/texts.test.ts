@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Draft } from '@gripterm/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Drafts } from '../storage/drafts';
 import { Reach } from './reach';
 import { texts } from './texts';
 
@@ -15,6 +16,8 @@ const put = (way: string, content: Buffer | string): void => {
   writeFileSync(at(way), content);
 };
 let knows: ReturnType<typeof texts>;
+/** The program as it is after a start. */
+const asked = (): typeof knows => texts({ reach: new Reach(() => [at('notes')]), home: at('home'), locale: 'en-US', drafts: new Drafts(at('data'), () => undefined) });
 beforeAll(() => {
   root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-texts-')));
   mkdirSync(at('shop/.git'), { recursive: true });
@@ -22,7 +25,7 @@ beforeAll(() => {
   put('shop/img/a.png', PNG);
   put('shop/docs/only a name.png', 'no picture at all');
   put('notes/img/b.png', PNG);
-  knows = texts({ reach: new Reach(() => [at('notes')]), home: at('home'), locale: 'en-US' });
+  knows = asked();
 });
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
@@ -46,10 +49,10 @@ describe('what somebody has written and not saved', () => {
   const draft = (over: Partial<Draft> = {}): Draft => ({ path: at('shop/draft.ts'), text: 'mine', stamp: null, letters: LETTERS, ...over });
   const paths = async (): Promise<unknown> => await knows.drafts({}).then((told) => ('drafts' in told ? told.drafts.map(({ text }) => text) : told));
 
-  it('is there for a page that is loaded again, until it is taken back', async () => {
+  it('is there for a page that is loaded again, and after a start of the program too, until it is taken back', async () => {
     await knows.draft({ path: draft().path, draft: draft() });
     await knows.draft({ path: draft().path.toUpperCase(), draft: draft({ text: 'mine, longer' }) });
-    expect(await paths()).toStrictEqual(['mine, longer']);
+    expect([await paths(), await asked().drafts({})]).toStrictEqual([['mine, longer'], { drafts: [draft({ text: 'mine, longer' })] }]);
     await knows.draft({ path: draft().path, draft: null });
     expect(await paths()).toStrictEqual([]);
   });

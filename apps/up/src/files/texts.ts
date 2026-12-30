@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { type NotNow, wayTo } from '@gripterm/core';
-import type { Draft, Picture } from '@gripterm/protocol';
+import type { Picture } from '@gripterm/protocol';
+import type { Drafts } from '../storage/drafts';
 import { Keepers } from './keepers';
 import type { Knows } from './knows';
 import type { Reach } from './reach';
@@ -12,6 +13,7 @@ interface World {
   readonly home: string;
   /** The language of the person, for old files that do not say in which letters they are written. */
   readonly locale: string;
+  readonly drafts: Drafts;
 }
 
 /** An address with a program or a drive before it, or of another computer. */
@@ -45,25 +47,20 @@ async function pictureFor(document: string, address: string, world: World): Prom
 
 /** What can be asked about one file: what is in it, and what somebody writes into it. */
 export function texts(world: World): Knows<'draft' | 'drafts' | 'file' | 'picture' | 'save'> {
-  const { reach, locale } = world;
-  /** They outlive the page, which may be loaded again at any moment. They are not written to the disk. */
-  const drafts = new Map<string, Draft>();
-  // Windows does not tell large letters from small ones in a path.
-  const keyOf = (file: string): string => file.toLowerCase();
+  const { reach, locale, drafts } = world;
   return {
     file: async ({ path: file, known, letters }) => await reach.to(file, async () => await readSomething(file, { known, letters, locale })),
     picture: async ({ document, address }) => await reach.to(document, async () => await pictureFor(document, address, world)),
     save: async (draft) => await reach.to(draft.path, async () => {
       const saved = await saveFile(draft, locale);
-      const key = keyOf(draft.path);
-      if ('stamp' in saved && saved.stamp !== null && drafts.get(key)?.text === draft.text) drafts.delete(key);
+      if ('stamp' in saved && saved.stamp !== null && drafts.of(draft.path)?.text === draft.text) drafts.forget(draft.path);
       return saved;
     }),
     draft: async ({ path: file, draft }) => {
-      if (draft === null) drafts.delete(keyOf(file));
-      else drafts.set(keyOf(file), draft);
+      if (draft === null) drafts.forget(file);
+      else drafts.keep(draft);
       return await Promise.resolve({});
     },
-    drafts: async () => await Promise.resolve({ drafts: [...drafts.values()] }),
+    drafts: async () => await Promise.resolve({ drafts: drafts.all }),
   };
 }

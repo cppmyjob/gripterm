@@ -22,12 +22,12 @@ function putInPlace(from: string, to: string): void {
   renameSync(from, to);
 }
 
-/** Writes a file whole or not at all: whoever reads it sees the old one or the new one. It waits, because it also has to work in the last moment of the program. */
-export function writeWhole(file: string, text: string): void {
+/** Writes a file whole or not at all: whoever reads it sees the old one or the new one. It waits, because it also has to work in the last moment of the program. With `atOnce` it is there even when the power fails a moment later. */
+export function writeWhole(file: string, text: string, { atOnce = false }: { readonly atOnce?: boolean } = {}): void {
   mkdirSync(path.dirname(file), { recursive: true });
   const beside = `${file}.${process.pid}.new`;
   try {
-    writeFileSync(beside, text);
+    writeFileSync(beside, text, { flush: atOnce });
     putInPlace(beside, file);
   } catch (error) {
     rmSync(beside, { force: true });

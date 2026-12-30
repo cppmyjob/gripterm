@@ -208,7 +208,8 @@ const yes: Check<true> = (value) => value === true;
 const lettersName = word(...LETTERS);
 const letters = record<Letters>({ name: lettersName, marked: yesOrNo, ends: orMissing(word('\r', '\r\n')) });
 const draftFields = { path: text, text, stamp: orNull(text), letters, insists: orMissing(yes) };
-const draft = record<Draft>(draftFields);
+/** Such a text lies on the disk too. */
+export const isDraft = record<Draft>(draftFields);
 const textFile = record<TextFile>({ path: text, text, stamp: text, letters, guessed: yesOrNo, locked: orNull(text) });
 const picture = record<Picture>({ type: text, data: text, stamp: text });
 
@@ -246,7 +247,7 @@ export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'picture'>>({ kind: word('picture'), document: text, address: text }),
   record<Question<'elsewhere'>>({ kind: word('elsewhere'), what: word('browser', 'editor', 'folder'), path: text, line: orNull(count) }),
   record<Question<'save'>>({ kind: word('save'), ...draftFields }),
-  record<Question<'draft'>>({ kind: word('draft'), path: text, draft: orNull(draft) }),
+  record<Question<'draft'>>({ kind: word('draft'), path: text, draft: orNull(isDraft) }),
   record<Question<'drafts'>>({ kind: word('drafts') }),
 );
 
@@ -268,5 +269,5 @@ export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'elsewhere'>>({ kind: word('elsewhere') }),
   record<Told<'save'>>({ kind: word('save'), stamp: orNull(text), now: orNull(textFile) }),
   record<Told<'draft'>>({ kind: word('draft') }),
-  record<Told<'drafts'>>({ kind: word('drafts'), drafts: listOf(draft) }),
+  record<Told<'drafts'>>({ kind: word('drafts'), drafts: listOf(isDraft) }),
 );
