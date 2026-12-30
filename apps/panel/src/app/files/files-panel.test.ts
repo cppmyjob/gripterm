@@ -143,6 +143,13 @@ describe('the recent files', () => {
     expect(names()).toStrictEqual(['a.ts']);
   });
 
+  it('are not said to be none where nobody can tell: in a folder that Subversion keeps, or nobody', async () => {
+    await shown();
+    const says = async (...folders: readonly ReturnType<typeof folder>[]): Promise<string> => { globalThis.dispatchEvent(new Event('focus')); await work([], { folders }); return text('g-recent-files'); };
+    const HONEST = 'What has changed is seen only where git keeps the files. A file that an agent writes appears by itself.';
+    expect([await says(folder({ keeper: 'svn' })), await says(folder(), folder({ path: 'C:\\notes', keeper: 'none' })), await says(folder())]).toStrictEqual([HONEST, HONEST, 'Nothing is changed here now. A file that is written appears by itself.']);
+  });
+
   it('there may be none but those of the last commits, and these too stay where they are while the mouse is over them', async () => {
     await withFiles(recent('b.ts', { committed: true }));
     expect(text('g-recent-files')).toBe('Nothing is changed here now. A file that is written appears by itself. From your last commits 1');

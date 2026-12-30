@@ -30,7 +30,7 @@ interface List {
   imports: [FileRow],
   template: `
     @if (fresh() > 0) { <button type="button" class="fresh" (click)="pointed.set(false)">{{ fresh() }} new</button> }
-    @if (shown().rows.length === 0) { <p>{{ work.refused() ?? (work.now() === null ? 'Looking…' : 'Nothing is changed here now. A file that is written appears by itself.') }}</p> }
+    @if (shown().rows.length === 0) { <p>{{ work.refused() ?? none() }}</p> }
     @for (part of parts(); track part.isPast) {
       @if (part.isPast) {
         <button type="button" class="past" [attr.aria-expanded]="open.lastOnes()" (click)="open.lastOnes.set(!open.lastOnes())">
@@ -67,6 +67,13 @@ export class RecentFiles {
   protected readonly parts = computed(() => {
     const { rows, committed } = this.shown();
     return [{ isPast: false, rows }, ...committed.length > 0 ? [{ isPast: true, rows: this.open.lastOnes() ? committed : [] }] : []];
+  });
+  /** What stands there when the list is empty. */
+  protected readonly none = computed(() => {
+    if (this.work.now() === null) return 'Looking…';
+    // Subversion is not asked, and of a folder that nobody keeps nobody knows how it was before.
+    if (this.work.folders().some(({ keeper }) => keeper !== 'git')) return 'What has changed is seen only where git keeps the files. A file that an agent writes appears by itself.';
+    return 'Nothing is changed here now. A file that is written appears by itself.';
   });
   /** Those that have come or were written again since then. */
   protected readonly fresh = computed(() => {
