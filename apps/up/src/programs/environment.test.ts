@@ -10,21 +10,21 @@ describe('the environment a terminal starts from', () => {
   it('is the person\'s own, without what our way of starting has added', () => {
     const path = 'C:\\code\\gripterm\\node_modules\\.bin;C:\\npm\\pnpm\\dist\\node-gyp-bin;C:\\Windows;C:\\code\\other\\node_modules\\.bin';
     expect(ownEnvironment({ ...PNPM, Path: path, HOME: '/me', npm_config_registry: 'https://mine' }, ';')).toStrictEqual({
-      Path: 'C:\\Windows;C:\\code\\other\\node_modules\\.bin', HOME: '/me', npm_config_registry: 'https://mine', TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor',
+      Path: 'C:\\Windows;C:\\code\\other\\node_modules\\.bin', HOME: '/me', npm_config_registry: 'https://mine', TERM: 'xterm-256color', TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor',
     });
   });
 
   it('keeps everything when nobody has added anything', () => {
-    expect(ownEnvironment({ PATH: '/bin:/code/node_modules/.bin', NODE: 'mine' }, ':')).toStrictEqual({ PATH: '/bin:/code/node_modules/.bin', NODE: 'mine', TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor' });
+    expect(ownEnvironment({ PATH: '/bin:/code/node_modules/.bin', NODE: 'mine' }, ':')).toStrictEqual({ PATH: '/bin:/code/node_modules/.bin', NODE: 'mine', TERM: 'xterm-256color', TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor' });
   });
 
-  it('says that the terminal is ours, not the editor somebody started us from', () => {
-    expect(ownEnvironment({ TERM_PROGRAM: 'vscode', TERM_PROGRAM_VERSION: '1.99', LOST: undefined }, ';')).toStrictEqual({ TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor' });
+  it('says what terminal it is and that it is ours, not the console or the editor somebody started us from. A shortcut says nothing, and then agents draw other signs', () => {
+    expect(ownEnvironment({ TERM: 'cygwin', TERM_PROGRAM: 'vscode', TERM_PROGRAM_VERSION: '1.99', LOST: undefined }, ';')).toStrictEqual({ TERM: 'xterm-256color', TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor' });
   });
 });
 
 it('does not carry how Windows is to treat the editor: a browser that finds it leaves its first process at once', () => {
-  expect(ownEnvironment({ HOME: '/me', __COMPAT_LAYER: 'DetectorsAppHealth' }, ';')).toStrictEqual({ HOME: '/me', TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor' });
+  expect(ownEnvironment({ HOME: '/me', __COMPAT_LAYER: 'DetectorsAppHealth' }, ';')).toStrictEqual({ HOME: '/me', TERM: 'xterm-256color', TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor' });
 });
 
 describe('what an agent changes in it', () => {

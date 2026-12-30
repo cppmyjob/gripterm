@@ -2,7 +2,8 @@ import { type Said, type Seen, paragraphsOf, whatRuns } from '@gripterm/core';
 
 /** From one edge to the other: above the line where one writes, above a question, and the thick one above a window of the program itself. */
 const EDGE = /^[\u2500\u2594]{3}/u;
-const PERSON = '\u276F';
+/** The plain one in a terminal it does not know. */
+const PERSON = /^[\u276F>]/u;
 const SIGN = /^\S/u;
 const BAR = '\u2502';
 
@@ -29,8 +30,8 @@ const NEAR = 3;
 const DASHES = /^\s*\u254C{3}/u;
 const COMMAND = 'command';
 const BEFORE_A_COMMAND = /^\s*(?:\u2502 ?)?/u;
-const FIRST_ANSWER = /^\s+(?:\u276F )?1\. \S/u;
-const MARKED_ANSWER = /^\s+\u276F /u;
+const FIRST_ANSWER = /^\s+(?:[\u276F>] )?1\. \S/u;
+const MARKED_ANSWER = /^\s+[\u276F>] /u;
 
 /** The place of the bar in a row. A sign that is as wide as two moves it to the left. */
 const barIn = (row: string, column: number): number => row.lastIndexOf(BAR, column);
@@ -83,7 +84,7 @@ function mishapOf(rows: readonly string[]): Said {
 }
 
 /** By a command of the person, which stands above that, or by itself. */
-const isShortened = (first: string, rest: readonly string[]): boolean => [first, ...rest].some((row) => SHORTENED_AT_REST.test(row)) || (first.startsWith(PERSON) && rest.some((row) => SHORTENED.test(row)));
+const isShortened = (first: string, rest: readonly string[]): boolean => [first, ...rest].some((row) => SHORTENED_AT_REST.test(row)) || (PERSON.test(first) && rest.some((row) => SHORTENED.test(row)));
 
 /** What begins with the last sign at the left edge, from the bottom up, until it is something that was said or done. */
 function lastOf(rows: readonly string[]): Said {
@@ -92,7 +93,7 @@ function lastOf(rows: readonly string[]): Said {
   const [first = '', ...rest] = rows.slice(at);
   if (isShortened(first, rest)) return { kind: 'shortened' };
   // In the first row the words of the person stay while a long answer moves up behind them.
-  if (first.startsWith(PERSON)) return at === 0 ? answerOf(rest, false) : { kind: 'nothing' };
+  if (PERSON.test(first)) return at === 0 ? answerOf(rest, false) : { kind: 'nothing' };
   if (OWN.test(first)) return lastOf(rows.slice(0, at));
   if (MISHAP.test(first)) return mishapOf([first, ...rest]);
   if (!first.startsWith(POINT)) return lastOf(rows.slice(0, at));
@@ -105,12 +106,12 @@ const isHint = (row: string, width: number): boolean => row.search(/\S/u) * 2 > 
 /** What Claude Code has said last, or what it asks. */
 export function saidOnScreen({ rows: all }: Seen): Said | null {
   const rows = withoutPanel(all);
-  const line = rows.findLastIndex((row, place) => row.startsWith(PERSON) && EDGE.test(rows[place - 1] ?? ''));
+  const line = rows.findLastIndex((row, place) => PERSON.test(row) && EDGE.test(rows[place - 1] ?? ''));
   if (line === -1) return choiceOn(rows);
   const edge = line - 1;
   if (rows.slice(Math.max(0, edge - NEAR), edge).some((row) => SCROLLED.test(row))) return null;
   const above = rows.slice(0, edge).filter((row, place) => place < edge - 1 || !isHint(row, rows[edge]?.length ?? 0));
   // Nobody has said a word since then, so this answer is an old one.
-  const isOld = above.findLastIndex((row) => row.startsWith(DRAWN_ANEW)) > above.findLastIndex((row) => row.startsWith(PERSON));
+  const isOld = above.findLastIndex((row) => row.startsWith(DRAWN_ANEW)) > above.findLastIndex((row) => PERSON.test(row));
   return isOld ? { kind: 'shortened' } : lastOf(above);
 }

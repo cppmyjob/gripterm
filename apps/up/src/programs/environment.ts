@@ -12,6 +12,9 @@ const ADDED = /^(?:INIT_CWD|NODE|PNPM_SCRIPT_SRC_DIR|npm_(?:command|config_(?:no
 /** What an editor leaves in its terminals: its version, and how Windows is to treat the editor itself. A browser that finds the second one leaves its first process at once, and nobody knows any more when its window ends. */
 const OF_AN_EDITOR: ReadonlySet<string> = new Set(['TERM_PROGRAM_VERSION', '__COMPAT_LAYER']);
 
+/** What our terminal can do and what it is called. A shortcut starts us without any of that, and an agent that hears nothing takes it for an old console and draws other signs. */
+const THIS_TERMINAL = { TERM: 'xterm-256color', TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor' };
+
 /** Its own folder of tools goes first, so an agent in another project would find our compiler instead of its own. */
 function withoutOurTools(value: string, script: Env, separator: string): string {
   const ours = [script.INIT_CWD, script.PNPM_SCRIPT_SRC_DIR].map((folder) => `${(folder ?? '').replaceAll('\\', '/')}/node_modules/.bin`);
@@ -27,7 +30,7 @@ export function ownEnvironment(env: Env, separator = path.delimiter): FullEnv {
   const own = Object.entries(env)
     .filter((entry): entry is [string, string] => entry[1] !== undefined && !OF_AN_EDITOR.has(entry[0]) && !(byScript && ADDED.test(entry[0])))
     .map(([name, value]) => [name, byScript && name.toUpperCase() === 'PATH' ? withoutOurTools(value, env, separator) : value]);
-  return { ...Object.fromEntries(own) as FullEnv, TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor' };
+  return { ...Object.fromEntries(own) as FullEnv, ...THIS_TERMINAL };
 }
 
 const PROXY = /^(?:all|https?)_proxy$/iu;

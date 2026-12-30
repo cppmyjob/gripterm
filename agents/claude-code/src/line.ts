@@ -1,7 +1,7 @@
 import type { Seen } from '@gripterm/core';
 
-/** It stands before the words. Before an answer that can be chosen it stands further to the right, and older words of the person have no line above them. */
-const SIGN = /^\u276F(?=\s|$)/u;
+/** It stands before the words, and is the plain one in a terminal it does not know. Before an answer that can be chosen it stands further to the right, and older words of the person have no line above them. */
+const SIGN = /^[\u276F>](?=\s|$)/u;
 /** Above and below there is a line from one edge to the other. The name of the conversation may be at the end of it. */
 const EDGE = /^\u2500{3}/u;
 

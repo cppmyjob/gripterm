@@ -13,6 +13,7 @@ describe('the line where one writes to Claude Code', () => {
     ['shows a hint, and nobody has written that', [EDGE, '\u276F\u00A0~Try "fix lint errors"~', EDGE, FOOT], ''],
     ['has something in it', [EDGE, '\u276F\u00A0half a phrase', EDGE, FOOT], 'half a phrase'],
     ['has more than one row', [EDGE, '\u276F\u00A0one and', '  two', EDGE, FOOT], 'one and\n  two'],
+    ['has the sign that is drawn in a terminal it does not know', ['> begin', '', EDGE, '>\u00A0half a phrase', EDGE, FOOT], 'half a phrase'],
     ['stands below what was said before', ['\u276F begin', '', EDGE, '\u276F\u00A0', EDGE, FOOT], ''],
   ])('%s', (_how, rows, line) => {
     expect(seen(...rows)).toBe(line);

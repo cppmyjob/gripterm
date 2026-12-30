@@ -86,6 +86,13 @@ describe('the last answer of Claude Code', () => {
     expect(refused('\u2237 API Error: the server is', '  overloaded', '', '  Try again later.')).toStrictEqual({ kind: 'nothing', refusal: 'API Error: the server is overloaded' });
   });
 
+  it('is read in a terminal it does not know too: there it draws another sign before the words of the person', () => {
+    const plain = (...rows: readonly string[]): unknown => said(...rows.map((row) => row.replace('\u276F', '>')));
+    expect(plain('\u276F go on', '', '\u25CF Shall I move it?', '', DONE, '', ...LINE)).toStrictEqual(answer('Shall I move it?'));
+    expect(plain('\u25CF It is done.', '', '\u276F go on', '', ...LINE)).toStrictEqual({ kind: 'nothing' });
+    expect(plain(EDGE, ' Bash command', '', DOTS, ' npm run build', DOTS, '', ' Do you want to proceed?', ' \u276F 1. Yes', '   2. No')).toStrictEqual({ kind: 'choice', words: 'npm run build' });
+  });
+
   it('there was no turn when the conversation was made shorter by itself: the last answer is only drawn again', () => {
     const drawn = ['\u2237 Conversation compacted (ctrl+o to see the summary)', '  Earlier messages are saved in C:\\work', '', '\u25CF Shall I move it?', '', DONE];
     expect([above(...drawn), above(...drawn, '', '\u276F go on', '', '\u25CF It is done.', '', DONE)]).toStrictEqual([{ kind: 'shortened' }, answer('It is done.')]);
