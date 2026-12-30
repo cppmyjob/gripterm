@@ -1,4 +1,4 @@
-import { type Said, type Seen, paragraphsOf, whatRuns } from '@gripterm/core';
+import { type Said, type Seen, lastRowsOf, paragraphsOf, whatRuns } from '@gripterm/core';
 
 /** From one edge to the other: above the line where one writes, above a question, and the thick one above a window of the program itself. */
 const EDGE = /^[\u2500\u2594]{3}/u;
@@ -78,9 +78,9 @@ const answerOf = (rows: readonly string[], isWhole: boolean): Said => {
 };
 
 /** Either the person has stopped it, or the program says what has gone wrong. */
-function mishapOf(rows: readonly string[]): Said {
-  const [what = ''] = paragraphsOf(rows.map((row) => row.replace(MISHAP, '')));
-  return STOPPED.test(what) ? { kind: 'nothing' } : { kind: 'nothing', refusal: what };
+function mishapOf(rows: readonly string[], above: readonly string[]): Said {
+  const [words = ''] = paragraphsOf(rows.map((row) => row.replace(MISHAP, '')));
+  return STOPPED.test(words) ? { kind: 'nothing' } : { kind: 'refused', words, below: lastRowsOf(above) };
 }
 
 /** By a command of the person, which stands above that, or by itself. */
@@ -95,7 +95,7 @@ function lastOf(rows: readonly string[]): Said {
   // In the first row the words of the person stay while a long answer moves up behind them.
   if (PERSON.test(first)) return at === 0 ? answerOf(rest, false) : { kind: 'nothing' };
   if (OWN.test(first)) return lastOf(rows.slice(0, at));
-  if (MISHAP.test(first)) return mishapOf([first, ...rest]);
+  if (MISHAP.test(first)) return mishapOf([first, ...rest], rows.slice(0, at));
   if (!first.startsWith(POINT)) return lastOf(rows.slice(0, at));
   return withoutHook(rest).some((row) => ANGLE.test(row)) ? { kind: 'nothing' } : answerOf([first, ...rest], true);
 }
@@ -109,7 +109,7 @@ export function saidOnScreen({ rows: all }: Seen): Said | null {
   const line = rows.findLastIndex((row, place) => PERSON.test(row) && EDGE.test(rows[place - 1] ?? ''));
   if (line === -1) return choiceOn(rows);
   const edge = line - 1;
-  if (rows.slice(Math.max(0, edge - NEAR), edge).some((row) => SCROLLED.test(row))) return null;
+  if (rows.slice(Math.max(0, edge - NEAR), edge).some((row) => SCROLLED.test(row))) return { kind: 'scrolled' };
   const above = rows.slice(0, edge).filter((row, place) => place < edge - 1 || !isHint(row, rows[edge]?.length ?? 0));
   // Nobody has said a word since then, so this answer is an old one.
   const isOld = above.findLastIndex((row) => row.startsWith(DRAWN_ANEW)) > above.findLastIndex((row) => PERSON.test(row));

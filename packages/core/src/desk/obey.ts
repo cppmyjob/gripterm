@@ -73,7 +73,7 @@ function restart(desk: Desk, by: Author, terminal: Terminal, { fresh, now }: { r
   // In a fresh conversation nobody has said a word, so it is not called anything yet.
   const anew = { conversation: null, ...NOTHING_SAID, restedSince: null, ...(terminal.written ? {} : { name: nameFor('', terminal.folder, namesBeside(desk, terminal)) }), ...((terminal.firstWords ?? null) === null ? {} : { expects: terminal.expects ?? null }) };
   const before = fresh ? withoutWaiting(desk, terminal.address.number) : desk;
-  return done(change(before, terminal.address, { state: { kind: 'starting' }, since: now, ...withoutTurn(terminal), ...(fresh ? anew : {}) }), { kind: 'start', terminal: terminal.address });
+  return done(change(before, terminal.address, { state: { kind: 'starting' }, since: now, ...withoutTurn(terminal), ...(terminal.ended ? { ended: null } : {}), ...(fresh ? anew : {}) }), { kind: 'start', terminal: terminal.address });
 }
 
 /** Only what stands in the list: below the own word of the agent nobody sees what they would take away. */

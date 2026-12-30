@@ -102,8 +102,12 @@ export type Said =
   | { readonly kind: 'choice'; readonly words: string }
   /** Its last answer, paragraph by paragraph. The beginning of a long one has left the screen. */
   | { readonly kind: 'answer'; readonly paragraphs: readonly string[]; readonly isWhole: boolean }
-  /** The turn has left no words: somebody has stopped it, its service has refused, or it had nothing to say. Of a refusal its program tells, and those words are here. */
-  | { readonly kind: 'nothing'; readonly refusal?: string }
+  /** The turn has left no words: somebody has stopped it, or it had nothing to say. */
+  | { readonly kind: 'nothing' }
+  /** Its service has refused, and its program says so. That stays on the screen: the same words `below` something else are another refusal. */
+  | { readonly kind: 'refused'; readonly words: string; readonly below: string }
+  /** Somebody has scrolled up, and what it has said last is further down. */
+  | { readonly kind: 'scrolled' }
   /** There was no turn. The conversation was only made shorter. */
   | { readonly kind: 'shortened' };
 

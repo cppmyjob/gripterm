@@ -1,9 +1,8 @@
 import type { AgentNews } from '../agent/agent';
-import type { Written } from '../terminal/terminal';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
-import type { Terminal } from '../terminal/terminal';
+import type { Terminal, Written } from '../terminal/terminal';
 import { type Desk, change, find, sameConversation } from './desk';
 import { doneAfter } from './finished';
 import { findLeaving } from './leaving';
@@ -40,14 +39,18 @@ const sameState = (one: TerminalState, other: TerminalState): boolean => one.kin
 const restSince = ({ restedSince }: Terminal, { kind }: TerminalState, now: number): number => (kind === 'idle' ? restedSince ?? now : now);
 
 /** What a turn is made of: it begins with work and ends with the next rest. */
-function turnWith({ isInTurn = false, isDone = null }: Terminal, { kind }: TerminalState): Partial<Terminal> {
+function turnWith(terminal: Terminal, { kind }: TerminalState): Partial<Terminal> {
+  const { isInTurn = false, isDone = null } = terminal;
   if (kind === 'working') return { isInTurn: true, restedSince: null, ...(isInTurn ? {} : { isDone: false, wasDone: isDone }) };
   return isInTurn && (kind === 'idle' || kind === 'background') ? { isInTurn: false } : {};
 }
 
+/** For the person it is the same work, whoever does it. */
+const goesOn = (before: TerminalState['kind'], after: TerminalState['kind']): boolean => before === after || (before === 'working' && after === 'background');
+
 function enter(desk: Desk, terminal: Terminal, state: TerminalState, now: number): Desk {
   if (sameState(terminal.state, state)) return desk;
-  return change(desk, terminal.address, { state, since: terminal.state.kind === state.kind ? terminal.since : restSince(terminal, state, now), ...turnWith(terminal, state) });
+  return change(desk, terminal.address, { state, since: goesOn(terminal.state.kind, state.kind) ? terminal.since : restSince(terminal, state, now), ...turnWith(terminal, state) });
 }
 
 const isAboutPlaces = (news: News): news is NewsOfPlaces => news.kind === 'works-in' || news.kind === 'folder-gone';
@@ -96,7 +99,7 @@ function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
   return written ? change(desk, address, { written: { ...written, conversation: conversation?.id ?? null, isKnown: true } }) : desk;
 }
 
-const isAboutTurns = (news: News): news is NewsOfTurns => news.kind === 'answered' || news.kind === 'question-gone' || news.kind === 'looked' || news.kind === 'turn-over';
+const isAboutTurns = (news: News): news is NewsOfTurns => news.kind === 'answered' || news.kind === 'question-gone' || news.kind === 'looked' || news.kind === 'left' || news.kind === 'turn-over';
 
 function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns): Desk {
   // While its program only starts there is nothing on the screen that somebody could see.
@@ -104,6 +107,9 @@ function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns): Desk {
   const difference = { ...learnTurn(terminal, news), ...doneAfter(terminal, news) };
   return Object.keys(difference).length === 0 ? desk : change(desk, terminal.address, difference);
 }
+
+/** Whoever has given it its first words waits for the answer, as if they had written them there. An agent hears of it in another way. */
+const takesWords = (terminal: Terminal): Partial<Terminal> => ({ firstWords: null, ...(terminal.origin?.by === 'agent' ? {} : learnTurn(terminal, { kind: 'answered' })) });
 
 const learnLine = (desk: Desk, { address, begun = false }: Terminal, isBegun: boolean): Desk => (begun === isBegun ? desk : change(desk, address, { begun: isBegun }));
 
@@ -114,7 +120,7 @@ function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfName
     case 'ended': return change(desk, address, { state: { kind: 'stopped', code: news.code, why: news.why }, since: now, begun: false, ...withoutTurn(terminal) });
     case 'line': return learnLine(desk, terminal, news.isBegun);
     case 'told': return withTold(desk, terminal, news);
-    case 'words-taken': return (terminal.firstWords ?? null) === null ? desk : change(desk, address, { firstWords: null });
+    case 'words-taken': return (terminal.firstWords ?? null) === null ? desk : change(desk, address, takesWords(terminal));
     case 'folder': return terminal.folder === news.folder ? desk : change(desk, address, { folder: news.folder });
     case 'state': return enter(desk, terminal, news.state, now);
   }

@@ -24,6 +24,12 @@ describe('news about a terminal', () => {
     expect(learn(before, at(1), { kind: 'state', state: { kind: 'working' } }, NOW)).toBe(before);
   });
 
+  it('a command that goes on after the work is as old as that, and the next work is new', () => {
+    type Plain = 'background' | 'idle' | 'working';
+    const since = (from: Plain, to: Plain): number | undefined => after({ kind: from }, { kind: 'state', state: { kind: to } })?.since;
+    expect([since('working', 'background'), since('background', 'working'), since('idle', 'background')]).toStrictEqual([THEN, NOW, NOW]);
+  });
+
   it('waiting for something else is still the same waiting', () => {
     const terminal = after({ kind: 'waiting', about: 'permission' }, { kind: 'state', state: { kind: 'waiting', about: 'an answer' } });
     expect(terminal).toMatchObject({ state: { kind: 'waiting', about: 'an answer' }, since: THEN });
@@ -89,4 +95,5 @@ describe('news about a terminal', () => {
     const before = deskWith({ kind: 'idle' });
     expect(learn(before, at(9), { kind: 'state', state: { kind: 'working' } }, NOW)).toBe(before);
   });
+
 });

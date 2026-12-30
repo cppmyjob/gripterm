@@ -52,8 +52,8 @@ export class DeskKeeper {
   private readonly _places = new Map<string, Stage>();
   /** Which pages look at which terminals, by the page. */
   private readonly _looking = new Map<string, Set<string>>();
-  /** Which terminal the person has before them, by the page. */
-  private readonly _inView = new Map<string, Address>();
+  /** Which terminal the person has before them, by the page, and since when. */
+  private readonly _inView = new Map<string, { readonly terminal: Address; readonly since: number }>();
   private readonly _words = new LastWords();
   private readonly _teller: Teller;
   private readonly _stops = new Stops((terminal) => { this.learn(terminal, { kind: 'in-vain' }); });
@@ -77,7 +77,7 @@ export class DeskKeeper {
   constructor(desk: Desk, world: World) {
     this._desk = desk;
     this._world = world;
-    this._teller = new Teller({ desk: () => this._desk, agent: (kind) => this._agent(kind), stage: (address) => this._placeOf(address), isInView: (address) => [...this._inView.values()].some((one) => sameAddress(one, address)), learn: (address, news) => { this.learn(address, news); } });
+    this._teller = new Teller({ desk: () => this._desk, agent: (kind) => this._agent(kind), stage: (address) => this._placeOf(address), inViewMs: (address) => this._inViewMs(address), learn: (address, news) => { this.learn(address, news); } });
   }
 
   public get desk(): Desk {
@@ -145,21 +145,25 @@ export class DeskKeeper {
     if (this._over) return;
     const desk = this._seen(learn(this._desk, address, news, Date.now()));
     this._words.hear(address, news, { words, reason: terminalOn(desk, address)?.reason ?? null });
+    // Words may come when nothing else changes.
+    if (words !== null && desk === this._desk) this._world.changed(desk, this.words);
     this._become(desk);
-    if (this._find(address)?.state.kind !== 'starting') this._started(keyOf(address));
-    if (news.kind === 'state' && !NOT_THERE_YET.has(news.state.kind)) this._arrives(address);
+    this._comesUp(address, news);
   }
 
   /** The person has this terminal before them on that page, or none. What ends there meanwhile they see. */
   public view(page: string, terminal: Address | null): void {
+    const before = this._inView.get(page);
     if (terminal === null) this._inView.delete(page);
-    else this._inView.set(page, terminal);
-    this._become(this._seen(this._desk));
+    else this._inView.set(page, { terminal, since: Date.now() });
+    const isLeft = before !== undefined && this._inViewMs(before.terminal) === null;
+    const left = isLeft ? learn(this._desk, before.terminal, { kind: 'left' }, Date.now()) : this._desk;
+    this._become(terminal === null ? left : learn(left, terminal, { kind: 'looked', isComing: true }, Date.now()));
   }
 
   /** The page is gone. */
   public leave(page: string): void {
-    this._inView.delete(page);
+    this.view(page, null);
     for (const key of this._looking.get(page) ?? []) this._places.get(key)?.unwatch(page);
     this._looking.delete(page);
   }
@@ -246,9 +250,21 @@ export class DeskKeeper {
     }, text, send);
   }
 
+  /** The next one in the queue can start, and this one gets what was kept for it as soon as it is there. */
+  private _comesUp(address: Address, news: News): void {
+    if (this._find(address)?.state.kind !== 'starting') this._started(keyOf(address));
+    if (news.kind === 'state' && !NOT_THERE_YET.has(news.state.kind)) this._arrives(address);
+  }
+
   /** Nobody is told of an end that the person has before them, not even for a moment. */
   private _seen(desk: Desk): Desk {
-    return [...this._inView.values()].reduce((now, address) => learn(now, address, { kind: 'looked' }, Date.now()), desk);
+    return [...this._inView.values()].reduce((now, { terminal }) => learn(now, terminal, { kind: 'looked' }, Date.now()), desk);
+  }
+
+  /** For so long the person has it before them; null when they have not. */
+  private _inViewMs(address: Address): number | null {
+    const one = [...this._inView.values()].find(({ terminal }) => sameAddress(terminal, address));
+    return one === undefined ? null : Date.now() - one.since;
   }
 
   private _type(key: string, text: string): void {

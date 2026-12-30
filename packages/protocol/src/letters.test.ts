@@ -176,7 +176,7 @@ describe('the desk in a letter', () => {
     const [terminal] = desk.terminals;
     if (terminal === undefined) throw new Error('nobody is there');
     const reasonOf = (over: Partial<typeof terminal>): unknown => deskLetter({ ...desk, terminals: [{ ...terminal, ...over }] }, around).terminals[0]?.reason;
-    expect([reasonOf({ reason: { kind: 'asks', since: 8000 } }), reasonOf({ reason: { kind: 'cut-off', since: 9500, isEarlier: true } }), reasonOf({ reason: { kind: 'unseen', since: 7000, isAnswer: true } })]).toStrictEqual([{ kind: 'asks', isEarlier: false, forMs: 1000 }, { kind: 'cut-off', isEarlier: true, forMs: 0 }, { kind: 'unseen', isAnswer: true, isEarlier: false, forMs: 2000 }]);
+    expect([reasonOf({ reason: { kind: 'asks', since: 8000 } }), reasonOf({ reason: { kind: 'cut-off', since: 9500, isEarlier: true } }), reasonOf({ reason: { kind: 'unseen', since: 7000, isUrgent: true } })]).toStrictEqual([{ kind: 'asks', isEarlier: false, forMs: 1000 }, { kind: 'cut-off', isEarlier: true, forMs: 0 }, { kind: 'unseen', isUrgent: true, isEarlier: false, forMs: 2000 }]);
     expect(deskLetter({ ...desk, terminals: [{ ...terminal, note: 'waits for Ben', answered: { before: null }, isInTurn: true, restedSince: 7 }] }, around).terminals[0]).toStrictEqual({ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null, note: 'waits for Ben', ...ALONE });
   });
 

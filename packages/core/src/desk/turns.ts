@@ -14,19 +14,35 @@ export type NewsOfTurns =
    * shorter. It is told once more, with the same time, when more of its words are drawn than there
    * were before, or when it is certain that there are none.
    */
-  | { readonly kind: 'turn-over'; readonly how: 'nothing' | 'question' | 'shortened' | 'silent' | 'stopped' | 'words'; readonly at: number }
-  /** The person has this terminal before them. */
-  | { readonly kind: 'looked' };
+  | { readonly kind: 'turn-over'; readonly how: 'nothing' | 'question' | 'shortened' | 'silent' | 'stopped' | 'words'; readonly at: number;
+    /** The screen is scrolled up, so nobody can see its end, and neither can we. */
+    readonly isHidden?: true;
+    /** The service of the agent has refused, and there is nothing else to come. */
+    readonly isRefused?: true;
+  }
+  /** The person has this terminal before them, or comes to it just now. */
+  | { readonly kind: 'looked'; readonly isComing?: true }
+  /** And now they have it before them no more. */
+  | { readonly kind: 'left' };
 
-type Turned = Pick<Terminal, 'answered' | 'ended' | 'reason'>;
+type Turned = Pick<Terminal, 'answered' | 'ended' | 'expects' | 'reason'>;
+type Over = Extract<NewsOfTurns, { kind: 'turn-over' }>;
 
 /** A question holds until it is answered, and so does what was cut off. Whoever has only not looked yet has something newer to look at now. */
 const holds = ({ answered, reason }: Pick<Terminal, 'answered' | 'reason'>): boolean => !answered && !!reason && reason.kind !== 'unseen';
 
-/** Whatever the agent says unasked after an answer, there is still one until it is seen. */
-const unseen = ({ answered, reason }: Pick<Terminal, 'answered' | 'reason'>, at: number): Reason => ({ kind: 'unseen', since: at, ...(answered || reason?.isAnswer === true ? { isAnswer: true } : {}) });
+/** Whatever the agent says unasked after an answer, there is still one until it is seen. And when somebody waits for its answer nobody else would tell that it has stopped. */
+function unseen({ answered, reason, expects = null }: Turned, { at, isRefused }: Over): Reason {
+  const isUrgent = !!answered || reason?.isUrgent === true || isRefused === true || expects !== null;
+  return { kind: 'unseen', since: at, ...(isUrgent ? { isUrgent } : {}) };
+}
 
-function reasonAfter(terminal: Pick<Terminal, 'answered' | 'reason'>, { how, at }: Extract<NewsOfTurns, { kind: 'turn-over' }>): Reason | null {
+/** Nobody has asked for it, it has left no words, and what stands there already nobody has seen either. */
+const addsNothing = ({ answered, reason }: Turned, { how, isRefused }: Over): boolean => how !== 'words' && !answered && isRefused !== true && reason?.kind === 'unseen';
+const stays = (terminal: Turned, news: Over): boolean => holds(terminal) || addsNothing(terminal, news);
+
+function reasonAfter(terminal: Turned, news: Over): Reason | null {
+  const { how, at } = news;
   const { answered, reason = null } = terminal;
   switch (how) {
     case 'question': return { kind: 'asks', since: at };
@@ -34,34 +50,51 @@ function reasonAfter(terminal: Pick<Terminal, 'answered' | 'reason'>, { how, at 
     case 'stopped': return reason;
     case 'words':
     case 'silent':
-    case 'nothing': return holds(terminal) ? reason : unseen(terminal, at);
+    case 'nothing': return stays(terminal, news) ? reason : unseen(terminal, news);
   }
 }
 
 /** An end that the person has seen is not one that nobody has seen, however much more of it is drawn. */
 const unlessSeen = ({ isSeen = false }: { readonly isSeen?: boolean }, reason: Reason | null): Reason | null => (isSeen && reason?.kind === 'unseen' ? null : reason);
 
+type Ended = NonNullable<Terminal['ended']>;
+const sameReason = (one: Reason | null, other: Reason | null): boolean => one === other || (one !== null && one.kind === other?.kind && one.since === other.since && one.isUrgent === other.isUrgent);
+/** The very same when nothing is new. */
+const withHidden = (ended: Ended, isHidden: boolean): Ended => ((ended.isHidden ?? false) === isHidden ? ended : { ...ended, isHidden });
+
 /** What was told of this end first counts for nothing when more is known. */
-function learnTheEnd({ answered = null, ended = null, reason: now = null }: Turned, news: Extract<NewsOfTurns, { kind: 'turn-over' }>): Turned | null {
-  const before = ended?.at === news.at ? ended : { at: news.at, answered, reason: now };
-  const reason = unlessSeen(before, reasonAfter(before, news));
-  return reason === now && answered === null ? null : { reason, answered: null, ended: before };
+function learnTheEnd(terminal: Turned, news: Over): Turned | null {
+  const { answered = null, ended = null, expects = null, reason: now = null } = terminal;
+  const before: Ended = ended?.at === news.at ? ended : { at: news.at, answered, reason: now };
+  const after = withHidden(before, news.isHidden === true);
+  const reason = unlessSeen(before, reasonAfter({ ...before, expects }, news));
+  return sameReason(reason, now) && answered === null && after === before ? null : { reason, answered: null, ended: after };
 }
 
 const without = (kind: Reason['kind'], { reason }: Turned): Turned | null => (reason?.kind === kind ? { reason: null } : null);
 
-/** It is seen for good, also when more of its words are drawn later. Of a question the person has only seen that it is there. */
-const seen = ({ reason, ended = null }: Turned): Turned | null => (reason?.kind === 'unseen' ? { reason: null, ...(ended === null ? {} : { ended: { ...ended, isSeen: true } }) } : null);
+/** It is seen for good, also when more of its words are drawn later. Of a question the person has only seen that it is there. Whoever comes for it knows of it, also when it is scrolled up. */
+function seen({ reason, ended = null }: Turned, isComing: boolean): Turned | null {
+  if (reason?.kind !== 'unseen') return null;
+  return { reason: null, ...(ended === null ? {} : { ended: { ...ended, isSeen: true, ...(isComing ? { isHidden: false } : {}) } }) };
+}
+
+/** Whoever was there and goes has seen everything but an end that nobody could see. */
+function left({ reason = null, ended = null }: Turned): Turned | null {
+  if (reason !== null || ended?.isSeen !== true || ended.isHidden !== true) return null;
+  return { reason: unseen(ended, { kind: 'turn-over', how: 'nothing', at: ended.at }), ended: { ...ended, isSeen: false } };
+}
+
+const answer = ({ answered, reason = null }: Turned): Turned | null => (answered ? null : { reason: null, answered: { before: reason } });
 
 /** What changes at a terminal with this news; null when nothing does. */
 export function learnTurn(terminal: Turned, news: NewsOfTurns): Turned | null {
-  const { answered, reason = null } = terminal;
   switch (news.kind) {
-    case 'answered': return answered ? null : { reason: null, answered: { before: reason } };
+    case 'answered': return answer(terminal);
     case 'question-gone': return without('asks', terminal);
-    case 'looked': return seen(terminal);
-    // That there are no words is only certain now. The person may have looked at it meanwhile.
-    case 'turn-over': return news.how === 'silent' && terminal.ended?.at === news.at ? null : learnTheEnd(terminal, news);
+    case 'looked': return seen(terminal, news.isComing === true);
+    case 'left': return left(terminal);
+    case 'turn-over': return learnTheEnd(terminal, news);
   }
 }
 

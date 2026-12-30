@@ -49,10 +49,12 @@ it('none while the window is behind another one, or while a form, the settings o
   expect(told()).toStrictEqual([1]);
 });
 
-it('none while Alt is held: the person is only on the way through the list. It may be let go in another window', async () => {
+it('none of those that are passed by while Alt is held: the person is only on the way through the list. The one they were at stays in view, and Alt may be let go in another window', async () => {
   const alt = async (kind: 'keydown' | 'keyup'): Promise<void> => { document.dispatchEvent(new KeyboardEvent(kind, { key: 'Alt', altKey: kind === 'keydown', bubbles: true })); await page.whenStable(); };
   told();
   await alt('keydown');
+  await alt('keydown');
+  expect(told()).toStrictEqual([]);
   await key('Digit2', ALT);
   expect(told()).toStrictEqual([null]);
   await alt('keyup');

@@ -48,9 +48,16 @@ describe.each([['0.129.0', older], ['0.180.0', newer]])('the last answer of Code
     expect(above(...rows)).toStrictEqual({ kind: 'nothing' });
   });
 
-  it('is what the program says about it when its service has refused', () => {
-    expect(above('\u203A go on', '', '\u26A0 Model metadata not found.', '', '\u25A0 stream disconnected before completion: the server', '  is overloaded')).toStrictEqual({ kind: 'nothing', refusal: 'stream disconnected before completion: the server is overloaded' });
-    expect(above('\u25A0 {"error":{"message":"The model \\"x\\" is not there.","type":"invalid_request_error"}}')).toStrictEqual({ kind: 'nothing', refusal: 'The model "x" is not there.' });
+  it('is what the program says about it when its service has refused, and what stands above that tells it from the next one', () => {
+    expect(above('\u203A go on', '', '\u26A0 Model metadata not found.', '', '\u25A0 stream disconnected before completion: the server', '  is overloaded')).toStrictEqual({ kind: 'refused', words: 'stream disconnected before completion: the server is overloaded', below: '\u203A go on\n\u26A0 Model metadata not found.' });
+    expect(above('\u25A0 {"error":{"message":"The model \\"x\\" is not there.","type":"invalid_request_error"}}')).toStrictEqual({ kind: 'refused', words: 'The model "x" is not there.', below: '' });
+  });
+
+  it('what the program says goes on at the left edge when it is longer than a row', () => {
+    const limit = ["\u25A0 You've hit your usage limit. Upgrade to Pro, visit", 'https://chat.example/usage to purchase more credits', 'or try again at 7:30 AM.'];
+    expect(above('\u203A go on', '', ...limit)).toStrictEqual({ kind: 'refused', words: "You've hit your usage limit. Upgrade to Pro, visit https://chat.example/usage to purchase more credits or try again at 7:30 AM.", below: '\u203A go on' });
+    expect(above('\u203A go on', '', '\u25A0 {"error":{"message":"The model needs a newer program. Please', 'upgrade to the latest version.","type":"invalid_request_error"}}')).toStrictEqual({ kind: 'refused', words: 'The model needs a newer program. Please upgrade to the latest version.', below: '\u203A go on' });
+    expect(above(`${POINT}Shall I move it?`, '', '\u26A0 Heads up: Long threads can be less accurate. Start a new', 'thread when that is possible.')).toStrictEqual(answer('Shall I move it?'));
   });
 
   it('there was no turn when the conversation was made shorter', () => {
@@ -59,8 +66,8 @@ describe.each([['0.129.0', older], ['0.180.0', newer]])('the last answer of Code
 });
 
 describe('the screen of Codex', () => {
-  it('nobody can see where the answer ends when it is scrolled up, or something lies over it', () => {
-    expect([newer('  Line 69 of a report.', '', `${' '.repeat(20)}\u2193 Back to bottom \u00B7 esc`), said([`${POINT}Shall I move it?`, '', '  >_ Session status', '', '  Model:   gpt-5', '', '  esc close'], false)]).toStrictEqual([null, null]);
+  it('nobody can see where the answer ends when something lies over it, and when somebody has scrolled up it is further down', () => {
+    expect([newer('  Line 69 of a report.', '', `${' '.repeat(20)}\u2193 Back to bottom \u00B7 esc`), said([`${POINT}Shall I move it?`, '', '  >_ Session status', '', '  Model:   gpt-5', '', '  esc close'], false)]).toStrictEqual([{ kind: 'scrolled' }, null]);
     expect(said([`${POINT}This is what I would do:`, '', '  1. Move the price', '  2. Add a test', '', '  >_ Session status', '', '  Model:   gpt-5', '', '  esc close'], false)).toBeNull();
   });
 

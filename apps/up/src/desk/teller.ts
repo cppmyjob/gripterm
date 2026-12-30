@@ -17,8 +17,8 @@ interface World {
   readonly desk: () => Desk;
   readonly agent: (kind: string) => Agent | undefined;
   readonly stage: (terminal: Address) => Pick<Place, 'isInUse' | 'look' | 'paste' | 'quietMs' | 'type'>;
-  /** The person has it before them. */
-  readonly isInView: (terminal: Address) => boolean;
+  /** For so long the person has it before them; null when they have not. */
+  readonly inViewMs: (terminal: Address) => number | null;
   readonly learn: (terminal: Address, news: News) => void;
 }
 
@@ -127,10 +127,13 @@ export class Teller {
     return !this._world.stage(address).isInUse && (line === '' || shows(line, text)) && (said.kind === 'words-taken' || !await this._isRead(address));
   }
 
-  /** The person has scrolled up there and reads. What is sent now would take them to the end. */
+  /** The person has scrolled up there and reads, or has only just come back to that. What is sent now would take them to the end. */
   private async _isRead(address: Address): Promise<boolean> {
     const stage = this._world.stage(address);
-    return this._world.isInView(address) && stage.quietMs < READS_FOR_MS && this._find(address)?.agent.said(await stage.look()) === null;
+    const inViewMs = this._world.inViewMs(address);
+    if (inViewMs === null || Math.min(inViewMs, stage.quietMs) >= READS_FOR_MS) return false;
+    const said = this._find(address)?.agent.said(await stage.look()) ?? null;
+    return said === null || said.kind === 'scrolled';
   }
 
   /** Puts it there once, and presses Enter when it is seen. */

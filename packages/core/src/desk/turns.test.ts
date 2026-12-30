@@ -19,13 +19,13 @@ describe('a turn that is over', () => {
     ['stopped', null],
     ['shortened', null],
   ])('with "%s" gives the person a reason to come, or none. When they had said something, what they have not seen is an answer', (how, reason) => {
-    expect([after(null, over(how)), after(null, { kind: 'answered' }, over(how))]).toStrictEqual([reason, reason?.kind === 'unseen' ? { ...reason, isAnswer: true } : reason]);
+    expect([after(null, over(how)), after(null, { kind: 'answered' }, over(how))]).toStrictEqual([reason, reason?.kind === 'unseen' ? { ...reason, isUrgent: true } : reason]);
   });
 
   it('and was an answer that nobody has seen: it stays one, whatever the agent says unasked after it', () => {
     const later: NewsOfTurns = { kind: 'turn-over', how: 'words', at: AT + 1 };
     const answered = [{ kind: 'answered' }, over('words')] as const;
-    expect([after(null, ...answered, later), after(null, ...answered, { kind: 'looked' }, later)]).toStrictEqual([{ kind: 'unseen', since: AT + 1, isAnswer: true }, { kind: 'unseen', since: AT + 1 }]);
+    expect([after(null, ...answered, later), after(null, ...answered, { kind: 'looked' }, later)]).toStrictEqual([{ kind: 'unseen', since: AT + 1, isUrgent: true }, { kind: 'unseen', since: AT + 1 }]);
   });
 
   it.each<Reason['kind']>(['asks', 'cut-off', 'command-cut-off'])('and was begun by nobody here leaves "%s" as it is, unless there is a new question', (kind) => {
@@ -33,8 +33,30 @@ describe('a turn that is over', () => {
     expect(after(old(kind), over('question'))).toStrictEqual({ kind: 'asks', since: AT });
   });
 
-  it('is newer than one nobody has looked at', () => {
+  it('and nobody could see how: that is no reason as long as the person is there, and it is one when they go before it was drawn', () => {
+    const hidden: NewsOfTurns = { kind: 'turn-over', how: 'nothing', at: AT, isHidden: true };
+    const [looks, goes]: readonly [NewsOfTurns, NewsOfTurns] = [{ kind: 'looked' }, { kind: 'left' }];
+    const UNSEEN = { kind: 'unseen', since: AT };
+    const comes: NewsOfTurns = { kind: 'looked', isComing: true };
+    expect([after(null, hidden, looks), after(null, hidden, looks, goes), after(null, hidden, looks, goes, comes), after(null, hidden, looks, goes, over('question'))]).toStrictEqual([null, UNSEEN, null, { kind: 'asks', since: AT }]);
+    expect([after(null, { kind: 'answered' }, hidden, looks, goes), after(null, hidden, looks, over('words'), goes), after(null, over('words'), looks, goes), after(old('asks'), goes)]).toStrictEqual([{ ...UNSEEN, isUrgent: true }, null, null, old('asks')]);
+    // Whoever has come to it once knows of it, and it does not call them again. That there are no words may be certain only then.
+    expect([after(null, hidden, looks, goes, comes, goes), after(null, hidden, comes, goes), after(null, hidden, looks, over('silent'), goes)]).toStrictEqual([null, null, null]);
+  });
+
+  it('because the service has refused does not wait for a command that still runs, whoever has begun it', () => {
+    expect(after(null, { kind: 'turn-over', how: 'nothing', at: AT, isRefused: true })).toStrictEqual({ kind: 'unseen', since: AT, isUrgent: true });
+  });
+
+  it('is newer than one nobody has looked at, unless nobody has asked for it and it has left no words', () => {
     expect(after(old('unseen'), over('words'))).toStrictEqual({ kind: 'unseen', since: AT });
+    expect((['nothing', 'silent'] as const).map((how) => after(old('unseen'), over(how)))).toStrictEqual([old('unseen'), old('unseen')]);
+    expect(after(old('unseen'), { kind: 'turn-over', how: 'silent', at: AT, isRefused: true })).toStrictEqual({ kind: 'unseen', since: AT, isUrgent: true });
+  });
+
+  it('is one that somebody has to hear of when another agent waits for the answer', () => {
+    const reason = learnTurn({ reason: null, expects: ['passed', 'failed'] }, over('words'))?.reason;
+    expect(reason).toStrictEqual({ kind: 'unseen', since: AT, isUrgent: true });
   });
 
   it('may be told again when more of its words are drawn, and then what was told first counts for nothing', () => {
@@ -46,7 +68,7 @@ describe('a turn that is over', () => {
 
 describe('what was asked', () => {
   it('is answered when the person has said something, whatever comes of that', () => {
-    expect((['words', 'stopped'] as const).map((how) => after(old('asks'), { kind: 'answered' }, over(how)))).toStrictEqual([{ kind: 'unseen', since: AT, isAnswer: true }, null]);
+    expect((['words', 'stopped'] as const).map((how) => after(old('asks'), { kind: 'answered' }, over(how)))).toStrictEqual([{ kind: 'unseen', since: AT, isUrgent: true }, null]);
     expect(after(old('asks'), { kind: 'answered' })).toBeNull();
   });
 

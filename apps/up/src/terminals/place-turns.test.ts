@@ -42,7 +42,7 @@ it('a turn begins with what the person has sent and ends with the last words on 
   await expect.poll(() => words, { timeout: 40_000 }).toStrictEqual(['Shall I move it?']);
   becomes('waiting');
   await expect.poll(() => words.at(-1), { timeout: 40_000 }).toBe('asks Shall I move it?');
-  expect(news.map((one) => (one.kind === 'turn-over' ? one.how : one.kind)).filter((kind) => kind !== 'line')).toStrictEqual(['state', 'answered', 'state', 'state', 'question', 'state']);
+  expect(news.map((one) => (one.kind === 'turn-over' ? one.how : one.kind)).filter((kind) => kind !== 'line')).toStrictEqual(['state', 'answered', 'state', 'question', 'state', 'state']);
 });
 
 it('what Gripterm writes there itself begins no turn of the person and is no message of theirs. It knows when they are writing', async () => {
@@ -53,7 +53,7 @@ it('what Gripterm writes there itself begins no turn of the person and is no mes
   hears.text('Done.');
   becomes('idle');
   await expect.poll(() => words, { timeout: 40_000 }).toStrictEqual(['Done.']);
-  expect([news.map(({ kind }) => kind), place.isInUse]).toStrictEqual([['state', 'state', 'state', 'turn-over'], false]);
+  expect([news.map(({ kind }) => kind), place.isInUse]).toStrictEqual([['state', 'state', 'turn-over', 'state'], false]);
   // The window comes to the front, and that is no key.
   place.type('\u001B[I');
   expect(place.isInUse).toBe(false);

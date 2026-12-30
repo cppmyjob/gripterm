@@ -14,9 +14,10 @@ export class Sight {
   private readonly _connection = inject(CONNECTION);
   private readonly _document = inject(DOCUMENT);
   private readonly _isHere = signal(this._document.hasFocus());
-  /** With Alt held they go through the list, and what they pass by they have not seen. */
-  private readonly _isPassing = signal(false);
-  private readonly _inView = computed(() => (this._isHere() && !this._isPassing() && !this._doing.covered() ? this._desk.chosen()?.address ?? null : null), { equal: same });
+  private readonly _now = computed(() => (this._isHere() && !this._doing.covered() ? this._desk.chosen()?.address ?? null : null), { equal: same });
+  /** With Alt held they go through the list, and what they pass by they have not seen. The one they were at when they pressed it stays before them. Undefined while it is not held. */
+  private readonly _from = signal<Address | null | undefined>(undefined);
+  private readonly _inView = computed(() => { const [from, now] = [this._from(), this._now()]; return from === undefined || same(from, now) ? now : null; }, { equal: same });
 
   constructor() {
     this._listen();
@@ -31,9 +32,11 @@ export class Sight {
     window?.addEventListener('blur', () => {
       this._isHere.set(false);
       // Alt may be let go in the other window.
-      this._isPassing.set(false);
+      this._from.set(undefined);
     }, { signal: gone.signal });
-    for (const kind of ['keydown', 'keyup'] as const) window?.addEventListener(kind, ({ key }) => { if (key === 'Alt') this._isPassing.set(kind === 'keydown'); }, { capture: true, signal: gone.signal });
+    // A key that is held is pressed again and again.
+    window?.addEventListener('keydown', ({ key, repeat }) => { if (key === 'Alt' && !repeat && this._from() === undefined) this._from.set(this._now()); }, { capture: true, signal: gone.signal });
+    window?.addEventListener('keyup', ({ key }) => { if (key === 'Alt') this._from.set(undefined); }, { capture: true, signal: gone.signal });
     inject(DestroyRef).onDestroy(() => { gone.abort(); });
   }
 }

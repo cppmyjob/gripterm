@@ -12,10 +12,10 @@ export interface Reason {
   /** It was so before this program was started. Left out when it was not. */
   readonly isEarlier?: boolean | undefined;
   /** The person had said something in that turn, and has not seen what came of it. Left out for what the agent has said unasked. */
-  readonly isAnswer?: boolean | undefined;
+  readonly isUrgent?: boolean | undefined;
 }
 
-type Shown = Pick<Reason, 'isAnswer' | 'kind'>;
+type Shown = Pick<Reason, 'isUrgent' | 'kind'>;
 
 /** One in the list, and why the person should come there. */
 export interface Listed<Why extends Shown = Shown> {
@@ -35,7 +35,7 @@ const GIVES_WAY: Readonly<Record<TerminalState['kind'], boolean>> = {
 };
 
 /** As long as a command of the agent runs there is more to come, and all that it says unasked can be seen at once. Neither a question nor an answer waits for that. */
-const isTooEarly = ({ state, reason }: Listed): boolean => state.kind === 'background' && reason?.kind === 'unseen' && reason.isAnswer !== true;
+const isTooEarly = ({ state, reason }: Listed): boolean => state.kind === 'background' && reason?.kind === 'unseen' && reason.isUrgent !== true;
 
 /** The one that stands in the list now. */
 export const reasonShown = <Why extends Shown>({ state, reason = null }: Listed<Why>): Why | null => (GIVES_WAY[state.kind] && !isTooEarly({ state, reason }) ? reason : null);

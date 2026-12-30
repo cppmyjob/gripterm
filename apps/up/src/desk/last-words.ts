@@ -14,8 +14,11 @@ export class LastWords {
   public hear(terminal: Address, news: News, { words, reason }: { readonly words: string | null; readonly reason: Reason | null }): void {
     // Nobody asks any more what the program has asked that is gone.
     if (news.kind === 'ended') this.ask(terminal, null);
+    if (news.kind !== 'turn-over') return;
     // An older question may hold, and then its own words go with it.
-    if (news.kind === 'turn-over' && words !== null && reason?.since === news.at) this._last.set(keyOf(terminal), { since: news.at, words });
+    if (words !== null && reason?.since === news.at) this._last.set(keyOf(terminal), { since: news.at, words });
+    // It has an answer after all, and only its beginning is gone. What was said of this end before is not true any more.
+    else if (news.how === 'words' && this._last.get(keyOf(terminal))?.since === news.at) this._last.delete(keyOf(terminal));
   }
 
   /** What it asks on its screen now, while it waits; null when it does not. */

@@ -1,4 +1,4 @@
-import { type Said, type Seen, paragraphsOf, whatRuns } from '@gripterm/core';
+import { type Said, type Seen, lastRowsOf, paragraphsOf, whatRuns } from '@gripterm/core';
 
 const SIGN = /^\S/u;
 const PERSON = /^[\u203A\u00BB] /u;
@@ -52,27 +52,34 @@ function answerOf(rows: readonly string[], isWhole: boolean): Said {
   return paragraphs.length === 0 ? { kind: 'nothing' } : { kind: 'answer', paragraphs, isWhole };
 }
 
-function mishapOf(rows: readonly string[]): Said {
+function mishapOf(rows: readonly string[], above: readonly string[]): Said {
   const [what = ''] = paragraphsOf(rows.map((row) => (row.startsWith(MISHAP) ? row.slice(MISHAP.length) : row)));
   if (STOPPED.test(what)) return { kind: 'nothing' };
-  return { kind: 'nothing', refusal: HANDED_ON.exec(what)?.[1]?.replaceAll(ESCAPED, '$1') ?? what };
+  return { kind: 'refused', words: HANDED_ON.exec(what)?.[1]?.replaceAll(ESCAPED, '$1') ?? what, below: lastRowsOf(above) };
 }
 
 /** The sign it begins with says what it is. What the agent has done has the point of an answer too, and a bright one. */
 function begunBy([first = '', ...rest]: readonly string[], isDone: boolean): Said {
   if (first.startsWith(SHORTENED)) return { kind: 'shortened' };
-  if (first.startsWith(MISHAP)) return mishapOf([first, ...rest]);
   return first.startsWith(POINT) && !isDone ? answerOf([first, ...rest], true) : { kind: 'nothing' };
+}
+
+/** What the program says itself goes on at the left edge when it is longer than a row, and only its first one has a sign. */
+function beginOf(rows: readonly string[], at: number): number {
+  const top = rows.findLastIndex((row, place) => place < at && isEmpty(row)) + 1;
+  const first = rows[top] ?? '';
+  return first.startsWith(MISHAP) || ASIDE.test(first) ? top : at;
 }
 
 /** What begins with the last sign at the left edge, from the bottom up, until it is something that was said or done. */
 function lastOf(rows: readonly string[], written: readonly string[]): Said {
-  const at = rows.findLastIndex((row) => SIGN.test(row));
+  const at = beginOf(rows, rows.findLastIndex((row) => SIGN.test(row)));
   if (at === -1) return answerOf(rows, false);
   const [first = '', ...rest] = rows.slice(at);
   if (ASIDE.test(first)) return lastOf(rows.slice(0, at), written);
   // In the first row the words of the person stay while a long answer moves up behind them.
   if (PERSON.test(first)) return at === 0 ? answerOf(rest, false) : { kind: 'nothing' };
+  if (first.startsWith(MISHAP)) return mishapOf([first, ...rest], rows.slice(0, at));
   return begunBy([first, ...rest], written[at]?.startsWith(POINT) === true);
 }
 
@@ -80,5 +87,5 @@ function lastOf(rows: readonly string[], written: readonly string[]): Said {
 export function saidOnScreen({ rows, written, cursor }: Seen): Said | null {
   if (cursor === null) return choiceOn(rows);
   const above = rows.map((row, place) => (isEmpty(written[place]) ? '' : row)).slice(0, rows.findLastIndex((row, place) => place <= cursor && PERSON.test(row)));
-  return above.some((row) => row.includes(SCROLLED)) ? null : lastOf(above, written);
+  return above.some((row) => row.includes(SCROLLED)) ? { kind: 'scrolled' } : lastOf(above, written);
 }

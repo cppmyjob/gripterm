@@ -24,6 +24,15 @@ it('words that have given no reason are not kept: an older question holds with i
   expect([all.on(deskWith(reason(3))), all.on(deskWith(reason(5)))]).toStrictEqual([[], []]);
 });
 
+it('what was said of an end at first goes when there is an answer after all, although its beginning has left the screen', () => {
+  const all = new LastWords();
+  const unseen = { kind: 'unseen', since: 5 } as const;
+  all.hear(at(1), { kind: 'turn-over', how: 'nothing', at: 5 }, { words: 'API Error: 529', reason: unseen });
+  const before = all.on(deskWith({ reason: unseen })).map(({ words }) => words);
+  all.hear(at(1), { kind: 'turn-over', how: 'words', at: 5 }, { words: null, reason: unseen });
+  expect([before, all.on(deskWith({ reason: unseen }))]).toStrictEqual([['API Error: 529'], []]);
+});
+
 it('what it asks on its screen stands there while it waits, and its last words after that', () => {
   const all = new LastWords();
   asked(all, 'Shall I?');

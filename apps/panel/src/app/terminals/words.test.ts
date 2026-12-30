@@ -47,7 +47,7 @@ describe('what stands beside a name', () => {
 
   it('is that it works as long as a command of it runs, also when nobody has seen yet what it has said unasked. A question comes before that, and an answer to the person', () => {
     const RUNS = { kind: 'background' } as const;
-    expect([read(null, RUNS), read(why('unseen'), RUNS), read(why('asks'), RUNS), read({ ...why('unseen'), isAnswer: true }, RUNS)]).toStrictEqual(['working · 5 h', 'working · 5 h', 'asks you · 2 min', 'not seen yet · 2 min']);
+    expect([read(null, RUNS), read(why('unseen'), RUNS), read(why('asks'), RUNS), read({ ...why('unseen'), isUrgent: true }, RUNS)]).toStrictEqual(['working · 5 h', 'working · 5 h', 'asks you · 2 min', 'not seen yet · 2 min']);
   });
 
   it('what was asked before the program was started says on which day, by the calendar', () => {

@@ -42,7 +42,7 @@ it('the last words of an agent go to the page with the reason they have given, a
   expect(words()).toStrictEqual(['Shall I move it?']);
   place.learn({ kind: 'answered' });
   place.learn({ kind: 'turn-over', how: 'nothing', at: 9 });
-  expect([words(), keeper.desk.terminals[0]?.reason]).toStrictEqual([[], { kind: 'unseen', since: 9, isAnswer: true }]);
+  expect([words(), keeper.desk.terminals[0]?.reason]).toStrictEqual([[], { kind: 'unseen', since: 9, isUrgent: true }]);
 });
 
 it('while it waits its question stands there, and with the terminal all of it is forgotten', async () => {
@@ -61,6 +61,19 @@ it('what it has asked is gone with its program, also when the next one asks some
   await keeper.command(HERE, { kind: 'restart', terminal, fresh: false });
   place.learn(waits);
   expect([keeper.desk.terminals[0]?.state.kind, words()]).toStrictEqual(['waiting', []]);
+});
+
+it('an end that nobody could see, because the screen is scrolled up, was not seen when the person goes. What is drawn of it later goes to the page too', () => {
+  const reason = (): string | undefined => keeper.desk.terminals[0]?.reason?.kind;
+  keeper.view('page', terminal);
+  place.learn({ kind: 'turn-over', how: 'nothing', at: 7, isHidden: true });
+  expect(reason()).toBeUndefined();
+  keeper.view('page', null);
+  expect(reason()).toBe('unseen');
+  place.learn({ kind: 'turn-over', how: 'silent', at: 7 }, 'API Error: 529');
+  expect(told.at(-1)).toStrictEqual(['API Error: 529']);
+  keeper.view('page', terminal);
+  expect(reason()).toBeUndefined();
 });
 
 it('what the person has before them they have seen, also when it is scrolled up: from the moment they come until they go, on whichever page', () => {

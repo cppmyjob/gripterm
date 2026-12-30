@@ -27,6 +27,11 @@ describe('the first words of a new terminal', () => {
     for (const none of [{}, { words: undefined }, { words: ' \n' }]) expect(Object.keys(deskAfter(command(desk(), { ...OPEN, ...none })).terminals[0] ?? {})).not.toContain('firstWords');
   });
 
+  it('somebody waits for the answer to them, as to any others, also while a command still runs', () => {
+    const over = told(OPENED, { kind: 'state', state: { kind: 'working' } }, TAKEN, { kind: 'state', state: { kind: 'background' } }, { kind: 'turn-over', how: 'words', at: 7 });
+    expect(over.terminals.at(-1)?.reason).toStrictEqual({ kind: 'unseen', since: 7, isUrgent: true });
+  });
+
   it('that cannot be given open nothing, and it is said why', () => {
     expect(why(command(desk(), { ...OPEN, words: 'a'.repeat(9000) }))).toMatch(/^At most 8000 signs can go with the start\./u);
   });

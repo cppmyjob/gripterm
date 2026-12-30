@@ -85,7 +85,8 @@ export class Place {
       start: this._options.start,
       learn: (news) => {
         this._names.hear(news);
-        this._options.learn(turns.hear(news));
+        const now = turns.hear(news);
+        if (now !== null) this._options.learn(now);
       },
       size: this._size,
       screen: this._screen,

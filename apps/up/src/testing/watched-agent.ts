@@ -1,4 +1,4 @@
-import type { NewsOfTurns, Said, TerminalState } from '@gripterm/core';
+import type { News, Said, TerminalState } from '@gripterm/core';
 import { Turns } from '../terminals/turns';
 
 export const ENTER = '\r';
@@ -16,11 +16,12 @@ export function watched(sends: readonly string[] = [ENTER]): { readonly turns: T
   const screen: { said: Said | null; line: string | null } = { said: NOTHING, line: '' };
   const told: string[] = [];
   const asked: (string | null)[] = [];
-  const inShort = (news: NewsOfTurns): string => (news.kind === 'turn-over' ? `${news.how} at ${(news.at - START) / SECOND}` : news.kind);
+  const inShort = (news: News): string => (news.kind === 'turn-over' ? `${news.how} at ${(news.at - START) / SECOND}` : news.kind);
   const turns = new Turns({
     agent: { said: () => screen.said, line: () => screen.line, sends },
     look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }),
-    tell: (news, words) => { told.push(words === null ? inShort(news) : `${inShort(news)}: ${words}`); },
+    // That it rests now the test has said itself.
+    tell: (news, words) => { if (news.kind !== 'state') told.push(words === null ? inShort(news) : `${inShort(news)}: ${words}`); },
     asks: (words) => { asked.push(words); },
   });
   return {
