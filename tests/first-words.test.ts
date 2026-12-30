@@ -53,7 +53,9 @@ describe.each([[CLAUDE.title, CLAUDE], [CODEX.title, CODEX]] as const)('%s begin
     expect(agents.heard().some((said) => said.includes('for:two'))).toBe(false);
     await window.page.keyboard.press('Escape');
     await expect.poll(kind, SOON).toBe('stopped');
-    await window.page.getByRole('button', { name: 'Go on' }).click();
+    // There is nothing to go on with, and Enter would close it.
+    expect(await window.page.locator('g-stopped-bar button').allInnerTexts()).toStrictEqual(['Close', 'Ask again']);
+    await window.page.getByRole('button', { name: 'Ask again' }).click();
     await expect.poll(kind, SOON).toBe('waiting');
     await window.page.waitForTimeout(700);
     // The first answer of Claude Code is No.

@@ -301,7 +301,7 @@ export class App {
       if (hasStrayed(event, began)) { take(event); return; }
       if ((belongsToTheBrowser(event) && !writes(event.target)) || event.key === 'Alt') event.preventDefault();
       const action = this._meantBy(event);
-      if (action === null) return;
+      if (action === null) { this.attention.keyAt = Date.now(); return; }
       take(event);
       if (!event.repeat) this._do(action);
       draw();

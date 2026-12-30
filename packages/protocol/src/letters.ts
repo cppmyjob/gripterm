@@ -214,7 +214,7 @@ const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
 const state: Check<TerminalState> = oneOf<TerminalState>(
   record<{ readonly kind: 'background' | 'idle' | 'starting' | 'unclear' | 'working' }>({ kind: word('starting', 'working', 'background', 'idle', 'unclear') }),
   record<Extract<TerminalState, { kind: 'waiting' }>>({ kind: word('waiting'), about: orNull(text) }),
-  record<Extract<TerminalState, { kind: 'stopped' }>>({ kind: word('stopped'), code: orNull(whole), why: orNull(text) }),
+  record<Extract<TerminalState, { kind: 'stopped' }>>({ kind: word('stopped'), code: orNull(whole), why: orNull(text), isRefused: orMissing(yesOrNo) }),
 );
 
 const part: Check<ScreenPart> = oneOf<ScreenPart>(

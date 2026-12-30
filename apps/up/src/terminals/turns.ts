@@ -38,6 +38,8 @@ export class Turns {
   private readonly _around: Around;
   private readonly _ending: Ending;
   private _state: TerminalState['kind'] = 'starting';
+  /** It has worked or rested. Until then it may only ask something. */
+  private _isThere = false;
   private _isUnderWay = false;
   /** That it rests, until the end of its turn was looked at. What came of it is told first, so nobody hears in between that the agent is free. */
   private _held: News | null = null;
@@ -59,6 +61,8 @@ export class Turns {
   /** It rests, and a question with answers to choose from stands on its screen. */
   private _hasChoice = false;
   private _asked: string | null = null;
+  /** The last key of the person was pressed at a question, before the agent was there. */
+  private _answeredEarlyAt = LONG_AGO;
   private _movedAt = 0;
   private _timer: ReturnType<typeof setTimeout> | null = null;
   private _isGone = false;
@@ -74,19 +78,22 @@ export class Turns {
   /**
    * What is to be told now. That a turn is over is told a little later, when its end was looked
    * at: until then the list could only say that the agent is free. Of another conversation it
-   * is told whether the person has gone there.
+   * is told whether the person has gone there, and of the end whether they have said No to what
+   * the program asks before the agent is there.
    */
   public hear(news: News): News | null {
     if (news.kind === 'state' || news.kind === 'conversation' || news.kind === 'ended') this._release();
     switch (news.kind) {
       case 'state': return this._hearState(news);
       case 'conversation': return this._change(news);
+      case 'ended': return Date.now() - this._answeredEarlyAt < TAKEN_UP_WITHIN_MS ? { ...news, isRefused: true } : news;
       default: return news;
     }
   }
 
   /** The person has pressed a key, or has pasted something. */
   public typed(text: string): void {
+    if (!this._isThere) this._answeredEarlyAt = this._asked === null ? LONG_AGO : Date.now();
     if (this._state === 'waiting') { this._chosenAt = Date.now(); return; }
     if (STOPS.has(text)) this._isStopped = true;
     if (!this._around.agent.sends.includes(text)) return;
@@ -138,6 +145,7 @@ export class Turns {
 
   private _become(state: TerminalState['kind']): void {
     this._state = state;
+    this._isThere ||= state === 'working' || AT_REST.has(state);
     if (!MAY_ASK.has(state)) this._ask(null);
     if (AT_REST.has(state) && this._hasSentEarly) this._arrive();
     if (state === 'working') this._begin();

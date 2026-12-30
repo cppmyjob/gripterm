@@ -12,6 +12,8 @@ export class Attention {
   public readonly amongFiles = signal(false);
   /** The keyboard goes to the file as soon as it can be read. */
   public readonly wantsTheFile = signal(false);
+  /** When the person has pressed a key the last time that was none for the window. */
+  public keyAt = -Infinity;
   /** The text the keyboard was in the last. It knows in which lines that is now, and says nothing when the keyboard has gone. */
   public text: { readonly lines: () => Lines | null } | null = null;
 

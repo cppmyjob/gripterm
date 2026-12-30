@@ -96,4 +96,9 @@ describe('news about a terminal', () => {
     expect(learn(before, at(9), { kind: 'state', state: { kind: 'working' } }, NOW)).toBe(before);
   });
 
+  it('the end is a refusal when the person has said No before the agent was there, and nothing else is', () => {
+    const ends = (over: object = {}): unknown => after({ kind: 'starting' }, { kind: 'ended', code: 1, why: null, ...over })?.state;
+    expect([ends(), ends({ isRefused: true })]).toStrictEqual([{ kind: 'stopped', code: 1, why: null }, { kind: 'stopped', code: 1, why: null, isRefused: true }]);
+  });
+
 });

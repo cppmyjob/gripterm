@@ -31,7 +31,8 @@ export type News =
   | { readonly kind: 'told'; readonly from: number; readonly isSent?: true }
   /** It has stood still for so long that the answer somebody waits for does not come. */
   | { readonly kind: 'in-vain' }
-  | { readonly kind: 'ended'; readonly code: number | null; readonly why: string | null };
+  /** `isRefused` when the person has said No to what it asks before it is there, whether it may work in this folder for example. */
+  | { readonly kind: 'ended'; readonly code: number | null; readonly why: string | null; readonly isRefused?: true };
 
 const sameState = (one: TerminalState, other: TerminalState): boolean => one.kind === other.kind && (one.kind !== 'waiting' || other.kind !== 'waiting' || one.about === other.about);
 
@@ -108,6 +109,7 @@ function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns): Desk {
   return Object.keys(difference).length === 0 ? desk : change(desk, terminal.address, difference);
 }
 
+const endOf = ({ code, why, isRefused }: Extract<News, { kind: 'ended' }>): TerminalState => ({ kind: 'stopped', code, why, ...(isRefused === true ? { isRefused } : {}) });
 /** Whoever has given it its first words waits for the answer, as if they had written them there. An agent hears of it in another way. */
 const takesWords = (terminal: Terminal): Partial<Terminal> => ({ firstWords: null, ...(terminal.origin?.by === 'agent' ? {} : learnTurn(terminal, { kind: 'answered' })) });
 
@@ -117,7 +119,7 @@ function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfName
   const { address } = terminal;
   switch (news.kind) {
     // What was not sent is gone with the program.
-    case 'ended': return change(desk, address, { state: { kind: 'stopped', code: news.code, why: news.why }, since: now, begun: false, ...withoutTurn(terminal) });
+    case 'ended': return change(desk, address, { state: endOf(news), since: now, begun: false, ...withoutTurn(terminal) });
     case 'line': return learnLine(desk, terminal, news.isBegun);
     case 'told': return withTold(desk, terminal, news);
     case 'words-taken': return (terminal.firstWords ?? null) === null ? desk : change(desk, address, takesWords(terminal));

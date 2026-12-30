@@ -9,8 +9,8 @@ export type TerminalState =
   | { readonly kind: 'background' }
   /** The agent runs and does not say what it is doing. Better than a guess. */
   | { readonly kind: 'unclear' }
-  /** There is no program. `why` is there when it could not even start. */
-  | { readonly kind: 'stopped'; readonly code: number | null; readonly why: string | null };
+  /** There is no program. `why` is there when it could not even start, and `isRefused` when the person has said No to what it asks before it is there. */
+  | { readonly kind: 'stopped'; readonly code: number | null; readonly why: string | null; readonly isRefused?: boolean | undefined };
 
 const LOSES_SOMETHING: Readonly<Record<TerminalState['kind'], boolean>> = {
   starting: false,

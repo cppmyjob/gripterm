@@ -240,6 +240,25 @@ describe('a name', () => {
 });
 
 describe('a terminal whose program has ended', () => {
+  it('because the person did not trust the folder is closed with Enter, or asks again', async () => {
+    await lay([terminal(1, { kind: 'stopped', code: 1, why: null, isRefused: true })]);
+    expect([[...root().querySelectorAll('g-stopped-bar button')].map((button) => button.textContent.trim()), find('g-stopped-bar p').textContent, document.activeElement?.textContent.trim()]).toStrictEqual([['Close', 'Ask again'], 'The agent has not started.', 'Close']);
+    await press('Ask again');
+    find('g-stopped-bar button', 'Close').click();
+    expect(program.deeds).toStrictEqual([{ kind: 'restart', terminal: at(1), fresh: false }, { kind: 'let-go', terminal: at(1) }]);
+  });
+
+  it('takes the keyboard only when the person has paused: the rest of their sentence presses nothing there, and does not go to somebody else', async () => {
+    const REFUSED = { kind: 'stopped', code: null, why: 'The keeper of this terminal has fallen.', isRefused: true } as const;
+    await lay([terminal(1, { kind: 'starting' }), terminal(2)]);
+    await key('KeyA');
+    await lay([terminal(1, REFUSED), terminal(2)]);
+    expect([inTheTerminal(), find('g-stopped-bar p').textContent]).toStrictEqual([true, 'The keeper of this terminal has fallen.']);
+    vi.advanceTimersByTime(1000);
+    await vi.waitFor(() => { expect(document.activeElement?.textContent.trim()).toBe('Close'); }, PATIENTLY);
+    expect([(await key('Space', { key: ' ' })).defaultPrevented, (await key('Enter', { key: 'Enter' })).defaultPrevented]).toStrictEqual([true, false]);
+  });
+
   it('says why and offers what can be done, and Enter goes on', async () => {
     await lay([terminal(1, { kind: 'stopped', code: null, why: 'There is no folder "C:\\gone".' })]);
     expect(find('g-stopped-bar').textContent).toContain('There is no folder "C:\\gone".');

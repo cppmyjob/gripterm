@@ -159,6 +159,28 @@ it('whoever says No to a question of the agent sees at once that nothing waits a
   expect(world.list(1)).toBe('idle');
 });
 
+describe('a program that ends before its agent is there', () => {
+  const ends = async (...keys: readonly (Said | string)[]): Promise<unknown> => {
+    const world = await wholeDesk();
+    await world.keeper.command(PERSON, { kind: 'open', name: '', agent: 'first', folder: '/' });
+    await seconds(0);
+    for (const one of keys) {
+      if (typeof one === 'string') world.agent(2).typed(one);
+      else world.agent(2).shows(one);
+      await seconds(1);
+    }
+    world.agent(2).news({ kind: 'ended', code: 1, why: null });
+    await seconds(0);
+    return world.keeper.desk.terminals[1]?.state;
+  };
+  const TRUST: Said = { kind: 'choice', words: 'Trust this folder?' };
+
+  it('was refused by the person when they have answered what it has asked, and not when they have only typed', async () => {
+    const [REFUSED, ENDED] = [{ kind: 'stopped', code: 1, why: null, isRefused: true }, { kind: 'stopped', code: 1, why: null }];
+    expect([await ends(TRUST, ENTER), await ends(TRUST, ENTER, NOTHING, 'fix the login'), await ends('fix the login', ENTER), await ends(TRUST)]).toStrictEqual([REFUSED, ENDED, ENDED, ENDED]);
+  });
+});
+
 it('what nobody has seen stays with its words when the agent begins by itself and has nothing to say', async () => {
   const world = await wholeDesk();
   await turn(world, answer('It is done.'));
