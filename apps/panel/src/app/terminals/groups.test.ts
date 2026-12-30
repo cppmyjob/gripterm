@@ -136,6 +136,37 @@ describe('those who have finished in a group', () => {
   });
 });
 
+describe('what an agent is still to hear of those it has opened', () => {
+  const FAILED = { from: 7, answer: 'failed' };
+  const news = (): string | null => root().querySelector('g-terminal-head .told')?.textContent.replaceAll('\u00A0', ' ') ?? null;
+  const asks = (): boolean => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  const FREE = { ...MAIN, state: { kind: 'idle' } } as const;
+
+  it('stands above its terminal, the first news first. A press takes that away: the person has said it themselves', async () => {
+    await lay([{ ...FREE, owed: [FAILED, { from: 8, answer: null }] }, OTHER]);
+    expect([news(), keepsTheKeyboard('.told')]).toStrictEqual(['t7 answered: failedt7: failed and 1 more, not told yet', true]);
+    find('.told').click();
+    expect(program.deeds).toStrictEqual([{ kind: 'drop-owed', terminal: at(1), from: 7 }]);
+    await lay([{ ...FREE, owed: [{ from: 8, answer: null }] }, OTHER]);
+    expect(news()).toBe('t8 stopped without an answert8: no answer, not told yet');
+    await lay([FREE, OTHER]);
+    expect(news()).toBeNull();
+  });
+
+  it('counts as a message that has not left as long as nobody sees it, and the window does not close without a question', async () => {
+    const said = (): string | undefined => root().querySelector('header .unsent')?.textContent;
+    await lay([FREE, OTHER]);
+    expect([said(), asks()]).toStrictEqual([undefined, false]);
+    await lay([{ ...FREE, owed: [FAILED] }, OTHER]);
+    expect([said(), asks()]).toStrictEqual([undefined, true]);
+    await press('task 2');
+    expect(said()).toBe('1 message not sent');
+    find('header .unsent').click();
+    await page.whenStable();
+    expect(inFront()).toBe('task 1');
+  });
+});
+
 describe('a new terminal below another one', () => {
   const box = (): HTMLInputElement | null => root().querySelector('g-new-terminal input[name=under]');
   const says = (): string | null => box()?.closest('label')?.textContent.trim() ?? null;

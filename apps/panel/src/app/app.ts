@@ -86,8 +86,9 @@ export class App {
   /** A line of an agent is seen in its terminal, when that is in front and nothing covers it; the words below a file as long as that has the whole width. */
   protected readonly unsent = computed<readonly Unsent[]>(() => {
     const isHidden = (terminal: TerminalView, covers: boolean): boolean => terminal !== this.desk.chosen() || covers;
-    // One that only starts takes its first words in a moment.
-    const lines = this.desk.terminals().filter((terminal) => terminal.begun && terminal.state.kind !== 'starting' && isHidden(terminal, this.doing.covered()));
+    // One that only starts takes its first words in a moment. What an agent is still to hear from Gripterm stands above its terminal.
+    const holds = ({ begun, owed, state }: TerminalView): boolean => owed.length > 0 || (begun && state.kind !== 'starting');
+    const lines = this.desk.terminals().filter((terminal) => holds(terminal) && isHidden(terminal, this.doing.covered()));
     const below = this._replies.begun().filter((terminal) => isHidden(terminal, !this.doing.wide()));
     const form = this._draft.isBegun() && !this.doing.creating() ? [{ terminal: null, isBeside: false }] : [];
     return [...form, ...lines.map((terminal) => ({ terminal, isBeside: false })), ...below.map((terminal) => ({ terminal, isBeside: true }))];
@@ -310,7 +311,7 @@ export class App {
       this._held = null;
     };
     const leaving = (event: Event): void => {
-      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._draft.isBegun() || this.desk.terminals().some(({ begun, state }) => begun || inTheMiddle(state));
+      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._draft.isBegun() || this.desk.terminals().some(({ begun, owed, state }) => begun || owed.length > 0 || inTheMiddle(state));
       if (this.connection.open() && isLost) event.preventDefault();
     };
     // What the editor has not taken for itself.
