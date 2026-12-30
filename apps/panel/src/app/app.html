@@ -2,7 +2,7 @@
   <strong>Gripterm</strong>
   <span>{{ desk.letter()?.machine?.name }}</span>
   @if (desk.waiting() > 0) {
-    <button type="button" class="waiting" (click)="goToTheOneWhoWaits()">{{ desk.waiting() }} {{ desk.waiting() === 1 ? 'waits' : 'wait' }} for you <kbd>Alt+J</kbd></button>
+    <button type="button" class="waiting" (mousedown)="$event.preventDefault()" (click)="goToTheOneWhoWaits()">{{ desk.waiting() }} {{ desk.waiting() === 1 ? 'waits' : 'wait' }} for you <kbd>Alt+J</kbd></button>
   }
   @if (sheets.unsaved(); as unsaved) {
     @if (unsaved.length > 0) { <button type="button" class="settings unsaved" [title]="unsaved.join('\n')" (click)="showUnsaved()">{{ unsaved.length }} not saved</button> }
@@ -21,20 +21,21 @@
 <main (pointerdown)="doing.adjusting.set(false)" (focusin)="attention.toTheTerminal()" (dragover)="over($event)" (drop)="take($event)">
   <div class="terminal" [attr.inert]="doing.covered() ? '' : null">
     @if (desk.chosen(); as terminal) {
-      <g-terminal-head [terminal]="terminal" [naming]="doing.now() === 'rename'" (rename)="doing.begin('rename')" (closing)="askToClose()" (named)="rename($event)" />
+      <g-terminal-head [terminal]="terminal" [naming]="doing.now() === 'rename'" (rename)="doing.begin('rename')" (dismiss)="dismiss()" (closing)="askToClose()" (named)="rename($event)" />
     }
     <g-screen-view [listens]="doing.talking() && ended() === null" />
     @if (ended(); as state) {
       <g-stopped-bar [state]="state" [free]="doing.talking()" (restart)="restart($event)" (closing)="askToClose()" />
     }
   </div>
-  @if (notice.words() !== null) { <p class="notice" role="alert">{{ notice.words() }}</p> }
   @if (doing.creating()) {
     <g-new-terminal [canLeave]="desk.terminals().length > 0" (done)="doing.finish()" />
   } @else if (doing.now() === 'close') {
     @if (desk.chosen(); as terminal) { <g-close-question [terminal]="terminal" (answer)="close($event)" /> }
   }
 </main>
+
+@if (notice.words() !== null) { <p class="notice" role="alert">{{ notice.words() }}</p> }
 
 <g-leaving-ones [class.below]="doing.now() === 'close'" (back)="bringBack($event)" />
 

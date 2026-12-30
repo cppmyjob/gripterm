@@ -1,9 +1,11 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
-import { type Address, type Deed, nextWaiting, sameAddress, stepFrom } from '@gripterm/core';
-import type { AgentView, DeskLetter, FolderChoice, ProgramLetter, TerminalView } from '@gripterm/protocol';
+import { type Address, type Deed, keyOf, needsThePerson, reasonShown, sameAddress, stepFrom } from '@gripterm/core';
+import type { AgentView, DeskLetter, FolderChoice, ProgramLetter } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 
 const TICK_MS = 1000;
+/** What the key sends when nothing is held with it. */
+const ENTER = '\r';
 
 /** `refused` is the reason, or null when it was done. */
 type Answer = Pick<Extract<ProgramLetter, { kind: 'answer' }>, 'opened' | 'refused'>;
@@ -18,22 +20,32 @@ export class Desk {
   public readonly terminals = computed(() => this._letter()?.terminals ?? []);
   /** Closed a moment ago, the last one at the end. */
   public readonly leaving = computed(() => this._letter()?.leaving ?? []);
-  public readonly waiting = computed(() => this.terminals().filter(({ state }) => state.kind === 'waiting').length);
+  /** So many wait for the person, or have asked them something in plain words. */
+  public readonly waiting = computed(() => this.terminals().filter((terminal) => needsThePerson(terminal)).length);
+  /** What the agents have asked or said last, by the terminal, as far as it belongs to what stands in the list now. */
+  public readonly words = computed(() => this._words());
   /** The terminal in front. */
   public readonly chosen = computed(() => {
     const wanted = this._wanted();
     return this.terminals().find(({ address }) => wanted !== null && sameAddress(address, wanted)) ?? null;
   });
 
+  /** The person can say of the terminal in front that nobody has to come for what the window has concluded. What they have only not seen goes by itself. */
+  public readonly canDismiss = computed(() => { const terminal = this.chosen(); const why = terminal === null ? null : reasonShown(terminal); return why !== null && why.kind !== 'unseen'; });
+  /** By the clock of this page, once a second: what time it is, and how long ago the program has said all this. */
+  public readonly clock = computed(() => ({ now: this._now(), passed: Math.max(0, this._now() - this._heardAt()) }));
+
   /** Grows with every choice of the person, also when that terminal is in front already: they want to talk to it now. */
   public readonly choices = computed(() => this._choices());
 
   private readonly _connection = inject(CONNECTION);
   private readonly _letter = signal<DeskLetter | null>(null);
+  private readonly _words = signal<ReadonlyMap<string, string>>(new Map());
   private readonly _wanted = signal<Address | null>(null);
   private readonly _choices = signal(0);
   private readonly _heardAt = signal(0);
   private readonly _now = signal(0);
+  private _sent = 0;
   private readonly _asked = new Map<string, (answer: Answer) => void>();
   private readonly _browsing = new Map<string, (choice: FolderChoice) => void>();
 
@@ -44,7 +56,13 @@ export class Desk {
     effect(() => { if (!this._connection.open()) this._giveUp(); });
   }
 
+  /** So many messages the person has sent since they have come to the terminal in front. */
+  public get sent(): number {
+    return this._sent;
+  }
+
   public choose(address: Address): void {
+    this._sent = 0;
     this._wanted.set(address);
     this._choices.update((times) => times + 1);
   }
@@ -52,11 +70,6 @@ export class Desk {
   public chooseAt(place: number): void {
     const terminal = this.terminals()[place];
     if (terminal !== undefined) this.choose(terminal.address);
-  }
-
-  public chooseNextWaiting(): void {
-    const next = nextWaiting(this.terminals(), this._wanted());
-    if (next !== null) this.choose(next);
   }
 
   /** The terminal in front goes a step up or down the list. */
@@ -69,10 +82,13 @@ export class Desk {
   public async ask(deed: Deed): Promise<Answer> {
     if (!this._connection.open()) return NO_ANSWER;
     const id = crypto.randomUUID();
-    return await new Promise((resolve) => {
+    const visit = this._isMessage(deed) ? this._choices() : null;
+    const answer = await new Promise<Answer>((resolve) => {
       this._asked.set(id, resolve);
       this._connection.send({ kind: 'command', id, deed });
     });
+    if (answer.refused === null && visit === this._choices()) this._sent += 1;
+    return answer;
   }
 
   /** Lets the person choose a folder in a window of the system, on the computer of the program. */
@@ -95,13 +111,19 @@ export class Desk {
     return this._letter()?.agents.find(({ kind }) => kind === agent) ?? { title: agent };
   }
 
-  /** How long a terminal has been doing what it does. */
-  public lasted({ forMs }: TerminalView): number {
-    return forMs + Math.max(0, this._now() - this._heardAt());
+  /** When something began that has lasted so long, by the clock of this page. */
+  public began({ forMs }: { readonly forMs: number }): number {
+    return this._heardAt() - forMs;
+  }
+
+  /** Enter at a question only chooses an answer. */
+  private _isMessage(deed: Deed): boolean {
+    return deed.kind === 'put' ? deed.send : deed.kind === 'type' && deed.text === ENTER && this.chosen()?.state.kind !== 'waiting';
   }
 
   private _hear(letter: ProgramLetter): void {
     if (letter.kind === 'desk') this._lay(letter);
+    if (letter.kind === 'words') this._words.set(new Map(letter.words.map(({ terminal, words }) => [keyOf(terminal), words])));
     if (letter.kind === 'answer') {
       this._asked.get(letter.id)?.(letter);
       this._asked.delete(letter.id);

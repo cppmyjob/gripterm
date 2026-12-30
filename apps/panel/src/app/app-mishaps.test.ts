@@ -92,15 +92,15 @@ it('a Tab that is held goes on through the page, and stops at the terminal: it i
   expect([await heldAt(second), await heldAt(find('g-screen-view textarea')), program.deeds]).toStrictEqual([false, true, []]);
 });
 
-it('whoever is chosen gets the keyboard, also when they are in front already', async () => {
+it('whoever is chosen gets the keyboard, also when they are in front already. When nobody else waits it stays where it is', async () => {
   await lay([terminal(1, { kind: 'waiting', about: null })]);
   const chosen = async (how: () => Promise<unknown>): Promise<boolean> => {
     find('button', 'waits for you').focus();
     await how();
     return inTheTerminal();
   };
-  expect(await chosen(async () => { await press('waits for you'); })).toBe(true);
-  expect(await chosen(async () => await key('KeyJ', ALT))).toBe(true);
+  expect(await chosen(async () => { await press('waits for you'); })).toBe(false);
+  expect(await chosen(async () => await key('KeyJ', ALT))).toBe(false);
   expect(await chosen(async () => await key('Digit1', ALT))).toBe(true);
 });
 

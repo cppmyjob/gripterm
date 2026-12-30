@@ -1,6 +1,7 @@
 import type { TerminalState } from '@gripterm/core';
+import type { ReasonView } from '@gripterm/protocol';
 import { describe, expect, it } from 'vitest';
-import { howLong, when, wordsFor } from './words';
+import { howLong, inWords, when, wordsFor } from './words';
 
 describe('how long', () => {
   it.each([
@@ -30,5 +31,27 @@ describe('a state in words', () => {
     [{ kind: 'stopped', code: null, why: 'There is no folder "x".' }, 'did not start'],
   ])('%o', (state, words) => {
     expect(wordsFor(state)).toBe(words);
+  });
+});
+
+describe('what stands beside a name', () => {
+  const [MINUTE, HOUR, IDLE] = [60_000, 3_600_000, { kind: 'idle' } as const];
+  const NOW = Date.parse('2026-03-01T09:00:00');
+  const why = (kind: ReasonView['kind'], forMs = MINUTE, isEarlier = false): ReasonView => ({ kind, forMs, isEarlier });
+  const read = (reason: ReasonView | null, state: TerminalState = IDLE, now = NOW): string => { const { word, time } = inWords({ state, reason, forMs: 5 * HOUR }, { now, passed: MINUTE }); return `${word} · ${time}`; };
+
+  it('is why the person should come and since when, or what the agent says of itself', () => {
+    expect([null, why('asks'), why('unseen'), why('cut-off'), why('command-cut-off')].map((reason) => read(reason))).toStrictEqual(['free · 5 h', 'asks you · 2 min', 'not seen yet · 2 min', 'was cut off at work · 2 min', 'its command was cut off · 2 min']);
+    expect([read(why('asks'), { kind: 'working' }), read(why('asks'), { kind: 'starting' })]).toStrictEqual(['working · 5 h', 'asks you · 2 min']);
+  });
+
+  it('what was asked before the program was started says on which day, by the calendar', () => {
+    const asked = (hoursAgo: number, now = NOW): string => read(why('asks', hoursAgo * HOUR, true), IDLE, now);
+    expect([asked(8), asked(10), asked(32), asked(34)]).toStrictEqual(['asked you earlier · 8 h', 'asked you yesterday · 10 h', 'asked you yesterday · 1 d', 'asked you earlier · 1 d']);
+  });
+
+  it('what it waits for is not said twice when that stands below', () => {
+    const waits = { state: { kind: 'waiting', about: 'permission prompt' }, reason: null, forMs: 0 } as const;
+    expect([false, true].map((isAskedBelow) => inWords(waits, { now: NOW, passed: 0 }, isAskedBelow).word)).toStrictEqual(['waits for you: permission prompt', 'waits for you']);
   });
 });

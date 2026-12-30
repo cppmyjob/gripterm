@@ -1,4 +1,5 @@
-import type { TerminalState } from '@gripterm/core';
+import { type TerminalState, reasonShown } from '@gripterm/core';
+import type { ReasonView, TerminalView } from '@gripterm/protocol';
 
 const SECOND = 1000;
 const MINUTE = 60_000;
@@ -37,4 +38,23 @@ export function wordsFor(state: TerminalState): string {
     case 'unclear': return 'unclear, have a look';
     case 'stopped': return wordsForTheEnd(state);
   }
+}
+
+const WHY: Readonly<Record<ReasonView['kind'], string>> = { asks: 'asks you', unseen: 'not seen yet', 'cut-off': 'was cut off at work', 'command-cut-off': 'its command was cut off' };
+
+/** By the calendar: also what was asked shortly before midnight was asked yesterday. */
+function isYesterday(at: number, now: number): boolean {
+  const day = new Date(now);
+  day.setDate(day.getDate() - 1);
+  return new Date(at).toDateString() === day.toDateString();
+}
+
+/** What stands beside a name: why the person should come, or what the agent says of itself; and for how long that has been so. What it asks may stand below that, and then it is not said twice. */
+export function inWords({ state, reason, forMs }: Pick<TerminalView, 'forMs' | 'reason' | 'state'>, { now, passed }: { readonly now: number; readonly passed: number }, isAskedBelow = false): { readonly word: string; readonly time: string } {
+  const why = reasonShown({ state, reason });
+  const ms = (why?.forMs ?? forMs) + passed;
+  const time = howLong(ms);
+  if (why === null) return { word: wordsFor(state.kind === 'waiting' && isAskedBelow ? { ...state, about: null } : state), time };
+  if (why.kind !== 'asks' || !why.isEarlier) return { word: WHY[why.kind], time };
+  return { word: isYesterday(now - ms, now) ? 'asked you yesterday' : 'asked you earlier', time };
 }

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import type { TerminalState } from '@gripterm/core';
-import type { DeskLetter, PageLetter, ProgramLetter, Question, Subject, TerminalView, Told } from '@gripterm/protocol';
+import type { DeskLetter, PageLetter, ProgramLetter, Question, ReasonView, Subject, TerminalView, Told } from '@gripterm/protocol';
 import type { Connection } from '../connection/connection';
 
 /** A program whose words are written by the test. */
@@ -53,6 +53,8 @@ export class PretendConnection implements Connection {
 export const terminal = (number: number, state: TerminalState = { kind: 'idle' }, over: Partial<TerminalView> = {}): TerminalView => ({
   address: { machine: 'home', number }, name: `task ${number}`, agent: 'first', folder: `C:\\work\\${number}`, state, forMs: 0, begun: false, reason: null, call: state.kind === 'waiting' ? 1 : null, ...over,
 });
+/** One the window has concluded something about. Another call is another question. */
+export const marked = (number: number, kind: ReasonView['kind'], over: Partial<TerminalView> = {}): TerminalView => terminal(number, { kind: 'idle' }, { reason: { kind, isEarlier: false, forMs: 0 }, call: 1, ...over });
 
 export const deskWith = (terminals: readonly TerminalView[], over: Partial<DeskLetter> = {}): DeskLetter => ({
   kind: 'desk', version: { number: '0.1.0', commit: 'abc1234' }, machine: { id: 'home', name: 'My computer' }, windowsBuild: null, folder: 'C:\\work',

@@ -6,6 +6,7 @@ import { Desk } from '../desk/desk';
 import { Sizes } from '../settings/sizes';
 import { Leads } from './leads';
 import { Paper } from './paper';
+import { Sight } from './sight';
 
 const NOBODY_LOOKS = '\u001B[O';
 
@@ -31,6 +32,7 @@ export class ScreenView {
   private readonly _desk = inject(Desk);
   private readonly _sizes = inject(Sizes);
   private readonly _leads = inject(Leads);
+  private readonly _sight = inject(Sight);
   private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly _paper = signal<Paper | null>(null);
   private readonly _chosen = computed(() => this._desk.chosen()?.address ?? null, { equal: same });
@@ -46,6 +48,7 @@ export class ScreenView {
       if (letter.kind === 'screen' && same(letter.terminal, this._shown)) this._draw(letter.terminal, letter.part);
     });
     afterNextRender(() => { this._paper.set(this._open()); });
+    this._sight.isAtTheEnd = () => same(this._drawn, this._chosen()) && this._paper()?.scrolledUp === 0;
     inject(DestroyRef).onDestroy(() => { this._paper()?.dispose(); });
     effect(() => {
       const build = this._desk.letter()?.windowsBuild ?? null;

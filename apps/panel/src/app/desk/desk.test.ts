@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import type { Deed } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONNECTION } from '../connection/connection';
-import { PretendConnection, deskWith, terminal } from '../testing/pretend-connection';
+import { PretendConnection, deskWith, marked, terminal } from '../testing/pretend-connection';
 import { Desk } from './desk';
 
 let program = new PretendConnection();
@@ -49,20 +50,43 @@ describe('the terminal in front', () => {
     expect(chosen()).toBe(2);
   });
 
-  it('is the next one who waits, round the end of the list', () => {
-    program.say(deskWith([terminal(1, { kind: 'waiting', about: null }), terminal(2), terminal(3, { kind: 'waiting', about: null })]));
-    desk.chooseAt(1);
-    desk.chooseNextWaiting();
-    const first = chosen();
-    desk.chooseNextWaiting();
-    expect([first, chosen(), desk.waiting()]).toStrictEqual([3, 1, 2]);
+});
+
+describe('those who call the person', () => {
+  it('are counted when they wait or have asked something, and not when they have only ended', () => {
+    program.say(deskWith([terminal(1, { kind: 'waiting', about: null }), terminal(2), marked(3, 'asks'), marked(4, 'unseen'), marked(5, 'cut-off'), marked(6, 'asks', { state: { kind: 'working' } })]));
+    expect(desk.waiting()).toBe(2);
   });
 
-  it('stays when nobody waits', () => {
+  it('say it with their own words, which have a letter of their own', () => {
+    expect(desk.words().size).toBe(0);
+    program.say({ kind: 'words', words: [{ terminal: at(3), words: 'Shall I move it?' }] });
+    expect([...desk.words()]).toStrictEqual([['home/3', 'Shall I move it?']]);
+    program.say({ kind: 'words', words: [] });
+    expect(desk.words().size).toBe(0);
+  });
+
+  it('can be told that nobody comes, all but the one whose end nobody has seen', () => {
+    const can = (...terminals: Parameters<typeof deskWith>[0]): boolean => { program.say(deskWith(terminals)); return desk.canDismiss(); };
+    expect([can(marked(1, 'asks')), can(marked(1, 'cut-off')), can(marked(1, 'command-cut-off'))]).toStrictEqual([true, true, true]);
+    expect([can(marked(1, 'unseen')), can(terminal(1)), can(marked(1, 'asks', { state: { kind: 'working' } })), can()]).toStrictEqual([false, false, false, false]);
+  });
+});
+
+describe('the messages of the person', () => {
+  const says = async (deed: Deed, refused: string | null = null): Promise<number> => { const asked = desk.ask(deed); program.answer(refused); await asked; return desk.sent; };
+  const enter: Deed = { kind: 'type', terminal: at(1), text: '\r' };
+
+  it('are counted from the moment they have come to the terminal in front', async () => {
     program.say(deskWith([terminal(1), terminal(2)]));
-    desk.chooseAt(1);
-    desk.chooseNextWaiting();
-    expect([chosen(), desk.waiting()]).toStrictEqual([2, 0]);
+    expect([await says(enter), await says({ ...enter, text: 'x' }), await says({ kind: 'put', terminal: at(1), text: 'Go on', send: true }), await says({ kind: 'put', terminal: at(1), text: 'plan.md', send: false })]).toStrictEqual([1, 1, 2, 2]);
+    desk.choose(at(2));
+    expect(desk.sent).toBe(0);
+  });
+
+  it('are neither what the program has refused, nor an answer that was only chosen', async () => {
+    program.say(deskWith([terminal(1, { kind: 'waiting', about: null })]));
+    expect([await says({ kind: 'put', terminal: at(1), text: 'Go on', send: true }, 'no'), await says(enter)]).toStrictEqual([0, 0]);
   });
 });
 
@@ -94,11 +118,12 @@ describe('commands', () => {
 
 describe('time', () => {
   it('goes on between two letters, by the clock of this page', () => {
-    program.say(deskWith([terminal(1, { kind: 'working' }, { forMs: 61_000 })]));
-    expect(desk.lasted(terminal(1, { kind: 'working' }, { forMs: 61_000 }))).toBe(61_000);
+    const begun = Date.now();
+    program.say(deskWith([terminal(1)]));
+    expect(desk.clock()).toStrictEqual({ now: begun, passed: 0 });
     vi.advanceTimersByTime(4000);
-    expect(desk.lasted(terminal(1, { kind: 'working' }, { forMs: 61_000 }))).toBe(65_000);
+    expect([desk.clock(), desk.began({ forMs: 61_000 })]).toStrictEqual([{ now: begun + 4000, passed: 4000 }, begun - 61_000]);
     program.say(deskWith([]));
-    expect(desk.lasted(terminal(1))).toBe(0);
+    expect(desk.clock()).toStrictEqual({ now: begun + 4000, passed: 0 });
   });
 });

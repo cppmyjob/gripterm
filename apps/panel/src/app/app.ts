@@ -27,7 +27,9 @@ import { Leads } from './terminals/leads';
 import { LeavingOnes } from './terminals/leaving-ones';
 import { NewTerminal } from './terminals/new-terminal';
 import { Replies } from './terminals/replies';
+import { Rounds } from './terminals/rounds';
 import { ScreenView } from './terminals/screen-view';
+import { Sight } from './terminals/sight';
 import { StoppedBar } from './terminals/stopped-bar';
 import { TerminalHead } from './terminals/terminal-head';
 import { TerminalList } from './terminals/terminal-list';
@@ -55,7 +57,7 @@ const hasStrayed = ({ key, target }: KeyboardEvent, began: EventTarget | null): 
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CloseQuestion, FileMenuList, FilesPanel, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList],
-  providers: [Attention, Desk, Doing, Errands, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Sheets, Sizes, Tree, WhichFile],
+  providers: [Attention, Desk, Doing, Errands, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'files().open && desk.chosen() !== null ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
@@ -93,6 +95,7 @@ export class App {
 
   private readonly _handOver = inject(HandOver);
   private readonly _replies = inject(Replies);
+  private readonly _rounds = inject(Rounds);
   /** The key that was pressed the last, and what it has meant. */
   private _last: { readonly code: string; readonly action: Action | null } = { code: '', action: null };
   private readonly _deeds: { readonly [Kind in Action['kind']]: (action: Extract<Action, { kind: Kind }>) => void } = {
@@ -108,7 +111,14 @@ export class App {
     'next-part': () => { this.attention.goOn(); },
     'shut-file': () => { this.sheets.shut(); },
     go: ({ place }) => { this.doing.begin(null); this.desk.chooseAt(place); this._uncover(); },
-    'next-waiting': () => { this.doing.begin(null); this.desk.chooseNextWaiting(); this._uncover(); },
+    'next-waiting': () => { this._rounds.next(); },
+    dismiss: () => { this.dismiss(); },
+  };
+
+  /** A key that has nothing to do now is for the agent. */
+  private readonly _isIdle: Readonly<Partial<Record<Action['kind'], () => boolean>>> = {
+    'bring-back': () => this.desk.leaving().length === 0,
+    dismiss: () => !this.desk.canDismiss() || this.doing.creating(),
   };
 
   constructor() {
@@ -165,6 +175,11 @@ export class App {
     if (!isBusy) this._end(terminal);
   }
 
+  protected dismiss(): void {
+    const terminal = this.desk.chosen()?.address;
+    if (terminal !== undefined) void this.desk.ask({ kind: 'dismiss', terminal });
+  }
+
   protected async bringBack(terminal: Address): Promise<void> {
     const { opened } = await this.desk.ask({ kind: 'bring-back', terminal });
     if (opened !== null) this.choose(opened);
@@ -201,9 +216,9 @@ export class App {
     void this.desk.ask({ kind: inTheMiddle(state) ? 'close' : 'let-go', terminal: address });
   }
 
-  /** What an agent asks is answered in its terminal. A file that lies over it steps aside. */
+  /** What calls the person there is in the terminal. A file that lies over it steps aside. */
   private _uncover(): void {
-    if (this.desk.chosen()?.state.kind === 'waiting') this.sheets.widen(false);
+    if ((this.desk.chosen()?.call ?? null) !== null) this.sheets.widen(false);
   }
 
   private _turnWidth(): void {
@@ -230,8 +245,7 @@ export class App {
     if (event.key === 'Escape' && this.doing.adjusting()) return SETTINGS;
     if (event.key === 'Escape' && this.shuts()) return SHUT_FILE;
     const action = actionOf(event);
-    // While nobody can be brought back that key is for the agent.
-    return action?.kind === 'bring-back' && this.desk.leaving().length === 0 ? null : action;
+    return action !== null && this._isIdle[action.kind]?.() === true ? null : action;
   }
 
   private _do(action: Action): void {

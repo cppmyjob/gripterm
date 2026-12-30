@@ -25,7 +25,8 @@ g-terminal-head { grid-row: 1; }
 /* Until the program has given it another size a terminal may be too high for its place. */
 g-screen-view { grid-row: 2; margin: 8px 0 8px 12px; overflow: hidden; }
 g-stopped-bar { grid-row: 3; }
-.notice { position: absolute; z-index: 1; top: 54px; left: 12px; right: 12px; margin: 0; padding: 8px 12px; border-left: 3px solid var(--ink); background: var(--field); user-select: text; }
+/* Also over a file that has the whole width. */
+.notice { z-index: 2; grid-area: terminal; align-self: start; margin: 54px 12px 0; padding: 8px 12px; border-left: 3px solid var(--ink); background: var(--field); user-select: text; }
 g-files { grid-area: files; isolation: isolate; }
 /* The terminal stays as it is under the file. Another size would make its program draw itself anew. */
 g-files.wide { grid-column: terminal / files; z-index: 1; }

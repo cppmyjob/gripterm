@@ -5,7 +5,7 @@ import { carried, carries } from '../files/carried';
 import { Attention } from '../look/attention';
 import { HandOver } from './hand-over';
 import { Replies } from './replies';
-import { howLong, wordsFor } from './words';
+import { inWords } from './words';
 
 const MOST_SIGNS = 500;
 
@@ -56,7 +56,8 @@ export class ReplyLine {
   }
 
   protected says(terminal: TerminalView): string {
-    return `${wordsFor(terminal.state)} · ${howLong(this.desk.lasted(terminal))}`;
+    const { word, time } = inWords(terminal, this.desk.clock());
+    return `${word} · ${time}`;
   }
 
   protected over(event: DragEvent): void {

@@ -20,12 +20,14 @@ import { isFirst } from './presses';
     }
     <p>{{ desk.agentOf(terminal().agent).title }}</p>
     <p class="folder" [title]="terminal().folder"><bdi>{{ terminal().folder }}</bdi></p>
+    @if (desk.canDismiss()) { <button type="button" title="Take this off the list without an answer" (mousedown)="$event.preventDefault()" (click)="dismiss.emit()">Dismiss <kbd>Alt+S</kbd></button> }
     <button type="button" class="quiet" (click)="isFirst($event) && closing.emit()">Close</button>
   `,
   styles: `
     :host, form { display: flex; align-items: center; gap: 12px; min-width: 0; }
     :host { padding: 0 12px 0 16px; border-bottom: 1px solid var(--field); }
     form { flex: 0 1 auto; }
+    button { flex: none; }
     h1 { display: flex; flex: 0 1 auto; min-width: 0; margin: 0 -9px; }
     /* The name is written where it stands: the letters do not move when the field comes. */
     h1 button { min-height: 0; padding: 3px 8px; overflow: hidden; background: none; font: 600 16px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; cursor: text; }
@@ -42,6 +44,7 @@ export class TerminalHead {
   /** The name is being written. */
   public readonly naming = input.required<boolean>();
   public readonly rename = output();
+  public readonly dismiss = output();
   public readonly closing = output();
   /** The new name, or null when it stays as it was. */
   public readonly named = output<string | null>();
