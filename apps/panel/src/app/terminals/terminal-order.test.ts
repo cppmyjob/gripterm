@@ -100,6 +100,37 @@ describe('a terminal is dragged to another place', () => {
   });
 });
 
+describe('a group', () => {
+  beforeEach(async () => { await lay([...[1, 4, 5].map((number) => terminal(number, { kind: 'idle' }, { group: 1 })), terminal(2)]); });
+  const row = (place: number): HTMLElement => { const found = rows()[place]; if (found === undefined) throw new Error('no such row'); return found; };
+  const lifted = (): readonly boolean[] => [...root().querySelectorAll('g-terminal-list li')].map((one) => one.classList.contains('lifted'));
+
+  it('goes along with its first one, and to a place between the groups', async () => {
+    await drag('dragstart', row(0));
+    expect(lifted()).toStrictEqual([true, true, true, false]);
+    await drag('dragover', row(3), 290);
+    expect(line()).toBe('..._');
+    await drag('drop', row(3), 290);
+    await drag('dragstart', row(3));
+    await drag('dragover', row(1), 160);
+    expect(line()).toBe('^...');
+    await drag('drop', row(1), 160);
+    expect(program.deeds).toStrictEqual([{ kind: 'move', terminal: at(1), before: null }, { kind: 'move', terminal: at(2), before: at(1) }]);
+  });
+
+  it('nobody goes out of it, or above its first one', async () => {
+    await drag('dragstart', row(2));
+    expect(lifted()).toStrictEqual([false, false, true, false]);
+    for (const y of [110, 290]) expect([(await drag('dragover', row(0), y)).effect, line()]).toStrictEqual(['none', '....']);
+    await drag('drop', row(0), 290);
+    await drag('dragstart', row(1));
+    await drag('dragover', row(2), 240);
+    expect(line()).toBe('...^');
+    await drag('drop', row(2), 240);
+    expect(program.deeds).toStrictEqual([{ kind: 'move', terminal: at(4), before: at(2) }]);
+  });
+});
+
 describe('without a mouse', () => {
   it('the terminal in front goes a step up or down, and typing goes on in it', async () => {
     await key('Digit2', ALT);

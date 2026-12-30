@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
-import { type Address, type Deed, keyOf, needsThePerson, reasonShown, sameAddress, stepFrom } from '@gripterm/core';
+import { type Address, type Deed, groupOf, keyOf, mainsOf, needsThePerson, reasonShown, sameAddress, stepFrom } from '@gripterm/core';
 import type { AgentView, DeskLetter, FolderChoice, ProgramLetter } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 
@@ -18,6 +18,8 @@ const NO_CHOICE: FolderChoice = { refused: NOBODY_THERE, folder: null };
 export class Desk {
   public readonly letter = computed(() => this._letter());
   public readonly terminals = computed(() => this._letter()?.terminals ?? []);
+  /** Whoever has a number in the list: those who stand alone, and the first of each group. */
+  public readonly mains = computed(() => mainsOf(this.terminals()));
   /** Closed a moment ago, the last one at the end. */
   public readonly leaving = computed(() => this._letter()?.leaving ?? []);
   /** So many wait for the person, or have asked them something in plain words. */
@@ -68,8 +70,16 @@ export class Desk {
   }
 
   public chooseAt(place: number): void {
-    const terminal = this.terminals()[place];
+    const terminal = this.mains()[place];
     if (terminal !== undefined) this.choose(terminal.address);
+  }
+
+  /** The one after the one in front in the group with this number, round and round. */
+  public chooseNextAt(place: number): void {
+    const main = this.mains()[place];
+    const group = main === undefined ? [] : groupOf(this.terminals(), main);
+    const next = group[(group.findIndex((one) => one === this.chosen()) + 1) % group.length];
+    if (next !== undefined) this.choose(next.address);
   }
 
   /** The terminal in front goes a step up or down the list. */

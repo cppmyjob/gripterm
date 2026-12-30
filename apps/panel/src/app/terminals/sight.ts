@@ -18,9 +18,11 @@ export class Sight {
   private readonly _doing = inject(Doing);
   private readonly _document = inject(DOCUMENT);
   private readonly _isHere = signal(this._document.hasFocus());
+  /** With Alt held they go through the list, and what they pass by they have not seen. */
+  private readonly _isPassing = signal(false);
   private readonly _unseen = computed(() => {
     const terminal = this._desk.chosen();
-    return terminal !== null && reasonShown(terminal)?.kind === 'unseen' && this._isHere() && !this._doing.covered() ? terminal.call : null;
+    return terminal !== null && reasonShown(terminal)?.kind === 'unseen' && this._isHere() && !this._isPassing() && !this._doing.covered() ? terminal.call : null;
   });
   private _movedAt = 0;
 
@@ -45,7 +47,12 @@ export class Sight {
     const gone = new AbortController();
     for (const sign of SIGNS_OF_LIFE) window?.addEventListener(sign, () => { this._movedAt = Date.now(); }, { capture: true, passive: true, signal: gone.signal });
     window?.addEventListener('focus', () => { this._isHere.set(true); }, { signal: gone.signal });
-    window?.addEventListener('blur', () => { this._isHere.set(false); }, { signal: gone.signal });
+    window?.addEventListener('blur', () => {
+      this._isHere.set(false);
+      // Alt may be let go in the other window.
+      this._isPassing.set(false);
+    }, { signal: gone.signal });
+    for (const kind of ['keydown', 'keyup'] as const) window?.addEventListener(kind, ({ key }) => { if (key === 'Alt') this._isPassing.set(kind === 'keydown'); }, { capture: true, signal: gone.signal });
     inject(DestroyRef).onDestroy(() => { gone.abort(); });
   }
 }

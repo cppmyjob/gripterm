@@ -49,6 +49,13 @@ function isYesterday(at: number, now: number): boolean {
   return new Date(at).toDateString() === day.toDateString();
 }
 
+/** The long ones as they stand in a row they share with a name. */
+const IN_ONE_ROW: Readonly<Record<string, string>> = {
+  'command still running': 'still running', 'unclear, have a look': 'unclear', 'was cut off at work': 'was cut off', 'its command was cut off': 'command cut off',
+  'asked you yesterday': 'asked yesterday', 'asked you earlier': 'asked earlier',
+};
+export const inOneRow = (word: string): string => IN_ONE_ROW[word] ?? word;
+
 /** What stands beside a name: why the person should come, or what the agent says of itself; and for how long that has been so. What it asks may stand below that, and then it is not said twice. */
 export function inWords({ state, reason, forMs }: Pick<TerminalView, 'forMs' | 'reason' | 'state'>, { now, passed }: { readonly now: number; readonly passed: number }, isAskedBelow = false): { readonly word: string; readonly time: string } {
   const why = reasonShown({ state, reason });

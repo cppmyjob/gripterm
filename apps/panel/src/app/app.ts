@@ -102,6 +102,8 @@ export class App {
   private readonly _handOver = inject(HandOver);
   private readonly _replies = inject(Replies);
   private readonly _rounds = inject(Rounds);
+  /** The number that was pressed the last, as long as Alt is held. */
+  private _held: number | null = null;
   /** The key that was pressed the last, and what it has meant. */
   private _last: { readonly code: string; readonly action: Action | null } = { code: '', action: null };
   private readonly _deeds: { readonly [Kind in Action['kind']]: (action: Extract<Action, { kind: Kind }>) => void } = {
@@ -116,7 +118,7 @@ export class App {
     'give-path': () => { this._givePath(); },
     'next-part': () => { this.attention.goOn(); },
     'shut-file': () => { this.sheets.shut(); },
-    go: ({ place }) => { this.doing.begin(null); this.desk.chooseAt(place); this._uncover(); },
+    go: ({ place }) => { this._goTo(place); },
     'next-waiting': () => { this._rounds.next(); },
     dismiss: () => { this.dismiss(); },
   };
@@ -228,6 +230,15 @@ export class App {
     if ((this.desk.chosen()?.call ?? null) !== null) this.sheets.widen(false);
   }
 
+  /** Pressed again while Alt is held, the number leads on through its group. */
+  private _goTo(place: number): void {
+    this.doing.begin(null);
+    if (this._held === place) this.desk.chooseNextAt(place);
+    else this.desk.chooseAt(place);
+    this._held = place;
+    this._uncover();
+  }
+
   private _turnWidth(): void {
     const isWide = this.doing.wide();
     if (!this.files().open) this.showFiles(true);
@@ -282,7 +293,11 @@ export class App {
       draw();
     };
     // Alt that is let go would take the keys to the menu of the browser.
-    const released = (event: KeyboardEvent): void => { if (event.key === 'Alt') event.preventDefault(); };
+    const released = (event: KeyboardEvent): void => {
+      if (event.key !== 'Alt') return;
+      event.preventDefault();
+      this._held = null;
+    };
     const leaving = (event: Event): void => {
       const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._draft.isBegun() || this.desk.terminals().some(({ begun, state }) => begun || inTheMiddle(state));
       if (this.connection.open() && isLost) event.preventDefault();

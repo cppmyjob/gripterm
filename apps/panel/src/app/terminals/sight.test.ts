@@ -80,3 +80,19 @@ it('coming to it is enough, and nothing is told of one behind or of one that ask
   await seconds(1);
   expect([isTold(), find('.waiting').textContent.trim()]).toStrictEqual([false, '1 waits for you Alt+J']);
 });
+
+it('not while Alt is held: the person is only on the way through the list', async () => {
+  const alt = async (kind: 'keydown' | 'keyup'): Promise<void> => { document.dispatchEvent(new KeyboardEvent(kind, { key: 'Alt', altKey: kind === 'keydown', bubbles: true })); await page.whenStable(); };
+  await ends();
+  await alt('keydown');
+  await seconds(2);
+  expect(isTold()).toBe(false);
+  await alt('keyup');
+  expect(isTold()).toBe(true);
+  await ends();
+  await alt('keydown');
+  await comes(false);
+  await comes(true);
+  await seconds(1);
+  expect(isTold()).toBe(true);
+});
