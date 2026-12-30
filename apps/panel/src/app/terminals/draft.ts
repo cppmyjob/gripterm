@@ -2,6 +2,12 @@ import { Injectable, computed, signal } from '@angular/core';
 import type { Address } from '@gripterm/core';
 import type { EarlierView } from '@gripterm/protocol';
 
+/** A file somebody wants a new agent for, and how the agent reads its path. */
+export interface Handed {
+  readonly path: string;
+  readonly words: string;
+}
+
 /**
  * A new terminal somebody has begun to describe. The form for it comes and goes. As long as
  * there are words for its agent it comes back as it was, and they count as a message that is
@@ -19,7 +25,11 @@ export class Draft {
   public readonly isUnder = signal(false);
   /** What the agent is to begin with. */
   public readonly words = signal('');
-  public readonly isBegun = computed(() => this.words().trim() !== '');
+  /** A file the person has come here from. Its path alone is no message yet. */
+  public readonly file = signal<Handed | null>(null);
+  /** Another one, and the form does not know of it yet. */
+  public readonly handed = signal<Handed | null>(null);
+  public readonly isBegun = computed(() => { const words = this.words().trim(); return words !== '' && words !== this.file()?.words; });
 
   /** The form is there. Whoever has begun nothing mostly wants the same agent as the one in front, in the same folder. */
   public open({ agent, folder, under }: { readonly agent: string | null; readonly folder: string; readonly under: Address | null }): void {
@@ -30,11 +40,23 @@ export class Draft {
     this.conversation.set(null);
     this.under.set(under);
     this.isUnder.set(false);
-    this.words.set('');
+    this._empty();
+  }
+
+  /** The path of the file comes behind what is begun, and the next words behind that. */
+  public take(file: Handed): void {
+    this.words.set(`${this.isBegun() ? `${this.words().trimEnd()} ` : ''}${file.words} `);
+    this.file.set(file);
+    this.handed.set(null);
   }
 
   /** The terminal is there. What was written meanwhile is for another one. */
   public started(words: string): void {
-    if (this.words() === words) this.words.set('');
+    if (this.words() === words) this._empty();
+  }
+
+  private _empty(): void {
+    this.words.set('');
+    this.file.set(null);
   }
 }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isOfTheFolder, nameFor } from './names';
+import { isOfTheFolder, nameFor, withoutWays } from './names';
+
+it.each([
+  ['C:\\work\\shop\\docs\\plan.md:12-14 check this', 'plan.md:12-14 check this'], ['check "C:\\my work\\the plan.md:7" and d:/a/b.ts', 'check the plan.md:7 and b.ts'], ['look at /home/me/plan.md', 'look at plan.md'], ['\\\\far\\share\\a.md', 'a.md'],
+  ['/run-it SHOP-101', '/run-it SHOP-101'], ['see https://example.com/a/b and and/or a/b.ts', 'see https://example.com/a/b and and/or a/b.ts'], ['C: or C:\\', 'C: or C:\\'],
+])('of a whole path in the first words only the end stands in the list: %s', (words, name) => {
+  expect(withoutWays(words)).toBe(name);
+});
 
 describe('the name of a new terminal', () => {
   it.each([

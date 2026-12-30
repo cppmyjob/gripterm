@@ -59,6 +59,10 @@ describe('a terminal the person has called something', () => {
 describe('a terminal nobody has called anything', () => {
   const NAMELESS = [open('  '), goes('a')];
 
+  it('has the name of a file where its first words name a whole path. What the person has called it stays as it is', () => {
+    expect(names(NAMELESS, called('C:\\work\\shop\\plan.md check this'), called('C:\\work\\shop\\plan.md', 9000))).toStrictEqual(['plan.md check this', 'C:\\work\\shop\\plan.md']);
+  });
+
   it('is called as its agent calls the conversation, and by the folder while that is not called anything', () => {
     expect(names(NAMELESS.slice(0, 1), goes('a'), called(null), called('look at the prices'), called('Check the prices'), called('my talk', 6000), goes('b'), called(null))).toStrictEqual([
       'shop-web', 'shop-web', 'look at the prices', 'Check the prices', 'my talk', 'my talk', 'shop-web',

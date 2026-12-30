@@ -7,7 +7,7 @@ import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
 import { doneAfter } from './finished';
 import { findLeaving } from './leaving';
-import { nameFor } from './names';
+import { nameFor, withoutWays } from './names';
 import { withStop, withTold, withoutWaiting } from './owed';
 import { type NewsOfTurns, learnTurn, withoutTurn } from './turns';
 
@@ -64,7 +64,7 @@ const isAboutNames = (news: News): news is NewsOfNames => news.kind === 'convers
 function learnName(desk: Desk, terminal: Terminal, { name, saidAt }: Extract<AgentNews, { kind: 'name' }>): Desk {
   const { address, folder, name: before, written } = terminal;
   if (written && (name === null || saidAt === null || saidAt <= written.at)) return desk;
-  const called = nameFor(name ?? '', folder, desk.terminals.filter((other) => other !== terminal).map((other) => other.name));
+  const called = nameFor(saidAt === null ? withoutWays(name ?? '') : name ?? '', folder, desk.terminals.filter((other) => other !== terminal).map((other) => other.name));
   return called === before && !written ? desk : change(desk, address, { name: called, written: null });
 }
 

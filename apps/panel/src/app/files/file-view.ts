@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject
 import { LETTERS, type LettersName, lastPart, samePath } from '@gripterm/core';
 import { Attention } from '../look/attention';
 import { WhichFile } from '../look/which-file';
+import { HandOver } from '../terminals/hand-over';
 import { Leads } from '../terminals/leads';
 import { DocumentView, type Place } from './document-view';
 import { FileEditor } from './file-editor';
@@ -31,6 +32,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
             @for (mode of sheets.modes(); track mode) { <button type="button" [attr.aria-pressed]="mode === sheets.mode()" (click)="sheets.show(mode)">{{ words[mode] }}</button> }
           </div>
         }
+        <button type="button" class="quiet new" aria-label="New terminal" title="A new terminal: the path of this file, with the lines you are in, stands in its first words" (mousedown)="$event.preventDefault()" (click)="handOver.toANewOne(sheet.path, handOver.asPlace(sheet.path))"><span>New terminal</span><span class="sign" aria-hidden="true">&gt;_</span></button>
         <button type="button" class="quiet" aria-label="The whole width" title="The whole width: Alt+K" [attr.aria-pressed]="sheets.wide()" (click)="sheets.widen(!sheets.wide())">⤢</button>
         <button type="button" class="quiet" aria-label="Close the file" title="Close the file: Esc" (click)="shut()">✕</button>
       </header>
@@ -77,12 +79,15 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
   `,
   styles: `
     /* A long name is cut and does not make the column wider. */
-    :host { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; }
+    :host { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; container-type: inline-size; }
     header { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px 6px 14px; background: var(--side); }
-    h3 { flex: none; max-width: 60%; margin: 0; overflow: hidden; font: 600 14px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
+    h3 { flex: 0 1 auto; min-width: 60px; margin: 0; overflow: hidden; font: 600 14px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
     header p { flex: 1; margin: 0; overflow: hidden; color: var(--dim); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
     header button { flex: none; }
     header .back { flex: 0 1 auto; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sign { display: none; font: 600 13px/1 var(--mono); }
+    /* The name of the file is worth more than words on a button. */
+    @container (max-width: 560px) { .new span { display: none; } .new .sign { display: inline; } }
     .modes { display: flex; flex: none; border: 1px solid var(--field); border-radius: 6px; overflow: hidden; }
     .modes button { border: 0; border-radius: 0; background: none; color: var(--dim); }
     .modes button[aria-pressed=true] { background: var(--pick); color: var(--ink); }
@@ -101,6 +106,7 @@ export class FileView {
   protected readonly sheets = inject(Sheets);
   protected readonly attention = inject(Attention);
   protected readonly menu = inject(FileMenu);
+  protected readonly handOver = inject(HandOver);
   protected readonly words = WORDS;
   protected readonly all = LETTERS;
   protected readonly text = textOf;

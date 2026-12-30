@@ -89,6 +89,7 @@ export class FileMenuList {
         { words: 'Move to the Recycle Bin', key: 'Delete', act: (): void => { this.menu.leaving.set(path); } },
       ] : []),
       { words: 'Put the path into the terminal', key: 'Alt+I', act: () => { void this._handOver.give(asWords(path)); } },
+      ...(isFolder ? [] : [{ words: 'New terminal with this file', act: (): void => { this._handOver.toANewOne(path); } }]),
       { words: 'Copy the path', act: () => { this.menu.copy(path); } },
       ...(isFolder ? [] : [{ words: 'Open in the editor', act: (): void => { void this.menu.elsewhere('editor', path); } }]),
       { words: 'Show in its folder', act: () => { void this.menu.elsewhere('folder', path); } },

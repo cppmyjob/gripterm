@@ -40,7 +40,7 @@ describe('a file', () => {
   it('stands under the list with its place, and code shows its changes first', async () => {
     await withFiles(recent('src/a.ts', { mark: 'changed' }));
     await press('a.ts');
-    expect(text('g-file-view')).toContain('a.ts src ⤢ ✕ Reading…');
+    expect(text('g-file-view')).toContain('a.ts src New terminal ⤢ ✕ Reading…');
     await isText(textFile(at('src/a.ts'), 'new\n'));
     await tell('before', { text: 'old\n' });
     await appears('.cm-deletedChunk', 'old');

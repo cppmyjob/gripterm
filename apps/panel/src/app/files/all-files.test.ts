@@ -150,7 +150,7 @@ describe('from the keyboard', () => {
     expect(text('g-all-files form [role=alert]')).toBe('This name is taken.');
     field.form?.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
     await tell('rename', { path: at('lib') });
-    expect([asked(), root().querySelector('g-all-files form'), text('g-file-view header')]).toStrictEqual([[SHOP], null, 'a.ts ● lib ⤢ ✕']);
+    expect([asked(), root().querySelector('g-all-files form'), text('g-file-view header')]).toStrictEqual([[SHOP], null, 'a.ts ● lib New terminal ⤢ ✕']);
     expect(program.questions('draft').slice(-2).map(({ path, draft }) => [path, draft?.path])).toStrictEqual([[at('src/a.ts'), undefined], [at('lib/a.ts'), at('lib/a.ts')]]);
   });
 
@@ -196,7 +196,7 @@ describe('the menu', () => {
   it('has everything for a file, less for a folder, and still less for what stays', async () => {
     await tree({}, 'src/', 'a.ts');
     await rightClick('g-all-files li button', 'a.ts');
-    expect(items()).toStrictEqual(['New file', 'New folder', 'Rename F2', 'Move to the Recycle Bin Delete', 'Put the path into the terminal Alt+I', 'Copy the path', 'Open in the editor', 'Show in its folder']);
+    expect(items()).toStrictEqual(['New file', 'New folder', 'Rename F2', 'Move to the Recycle Bin Delete', 'Put the path into the terminal Alt+I', 'New terminal with this file', 'Copy the path', 'Open in the editor', 'Show in its folder']);
     expect(find('g-file-menu [role=menu]').style.left).toBe('30px');
     await rightClick('g-all-files li button', 'src');
     expect(items()).not.toContain('Open in the editor');
@@ -221,7 +221,7 @@ describe('the menu', () => {
     await key('F10');
     expect(root().querySelector('g-file-menu')).toBeNull();
     await key('F10', { shiftKey: true });
-    expect(items()).toHaveLength(8);
+    expect(items()).toHaveLength(9);
     await key('Escape');
     await rightClick('g-all-files li button', 'a.ts');
     document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
@@ -274,7 +274,7 @@ describe('the menu', () => {
   it('is there for the recent files too, without what changes the tree', async () => {
     await withFiles(recent('a.ts'));
     await rightClick('g-file-row button', 'a.ts');
-    expect(items()).toStrictEqual(['Put the path into the terminal Alt+I', 'Copy the path', 'Open in the editor', 'Show in its folder']);
+    expect(items()).toStrictEqual(['Put the path into the terminal Alt+I', 'New terminal with this file', 'Copy the path', 'Open in the editor', 'Show in its folder']);
   });
 });
 
@@ -294,10 +294,10 @@ describe('looking for a file by its name', () => {
     expect([text('g-file-view h3'), find('g-files').classList.contains('wide')]).toStrictEqual(['cart.ts', true]);
     await key('KeyK', { altKey: true });
     await rightClick('g-file-view header');
-    expect(root().querySelectorAll('g-file-menu button')).toHaveLength(4);
+    expect(root().querySelectorAll('g-file-menu button')).toHaveLength(5);
     await key('Escape');
     await rightClick('g-file-row button', '0.md');
-    expect(root().querySelectorAll('g-file-menu button')).toHaveLength(4);
+    expect(root().querySelectorAll('g-file-menu button')).toHaveLength(5);
     await key('Escape');
     // Another terminal has other files, and what is looked for is looked for there.
     await lay([terminal(1), terminal(2)]);

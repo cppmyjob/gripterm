@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, output, signal } from '@angular/core';
 import { type Address, sameAddress, samePath } from '@gripterm/core';
 import type { EarlierView, VisitedView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
+import { Sheets } from '../files/sheets';
 import { FocusFirst } from '../look/focus-first';
 import { Conversations } from './conversations';
 import { Draft } from './draft';
@@ -49,6 +50,7 @@ const REST_MS = 150;
       @if (earlier.all().length > 0) { <g-conversations [conversations]="fitting()" [picked]="taken()" [folder]="where()" [sought]="typed()" [active]="at() === 'name'" (choose)="draft.conversation.set($event)" (begin)="start()" /> }
       <p class="above"><label for="words">First words</label><span><kbd>Enter</kbd> start <kbd>Shift+Enter</kbd> new line</span></p>
       <textarea id="words" name="words" #words [gFocusFirst]="isBegun" rows="1" placeholder="What the agent does first. Empty: it waits for you" [value]="draft.words()" (input)="draft.words.set(words.value)" (focus)="at.set('words')" (keydown.enter)="enter($event)"></textarea>
+      @if (isUnsaved()) { <p role="status">This file has changes that are not saved. The agent reads what is on the disk.</p> }
       @if (picked() === null) { <p role="alert">None of these agents is on this computer. Install one and start Gripterm again.</p> }
       @if (refused() !== null) { <p role="alert">{{ refused() }}</p> }
       <footer>
@@ -99,12 +101,29 @@ export class NewTerminal {
   /** The conversation to go on with; null for a new one, and any change above it brings that back. When the form has come back it is known before the list is. */
   protected readonly taken = computed<EarlierView | null>(() => { const chosen = this.draft.conversation(); return this.fitting().find(({ id }) => id === chosen?.id) ?? chosen; });
 
+  /** The words name a file whose changes only this window knows. */
+  protected readonly isUnsaved = computed(() => { const file = this.draft.file(); return file !== null && this.draft.words().includes(file.words) && this._sheets.unsaved().includes(file.path); });
+
+  private readonly _sheets = inject(Sheets);
+  private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private _gone = false;
 
   constructor() {
     // Taken once: the agent in front may move to another folder, and the person is writing here.
     const inFront = this.desk.chosen();
     this.draft.open({ agent: inFront?.agent ?? null, folder: inFront?.folder ?? this.desk.letter()?.folder ?? '', under: this.desk.group()[0]?.address ?? null });
+    // The person goes on writing behind the path, also when the form was there already.
+    afterRenderEffect(() => {
+      const file = this.draft.handed();
+      if (file === null) return;
+      this.draft.take(file);
+      // There is only this one.
+      for (const field of this._place.querySelectorAll('textarea')) {
+        field.value = this.draft.words();
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+      }
+    });
     inject(DestroyRef).onDestroy(() => {
       this._gone = true;
       this.desk.stopBrowsing();

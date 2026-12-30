@@ -32,6 +32,12 @@ export const asNote = (words: string): string | null => cut(inOneLine(words), LO
 /** These words as they would stand in the list. */
 export const asName = (words: string): string => cut(inOneLine(words), LONGEST_NAME);
 
+/** A whole path as it stands in a text: in quotes when it has a space. An address of the web is none, and neither is a command. */
+const WAY = /(?<=^|\s)(?:"(?:[a-z]:[\\/]|\\\\|\/)[^"]*"|(?:[a-z]:[\\/]|\\\\|\/(?=[^\s/]+\/))\S+)/giu;
+
+/** The words somebody has begun with, for a list where there is room for one line: the beginning of all paths is the same, so of each there is only the end. */
+export const withoutWays = (words: string): string => words.replaceAll(WAY, (way) => lastPart(way.replaceAll('"', '')));
+
 /** What a terminal is called, or the name of the folder when that is nothing; and a number when somebody has it already. */
 export function nameFor(wanted: string, folder: string, taken: readonly string[]): string {
   const name = inOneLine(wanted) || nameOfFolder(folder);

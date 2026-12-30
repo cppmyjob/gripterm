@@ -159,7 +159,7 @@ describe('a commit', () => {
     await tell('commit', { files: FILES, inAll: 2 });
     await press('new.ts');
     expect(program.questions('change')).toStrictEqual([{ kind: 'change', folder: 'C:\\work\\shop', id: ID, path: at('new.ts'), was: at('old.ts') }]);
-    expect(text('g-file-view')).toBe('new.ts One0000 One \u2922 \u2715 Reading\u2026');
+    expect(text('g-file-view')).toBe('new.ts One0000 One New terminal \u2922 \u2715 Reading\u2026');
     await tell('change', { file: textFile(at('new.ts'), 'one\ntwo\n', { locked: LOCKED }), picture: null, before: 'one\n2\n' });
     await appears('.cm-content');
     expect([find('.cm-content').getAttribute('contenteditable'), root().querySelectorAll('.cm-deletedChunk').length, root().querySelector('.cm-deletedChunk button')]).toStrictEqual(['true', 1, null]);
@@ -215,7 +215,7 @@ describe('a file that is not committed', () => {
     expect(program.questions('before').at(-1)).toStrictEqual({ kind: 'before', path: at('b.ts'), letters: null });
     await tell('before', { text: 'the old text\n' });
     await appears('.cm-content', 'the old text');
-    expect([text('g-file-view header'), text('g-file-view footer')]).toStrictEqual(['\u2190 a.ts b.ts deleted since the last commit \u2922 \u2715', 'This file was deleted. This is how the last commit has it.']);
+    expect([text('g-file-view header'), text('g-file-view footer')]).toStrictEqual(['\u2190 a.ts b.ts deleted since the last commit New terminal \u2922 \u2715', 'This file was deleted. This is how the last commit has it.']);
     await press('c.png');
     await tell('before', { text: null });
     expect(text('g-file-view')).toContain('It was no text, so it cannot be shown here.');
