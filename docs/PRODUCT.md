@@ -21,29 +21,35 @@ gone.
 3. **A real terminal.** An agent has the whole computer, as if it had been started
    by hand. We do not fake its screen, answer for the person or change the
    settings the person chose for it. One thing is added at its start: it learns how to ask
-   Gripterm for another terminal, and which answers are expected of it by the one who has
-   opened its own. It may give such an answer without asking, unless the person wants to be
-   asked. Where the environment names a proxy, that is not used for this computer itself.
-   When it is possible, Gripterm types into the terminal of the one who waits what came of
-   it, and says that it is not the person.
+   Gripterm for another terminal, how to write to the agent that has opened its own and to
+   those it has opened itself, and which answers are expected of it. It may write and answer
+   without asking, unless the person wants to be asked. Where the environment names a proxy,
+   that is not used for this computer itself. When it is possible, Gripterm types into the
+   terminal of the one who waits what came of it, or that somebody has written, and says that
+   it is not the person.
 4. **"Unclear" is an answer.** A wrong state costs more than none: people stop
    looking at a list that lied to them once.
 5. **Nothing is lost in silence.** Closing asks when somebody is in the middle of
    something. Conversations come back. A file we cannot read is put aside, never
-   overwritten.
+   overwritten. A terminal closes by itself only when an agent has opened it for that and
+   its work is done: not when it ends with a question or an error, and not when the person
+   has written there. For ten seconds it can be had back.
 6. **The person decides.** Agents start because somebody asked for it: the person, or an
    agent, by the rules the person has chosen for it. By itself the program sets nobody to
-   work but the one who has opened a terminal and waits for its answer.
-7. **What is on the screens belongs to the person.** It is not written to disk, not
-   counted and not sent to anybody: no question of an agent, and no answer. So that a
-   terminal is known again the next day, this is remembered with it: the folders its agent
-   has worked in; whether it was at rest, at work or had asked something, and since when;
-   whether it has done its work; the group it stands in, who has opened it and which answers
-   they wait for; the note the person has written on it; and its name. When nobody has given
-   it one, that is what the agent calls its conversation, and as long as the agent does not
-   call it anything the first words of the person. The note outlives a terminal that is
-   closed. It stays with its conversation, together with the name and the folder, and is
-   there again when somebody goes on with that.
+   work but two agents of whom one has opened the terminal of the other: with an answer, or
+   with a message. Whoever has opened it may write ten times without a word of the person.
+   Then they are asked.
+7. **What is on the screens belongs to the person.** It is not written to disk, not counted
+   and not sent to anybody: no question of an agent, no answer, and no message to another
+   one. So that a terminal is known again the next day, this is remembered with it: the
+   folders its agent has worked in; whether it was at rest, at work or had asked something,
+   and since when; whether it has done its work; the group it stands in, who has opened it,
+   which answers they wait for and whether it closes by itself then; the note the person has
+   written on it; and its name. When nobody has given it one, that is what the agent calls
+   its conversation, and as long as the agent does not call it anything the first words of
+   the person. The note outlives a terminal that is closed. It stays with its conversation,
+   together with the name and the folder, and is there again when somebody goes on with
+   that.
 8. **One command to start, one window to close.** No service, no account, nothing
    to set up first.
 

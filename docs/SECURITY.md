@@ -31,9 +31,9 @@ agent prints.
 
 ## The door of the agents
 
-An agent that runs here can ask for another terminal, and answer the one who has opened its
-own. Its door is on this computer only, beside that of the page, and the key of one opens
-nothing at the other.
+An agent that runs here can ask for another terminal, answer the one who has opened its own,
+and write to that one and to those it has opened itself. It reaches nobody else. Its door is
+on this computer only, beside that of the page, and the key of one opens nothing at the other.
 
 - Every terminal has a key of its own, in its environment and new with every start. By that
   the program knows who asks, and not by what somebody says. It is worth nothing any more when
@@ -41,13 +41,24 @@ nothing at the other.
 - No browser gets in: whatever names an `Origin` is refused.
 - A new agent may be allowed more than the one that opens it. So the command is marked as one
   that can do harm, and the program of the agent asks the person, or does not, by the rules
-  they have set there. The answer is marked as harmless, and is allowed from the start.
+  they have set there. To answer and to write are marked as harmless, and are allowed from the
+  start.
+- What stands in the line of an agent it takes for the words of the person. A message is any
+  text another agent has made up, so it never comes there. The program types only that there
+  is one, and the number of the terminal it is from. The agent fetches the text itself, and
+  gets it as the words of another agent. It can still be talked into something, as by any file
+  it reads. What it may do its own rules say.
+- Whoever has opened a terminal may write there ten times without a word of the person. The
+  next message waits until they allow it, so that two agents cannot go on for ever alone.
+- An agent closes no terminal, neither its own nor another one. When it opens one it may say
+  that Gripterm is to close it when the work there is done. What was said and done in it
+  stays in its conversation, and the person finds that again.
 - At most eight that have not done their work, and thirty in all. The person has no limit.
 - Words that begin with `!`, or with a command known to change settings, the account or what
   the agent may do, are refused. So is a folder on another computer where the person has
   opened no terminal, before the program looks there.
-- What the opener is told the program types itself, and says that it is not the person. Only
-  the number of the terminal and the word stand there: a name was made up by an agent.
+- What an agent is told the program types itself, and says that it is not the person. Only
+  the number of a terminal and the word stand there: a name was made up by an agent.
 - Where the environment names a proxy, the program adds `127.0.0.1` to `NO_PROXY`. The key
   would go through the proxy otherwise.
 
@@ -108,9 +119,10 @@ note of the person stands beside it.
 
 Screens, key presses, names of conversations and what an agent asks or answers are not
 logged. The log has starts, stops, states and the complaints of the program itself, which
-terminal has opened which, by their numbers, and how every Check now, Pull and Push has
-ended, with the words of git when it was refused. First words are not in it, and no answer
-one agent has given another. A test uses made-up data and an account that does not exist.
+terminal has opened which and has written to which, by their numbers, and how every Check now,
+Pull and Push has ended, with the words of git when it was refused. First words are not in it,
+and no answer and no message one agent has given another. A test uses made-up data and an
+account that does not exist.
 
 ## What lies on this disk
 

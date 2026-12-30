@@ -56,8 +56,10 @@ The parts and the arrows between them are drawn in `harness/map.ts`.
 - A terminal that an agent has opened, or that the person has put there, stands below the one
   it belongs to. They are a group with one number, that of the first. The others have one row
   each as long as they need nothing from the person.
-- One warm colour on the whole screen, and it means "waits for you". What the window has
-  only concluded is white. The names of files have the colours git has in an editor, and
-  the marks of the agents have cool ones. They call nobody.
+- One warm colour on the whole screen, and it means "waits for you": the agent says so, its
+  turn has ended with a question, or Gripterm asks whether it may go on writing to another
+  one. Whoever is counted above the list is warm in it too, and nobody else. What the window
+  has concluded besides is white. The names of files have the colours git has in an editor,
+  and the marks of the agents have cool ones. They call nobody.
 - Keys are found by their place on the keyboard, so they work in every layout.
 - Everything can be done without a mouse and read by a screen reader.
