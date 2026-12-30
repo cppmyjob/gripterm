@@ -35,8 +35,9 @@ describe('news about a terminal', () => {
     expect(terminal).toMatchObject({ state: { kind: 'waiting', about: 'an answer' }, since: THEN });
   });
 
-  it('another conversation is remembered', () => {
-    expect(after({ kind: 'idle' }, { kind: 'conversation', id: 'new' })?.conversation).toStrictEqual({ id: 'new' });
+  it('another conversation is remembered: one that has begun here is new until the agent works in it, and one the person has gone back to is not', () => {
+    const goesTo = (id: string, isOld?: true): unknown => after({ kind: 'idle' }, { kind: 'conversation', id, ...(isOld === undefined ? {} : { isOld }) })?.conversation;
+    expect([goesTo('new'), goesTo('new', true), goesTo('old-and-more')]).toStrictEqual([{ id: 'new', isNew: true }, { id: 'new' }, { id: 'old-and-more' }]);
   });
 
   it('folders the agent has named files in are remembered, also when it has ended meanwhile, and forgotten when they are gone', () => {

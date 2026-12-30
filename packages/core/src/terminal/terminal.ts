@@ -6,6 +6,8 @@ import type { TerminalState } from './state';
 /** What the agent's own program calls this conversation. With it the conversation can be gone on with. */
 export interface Conversation {
   readonly id: string;
+  /** It has begun in this terminal, and the agent has not worked in it yet. */
+  readonly isNew?: true;
 }
 
 /** What the person has called a terminal. That holds until they say something else. */
@@ -73,4 +75,6 @@ export interface Terminal {
   readonly restedSince?: number | null;
   /** What the person has noted down about it. */
   readonly note?: string | null;
+  /** It was written where nobody had said anything yet, so it goes along to an older conversation. */
+  readonly isNoteAhead?: boolean;
 }

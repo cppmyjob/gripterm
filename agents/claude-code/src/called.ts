@@ -15,6 +15,8 @@ export interface Start {
 
 /** One that began so long before the last look is an older one, and the person has gone back to it. The listing may be a moment behind the program. */
 const OLDER_BY_MS = 2000;
+/** A new one is noticed within a second, and on a busy computer a little later. One that began before that is older too: somebody has begun it in another terminal after the last look here. */
+const NOTICED_WITHIN_MS = 5000;
 /** The first words are written down a moment after the turn has begun. */
 const WORDS = { everyMs: 1000, times: 3 };
 
@@ -148,9 +150,9 @@ export class Called {
 
   /** When the person has gone back to this one; null when it is a new one. */
   private _turnTo(now: Conversation, name: string | null, askedAt: number): number | null {
-    const isOld = now.isOlderThan(this._listed.at - OLDER_BY_MS);
+    const isOld = now.isOlderThan(Math.max(this._listed.at - OLDER_BY_MS, askedAt - NOTICED_WITHIN_MS));
     [this._now, this._told, this._stale, this._isFirst] = [now, null, name === this._listed.name ? name : null, false];
-    this._tell({ kind: 'conversation', id: now.id, ...(isOld || now.isBranch ? {} : { continues: true }) });
+    this._tell({ kind: 'conversation', id: now.id, ...(isOld ? { isOld } : now.isBranch ? {} : { continues: true }) });
     return isOld ? askedAt : null;
   }
 

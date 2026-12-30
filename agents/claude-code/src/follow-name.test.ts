@@ -148,7 +148,7 @@ describe('another conversation', () => {
     isListed(B, 'main talk');
     const now = Date.now();
     await enter();
-    expect(told()).toStrictEqual([{ kind: 'conversation', id: B }, { kind: 'name', name: 'main talk', saidAt: now }]);
+    expect(told()).toStrictEqual([{ kind: 'conversation', id: B, isOld: true }, { kind: 'name', name: 'main talk', saidAt: now }]);
     // The title of it may come later, and nobody has said that.
     await pass(3000);
     await enter();
@@ -160,14 +160,26 @@ describe('another conversation', () => {
     await pass(5000);
     const now = Date.now();
     await begin({ id: B, name: 'main talk', isNamed: true });
-    expect(told()).toStrictEqual([{ kind: 'conversation', id: B }, { kind: 'name', name: 'main talk', saidAt: now }]);
+    expect(told()).toStrictEqual([{ kind: 'conversation', id: B, isOld: true }, { kind: 'name', name: 'main talk', saidAt: now }]);
+  });
+
+  it('or to one that was begun in another terminal after somebody has looked here the last time', async () => {
+    vi.setSystemTime(Date.now() - 60_000);
+    write(A, said('hello'), titled('Say hello'));
+    await begin({ name: 'Say hello' });
+    told();
+    write(B, said('other words'), given('other talk'));
+    await pass(70_000);
+    isListed(B, 'other talk');
+    await enter();
+    expect(told()).toMatchObject([{ kind: 'conversation', id: B, isOld: true }, { kind: 'name', name: 'other talk' }]);
   });
 
   it('or to one without: the listing goes on with the name of the one before, and that is not believed', async () => {
     await start(said('old words'));
     isListed(B, 'Say hello');
     await enter();
-    expect(told()).toStrictEqual([{ kind: 'conversation', id: B }, { kind: 'name', name: 'old words', saidAt: null }]);
+    expect(told()).toStrictEqual([{ kind: 'conversation', id: B, isOld: true }, { kind: 'name', name: 'old words', saidAt: null }]);
     isListed(B, 'Old words in short');
     await enter();
     expect(told()).toStrictEqual([{ kind: 'name', name: 'Old words in short', saidAt: null }]);

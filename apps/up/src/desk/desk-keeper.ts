@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, keyOf, learn, leftOn, obey, sameAddress, withNotesOf } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, keyOf, learn, obey, sameAddress, toRemember, withNotesOf } from '@gripterm/core';
 import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
@@ -326,8 +326,8 @@ export class DeskKeeper {
   private _become(next: Desk): void {
     if (next === this._desk) return;
     const { conversations } = this._world;
-    for (const left of leftOn(this._desk, next)) conversations.keep(left);
     const desk = withNotesOf(this._desk, next, (agent, id) => conversations.notesOf(agent)(id));
+    for (const memory of toRemember(this._desk, desk)) conversations.keep(memory);
     this._desk = desk;
     this._world.save(desk);
     this._world.changed(desk, this.words);

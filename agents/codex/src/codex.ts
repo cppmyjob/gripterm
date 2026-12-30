@@ -1,12 +1,15 @@
 import path from 'node:path';
 import { type Agent, wayTo } from '@gripterm/core';
 import { Called } from './called';
-import { homeOf, wholeId } from './conversation-file';
+import { bornAt, homeOf, wholeId } from './conversation-file';
 import { GUARDED, door } from './door';
 import { lineOnScreen } from './line';
 import { saidOnScreen } from './said';
 import { threads } from './threads';
 import { SAY_IT_IN_THE_TITLE, readTitle } from './title';
+
+/** A new conversation begins with a word of the person, or with the start, and they may have typed on before its number is there. One that was begun so long before that is an older one, and they have gone back to it. */
+const OLDER_BY_MS = 5000;
 
 /** Everything Gripterm knows about Codex. Its title says all there is to say. */
 export const codex: Agent = {
@@ -20,8 +23,10 @@ export const codex: Agent = {
       args: known === null ? SAY_IT_IN_THE_TITLE : ['resume', known, ...SAY_IT_IN_THE_TITLE],
       env: {},
       conversation: known,
-      follow: ({ onTitle, ask }, tell): (() => void) => {
+      follow: ({ onTitle, onTyped, ask }, tell): (() => void) => {
         let hasNumber = false;
+        let typedAt = Date.now();
+        onTyped(() => { typedAt = Date.now(); });
         const called = new Called({ ask, env, conversation: known }, tell);
         onTitle((words) => {
           const title = readTitle(words);
@@ -30,7 +35,7 @@ export const codex: Agent = {
           if (id === null && hasNumber) return;
           hasNumber ||= id !== null;
           if (state !== null) tell({ kind: 'state', state });
-          if (called.look(title) && id !== null) tell({ kind: 'conversation', id });
+          if (called.look(title) && id !== null) tell({ kind: 'conversation', id, ...((bornAt(id) ?? Infinity) < typedAt - OLDER_BY_MS ? { isOld: true } : {}) });
         });
         return () => { called.stop(); };
       },

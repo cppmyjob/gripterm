@@ -1,5 +1,6 @@
 import { type Address, sameAddress } from '../terminal/address';
 import type { Terminal } from '../terminal/terminal';
+import { type Desk, change } from './desk';
 
 /** Closed a moment ago. Its program still runs, so the person can have it back as it was. */
 export interface Leaving {
@@ -19,6 +20,14 @@ interface Around {
   readonly leaving?: readonly Leaving[];
 }
 
+/** All of them, also those who may come back. */
+export const everybody = ({ terminals, leaving = [] }: Around): readonly Terminal[] => [...terminals, ...leaving.map(({ terminal }) => terminal)];
 export const findLeaving = ({ leaving = [] }: Around, address: Address): Leaving | undefined => leaving.find(({ terminal }) => sameAddress(terminal.address, address));
+/** Also one that is leaving hears of it: it may come back. */
+export function withChange(desk: Desk, address: Address, difference: Partial<Terminal>): Desk {
+  const left = findLeaving(desk, address);
+  if (left === undefined) return change(desk, address, difference);
+  return { ...desk, leaving: (desk.leaving ?? []).map((one) => (one === left ? { ...left, terminal: { ...left.terminal, ...difference } } : one)) };
+}
 export const withoutLeaving = ({ leaving = [] }: Around, one: Leaving): readonly Leaving[] => leaving.filter((other) => other !== one);
 export const withLeaving = ({ terminals, leaving = [] }: Around, terminal: Terminal, press: Pick<Leaving, 'since' | 'together'>): readonly Leaving[] => [...leaving, { terminal, below: terminals.slice(terminals.indexOf(terminal) + 1).map(({ address }) => address), ...press }];

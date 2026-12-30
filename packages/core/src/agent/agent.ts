@@ -4,8 +4,8 @@ import type { Conversation } from '../terminal/terminal';
 /** What becomes known about an agent that runs. Its end is told by the terminal, not by the agent. */
 export type AgentNews =
   | { readonly kind: 'state'; readonly state: Exclude<TerminalState, { kind: 'stopped' }> }
-  /** It is in another conversation now. One that `continues` goes on with the one before, which was cleared or made shorter. */
-  | { readonly kind: 'conversation'; readonly id: string; readonly continues?: true }
+  /** It is in another conversation now. One that `continues` goes on with the one before, which was cleared or made shorter. One that `isOld` was there already, and the person has gone back to it. */
+  | { readonly kind: 'conversation'; readonly id: string; readonly continues?: true; readonly isOld?: true }
   /**
    * What the conversation is called now, or its first words; null when nobody has said anything
    * in it. `saidAt` is when the person has called it so, or has gone to one that was called so.

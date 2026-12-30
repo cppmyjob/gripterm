@@ -200,6 +200,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const end = (): void => {
     settled.end();
     memo.end();
+    conversations.end();
   };
   return { keeper, letter, running, answer, errands, door, end };
 }

@@ -7,6 +7,7 @@ import { STAND_IN } from './started';
 
 export const PERSON: Author = { kind: 'person', at: 'here' };
 export const ONE: Address = { machine: 'home', number: 1 };
+export const TWO: Address = { machine: 'home', number: 2 };
 const NOBODY: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 1, terminals: [] };
 const FIRST: Agent = { ...STAND_IN, kind: 'first', ...SILENT };
 const nothing = (): void => undefined;

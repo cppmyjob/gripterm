@@ -1,12 +1,12 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Left } from '@gripterm/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Memory } from '@gripterm/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Conversations } from './conversations';
 
 const WHOLE = '01a2c1a8-8e88-7ac0-9c3d-96cd844e0e18';
-const LEFT: Left = { agent: 'first', conversation: WHOLE, name: 'SHOP-101 delivery', folder: 'C:\\shop', note: 'waits for Ben' };
+const LEFT: Memory = { agent: 'first', conversation: WHOLE, name: 'SHOP-101 delivery', folder: 'C:\\shop', note: 'waits for Ben' };
 
 let folder = '';
 let complaints: string[] = [];
@@ -53,12 +53,15 @@ describe('what is remembered of a conversation', () => {
     expect(noteOf()).toBe('waits for Ben');
     open().keep({ ...LEFT, note: 'done' });
     expect([names(), noteOf(), noteOf(WHOLE.slice(0, 29))]).toStrictEqual([[`${WHOLE.slice(0, 29)}.json`], 'done', 'done']);
+    // Once the whole number is known it stays known.
+    open().keep({ ...LEFT, conversation: WHOLE.slice(0, 29) });
+    expect(JSON.parse(readFileSync(file(`${WHOLE.slice(0, 29)}.json`), 'utf8'))).toMatchObject({ conversation: WHOLE });
   });
 
   it('has a name that Windows takes, whatever an agent calls its conversations, and stays in its folder', () => {
-    const strange = '..\\..\\a:b/c.d';
+    const strange = '..\\..\\a:b/c.d*';
     open().keep({ ...LEFT, conversation: strange });
-    expect([noteOf(strange), names()]).toStrictEqual(['waits for Ben', ['%2E%2E%5C%2E%2E%5Ca%3Ab%2Fc%2Ed.json']]);
+    expect([noteOf(strange), names()]).toStrictEqual(['waits for Ben', ['%2E%2E%5C%2E%2E%5Ca%3Ab%2Fc%2Ed%2A.json']]);
   });
 
   it('one that cannot be read is put aside and told, and costs no other one', () => {
@@ -72,11 +75,27 @@ describe('what is remembered of a conversation', () => {
     expect(noteOf()).toBe('waits for Ben');
   });
 
-  it('that the disk has refused is told, and nobody has to go without the terminal for it', () => {
+  it('that the disk has refused is told once and tried again, and it counts meanwhile. Nobody has to go without the terminal for it', () => {
+    vi.useFakeTimers();
     mkdirSync(path.join(folder, 'conversations'));
-    writeFileSync(path.join(folder, 'conversations', 'first'), 'not a folder');
-    open().keep(LEFT);
-    expect(noteOf()).toBeNull();
-    expect(complaints).toStrictEqual(['written', 'read'].map((how) => expect.stringContaining(`What was noted about a conversation could not be ${how}: `) as string));
+    const inTheWay = path.join(folder, 'conversations', 'first');
+    writeFileSync(inTheWay, 'not a folder');
+    const all = open();
+    all.keep(LEFT);
+    vi.advanceTimersByTime(20_000);
+    expect(complaints).toStrictEqual([expect.stringContaining('What was noted about a conversation could not be written: ')]);
+    expect(all.notesOf('first')(WHOLE)).toBe('waits for Ben');
+    expect([noteOf(), complaints.at(-1)]).toStrictEqual([null, expect.stringContaining('What was noted about a conversation could not be read: ')]);
+    rmSync(inTheWay);
+    vi.advanceTimersByTime(5000);
+    expect(noteOf()).toBe('waits for Ben');
+    // The last word is tried once more when the program ends, and then nobody tries any more.
+    rmSync(inTheWay, { recursive: true });
+    writeFileSync(inTheWay, 'not a folder');
+    all.keep({ ...LEFT, note: 'done' });
+    rmSync(inTheWay);
+    all.end();
+    expect([noteOf(), vi.getTimerCount()]).toStrictEqual(['done', 0]);
+    vi.useRealTimers();
   });
 });

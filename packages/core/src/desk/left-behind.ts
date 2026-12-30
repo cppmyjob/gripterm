@@ -1,36 +1,66 @@
+import { sameAddress } from '../terminal/address';
 import type { Terminal } from '../terminal/terminal';
-import { type Desk, change, find, sameConversation } from './desk';
+import { type Desk, find, sameConversation } from './desk';
+import { everybody, withChange } from './leaving';
 
-/** A conversation that a terminal has left: what the person has noted there, and what it was. */
-export interface Left {
+/** What is to be remembered of a conversation: what the person has noted there, and what it was. */
+export interface Memory {
   readonly agent: string;
   readonly conversation: string;
   readonly name: string;
   readonly folder: string;
+  /** Null when the person has taken it away. */
   readonly note: string | null;
 }
 
-/** It is in this conversation there too. */
-const isStillIn = (desk: Desk, { address }: Terminal, id: string): boolean => {
-  const conversation = find(desk, address)?.conversation ?? null;
-  return conversation !== null && sameConversation(conversation.id, id);
-};
+const isIn = (terminal: Terminal | undefined, id: string): boolean => (terminal?.conversation ?? null) !== null && sameConversation(terminal?.conversation?.id ?? '', id);
+const areTogether = (one: Terminal, other: Terminal): boolean => sameAddress(one.address, other.address) || (one.agent === other.agent && one.conversation !== null && isIn(other, one.conversation.id));
 
-/** Those that were left on the way from one desk to the next: with the terminal, or for another one. */
-export function leftOn(before: Desk, after: Desk): readonly Left[] {
-  return before.terminals.flatMap((terminal) => {
-    const { agent, conversation, name, folder, note = null } = terminal;
-    return conversation === null || isStillIn(after, terminal, conversation.id) ? [] : [{ agent, conversation: conversation.id, name, folder, note }];
+/** A note is about a conversation, so it stands at every terminal that is in that one, and there is only one. */
+function atAll(desk: Desk, terminal: Terminal, noted: Pick<Terminal, 'isNoteAhead' | 'note'>): Desk {
+  return everybody(desk).filter((one) => areTogether(terminal, one)).reduce((now, { address }) => withChange(now, address, noted), desk);
+}
+
+/** The person has written this. Where nobody has said anything yet it is about what comes. */
+export function withNote(desk: Desk, terminal: Terminal, note: string | null): Desk {
+  const { conversation, isNoteAhead } = terminal;
+  const isAhead = note !== null && (conversation === null || conversation.isNew === true);
+  return atAll(desk, terminal, { note, ...(isAhead || isNoteAhead === true ? { isNoteAhead: isAhead } : {}) });
+}
+
+/** What there is to remember on the way from one desk to the next: a word of the person, at once, and what stands there when somebody leaves a conversation. */
+export function toRemember(before: Desk, after: Desk): readonly Memory[] {
+  return before.terminals.flatMap((terminal): readonly Memory[] => {
+    const { address, agent, conversation, name, folder, note = null } = terminal;
+    if (conversation === null) return [];
+    const [now, about] = [find(after, address), { agent, conversation: conversation.id, name, folder }];
+    if (!isIn(now, conversation.id)) return note === null ? [] : [{ ...about, note }];
+    return (now?.note ?? null) === note ? [] : [{ ...about, note: now?.note ?? null }];
   });
 }
 
-/** The desk with what was noted about the conversations that its terminals have come to. A note that stands there already gives way only when it waits with the conversation before. */
-export function withNotesOf(before: Desk, after: Desk, noteOf: (agent: string, conversation: string) => string | null): Desk {
-  return after.terminals.reduce((desk, terminal) => {
-    const { address, agent, conversation, note = null } = terminal;
-    if (conversation === null || isStillIn(before, terminal, conversation.id)) return desk;
-    const waits = (find(before, address)?.conversation ?? null) !== null;
-    const known = note === null || waits ? noteOf(agent, conversation.id) : null;
-    return known === null ? desk : change(desk, address, { note: known });
+/** Two notes about one conversation: nobody but the person takes one away. */
+const joined = (...notes: readonly (string | null)[]): string | null => [...new Set(notes)].filter((note) => note !== null).join(' \u00B7 ') || null;
+
+/** The terminal has come to an older conversation, or was opened with it. In a new one nobody has noted anything, and there the note of the one before goes along. */
+function hasCome({ address, conversation }: Terminal, before: readonly Terminal[]): boolean {
+  const was = before.find((one) => sameAddress(one.address, address));
+  return conversation !== null && conversation.isNew !== true && !isIn(was, conversation.id);
+}
+
+type NoteOf = (agent: string, conversation: string) => string | null;
+/** What was noted about its conversation. What stands at another terminal in the same one is the last word of the person. */
+function notedOn(desk: Desk, terminal: Terminal, noteOf: NoteOf): string | null {
+  const beside = everybody(desk).find((one) => !sameAddress(one.address, terminal.address) && areTogether(terminal, one));
+  return beside === undefined ? noteOf(terminal.agent, terminal.conversation?.id ?? '') : beside.note ?? null;
+}
+
+/** The desk with what was noted about the conversations that its terminals have come to. */
+export function withNotesOf(before: Desk, after: Desk, noteOf: NoteOf): Desk {
+  const were = everybody(before);
+  return everybody(after).filter((terminal) => hasCome(terminal, were)).reduce((desk, terminal) => {
+    const { note = null, isNoteAhead = false } = terminal;
+    const now = joined(isNoteAhead ? note : null, notedOn(desk, terminal, noteOf));
+    return now === note && !isNoteAhead ? desk : atAll(desk, terminal, { note: now, ...(isNoteAhead ? { isNoteAhead: false } : {}) });
   }, after);
 }

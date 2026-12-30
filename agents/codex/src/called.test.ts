@@ -92,11 +92,27 @@ describe('the person', () => {
     knows({ id: OLD, name: 'main talk', agoS: 9000 });
     const now = Date.now();
     await title(`Ready | ${cut(OLD)} | main talk`);
-    expect(running.told.slice(-2)).toStrictEqual([{ kind: 'conversation', id: cut(OLD).slice(0, -3) }, { kind: 'name', name: 'main talk', saidAt: now }]);
+    expect(running.told.slice(-2)).toStrictEqual([{ kind: 'conversation', id: cut(OLD).slice(0, -3), isOld: true }, { kind: 'name', name: 'main talk', saidAt: now }]);
     // A newer version shows them in the place of a name.
     knows({ id: NEW, name: 'other words', preview: 'other words', agoS: 9000 });
     await title(`Ready | ${cut(NEW)} | other words`);
     expect(names().at(-1)).toStrictEqual({ kind: 'name', name: 'other words', saidAt: null });
+  });
+
+  it('has gone back to one that was begun before they typed here the last time, wherever that was. A new one is begun after that, however late its number comes', async () => {
+    const numberAt = (time: number): string => { const hex = time.toString(16).padStart(12, '0'); return `${hex.slice(0, 8)}-${hex.slice(8)}-7ac0-9c3d-96cd844e0e18`; };
+    const first = numberAt(Date.now() + 100);
+    await pass(20_000);
+    await title(`Ready | ${cut(first)}`);
+    const beside = numberAt(Date.now());
+    await pass(10_000);
+    running.typed();
+    await title(`Ready | ${cut(beside)}`);
+    running.typed();
+    const next = numberAt(Date.now() + 5);
+    await pass(8000);
+    await title(`Ready | ${cut(next)}`);
+    expect(running.told.filter(({ kind }) => kind === 'conversation')).toStrictEqual([first, beside, next].map((id) => ({ kind: 'conversation', id: cut(id).slice(0, -3), ...(id === beside ? { isOld: true } : {}) })));
   });
 
   it('has gone back to one without a name: what the program finds for it later is nobody\'s word', async () => {

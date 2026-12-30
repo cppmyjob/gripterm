@@ -2,7 +2,7 @@ import type { AgentNews } from '../agent/agent';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
-import type { Terminal, Written } from '../terminal/terminal';
+import type { Conversation, Terminal, Written } from '../terminal/terminal';
 import { type Desk, change, find, sameConversation } from './desk';
 import { doneAfter } from './finished';
 import { findLeaving } from './leaving';
@@ -39,10 +39,13 @@ const sameState = (one: TerminalState, other: TerminalState): boolean => one.kin
 /** It has only been started, and nobody has set it to work: it is at rest since the day before. */
 const restSince = ({ restedSince }: Terminal, { kind }: TerminalState, now: number): number => (kind === 'idle' ? restedSince ?? now : now);
 
+/** Something is said there now, so neither the conversation nor what was noted before it is new any more. */
+const worked = ({ conversation, isNoteAhead = false }: Terminal): Partial<Terminal> => ({ restedSince: null, ...(conversation?.isNew === true ? { conversation: { id: conversation.id } } : {}), ...(isNoteAhead ? { isNoteAhead: false } : {}) });
+
 /** What a turn is made of: it begins with work and ends with the next rest. */
 function turnWith(terminal: Terminal, { kind }: TerminalState): Partial<Terminal> {
   const { isInTurn = false, isDone = null } = terminal;
-  if (kind === 'working') return { isInTurn: true, restedSince: null, ...(isInTurn ? {} : { isDone: false, wasDone: isDone }) };
+  if (kind === 'working') return { isInTurn: true, ...worked(terminal), ...(isInTurn ? {} : { isDone: false, wasDone: isDone }) };
   return isInTurn && (kind === 'idle' || kind === 'background') ? { isInTurn: false } : {};
 }
 
@@ -86,11 +89,18 @@ const leavesFor = ({ conversation }: Terminal, id: string): boolean => conversat
 /** Their name for the conversation before may be meant for this one too. */
 const writtenFor = ({ conversation, written }: Terminal, id: string, continues: boolean): Partial<Terminal> => (written && isMeantFor(written, conversation?.id ?? null, continues) ? { written: { ...written, conversation: id } } : {});
 
-function learnConversation(desk: Desk, terminal: Terminal, { id, continues = false, byThePerson = false }: { readonly id: string; readonly continues?: boolean; readonly byThePerson?: boolean }): Desk {
+/** One that has begun here is new until the agent works in it. It may tell the rest of its number later. */
+function numbered(terminal: Terminal, id: string, isOld: boolean): Conversation {
+  const { conversation } = terminal;
+  const isNew = conversation === null || leavesFor(terminal, id) ? !isOld : conversation.isNew === true;
+  return { id, ...(isNew ? { isNew } : {}) };
+}
+
+function learnConversation(desk: Desk, terminal: Terminal, { id, continues = false, byThePerson = false, isOld = false }: { readonly id: string; readonly continues?: boolean; readonly byThePerson?: boolean; readonly isOld?: boolean }): Desk {
   const { address, conversation } = terminal;
   if (conversation?.id === id) return desk;
   const leaves = byThePerson && leavesFor(terminal, id);
-  return change(leaves ? withoutWaiting(desk, address.number) : desk, address, { conversation: { id }, ...(leaves ? { ...withoutTurn(terminal), ...NOTHING_SAID } : {}), ...writtenFor(terminal, id, continues) });
+  return change(leaves ? withoutWaiting(desk, address.number) : desk, address, { conversation: numbered(terminal, id, isOld), ...(leaves ? { ...withoutTurn(terminal), ...NOTHING_SAID } : {}), ...writtenFor(terminal, id, continues) });
 }
 
 function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {

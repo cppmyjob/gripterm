@@ -11,6 +11,7 @@ import { groupOf, movedTo } from './groups';
 import { NOTHING_SAID } from './learn';
 import { answer, withGone, withoutOwed, withoutWaiting } from './owed';
 import { LEAVES_AFTER_MS, findLeaving, withLeaving, withoutLeaving } from './leaving';
+import { withNote } from './left-behind';
 import { asNote, nameFor } from './names';
 import { NOT_FROM_THERE, bringBack, mayStart, open } from './open';
 import { NOT_HERE, type Now, type Outcome, done, refused } from './outcome';
@@ -103,7 +104,7 @@ const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'drop-o
 function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number): Outcome {
   switch (deed.kind) {
     case 'rename': return rename(desk, terminal, deed.name, now);
-    case 'note': return done(change(desk, terminal.address, { note: asNote(deed.note) }));
+    case 'note': return done(withNote(desk, terminal, asNote(deed.note)));
     case 'dismiss': return dismiss(desk, terminal);
     case 'drop-owed': return done(withoutOwed(desk, terminal, deed.from));
     case 'move': return move(desk, terminal, deed.before);

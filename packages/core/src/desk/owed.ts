@@ -3,18 +3,8 @@ import { type Address, sameAddress } from '../terminal/address';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change } from './desk';
 import { hasStopped, isWaitedFor } from './finished';
-import { findLeaving } from './leaving';
+import { everybody, withChange } from './leaving';
 import { type Outcome, done, refused } from './outcome';
-
-/** All of them, also those who may come back. */
-const everybody = ({ terminals, leaving = [] }: Desk): readonly Terminal[] => [...terminals, ...leaving.map(({ terminal }) => terminal)];
-
-/** Also one that is leaving hears of it: it may come back. */
-function withChange(desk: Desk, address: Address, difference: Partial<Terminal>): Desk {
-  const left = findLeaving(desk, address);
-  if (left === undefined) return change(desk, address, difference);
-  return { ...desk, leaving: (desk.leaving ?? []).map((one) => (one === left ? { ...left, terminal: { ...left.terminal, ...difference } } : one)) };
-}
 
 /** Whoever has opened this terminal has to be told its answer, or that it has stopped without one. An answer takes the place of that: then it is not true any more. */
 function withOwed(desk: Desk, { address, origin }: Terminal, word: string | null): Desk {
