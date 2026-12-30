@@ -53,6 +53,7 @@ export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, { settin
     unwatch: ({ terminal }) => { keeper.unwatch(visitor.id, terminal); },
     seen: ({ terminal, chars }) => { keeper.seen(visitor.id, terminal, chars); },
     view: ({ terminal }) => { keeper.view(visitor.id, terminal); },
+    hold: ({ terminals }) => { keeper.hold(visitor.id, terminals); },
   };
   visitor.onLetter((letter) => { (does[letter.kind] as (letter: PageLetter) => void)(letter); });
   visitor.onLeave(() => {

@@ -10,8 +10,8 @@ export type Author =
   | { readonly kind: 'agent'; readonly terminal: Address };
 
 export type Deed =
-  /** With an earlier conversation of this agent, and how the person has read it is called, or with a fresh one. `words` are what the agent begins with, and it stands in the group of `under`. An agent that opens one says which `answers` it waits for. */
-  | { readonly kind: 'open'; readonly name: string; readonly agent: string; readonly folder: string; readonly conversation?: { readonly id: string; readonly called: string } | undefined; readonly words?: string | undefined; readonly under?: Address | undefined; readonly answers?: readonly string[] | undefined }
+  /** With an earlier conversation of this agent, and how the person has read it is called, or with a fresh one. `words` are what the agent begins with, and it stands in the group of `under`. An agent that opens one says which `answers` it waits for, and whether it `closes` by itself when its work is done. */
+  | { readonly kind: 'open'; readonly name: string; readonly agent: string; readonly folder: string; readonly conversation?: { readonly id: string; readonly called: string } | undefined; readonly words?: string | undefined; readonly under?: Address | undefined; readonly answers?: readonly string[] | undefined; readonly closes?: boolean | undefined }
   /** Takes it off the list of folders that is offered for a new terminal. Nothing happens to the folder. */
   | { readonly kind: 'forget-folder'; readonly folder: string }
   /** Ends its program at once. */
@@ -36,6 +36,12 @@ export type Deed =
   | { readonly kind: 'restart'; readonly terminal: Address; readonly fresh: boolean }
   /** The agent in this terminal gives one of the answers that somebody waits for who has opened it. */
   | { readonly kind: 'answer'; readonly terminal: Address; readonly answer: string }
+  /** It writes any words `to` the terminal with that number, or to the one who has opened its own. */
+  | { readonly kind: 'write'; readonly terminal: Address; readonly to: number | null; readonly text: string }
+  /** It has read what others have written to it. */
+  | { readonly kind: 'read'; readonly terminal: Address }
+  /** Whether it may go on writing `to` that terminal, after many messages without a word of the person. */
+  | { readonly kind: 'let-write'; readonly terminal: Address; readonly to: number; readonly allowed: boolean }
   /** The person has said it themselves: nobody has to be told any more what came of the terminal with this number. */
   | { readonly kind: 'drop-owed'; readonly terminal: Address; readonly from: number }
   | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }

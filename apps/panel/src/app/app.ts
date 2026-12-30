@@ -22,6 +22,7 @@ import { Sizes } from './settings/sizes';
 import { CloseQuestion } from './terminals/close-question';
 import { Draft } from './terminals/draft';
 import { HandOver } from './terminals/hand-over';
+import { Hands } from './terminals/hands';
 import { type Action, actionOf, belongsToTheBrowser } from './terminals/keys';
 import { Leads } from './terminals/leads';
 import { LeavingOnes } from './terminals/leaving-ones';
@@ -33,6 +34,7 @@ import { Sight } from './terminals/sight';
 import { StoppedBar } from './terminals/stopped-bar';
 import { TerminalHead } from './terminals/terminal-head';
 import { TerminalList } from './terminals/terminal-list';
+import { WritesOnBar } from './terminals/writes-on-bar';
 import type { WrittenDown } from './terminals/writing-down';
 
 /** A message somebody has begun to write, and nobody sees it now. */
@@ -42,6 +44,8 @@ interface Unsent {
   /** Not in the line of the agent itself, but in the one below a file. */
   readonly isBeside: boolean;
 }
+/** Its agent has not heard yet what came of others, or what they have written. */
+const isToHear = ({ owed, mail }: TerminalView): boolean => owed.length + mail.length > 0;
 const SETTINGS: Action = { kind: 'settings' };
 const SHUT_FILE: Action = { kind: 'shut-file' };
 /** Where somebody writes a text. The keys of an editor are its own, also those a browser would take. */
@@ -58,8 +62,8 @@ const hasStrayed = ({ key, target }: KeyboardEvent, began: EventTarget | null): 
 @Component({
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CloseQuestion, FileMenuList, FilesPanel, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList],
-  providers: [Attention, Desk, Doing, Draft, Errands, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile, WindowSign],
+  imports: [CloseQuestion, FileMenuList, FilesPanel, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
+  providers: [Attention, Desk, Doing, Draft, Errands, FileMenu, FolderWork, HandOver, Hands, Leads, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
@@ -86,7 +90,7 @@ export class App {
   protected readonly unsent = computed<readonly Unsent[]>(() => {
     const isHidden = (terminal: TerminalView, covers: boolean): boolean => terminal !== this.desk.chosen() || covers;
     // One that only starts takes its first words in a moment. What an agent is still to hear from Gripterm stands above its terminal.
-    const holds = ({ begun, owed, state }: TerminalView): boolean => owed.length > 0 || (begun && state.kind !== 'starting');
+    const holds = (terminal: TerminalView): boolean => isToHear(terminal) || (terminal.begun && terminal.state.kind !== 'starting');
     const lines = this.desk.terminals().filter((terminal) => holds(terminal) && isHidden(terminal, this.doing.covered()));
     const below = this._replies.begun().filter((terminal) => isHidden(terminal, !this.doing.wide()));
     const form = this._draft.isBegun() && !this.doing.creating() ? [{ terminal: null, isBeside: false }] : [];
@@ -136,6 +140,7 @@ export class App {
   constructor() {
     inject(WindowSign);
     inject(Sight);
+    inject(Hands);
     this._listen();
   }
 
@@ -306,7 +311,7 @@ export class App {
     let began: EventTarget | null = null;
     const pressed = (event: KeyboardEvent): void => {
       if (!event.repeat) began = event.target;
-      if (hasStrayed(event, began)) { take(event); return; }
+      if (hasStrayed(event, began) || this.desk.hasSlipped) { take(event); return; }
       if ((belongsToTheBrowser(event) && !writes(event.target)) || event.key === 'Alt') event.preventDefault();
       const action = this._meantBy(event);
       if (action === null) { this.attention.keyAt = Date.now(); return; }
@@ -321,7 +326,7 @@ export class App {
       this._held = null;
     };
     const leaving = (event: Event): void => {
-      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._draft.isBegun() || this.desk.terminals().some(({ begun, owed, state }) => begun || owed.length > 0 || inTheMiddle(state));
+      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._draft.isBegun() || this.desk.terminals().some((one) => one.begun || isToHear(one) || one.asks !== null || inTheMiddle(one.state));
       if (this.connection.open() && isLost) event.preventDefault();
     };
     // What the editor has not taken for itself.

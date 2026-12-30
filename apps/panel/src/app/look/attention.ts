@@ -3,8 +3,8 @@ import type { Lines } from '../files/lines';
 
 /** The file that is open, by what takes the keyboard in it. */
 const THE_FILE = 'g-files .cm-content, g-files .sheet[tabindex]';
-/** The parts of the window from the left to the right. A line to write to the agent has the place of a terminal that is covered, and so has the form for a new one. */
-const PARTS = ['g-new-terminal input[name=name], g-reply input, g-screen-view textarea', 'g-files .pile button, g-files .pile input', THE_FILE];
+/** The parts of the window from the left to the right. A line to write to the agent has the place of a terminal that is covered, and so has the form for a new one. What the program asks the person stands below the terminal. */
+const PARTS = ['g-new-terminal input[name=name], g-reply input, g-screen-view textarea', 'g-writes-on-bar .main', 'g-files .pile button, g-files .pile input', THE_FILE];
 
 /** Which part of the window the person is in. The terminal takes the keyboard only when nobody is among the files. */
 @Injectable()

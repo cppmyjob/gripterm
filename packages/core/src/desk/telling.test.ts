@@ -12,7 +12,7 @@ describe('whoever has opened a terminal is told what came of it', () => {
   it.each<[string, Partial<Terminal>]>([
     ['has brought its turn to an end', {}], ['holds a command in the background', state('background')], ['has said something nobody has read yet', { reason: { kind: 'unseen', since: 1 } }], ['had a command running the evening before', { reason: { kind: 'command-cut-off', since: 1, isEarlier: true } }],
   ])('when it %s: the first news first', (_when, over) => {
-    expect(toTell(terminal(over))).toBe(FAILED);
+    expect(toTell(terminal(over))).toStrictEqual({ news: FAILED, mail: [] });
   });
 
   it.each<[string, Partial<Terminal>]>([
@@ -25,7 +25,7 @@ describe('whoever has opened a terminal is told what came of it', () => {
 });
 
 it('the words for it say who speaks and name the terminal by its number: its name was made up by an agent', () => {
-  expect([phraseFor(FAILED), phraseFor({ from: 13, answer: null })]).toStrictEqual([
+  expect([FAILED, { from: 13, answer: null }].map((news) => phraseFor({ news, mail: [] }))).toStrictEqual([
     'Gripterm, not the person: terminal t12 answered: failed',
     'Gripterm, not the person: terminal t13 has stopped without an answer. Do not open it again, tell the person.',
   ]);

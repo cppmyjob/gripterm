@@ -4,12 +4,12 @@ import { asExpected } from '../command/expected';
 import { asWords } from '../command/first-words';
 import type { Address } from '../terminal/address';
 import type { Origin, Terminal } from '../terminal/terminal';
-import { type Desk, find, holderOf } from './desk';
+import { type Desk, change, find, holderOf } from './desk';
 import { backIn, withUnder } from './groups';
 import { type Leaving, findLeaving, withoutLeaving } from './leaving';
 import { asName, nameFor } from './names';
 import { NOT_HERE, type Now, type Outcome, done, refused } from './outcome';
-import { noRoom } from './room';
+import { MOST_IN_ALL, noRoom } from './room';
 import { withVisited } from './visited';
 
 type Opening = Extract<Deed, { kind: 'open' }>;
@@ -36,10 +36,10 @@ function newTerminal({ machine, nextNumber }: Desk, { name, agent, folder, conve
   };
 }
 
-/** To where it stood. Meanwhile somebody else may have got its name. */
+/** To where it stood. Meanwhile somebody else may have got its name. The person wants it, so it does not close by itself any more. */
 function withBack(desk: Desk, left: Leaving): Desk {
   const { terminal, below } = left;
-  const back = { ...terminal, name: nameFor(terminal.name, terminal.folder, desk.terminals.map(({ name }) => name)) };
+  const back = { ...terminal, name: nameFor(terminal.name, terminal.folder, desk.terminals.map(({ name }) => name)), ...((terminal.closes ?? null) === null ? {} : { closes: null }) };
   return { ...desk, terminals: backIn(desk.terminals, back, below), leaving: withoutLeaving(desk, left) };
 }
 
@@ -79,11 +79,15 @@ function askedFor(desk: Desk, { name, agent, words = '', answers = [] }: Opening
 function openForAnAgent(desk: Desk, by: Address, deed: Opening, around: Now): Outcome {
   const above = find(desk, by);
   if (above === undefined) return refused(NOT_HERE);
+  const { opens = 0 } = above;
+  if (opens >= MOST_IN_ALL) return refused(`Agents have opened ${MOST_IN_ALL} terminals here one after the other without a word of the person. Do not try again. Tell them.`);
   const asked = askedFor(desk, deed, around);
   if ('refused' in asked) return refused(asked.refused);
   const taken = [...desk.terminals, ...(desk.leaving ?? []).map(({ terminal }) => terminal)];
   const terminal = newTerminal(desk, { ...deed, ...asked, conversation: undefined }, { taken, now: around.now });
-  return start(desk, { ...terminal, ...(asked.expected.length === 0 ? {} : { expects: asked.expected }) }, { above, origin: { by: 'agent', number: by.number, name: above.name } });
+  const count = { opens: opens + 1 };
+  const after = change(desk, by, count);
+  return start(after, { ...terminal, ...count, ...(asked.expected.length === 0 ? {} : { answers: asked.expected, expects: asked.expected }), ...(deed.closes === true ? { closes: 'done' as const } : {}) }, { above: find(after, by) ?? above, origin: { by: 'agent', number: by.number, name: above.name } });
 }
 
 function openForThePerson(desk: Desk, deed: Opening, { now }: Now): Outcome {

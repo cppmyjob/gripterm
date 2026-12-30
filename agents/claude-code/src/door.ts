@@ -9,8 +9,8 @@ export const door: NonNullable<Agent['door']> = {
   args: ({ url, keyIn }) => [
     // Its tools are there from the beginning, and not to be searched for. They are not the same in every terminal, so nothing of them is kept for the next one.
     `--mcp-config=${JSON.stringify({ mcpServers: { [SERVER]: { type: 'http', url, headers: { Authorization: `Bearer \${${keyIn}}` }, alwaysLoad: true, discoveryCache: false } } })}`,
-    // To answer is harmless, and it would ask for that too. A rule of the person counts for more.
-    `--allowedTools=mcp__${SERVER}__answer`,
+    // These are harmless, and it would ask for them too. A rule of the person counts for more.
+    `--allowedTools=${['answer', 'send_message', 'read_messages'].map((tool) => `mcp__${SERVER}__${tool}`).join(',')}`,
   ],
   isForbidden: ({ rows }) => FORBIDDEN.test(rows.join('').replaceAll(/\s/gu, '')),
 };

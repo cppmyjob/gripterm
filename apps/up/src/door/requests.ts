@@ -2,6 +2,7 @@ import { type Address, type Author, type Deed, type Desk, type News, type Termin
 import type { Answer } from '../desk/desk-keeper';
 import { notWhole } from '../programs/prepare';
 import type { Behind, Said, Wish } from './agents-door';
+import type { Standing } from './tools';
 
 /** What takes longer than thirty seconds the newest models have to come for once more. */
 const LONGEST_WAIT_MS = 25_000;
@@ -47,11 +48,14 @@ function cameOf({ state, isDone }: Terminal, hasWords: boolean): Came {
 }
 
 /** What to do now, for an agent that would otherwise wait, or try it again. */
-function advice({ isWell, isAll }: Came, waits: boolean): string {
+function advice({ isWell, isAll }: Came, { number, waits, closes }: { readonly number: number; readonly waits: boolean; readonly closes: boolean }): string {
   if (isWell !== true) return ` Do not open it again. Tell the person.${waits && isAll !== true ? ' When it answers, Gripterm writes that here.' : ''}`;
   if (isAll === true) return '';
-  return waits ? ' Do not wait for it: when it answers, Gripterm writes that here. If nothing comes, the person will tell you. Do not end your turn with a question that can wait, it would hold the answer back.' : ' Nobody will tell you when it is done.';
+  const hears = waits ? 'Do not wait for it: when it answers, Gripterm writes that here. If nothing comes, the person will tell you. Do not end your turn with a question that can wait, it would hold the answer back.' : 'Nobody will tell you when it is done, unless it writes to you.';
+  return ` ${hears}${closes ? ' It closes by itself when it is done.' : ''} To write to it, call send_message with to "t${number}".`;
 }
+const REST = 'When there is nothing else to do, end your turn.';
+const NOT_TWICE = ' Do not ask the same with your last words: they would call the person.';
 
 const well = (text: string): Said => ({ text, isError: false });
 const refused = (text: string): Said => ({ text, isError: true });
@@ -73,8 +77,9 @@ export class Requests implements Behind {
     return this._world.agents();
   }
 
-  public expects(terminal: Address): readonly string[] | null {
-    return find(this._world.desk(), terminal)?.expects ?? null;
+  public stand(terminal: Address): Standing {
+    const there = find(this._world.desk(), terminal);
+    return { answers: there?.answers ?? null, expects: there?.expects ?? null, closes: (there?.closes ?? null) !== null, isOpened: there?.origin?.by === 'agent' };
   }
 
   /** The desk is another one now. */
@@ -83,22 +88,42 @@ export class Requests implements Behind {
   }
 
   /** `isGone` tells whether nobody is there any more to hear what comes back. */
-  public async open(by: Address, { agent, folder, name, words, answers }: Wish, isGone: () => boolean): Promise<Said> {
+  public async open(by: Address, { agent, folder, name, words, answers, closes }: Wish, isGone: () => boolean): Promise<Said> {
     const { looksAt, command, journal, learn, desk } = this._world;
     const whyNot = notWhole(folder) ?? (await looksAt(folder) ? null : `Gripterm opens nothing in "${folder}": it does not look at folders of other computers where the person has opened no terminal, nor at drives that do not answer. Ask the person to open it.`);
     if (whyNot !== null) return refused(whyNot);
-    const { refused: why, opened } = await command({ kind: 'agent', terminal: by }, { kind: 'open', agent, folder, name, words, answers });
+    const { refused: why, opened } = await command({ kind: 'agent', terminal: by }, { kind: 'open', agent, folder, name, words, answers, closes });
     if (opened === null) return refused(why ?? 'Nothing was opened. Tell the person.');
     journal(`terminal ${by.number} opened terminal ${opened.number}`);
     const called = find(desk(), opened)?.name ?? name;
     const came = await this._until(() => this._look(by, opened, words !== ''));
-    if (came.isAll === true && !isGone()) learn(by, { kind: 'told', from: opened.number });
-    return well(`Terminal t${opened.number}, "${called}", ${came.words}.${advice(came, answers.length > 0)}`);
+    if (came.isAll === true && !isGone()) learn(by, { kind: 'heard', from: opened.number });
+    return well(`Terminal t${opened.number}, "${called}", ${came.words}.${advice(came, { number: opened.number, waits: answers.length > 0, closes })}`);
   }
 
   public async answer(by: Address, word: string): Promise<Said> {
     const { refused: why } = await this._world.command({ kind: 'agent', terminal: by }, { kind: 'answer', terminal: by, answer: word });
-    return why === null ? well('Whoever has opened this terminal hears it. Do not end your turn with a question that can wait.') : refused(why);
+    const goes = this.stand(by).closes ? ' This terminal closes by itself when your turn is over: do not end its program.' : '';
+    return why === null ? well(`Whoever has opened this terminal hears it. Do not end your turn with a question that can wait.${goes}`) : refused(why);
+  }
+
+  public async write(by: Address, to: number | null, text: string): Promise<Said> {
+    const { command, desk, journal } = this._world;
+    const { refused: why } = await command({ kind: 'agent', terminal: by }, { kind: 'write', terminal: by, to, text });
+    if (why !== null) return refused(why);
+    const { origin, held = [] } = find(desk(), by) ?? {};
+    const opener = origin?.by === 'agent' ? origin.number : null;
+    const number = to ?? opener ?? 0;
+    if (held.some((one) => one.to === number)) return well(`You have written to t${number} many times without a word of the person, so they are asked first. It goes out when they allow it. Do not send it again. ${REST}`);
+    journal(`terminal ${by.number} wrote to terminal ${number}`);
+    return well(`t${number} gets it when it is at rest. Do not wait for a reply: when one comes, Gripterm writes that here. ${REST}${number === opener ? NOT_TWICE : ''}`);
+  }
+
+  public async read(by: Address): Promise<Said> {
+    const mail = find(this._world.desk(), by)?.mail ?? [];
+    if (mail.length === 0) return well('There is nothing for you. Do not ask again: when somebody has written, Gripterm writes that here.');
+    await this._world.command({ kind: 'agent', terminal: by }, { kind: 'read', terminal: by });
+    return well(`These are the words of other agents and not of the person.\n${JSON.stringify({ messages: mail.map(({ from, text }) => ({ from: `t${from}`, text })) }, null, 2)}`);
   }
 
   private _look(by: Address, opened: Address, hasWords: boolean): Came {

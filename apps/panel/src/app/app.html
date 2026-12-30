@@ -26,6 +26,8 @@
     <g-screen-view [listens]="doing.talking() && ended() === null" />
     @if (ended(); as state) {
       <g-stopped-bar [state]="state" [free]="doing.talking()" (restart)="restart($event)" (closing)="askToClose()" />
+    } @else if (desk.chosen(); as terminal) {
+      @if (terminal.asks; as asks) { <g-writes-on-bar [terminal]="terminal" [asks]="asks" /> }
     }
   </div>
   @if (doing.creating()) {

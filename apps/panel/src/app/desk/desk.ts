@@ -1,11 +1,13 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { type Address, type Deed, groupOf, keyOf, mainsOf, needsThePerson, reasonShown, sameAddress, stepFrom } from '@gripterm/core';
-import type { AgentView, DeskLetter, FolderChoice, ProgramLetter } from '@gripterm/protocol';
+import type { AgentView, DeskLetter, FolderChoice, ProgramLetter, TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 
 const TICK_MS = 1000;
 /** What the key sends when nothing is held with it. */
 const ENTER = '\r';
+/** So long somebody takes to see that another terminal is in front. */
+const SLIPS_FOR_MS = 700;
 
 /** `refused` is the reason, or null when it was done. */
 type Answer = Pick<Extract<ProgramLetter, { kind: 'answer' }>, 'opened' | 'refused'>;
@@ -38,7 +40,7 @@ export class Desk {
   public readonly finished = computed(() => this.group().filter(({ canGo }) => canGo));
 
   /** The person can say of the terminal in front that nobody has to come for what the window has concluded. What they have only not seen goes by itself. */
-  public readonly canDismiss = computed(() => { const terminal = this.chosen(); const why = terminal === null ? null : reasonShown(terminal); return why !== null && why.kind !== 'unseen'; });
+  public readonly canDismiss = computed(() => { const terminal = this.chosen(); const why = terminal === null ? null : reasonShown(terminal); return why !== null && why.kind !== 'unseen' && why.kind !== 'writes-on'; });
   /** By the clock of this page, once a second: what time it is, and how long ago the program has said all this. */
   public readonly clock = computed(() => ({ now: this._now(), passed: Math.max(0, this._now() - this._heardAt()) }));
 
@@ -53,6 +55,9 @@ export class Desk {
   private readonly _heardAt = signal(0);
   private readonly _now = signal(0);
   private _sent = 0;
+  /** The one the person has closed the last. */
+  private _closed: string | null = null;
+  private _slippedAt = -Infinity;
   private readonly _asked = new Map<string, (answer: Answer) => void>();
   private readonly _browsing = new Map<string, (choice: FolderChoice) => void>();
 
@@ -61,6 +66,11 @@ export class Desk {
     const clock = setInterval(() => { this._now.set(Date.now()); }, TICK_MS);
     inject(DestroyRef).onDestroy(() => { clearInterval(clock); });
     effect(() => { if (!this._connection.open()) this._giveUp(); });
+  }
+
+  /** The terminal in front has closed by itself a moment ago. What is pressed now was meant for that. */
+  public get hasSlipped(): boolean {
+    return Date.now() - this._slippedAt < SLIPS_FOR_MS;
   }
 
   /** So many messages the person has sent since they have come to the terminal in front. */
@@ -96,6 +106,7 @@ export class Desk {
 
   public async ask(deed: Deed): Promise<Answer> {
     if (!this._connection.open()) return NO_ANSWER;
+    if (deed.kind === 'close' || deed.kind === 'let-go') this._closed = keyOf(deed.terminal);
     const id = crypto.randomUUID();
     const visit = this._isMessage(deed) ? this._choices() : null;
     const answer = await new Promise<Answer>((resolve) => {
@@ -152,13 +163,21 @@ export class Desk {
   }
 
   private _lay(letter: DeskLetter): void {
-    const before = this.terminals().findIndex((terminal) => terminal === this.chosen());
+    const [gone, before] = [this.chosen(), this.terminals().findIndex((terminal) => terminal === this.chosen())];
     this._heardAt.set(Date.now());
     this._now.set(Date.now());
     this._letter.set(letter);
     if (this.chosen() !== null) return;
     // It was closed, or this is the first letter: its neighbour comes to the front.
-    this._wanted.set((letter.terminals[Math.max(0, before)] ?? letter.terminals.at(-1))?.address ?? null);
+    const next = this._homeOf(gone, letter) ?? letter.terminals[Math.max(0, before)] ?? letter.terminals.at(-1);
+    this._wanted.set(next?.address ?? null);
+  }
+
+  /** Whoever has watched one that closes by itself waits for what comes of it, and that comes to the one that has opened it. */
+  private _homeOf(gone: TerminalView | null, { terminals }: DeskLetter): TerminalView | undefined {
+    if (gone?.closes !== true) return undefined;
+    if (keyOf(gone.address) !== this._closed) this._slippedAt = Date.now();
+    return terminals.find(({ address }) => address.number === gone.opener);
   }
 
   private _giveUp(): void {

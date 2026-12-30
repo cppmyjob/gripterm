@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, keyOf, learn, obey, sameAddress, toRemember, withNotesOf } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, inVain, keyOf, learn, obey, sameAddress, toClose, toRemember, withNotesOf } from '@gripterm/core';
 import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
@@ -54,10 +54,13 @@ export class DeskKeeper {
   private readonly _looking = new Map<string, Set<string>>();
   /** Which terminal the person has before them, by the page, and since when. */
   private readonly _inView = new Map<string, { readonly terminal: Address; readonly since: number }>();
+  /** Which terminals are under the hands of the person, by the page. */
+  private readonly _held = new Map<string, readonly Address[]>();
   private readonly _words = new LastWords();
   private readonly _lines = new Lines();
   private readonly _teller: Teller;
-  private readonly _stops = new Stops((terminal) => { this.learn(terminal, { kind: 'in-vain' }); });
+  private readonly _stops = new Stops(inVain, (terminal) => { this.learn(terminal, { kind: 'in-vain' }); });
+  private readonly _closings = new Stops(toClose, (terminal) => { void this._closeByItself(terminal); });
   private _desk: Desk;
   private _size: Size | null = null;
   /** What was typed into those whose program is not there yet. It gets it with its first breath, as in any terminal. */
@@ -162,9 +165,15 @@ export class DeskKeeper {
     this._become(terminal === null ? left : learn(left, terminal, { kind: 'looked', isComing: true }, Date.now()));
   }
 
+  /** On that page the person is in the middle of something with these. */
+  public hold(page: string, terminals: readonly Address[]): void {
+    this._held.set(page, terminals);
+  }
+
   /** The page is gone. */
   public leave(page: string): void {
     this.view(page, null);
+    this._held.delete(page);
     for (const key of this._looking.get(page) ?? []) this._places.get(key)?.unwatch(page);
     this._looking.delete(page);
   }
@@ -176,6 +185,7 @@ export class DeskKeeper {
     this._over = true;
     this._teller.stop();
     this._stops.stop();
+    this._closings.stop();
     for (const timer of this._leaving.values()) clearTimeout(timer);
     for (const place of this._places.values()) place.close();
   }
@@ -233,6 +243,15 @@ export class DeskKeeper {
     this._early.delete(key);
     this._words.forget(terminal);
     this._started(key);
+  }
+
+  /** Not under the hands of the person: whoever reads or writes there keeps it. */
+  private async _closeByItself(terminal: Address): Promise<void> {
+    const isHeld = [...this._held.values()].flat().some((one) => sameAddress(one, terminal));
+    const isGone = this._find(terminal)?.state.kind === 'stopped';
+    const isBusy = isHeld || this._placeOf(terminal).isInUse || (!isGone && await this._teller.isRead(terminal));
+    if (!isBusy && toClose(this._desk).some((one) => sameAddress(one, terminal))) await this.command(THE_PERSON_HERE, { kind: 'let-go', terminal });
+    else this._closings.look(this._desk);
   }
 
   /** It is not closed later: it has come back, or it is closed now. */
@@ -334,6 +353,7 @@ export class DeskKeeper {
     this._world.changed(desk, this.words);
     this._teller.look();
     this._stops.look(desk);
+    this._closings.look(desk);
   }
 
   private _startNext(): void {

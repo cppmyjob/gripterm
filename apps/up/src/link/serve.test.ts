@@ -25,6 +25,7 @@ it('letters become commands of the person here, and what happens becomes letters
     seen: (...all: readonly unknown[]) => { did.push(['seen', ...all]); },
     leave: (page: string) => { did.push(['leave', page]); },
     view: (...all: readonly unknown[]) => { did.push(['view', ...all]); },
+    hold: (...all: readonly unknown[]) => { did.push(['hold', ...all]); },
   };
   const folders = { ask: async (near: string) => { did.push(['browse', near]); return await Promise.resolve({ folder: '/other', refused: null }); }, close: () => { did.push(['nobody chooses']); } };
   const settings = { letter: (): ProgramLetter => USUAL, turn: (...all: readonly unknown[]) => { did.push(['turn', ...all]); }, arrange: (files: unknown) => { did.push(['arrange', files]); }, openMarkdown: (how: unknown) => { did.push(['markdown', how]); }, bringToFront: (terminal: unknown) => { did.push(['in front', terminal]); } };
@@ -38,6 +39,7 @@ it('letters become commands of the person here, and what happens becomes letters
   write({ kind: 'room', size: SIZE });
   write({ kind: 'watch', terminal: TERMINAL });
   write({ kind: 'view', terminal: TERMINAL });
+  write({ kind: 'hold', terminals: [TERMINAL] });
   write({ kind: 'seen', terminal: TERMINAL, chars: 5 });
   write({ kind: 'unwatch', terminal: TERMINAL });
   write({ kind: 'turn', setting: 'rest', way: 'up' });
@@ -49,7 +51,7 @@ it('letters become commands of the person here, and what happens becomes letters
   leave();
   await vi.waitFor(() => { expect(sent.slice(-3)).toStrictEqual([{ kind: 'answer', id: 'a', refused: 'no', opened: null }, { kind: 'browsed', id: 'b', folder: '/other', refused: null }, { kind: 'told', id: 'c', refused: 'not now', told: null }]); }, 40_000);
   expect(did).toStrictEqual([
-    ['command', { kind: 'person', at: 'here' }, deed], ['room', SIZE], ['in front', TERMINAL], ['watch', 'page', TERMINAL], ['view', 'page', TERMINAL], ['seen', 'page', TERMINAL, 5], ['unwatch', 'page', TERMINAL], ['turn', 'rest', 'up'], ['arrange', USUAL_SETTINGS.files], ['markdown', 'read'],
+    ['command', { kind: 'person', at: 'here' }, deed], ['room', SIZE], ['in front', TERMINAL], ['watch', 'page', TERMINAL], ['view', 'page', TERMINAL], ['hold', 'page', [TERMINAL]], ['seen', 'page', TERMINAL, 5], ['unwatch', 'page', TERMINAL], ['turn', 'rest', 'up'], ['arrange', USUAL_SETTINGS.files], ['markdown', 'read'],
     ['browse', '/work'], ['nobody chooses'], ['asks', { kind: 'drafts' }], ['leave', 'page'], ['nobody chooses'],
   ]);
   expect(sent).toContainEqual({ kind: 'screen', terminal: TERMINAL, part: { kind: 'more', text: 'x' } });

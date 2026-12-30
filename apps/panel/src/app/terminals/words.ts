@@ -40,7 +40,7 @@ export function wordsFor(state: TerminalState): string {
   }
 }
 
-const WHY: Readonly<Record<ReasonView['kind'], string>> = { asks: 'asks you', unseen: 'not seen yet', 'cut-off': 'was cut off at work', 'command-cut-off': 'its command was cut off' };
+const WHY: Readonly<Record<ReasonView['kind'], string>> = { asks: 'asks you', 'writes-on': 'asks you', unseen: 'not seen yet', 'cut-off': 'was cut off at work', 'command-cut-off': 'its command was cut off' };
 
 /** By the calendar: also what was asked shortly before midnight was asked yesterday. */
 function isYesterday(at: number, now: number): boolean {

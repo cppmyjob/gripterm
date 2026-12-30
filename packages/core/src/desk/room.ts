@@ -6,7 +6,7 @@ import { hasFinished } from './finished';
 /** New work is not to pile up while the old one waits for the person. */
 const MOST_NOT_DONE = 8;
 /** One that opens terminals and ends them at once comes to an end here. */
-const MOST_IN_ALL = 30;
+export const MOST_IN_ALL = 30;
 
 const BY_STATE: Readonly<Partial<Record<TerminalState['kind'], string>>> = {
   starting: 'is starting', working: 'is working', waiting: 'waits for the person', background: 'has a command running', unclear: 'does something nobody can read', stopped: 'has ended',

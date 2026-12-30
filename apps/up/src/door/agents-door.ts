@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Address } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
-import { instructionsFor, toolsFor } from './tools';
+import { type Standing, instructionsFor, toolsFor } from './tools';
 
 /** Far more than the longest words somebody may give to a new agent. */
 const LONGEST = 1_048_576;
@@ -28,6 +28,8 @@ export interface Wish {
   readonly name: string;
   readonly words: string;
   readonly answers: readonly string[];
+  /** It closes by itself when its work is done. */
+  readonly closes: boolean;
 }
 
 /** What came of a wish, for the agent that reads it. */
@@ -41,11 +43,13 @@ export interface Behind {
   readonly version: string;
   /** The agents of this computer, by their short words. */
   readonly agents: () => readonly string[];
-  /** The answers somebody waits for from the agent in this terminal; null when nobody does. */
-  readonly expects: (terminal: Address) => readonly string[] | null;
+  readonly stand: (terminal: Address) => Standing;
   /** `isGone` tells whether the one who has asked is there no more. */
   readonly open: (by: Address, wish: Wish, isGone: () => boolean) => Promise<Said>;
   readonly answer: (by: Address, word: string) => Promise<Said>;
+  /** To the terminal with this number, or to the one that has opened its own. */
+  readonly write: (by: Address, to: number | null, text: string) => Promise<Said>;
+  readonly read: (by: Address) => Promise<Said>;
 }
 
 interface Letter {
@@ -55,16 +59,25 @@ interface Letter {
 }
 type Reply = { readonly result: unknown } | { readonly error: { readonly code: number; readonly message: string } };
 
-const { record, text, whole, oneOf, orMissing, listOf } = shape;
+const { record, text, whole, word, oneOf, orMissing, listOf } = shape;
 const isLetter = record<Letter>({ id: orMissing(oneOf<number | string>(whole, text)), method: text, params: orMissing(record<Readonly<Record<string, unknown>>>({})) });
-interface OpenArguments { readonly agent: string; readonly folder: string; readonly name: string; readonly first_words?: string | undefined; readonly wait_for?: readonly string[] | undefined }
-const asksToOpen = record<OpenArguments>({ agent: text, folder: text, name: text, first_words: orMissing(text), wait_for: orMissing(listOf(text)) });
+interface OpenArguments { readonly agent: string; readonly folder: string; readonly name: string; readonly first_words?: string | undefined; readonly wait_for?: readonly string[] | undefined; readonly when_done?: 'close' | 'stay' | undefined }
+const asksToOpen = record<OpenArguments>({ agent: text, folder: text, name: text, first_words: orMissing(text), wait_for: orMissing(listOf(text)), when_done: orMissing(word('close', 'stay')) });
 const asksToAnswer = record<{ readonly word: string }>({ word: text });
+const asksToWrite = record<{ readonly text: string; readonly to?: string | undefined }>({ text, to: orMissing(text) });
+/** As a terminal is called in what an agent reads. */
+const A_TERMINAL = /^\s*t?(\d{1,9})\s*$/iu;
 
 const wrong = (words: string): Said => ({ text: words, isError: true });
 /** What the newer version wants to know of every answer. */
 const WHOLE = { resultType: 'complete' } as const;
 const FRESH = { ...WHOLE, ttlMs: 0, cacheScope: 'private' } as const;
+
+/** The number an agent means; null when it means whoever has opened its own terminal, and undefined when nobody knows which one it means. */
+function numberIn(to: string | undefined): number | null | undefined {
+  const number = to === undefined ? null : A_TERMINAL.exec(to)?.[1];
+  return number === null || number === undefined ? number : Number(number);
+}
 
 /** All of what somebody says, or null when it is more than there can be to say. */
 async function wordsOf(request: IncomingMessage): Promise<string | null> {
@@ -88,7 +101,7 @@ function letterIn(words: string): Letter | null {
 
 /**
  * The door for the agents that run here. It is no door of the page: it opens with the key
- * of a terminal, to no browser, and only two things can be asked for.
+ * of a terminal, to no browser, and only a few things can be asked for.
  */
 export class AgentsDoor {
   private readonly _whose: (key: string) => Address | null;
@@ -136,12 +149,12 @@ export class AgentsDoor {
 
   private async _answer(by: Address, { method, params = {} }: Letter, isGone: () => boolean): Promise<Reply> {
     const { version } = this._behind;
-    const expects = this._behind.expects(by);
-    const instructions = instructionsFor(expects);
+    const standing = this._behind.stand(by);
+    const instructions = instructionsFor(standing);
     switch (method) {
       case 'initialize': return { result: { protocolVersion: text(params.protocolVersion) ? params.protocolVersion : OLDER, capabilities: { tools: {} }, serverInfo: { name: 'gripterm', version }, instructions } };
       case 'server/discover': return { result: { ...FRESH, supportedVersions: [NEWER], capabilities: { tools: {} }, instructions, _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'gripterm', version } } } };
-      case 'tools/list': return { result: { ...FRESH, tools: toolsFor({ agents: this._behind.agents(), expects }) } };
+      case 'tools/list': return { result: { ...FRESH, tools: toolsFor({ agents: this._behind.agents(), standing }) } };
       case 'tools/call': return await this._call(by, params, isGone);
       case 'ping': return { result: {} };
       default: return { error: { code: NO_SUCH_METHOD, message: `There is no "${method}" here.` } };
@@ -149,15 +162,30 @@ export class AgentsDoor {
   }
 
   private async _call(by: Address, { name, arguments: given }: Readonly<Record<string, unknown>>, isGone: () => boolean): Promise<Reply> {
-    if (name !== 'open_terminal' && name !== 'answer') return { error: { code: NOT_LIKE_THIS, message: `There is no tool "${String(name)}".` } };
-    const said = name === 'answer' ? await this._toAnswer(by, given) : await this._toOpen(by, given, isGone);
-    return { result: { ...WHOLE, content: [{ type: 'text', text: said.text }], isError: said.isError } };
+    const said = await this._doneBy(by, String(name), given, isGone);
+    return said === null ? { error: { code: NOT_LIKE_THIS, message: `There is no tool "${String(name)}".` } } : { result: { ...WHOLE, content: [{ type: 'text', text: said.text }], isError: said.isError } };
+  }
+
+  /** What came of a tool; null when there is none of this name. */
+  private async _doneBy(by: Address, name: string, given: unknown, isGone: () => boolean): Promise<Said | null> {
+    switch (name) {
+      case 'open_terminal': return await this._toOpen(by, given, isGone);
+      case 'answer': return await this._toAnswer(by, given);
+      case 'send_message': return await this._toWrite(by, given);
+      case 'read_messages': return await this._behind.read(by);
+      default: return null;
+    }
   }
 
   private async _toOpen(by: Address, given: unknown, isGone: () => boolean): Promise<Said> {
-    if (!asksToOpen(given)) return wrong('Name agent, folder and name, each as a text. first_words is a text too, and wait_for a list of texts.');
-    const { agent, folder, name, first_words: words = '', wait_for: answers = [] } = given;
-    return await this._behind.open(by, { agent, folder, name, words, answers }, isGone);
+    if (!asksToOpen(given)) return wrong('Name agent, folder and name, each as a text. first_words is a text too, wait_for a list of texts, and when_done is stay or close.');
+    const { agent, folder, name, first_words: words = '', wait_for: answers = [], when_done: whenDone } = given;
+    return await this._behind.open(by, { agent, folder, name, words, answers, closes: whenDone === 'close' }, isGone);
+  }
+
+  private async _toWrite(by: Address, given: unknown): Promise<Said> {
+    const to = asksToWrite(given) ? numberIn(given.to) : undefined;
+    return asksToWrite(given) && to !== undefined ? await this._behind.write(by, to, given.text) : wrong('Write a text. In "to" name a terminal by its number, for example t12.');
   }
 
   private async _toAnswer(by: Address, given: unknown): Promise<Said> {

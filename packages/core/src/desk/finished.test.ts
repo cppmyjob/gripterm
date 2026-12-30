@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import type { Desk } from './desk';
-import { isFinished } from './finished';
+import { hasFinished } from './finished';
 import { type News, learn } from './learn';
 import { obey } from './obey';
 
@@ -10,6 +10,7 @@ const at = (number: number): { machine: string; number: number } => ({ machine: 
 const terminal = (number: number, over: Partial<Terminal> = {}): Terminal => ({ address: at(number), name: `task ${number}`, agent: 'first-agent', folder: '/work', state: { kind: 'idle' }, since: 100, conversation: { id: 'old-one' }, ...over });
 const desk = (...terminals: readonly Terminal[]): Desk => ({ machine: { id: 'home', name: 'Home' }, nextNumber: 10, terminals });
 const state = (kind: 'background' | 'idle' | 'unclear' | 'working'): News => ({ kind: 'state', state: { kind } });
+const isFinished = (one: Terminal, _place = 0, all: readonly Terminal[] = [one]): boolean => hasFinished(all, one);
 type How = Extract<News, { kind: 'turn-over' }>['how'];
 const over = (how: How): News => ({ kind: 'turn-over', how, at: 4000 });
 const after = (before: Desk, ...news: readonly News[]): Desk => news.reduce((now, one) => learn(now, at(1), one, 5000), before);
@@ -32,6 +33,11 @@ describe('a terminal has finished', () => {
     const turn = [state('working'), state('idle'), over('nothing')];
     expect([reasonOf(...turn), reasonOf(...turn, over('silent')), reasonOf(...turn, { kind: 'looked' }, over('silent'))]).toStrictEqual(['unseen', 'unseen', undefined]);
     expect(worked('nothing', { kind: 'looked' }, over('silent'))).toBe(true);
+  });
+
+  it('not when its service has refused: the work is broken off then. It has once that goes well', () => {
+    const refused: News = { kind: 'turn-over', how: 'silent', at: 4000, isRefused: true };
+    expect([worked('nothing', refused), worked('nothing', refused, state('working'), state('idle'), { kind: 'turn-over', how: 'words', at: 5000 })]).toStrictEqual([false, true]);
   });
 
   it('not when it has begun something new, and it is as before when the conversation was only made shorter', () => {

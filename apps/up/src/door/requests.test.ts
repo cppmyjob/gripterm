@@ -6,9 +6,10 @@ import { Requests } from './requests';
 
 const at = (number: number): Address => ({ machine: 'home', number });
 const SHOP: Terminal = { address: at(1), name: 'SHOP-101', agent: 'first-agent', folder: '/shop', state: { kind: 'working' }, since: 1, conversation: null };
-const WISH: Wish = { agent: 'first-agent', folder: tmpdir(), name: 'the test', words: 'run it', answers: ['passed', 'failed'] };
+const WISH: Wish = { agent: 'first-agent', folder: tmpdir(), name: 'the test', words: 'run it', answers: ['passed', 'failed'], closes: false };
 const WAITS = 'Do not wait for it: when it answers, Gripterm writes that here. If nothing comes, the person will tell you. Do not end your turn with a question that can wait, it would hold the answer back.';
 const NOT_AGAIN = 'Do not open it again. Tell the person.';
+const WRITE = 'To write to it, call send_message with to "t12".';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -52,7 +53,7 @@ describe('an agent that has opened a terminal hears', () => {
     await settled();
     is('idle');
     is('working');
-    expect(await said).toStrictEqual({ text: `Terminal t12, "the test", is open and working. ${WAITS}`, isError: false });
+    expect(await said).toStrictEqual({ text: `Terminal t12, "the test", is open and working. ${WAITS} ${WRITE}`, isError: false });
     expect(journal).toStrictEqual(['terminal 1 opened terminal 12']);
   });
 
@@ -60,7 +61,7 @@ describe('an agent that has opened a terminal hears', () => {
     const { said, is } = around({ answers: [] });
     await settled();
     is('background');
-    expect(await words(said)).toBe('Terminal t12, "the test", is open and working. Nobody will tell you when it is done.');
+    expect(await words(said)).toBe(`Terminal t12, "the test", is open and working. Nobody will tell you when it is done, unless it writes to you. ${WRITE}`);
   });
 
   it('that it is free, when it was given no words, or when it was done at once', async () => {
@@ -68,7 +69,7 @@ describe('an agent that has opened a terminal hears', () => {
     await settled();
     empty.is('idle');
     quick.hear(12, { kind: 'state', state: { kind: 'idle' } }, { kind: 'turn-over', how: 'words', at: 2 });
-    expect([await words(empty.said), await words(quick.said)]).toStrictEqual(Array(2).fill('Terminal t12, "the test", is open and free. Nobody will tell you when it is done.'));
+    expect([await words(empty.said), await words(quick.said)]).toStrictEqual(Array(2).fill(`Terminal t12, "the test", is open and free. Nobody will tell you when it is done, unless it writes to you. ${WRITE}`));
   });
 
   it('the answer itself, when that was quicker. It need not be told once more', async () => {
@@ -77,6 +78,46 @@ describe('an agent that has opened a terminal hears', () => {
     const answered = requests.answer(at(12), 'failed');
     expect(await words(said)).toBe('Terminal t12, "the test", has answered already: failed.');
     expect([await answered, desk().terminals[0]?.owed]).toStrictEqual([{ text: 'Whoever has opened this terminal hears it. Do not end your turn with a question that can wait.', isError: false }, []]);
+  });
+});
+
+describe('a terminal that closes by itself', () => {
+  it('is opened so when the agent wants it, and both hear of that', async () => {
+    const { said, is, desk, requests } = around({ closes: true });
+    await settled();
+    is('working');
+    expect([await words(said), desk().terminals[1]?.closes, requests.stand(at(12)).closes]).toStrictEqual([`Terminal t12, "the test", is open and working. ${WAITS} It closes by itself when it is done. ${WRITE}`, 'done', true]);
+    expect((await requests.answer(at(12), 'passed')).text).toBe('Whoever has opened this terminal hears it. Do not end your turn with a question that can wait. This terminal closes by itself when your turn is over: do not end its program.');
+  });
+});
+
+describe('messages', () => {
+  const REST = 'When there is nothing else to do, end your turn.';
+
+  it('go both ways. Who writes hears that nobody has to wait, and who reads that it was no person', async () => {
+    const { said, is, requests, journal } = around();
+    await settled();
+    is('working');
+    await said;
+    expect((await requests.read(at(1))).text).toBe('There is nothing for you. Do not ask again: when somebody has written, Gripterm writes that here.');
+    expect(await requests.write(at(12), null, 'It is "slow"\nand red')).toStrictEqual({ text: `t1 gets it when it is at rest. Do not wait for a reply: when one comes, Gripterm writes that here. ${REST} Do not ask the same with your last words: they would call the person.`, isError: false });
+    expect(await requests.write(at(1), 12, 'Look at the log')).toStrictEqual({ text: `t12 gets it when it is at rest. Do not wait for a reply: when one comes, Gripterm writes that here. ${REST}`, isError: false });
+    const [first = '', ...rest] = (await requests.read(at(1))).text.split('\n');
+    expect([first, JSON.parse(rest.join('\n'))]).toStrictEqual(['These are the words of other agents and not of the person.', { messages: [{ from: 't12', text: 'It is "slow"\nand red' }] }]);
+    expect((await requests.read(at(1))).text).toContain('There is nothing for you');
+    // The log knows who has written to whom, and not what.
+    expect(journal).toStrictEqual(['terminal 1 opened terminal 12', 'terminal 12 wrote to terminal 1', 'terminal 1 wrote to terminal 12']);
+  });
+
+  it('that are refused, or wait for the person, say so', async () => {
+    const { said, is, requests, journal } = around();
+    await settled();
+    is('working');
+    await said;
+    expect(await requests.write(at(1), 99, 'x')).toStrictEqual({ text: 'Nobody is in t99 any more. When there is more to do, open another terminal or tell the person.', isError: true });
+    for (let time = 0; time < 10; time += 1) await requests.write(at(1), 12, 'x');
+    expect(await requests.write(at(1), 12, 'x')).toStrictEqual({ text: `You have written to t12 many times without a word of the person, so they are asked first. It goes out when they allow it. Do not send it again. ${REST}`, isError: false });
+    expect(journal.filter((line) => line.includes('wrote'))).toHaveLength(10);
   });
 });
 
@@ -151,7 +192,10 @@ describe('what is refused', () => {
 it('which answers somebody waits for the desk knows', async () => {
   const { requests, is, said } = around();
   await settled();
-  expect([requests.expects(at(1)), requests.expects(at(12)), requests.agents(), requests.version]).toStrictEqual([null, ['passed', 'failed'], ['first-agent'], '1']);
+  const WORDS = ['passed', 'failed'];
+  expect([requests.stand(at(1)), requests.stand(at(12)), requests.stand(at(99)), requests.agents(), requests.version]).toStrictEqual([
+    { answers: null, expects: null, closes: false, isOpened: false }, { answers: WORDS, expects: WORDS, closes: false, isOpened: true }, { answers: null, expects: null, closes: false, isOpened: false }, ['first-agent'], '1',
+  ]);
   is('working');
   await said;
 });

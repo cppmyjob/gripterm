@@ -17,7 +17,7 @@ const isTheSame = (one: Answer, other: Answer): boolean => (one.isWhole && other
 /** What is known of a turn besides what stands on the screen. */
 interface Turn {
   readonly at: number;
-  /** The person has said something in it, or has begun it so. */
+  /** Somebody has said something in it, or has begun it so. */
   readonly isAnswered: boolean;
   /** They have stopped it. */
   readonly isStopped: boolean;

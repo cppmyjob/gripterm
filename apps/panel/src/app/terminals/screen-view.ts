@@ -68,7 +68,9 @@ export class ScreenView {
     afterRenderEffect(() => {
       const paper = this._paper();
       this._desk.choices();
-      if (this._chosen() !== null && this.listens()) paper?.focus();
+      // The question below it has been reached with the keyboard, and that stays there.
+      const isAsked = this._place.ownerDocument.activeElement?.closest('g-writes-on-bar') != null;
+      if (this._chosen() !== null && this.listens() && !isAsked) paper?.focus();
     });
   }
 

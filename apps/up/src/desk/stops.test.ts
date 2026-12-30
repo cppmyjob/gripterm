@@ -1,4 +1,4 @@
-import { type Desk, type News, type Terminal, learn } from '@gripterm/core';
+import { type Desk, type News, type Terminal, inVain, learn } from '@gripterm/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Stops } from './stops';
 
@@ -12,7 +12,7 @@ const DONE: Terminal = terminal(12, { group: 1, origin: { by: 'agent', number: 1
 /** The first terminal waits for the second one, which has done its work and has not answered. */
 function world(): { readonly hear: (news: News) => void; readonly owed: () => readonly unknown[]; readonly stops: Stops } {
   let desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 20, terminals: [terminal(1, { group: 1 }), DONE] };
-  const stops = new Stops((address) => { desk = learn(desk, address, { kind: 'in-vain' }, 9); stops.look(desk); });
+  const stops = new Stops(inVain, (address) => { desk = learn(desk, address, { kind: 'in-vain' }, 9); stops.look(desk); });
   stops.look(desk);
   return { stops, owed: () => desk.terminals[0]?.owed ?? [], hear: (news) => { desk = learn(desk, at(12), news, 5); stops.look(desk); } };
 }

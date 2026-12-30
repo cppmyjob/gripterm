@@ -24,7 +24,7 @@ main { grid-area: terminal; position: relative; min-width: 0; isolation: isolate
 g-terminal-head { grid-row: 1; }
 /* Until the program has given it another size a terminal may be too high for its place. */
 g-screen-view { grid-row: 2; margin: 8px 0 8px 12px; overflow: hidden; }
-g-stopped-bar { grid-row: 3; }
+g-stopped-bar, g-writes-on-bar { grid-row: 3; }
 /* Also over a file that has the whole width. */
 .notice { z-index: 2; grid-area: terminal; align-self: start; margin: 54px 12px 0; padding: 8px 12px; border-left: 3px solid var(--ink); background: var(--field); user-select: text; }
 g-files { grid-area: files; isolation: isolate; }

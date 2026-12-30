@@ -153,6 +153,17 @@ describe('the morning after', () => {
     expect([owed, firstWords, /failed|plan/u.test(readFileSync(file(), 'utf8'))]).toStrictEqual([undefined, undefined, false]);
   });
 
+  it('with which words it can answer is there, also when it has done so. What others have written to it is not, nor that it was to close by itself: what is left in the evening is found in the morning', () => {
+    const { closes, answers, mail, held } = morning({ state: IDLE, closes: 'answered', answers: ['passed'], expects: null, mail: [{ from: 9, text: 'It is slow' }], held: [{ to: 9, text: 'Try once more', since: 1 }] });
+    expect([closes, answers, mail, held, /slow|once more|closes/u.test(readFileSync(file(), 'utf8'))]).toStrictEqual([undefined, ['passed'], undefined, undefined, false]);
+    // Whoever has written in the evening is not said to have stopped in the morning.
+    expect([morning({ state: IDLE, isDone: true, expects: ['passed'], wrote: 'told' }).saidStop, morning({ state: IDLE }).answers]).toStrictEqual([true, undefined]);
+  });
+
+  it('that it has nothing to do any more with the one who has opened it is there', () => {
+    expect([morning({ state: IDLE, isApart: true }).isApart, morning({ state: IDLE }).isApart]).toStrictEqual([true, undefined]);
+  });
+
   it('since when an agent is at rest is known, and since when one has ended', () => {
     const times = (over: Partial<Terminal>): readonly unknown[] => { const { since, restedSince } = morning(over); return [since, restedSince]; };
     expect([times({ state: IDLE, since: 8 }), times({ state: { kind: 'background' }, since: 8 }), times({ state: { kind: 'starting' }, since: 9, restedSince: 8 }), times({ state: WORKS, since: 8 })]).toStrictEqual([[NOW, 8], [NOW, 8], [NOW, 8], [NOW, undefined]]);

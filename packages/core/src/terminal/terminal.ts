@@ -30,6 +30,23 @@ export interface Owed {
   readonly answer: string | null;
 }
 
+/** What the agent in the terminal with the number `from` has written to the one here. */
+export interface Message {
+  readonly from: number;
+  readonly text: string;
+  /** The agent here was told that there is something, and is not to be told so again. Left out until then. */
+  readonly isTold?: boolean;
+  /** So often it was told. */
+  readonly told?: number;
+}
+
+/** What the agent here would write `to` the terminal with that number, when the person lets it. */
+export interface Held {
+  readonly to: number;
+  readonly text: string;
+  readonly since: number;
+}
+
 export interface Terminal {
   readonly address: Address;
   /** What stands in the list, and nobody else has it there. */
@@ -40,12 +57,28 @@ export interface Terminal {
   readonly group?: number;
   /** Left out for one that was opened by itself. It stays so when it becomes the first of its group. */
   readonly origin?: Origin;
-  /** The answers that somebody waits for who has opened this one. Null when nobody waits any more. */
+  /** The words its agent can answer with, as the one has named them who has opened it. Left out when nobody has waited for one. */
+  readonly answers?: readonly string[];
+  /** The same words, as long as somebody waits for one of them. Null when nobody waits any more. */
   readonly expects?: readonly string[] | null;
   /** They were told that it has stopped without one. */
   readonly saidStop?: boolean;
+  /** An agent has opened it to close by itself: when its work is `done`, or when it has `answered` and its turn is over. Null, or left out, for one that only the person closes. */
+  readonly closes?: 'answered' | 'done' | null;
   /** What this one has to be told of those it has opened, the first one first. It is written down nowhere. */
   readonly owed?: readonly Owed[];
+  /** What its agent has not read yet. Like all of these it is written down nowhere. */
+  readonly mail?: readonly Message[];
+  /** Its agent has written to the one who has opened it, and nobody has come to an end with that yet: it has asked something, or has only told it. */
+  readonly wrote?: 'asked' | 'told' | null;
+  /** One of the two, this one or the one who has opened it, has gone on to another conversation. They have nothing to say to each other any more. */
+  readonly isApart?: boolean;
+  /** So often it has written to each of those it has opened, by their numbers, since the person has said something here. */
+  readonly writes?: Readonly<Record<number, number>>;
+  /** So many terminals agents have opened since then: its own one, and before it those it comes from. Else each of them could open the next one for ever. */
+  readonly opens?: number;
+  /** What was too often, and waits for the person. */
+  readonly held?: readonly Held[];
   /** Which agent runs here, by its short word. */
   readonly agent: string;
   readonly folder: string;
@@ -69,8 +102,12 @@ export interface Terminal {
   readonly isInTurn?: boolean;
   /** Its last turn has come to an end by itself, and that end was read. Null, or left out, as long as nobody has set it to work. */
   readonly isDone?: boolean | null;
+  /** That end was a refusal of its service, so its work is broken off. */
+  readonly isRefused?: boolean;
   /** How that was before the turn that is under way. */
   readonly wasDone?: boolean | null;
+  /** Gripterm has just sent something to it, and nobody has seen its turn begin yet. */
+  readonly isCalled?: boolean;
   /** Since when it has been at rest, when that was before this program was started. */
   readonly restedSince?: number | null;
   /** What the person has noted down about it. */

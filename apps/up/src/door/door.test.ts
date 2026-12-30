@@ -21,7 +21,7 @@ it('a program that may not hear of the door gets no key, and the one before it h
   const way = door.wayFor(ONE, true) ?? { url: '', key: '' };
   const before = await call(way, 'answer', { word: 'x' });
   // The new one is closed already. Its opener has heard that, and it is not to be told again.
-  expect([await call(way, 'open_terminal', { agent: 'a', folder: home, name: 'x' }), learned]).toStrictEqual(['Terminal t2, "x", was closed by the person. Do not open it again. Tell the person.', [[1, { kind: 'told', from: 2 }]]]);
+  expect([await call(way, 'open_terminal', { agent: 'a', folder: home, name: 'x' }), learned]).toStrictEqual(['Terminal t2, "x", was closed by the person. Do not open it again. Tell the person.', [[1, { kind: 'heard', from: 2 }]]]);
   expect([before, door.wayFor(ONE, false), await call(way, 'answer', { word: 'x' })]).toStrictEqual(['Whoever has opened this terminal hears it. Do not end your turn with a question that can wait.', null, '401']);
   await link.close();
 });
@@ -30,7 +30,7 @@ it('an agent opens a terminal with the key it was started with, and the new one 
   void start();
   const { page, terminal } = await withOneTerminal();
   const first = await wayIn(page);
-  expect(await offered(first)).toMatchObject({ tools: [{ name: 'open_terminal', inputSchema: { properties: { agent: { enum: ['stand-in'] } } } }] });
+  expect(await offered(first)).toMatchObject({ tools: [{ name: 'open_terminal', inputSchema: { properties: { agent: { enum: ['stand-in'] } } } }, { name: 'send_message' }, { name: 'read_messages' }] });
   expect(await call(first, 'open_terminal', { agent: 'stand-in', folder: home, name: 'the test', wait_for: ['passed'] })).toMatch(/^Terminal t2, "the test", is open and free\. Do not wait for it/u);
   const second: Address = { ...terminal, number: 2 };
   expect(page.desk()?.terminals.map(({ name, openedBy }) => [name, openedBy])).toStrictEqual([['task', null], ['the test', 'task']]);
@@ -38,6 +38,8 @@ it('an agent opens a terminal with the key it was started with, and the new one 
   await expect.poll(async () => (await wayIn(page)).key, SOON).not.toBe(first.key);
   const own = await wayIn(page);
   expect([await call(first, 'answer', { word: 'passed' }), await call(own, 'answer', { word: 'passed' })]).toStrictEqual(['Nobody waits for an answer of this terminal, or it was given already.', 'Whoever has opened this terminal hears it. Do not end your turn with a question that can wait.']);
+  expect(await call(own, 'send_message', { text: 'It is slow' })).toMatch(/^t1 gets it/u);
+  expect(await call(first, 'read_messages', {})).toContain('"text": "It is slow"');
   // Whoever is closed or has ended has no business here any more.
   await page.ask({ kind: 'let-go', terminal: second });
   expect(await call(own, 'answer', { word: 'passed' })).toBe('401');

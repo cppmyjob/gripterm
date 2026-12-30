@@ -33,7 +33,7 @@ describe('the first words of a new terminal', () => {
   });
 
   it('that cannot be given open nothing, and it is said why', () => {
-    expect(why(command(desk(), { ...OPEN, words: 'a'.repeat(9000) }))).toMatch(/^At most 8000 signs can go with the start\./u);
+    expect(why(command(desk(), { ...OPEN, words: 'a'.repeat(9000) }))).toMatch(/^At most 8000 signs can go at once\./u);
   });
 
   it('are not lost on somebody who has this conversation already: the person hears who that is', () => {

@@ -6,7 +6,7 @@ const HOME = { machine: 'home', number: 1 };
 const SIZE = { cols: 120, rows: 40 };
 const VERSION = { number: '0.1.0', commit: 'abc1234' };
 /** A terminal in the list, whatever it does. */
-const ALONE = { group: null, openedBy: null, canGo: false, owed: [] };
+const ALONE = { group: null, openedBy: null, opener: null, canGo: false, closes: false, owed: [], mail: [], asks: null };
 const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0, begun: false, reason: null, call: null, note: null, ...ALONE };
 const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 
@@ -45,7 +45,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
     kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', mark: { letters: 'FA', ground: '#102030', ink: '#c0d0e0' }, found: true }, { kind: 'second-agent', title: 'Second Agent', found: false }],
-    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', canGo: true, owed: [{ from: 12, answer: 'failed' }, { from: 13, answer: null }] }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', opener: 2, canGo: true, closes: true, mail: [{ from: 9, words: 'It is slow' }], asks: { to: 12, words: 'Once more' }, owed: [{ from: 12, answer: 'failed' }, { from: 13, answer: null }] }],
     visited: [{ folder: '/work', agoMs: 20 }, { folder: '/old', agoMs: null }],
     leaving: [{ address: HOME, name: 'x', leftMs: 7000, together: 1 }],
   },
@@ -149,6 +149,8 @@ describe('a letter nobody can trust is not read', () => {
   it('a page can say that an agent need not be told any more, and it cannot answer for one', () => {
     const reads = (deed: object): boolean => readPageLetter(JSON.stringify({ v: 1, kind: 'command', id: 'a', deed: { terminal: HOME, ...deed } })).ok;
     expect([reads({ kind: 'drop-owed', from: 12 }), reads({ kind: 'drop-owed' }), reads({ kind: 'answer', answer: 'passed' })]).toStrictEqual([true, false, false]);
+    // Whether one may go on writing is for the person to say. What is written is not.
+    expect([reads({ kind: 'let-write', to: 12, allowed: true }), reads({ kind: 'let-write', to: 12 }), reads({ kind: 'write', to: 12, text: 'x' }), reads({ kind: 'read' })]).toStrictEqual([true, false, false, false]);
   });
 
   it('a step is taken for a setting there is, one way or the other, and for nothing else', () => {
@@ -189,12 +191,28 @@ describe('the desk in a letter', () => {
     const [one] = desk.terminals;
     if (one === undefined) throw new Error('nobody is there');
     const terminals = [{ ...one, group: 1 }, { ...one, address: { ...HOME, number: 7 }, state: { kind: 'idle' } as const, group: 1, isDone: true, origin: { by: 'agent', number: 1, name: 'the shop' } as const }, { ...one, address: { ...HOME, number: 8 }, group: 1, origin: { by: 'person' } as const }];
-    expect(deskLetter({ ...desk, terminals }, around).terminals.map(({ group, openedBy, canGo }) => ({ group, openedBy, canGo }))).toStrictEqual([{ group: 1, openedBy: null, canGo: false }, { group: 1, openedBy: 'the shop', canGo: true }, { group: 1, openedBy: null, canGo: false }]);
+    expect(deskLetter({ ...desk, terminals }, around).terminals.map(({ group, openedBy, opener, canGo }) => ({ group, openedBy, opener, canGo }))).toStrictEqual([{ group: 1, openedBy: null, opener: null, canGo: false }, { group: 1, openedBy: 'the shop', opener: 1, canGo: true }, { group: 1, openedBy: null, opener: null, canGo: false }]);
   });
 
   it('says what an agent is still to hear of those it has opened', () => {
     const owed = [{ from: 12, answer: 'failed' }, { from: 13, answer: null }];
     expect(deskLetter({ ...desk, terminals: desk.terminals.flatMap((one) => [one, { ...one, owed }]) }, around).terminals.map((one) => one.owed)).toStrictEqual([[], owed]);
+  });
+
+  it('says who has written to an agent and was not told of yet, with how that begins, and that it closes by itself', () => {
+    const mail = [{ from: 12, text: 'It is slow' }, { from: 13, text: 'read already', isTold: true as const }, { from: 12, text: 'x'.repeat(400) }];
+    const [plain, other] = deskLetter({ ...desk, terminals: desk.terminals.flatMap((one) => [one, { ...one, mail, closes: 'done' as const }]) }, around).terminals;
+    expect([[plain?.mail, plain?.closes], [other?.mail, other?.closes]]).toStrictEqual([[[], false], [[{ from: 12, words: 'It is slow' }, { from: 12, words: `${'x'.repeat(300)}\u2026` }], true]]);
+    // With a note of the person it stays.
+    expect(deskLetter({ ...desk, terminals: desk.terminals.map((one) => ({ ...one, closes: 'done' as const, note: 'look at this' })) }, around).terminals[0]?.closes).toBe(false);
+  });
+
+  it('says that an agent would go on writing to another one, as the reason to come, as long as that one is there', () => {
+    const [one] = desk.terminals;
+    if (one === undefined) throw new Error('nobody is there');
+    const asking = { ...one, state: { kind: 'idle' } as const, reason: { kind: 'unseen', since: 8900 } as const, held: [{ to: 7, text: 'Once more', since: 8000 }] };
+    const view = (...others: readonly (typeof one)[]): unknown => { const [first] = deskLetter({ ...desk, terminals: [asking, ...others] }, around).terminals; return [first?.reason?.kind, first?.reason?.forMs, first?.call, first?.asks]; };
+    expect([view({ ...one, address: { ...HOME, number: 7 } }), view()]).toStrictEqual([['writes-on', 1000, 8000, { to: 7, words: 'Once more' }], ['unseen', 100, 8900, null]]);
   });
 
   it('tells one call from the next: by the time it has begun, on whichever clock', () => {

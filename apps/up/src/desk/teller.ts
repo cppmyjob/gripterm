@@ -1,10 +1,12 @@
-import { type Address, type Agent, type Desk, type News, type Terminal, find, keyOf, phraseFor, toTell } from '@gripterm/core';
+import { type Address, type Agent, type Desk, type News, type Terminal, find, isToTell, keyOf, phraseFor, toTell } from '@gripterm/core';
 import type { Place } from '../terminals/place';
 import { shows } from '../terminals/put-in';
 
 const EVERY_MS = 100;
 /** Enter may have been lost. An agent that only takes its time has done with it by then, and the next one can answer no question. */
 const ONCE_MORE_AFTER_MS = 3000;
+/** What was sent to an agent has begun a turn by then, or nobody has seen that. */
+const BEGINS_WITHIN_MS = 10_000;
 /** Whoever has moved nothing for so long does not read any more. */
 const READS_FOR_MS = 60_000;
 const LONG_AGO = -Infinity;
@@ -33,10 +35,10 @@ interface Saying {
 function sayingFor(terminal: Terminal, { beginsWith }: Agent): Saying | null {
   const { state, firstWords = null, begun = false } = terminal;
   if (firstWords !== null) return beginsWith === undefined && state.kind === 'idle' && !begun ? { text: firstWords, said: { kind: 'words-taken' }, goneWithThePerson: { kind: 'words-taken' } } : null;
-  const owed = toTell(terminal);
-  if (owed === null) return null;
-  const told = { kind: 'told', from: owed.from } as const;
-  return { text: phraseFor(owed), said: { ...told, isSent: true }, goneWithThePerson: told };
+  const what = toTell(terminal);
+  if (what === null) return null;
+  const told = { kind: 'told', what } as const;
+  return { text: phraseFor(what), said: { ...told, isSent: true }, goneWithThePerson: told };
 }
 
 const pause = async (): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, EVERY_MS); }); };
@@ -61,6 +63,11 @@ class Watch {
     return this._isThere && Date.now() - this._enteredAt >= ONCE_MORE_AFTER_MS;
   }
 
+  /** Enter was pressed a moment ago. */
+  public get isOnItsWay(): boolean {
+    return this.isSent && !this.wantsEnter;
+  }
+
   public sent(): void {
     this._enteredAt = Date.now();
   }
@@ -77,12 +84,15 @@ class Watch {
 
 /**
  * Writes to agents what they have to hear from Gripterm itself: what came of the terminals they
- * have opened, and what they are to begin with when their program does not take that at its start.
+ * have opened, that another agent has written to them, and what they are to begin with when their
+ * program does not take that at its start.
  */
 export class Teller {
   private readonly _world: World;
   /** Those somebody is writing to, or waits to. */
   private readonly _busy = new Set<string>();
+  /** What was sent to these only a moment ago may still begin a turn. */
+  private readonly _sent = new Map<string, ReturnType<typeof setTimeout>>();
   private _isOver = false;
 
   constructor(world: World) {
@@ -96,6 +106,16 @@ export class Teller {
 
   public stop(): void {
     this._isOver = true;
+    for (const timer of this._sent.values()) clearTimeout(timer);
+  }
+
+  /** The person has scrolled up there and reads, or has only just come back to that. What is sent now would take them to the end. */
+  public async isRead(address: Address): Promise<boolean> {
+    const stage = this._world.stage(address);
+    const inViewMs = this._world.inViewMs(address);
+    if (inViewMs === null || Math.min(inViewMs, stage.quietMs) >= READS_FOR_MS) return false;
+    const said = this._find(address)?.agent.said(await stage.look()) ?? null;
+    return said === null || said.kind === 'scrolled';
   }
 
   private _find(address: Address): { readonly terminal: Terminal; readonly agent: Agent } | null {
@@ -124,16 +144,7 @@ export class Teller {
   /** Also where it stands already: the terminal was closed and has come back. How the last turn has ended is known, wherever the screen is scrolled to. */
   private async _hasRoom(address: Address, { said, text }: Saying): Promise<boolean> {
     const line = await this._lineOf(address);
-    return !this._world.stage(address).isInUse && (line === '' || shows(line, text)) && (said.kind === 'words-taken' || !await this._isRead(address));
-  }
-
-  /** The person has scrolled up there and reads, or has only just come back to that. What is sent now would take them to the end. */
-  private async _isRead(address: Address): Promise<boolean> {
-    const stage = this._world.stage(address);
-    const inViewMs = this._world.inViewMs(address);
-    if (inViewMs === null || Math.min(inViewMs, stage.quietMs) >= READS_FOR_MS) return false;
-    const said = this._find(address)?.agent.said(await stage.look()) ?? null;
-    return said === null || said.kind === 'scrolled';
+    return !this._world.stage(address).isInUse && (line === '' || shows(line, text)) && (said.kind === 'words-taken' || !await this.isRead(address));
   }
 
   /** Puts it there once, and presses Enter when it is seen. */
@@ -141,17 +152,29 @@ export class Teller {
     const stage = this._world.stage(address);
     if (!shows(await this._lineOf(address), saying.text)) stage.paste(saying.text, 'gripterm');
     const watch = new Watch(saying.text);
-    while (this._isWanted(address, saying)) {
+    while (this._isWanted(address, saying) || this._leaves(address, watch)) {
       await pause();
       if (watch.hasLeft(await this._lineOf(address))) {
         // When nobody has pressed Enter and nobody was there the agent has lost it, and it is to be written again.
-        if (watch.isSent) this._world.learn(address, saying.said);
+        if (watch.isSent) this._hasSent(address, saying);
         else if (stage.isInUse) this._world.learn(address, saying.goneWithThePerson);
         return;
       }
       if (watch.wantsEnter && this._mayLeave(address, saying)) { stage.type(ENTER, 'gripterm'); watch.sent(); }
     }
     await this._takeBack(address, saying.text);
+  }
+
+  private _hasSent(address: Address, { said }: Saying): void {
+    const key = keyOf(address);
+    this._world.learn(address, said);
+    clearTimeout(this._sent.get(key));
+    this._sent.set(key, setTimeout(() => { this._sent.delete(key); this._world.learn(address, { kind: 'no-turn' }); }, BEGINS_WITHIN_MS));
+  }
+
+  /** After Enter it is on its way, whatever else there is to tell by then. */
+  private _leaves(address: Address, { isOnItsWay }: Watch): boolean {
+    return isOnItsWay && (this._find(address)?.terminal.state.kind ?? 'stopped') !== 'stopped';
   }
 
   /** What is not true any more is not to be sent by anybody. It is taken out of the line, row by row, when nothing of the person stands there. */
@@ -177,7 +200,7 @@ export class Teller {
   private _isWanted(address: Address, { said, text }: Saying): boolean {
     const terminal = this._find(address)?.terminal;
     if (terminal === undefined || terminal.state.kind === 'stopped') return false;
-    return said.kind === 'told' ? (terminal.owed ?? []).some((one) => phraseFor(one) === text) : terminal.firstWords !== null;
+    return said.kind === 'told' ? isToTell(terminal, text) : terminal.firstWords !== null;
   }
 
   /** What is begun there now is this. */

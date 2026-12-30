@@ -17,5 +17,5 @@ const SEEN_OR_NOT = /([^\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\p{Cs}][\uFE
 export function asWords(text: string): { readonly words: string } | { readonly refused: string } {
   if (TURNS_ROUND.test(text)) return { refused: 'These words hold hidden signs that change their order on the screen. Write them without these signs.' };
   const words = text.replaceAll(ENDS_A_ROW, '\n').replaceAll(SEEN_OR_NOT, '$1').trim();
-  return words.length > MOST ? { refused: `At most ${MOST} signs can go with the start. Write the task into a file and name that file here.` } : { words };
+  return words.length > MOST ? { refused: `At most ${MOST} signs can go at once. Write the rest into a file and name that file here.` } : { words };
 }

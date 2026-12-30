@@ -37,12 +37,38 @@ describe('an answer', () => {
 
   it('is refused when nobody waits for it, and it is said for which ones they do', () => {
     expect(why(command(WAITS, ...answer('maybe')))).toBe('Nobody waits for that. One of these is expected: passed, failed. When none of them fits, give none.');
-    expect([why(command(WAITS, ...answer('passed', 2))), why(command(WAITS, answer('passed')[0], { kind: 'agent', terminal: at(2) }))]).toStrictEqual(['Nobody waits for an answer of this terminal, or it was given already.', 'An agent can open a terminal, and answer the one who has opened its own. Everything else is for the person.']);
+    expect([why(command(WAITS, ...answer('passed', 2))), why(command(WAITS, answer('passed')[0], { kind: 'agent', terminal: at(2) }))]).toStrictEqual(['Nobody waits for an answer of this terminal, or it was given already.', 'An agent can open a terminal, answer the one who has opened its own, and write to that one and to those it has opened. Everything else is for the person.']);
   });
 
   it('is no news any more when it was told, or when the person has said it', () => {
     const two = { ...WAITS, terminals: WAITS.terminals.map((one) => (one.address.number === 1 ? { ...one, owed: [{ from: 12, answer: 'failed' }, { from: 13, answer: null }] } : one)) };
-    expect([owed(hears(two, 1, { kind: 'told', from: 12 })), owed(does(two, { kind: 'drop-owed', terminal: at(1), from: 13 })), owed(hears(two, 1, { kind: 'told', from: 99 }))]).toStrictEqual([['13: stopped'], ['12: failed'], ['12: failed', '13: stopped']]);
+    expect([owed(hears(two, 1, { kind: 'heard', from: 12 })), owed(does(two, { kind: 'drop-owed', terminal: at(1), from: 13 })), owed(hears(two, 1, { kind: 'heard', from: 99 }))]).toStrictEqual([['13: stopped'], ['12: failed'], ['12: failed', '13: stopped']]);
+  });
+});
+
+describe('an answer that nobody has heard yet', () => {
+  const again = (desk: Desk): Desk => does(desk, { kind: 'write', terminal: at(1), to: 12, text: 'Test it again' }, { kind: 'agent', terminal: at(1) });
+  const read = (desk: Desk): Desk => does(desk, { kind: 'read', terminal: at(12) }, { kind: 'agent', terminal: at(12) });
+  const ASKED: Desk = { ...WAITS, terminals: WAITS.terminals.map((one) => (one.address.number === 12 ? { ...one, answers: ['passed', 'failed'] } : one)) };
+
+  it('is told all the same when the next one comes, or none', () => {
+    const asked = again(does(ASKED, ...answer('failed')));
+    expect([owed(does(asked, ...answer('passed'))), owed(does(asked, { kind: 'close', terminal: at(12) }))]).toStrictEqual([['12: failed', '12: passed'], ['12: failed', '12: stopped']]);
+  });
+
+  it('is still to be told when it is written to again after it has stopped: only that it has stopped is not true any more', () => {
+    const stopped = later(hears(read(again(does(ASKED, ...answer('failed')))), 12, ...WORKS, over('words')));
+    expect([owed(stopped), owed(again(stopped))]).toStrictEqual([['12: failed', '12: stopped'], ['12: failed']]);
+  });
+
+  it('does not take the place of the one to a message that was not read when it was given', () => {
+    const first = does(again(ASKED), ...answer('failed'));
+    expect(of(first, 12)?.expects).toStrictEqual(['passed', 'failed']);
+    // That it has stopped was said before, and is to be said again when nothing comes of the message.
+    const stopped = later(hears(ASKED, 12, ...WORKS, over('words')));
+    const both = does(again(stopped), ...answer('failed'));
+    expect([of(stopped, 12)?.saidStop, of(both, 12)?.saidStop, of(does({ ...both, terminals: both.terminals.map((one) => (one.address.number === 12 ? { ...one, saidStop: true } : one)) }, ...answer('failed')), 12)?.saidStop]).toStrictEqual([true, false, false]);
+    expect(of(does(read(first), ...answer('passed')), 12)?.expects).toBeNull();
   });
 });
 
@@ -91,7 +117,8 @@ describe('one in the middle, who waits itself', () => {
   const news = (desk: Desk): unknown => [owed(desk), (of(desk, 12)?.owed ?? []).map((one) => `${one.from}: ${one.answer ?? 'stopped'}`)];
   const REST: News = { kind: 'state', state: { kind: 'idle' } };
   const goesOn: readonly News[] = [...WORKS, over('words')];
-  const sentTo = (desk: Desk, from: number): Desk => hears(desk, 12, { kind: 'told', from, isSent: true });
+  const heard = (desk: Desk, from: number): Extract<News, { kind: 'told' }> => ({ kind: 'told', what: { news: of(desk, 12)?.owed?.find((one) => one.from === from) ?? null, mail: [] } });
+  const sentTo = (desk: Desk, from: number): Desk => hears(desk, 12, { ...heard(desk, from), isSent: true });
 
   it('has not stopped when it hears what it has waited for: it begins to work at that. When it has done so without an answer, it has', () => {
     const told = sentTo(hears(does(CHAIN, ...answer('failed', 13)), 13, REST, over('words')), 13);
@@ -111,8 +138,15 @@ describe('one in the middle, who waits itself', () => {
     expect([crashed, noted].map((desk) => news(later(hears(sentTo(desk, 13), 12, ...goesOn))))).toStrictEqual([[['12: stopped'], []], [['12: stopped'], []]]);
   });
 
+  it('has stopped when its service has refused and the last one only waits for a reply of it: nothing comes from there', () => {
+    const asked = hears(does(CHAIN, { kind: 'write', terminal: at(13), to: null, text: 'Which base?' }, { kind: 'agent', terminal: at(13) }), 13, REST, over('words'));
+    const read = does(sentTo(asked, 13), { kind: 'read', terminal: at(12) }, { kind: 'agent', terminal: at(12) });
+    const ends = (more: Partial<Extract<News, { kind: 'turn-over' }>>): Desk => later(hears(read, 12, { kind: 'state', state: { kind: 'working' } }, REST, { kind: 'turn-over', how: 'silent', at: 9, ...more }));
+    expect([news(ends({ isRefused: true })), news(ends({ how: 'question' }))]).toStrictEqual([[['12: stopped'], []], [[], []]]);
+  });
+
   it('hears once that the last one was closed: whoever was told that at once is not told again when it cannot come back any more', () => {
-    const left = hears(does(CHAIN, { kind: 'let-go', terminal: at(13) }), 12, { kind: 'told', from: 13 });
+    const left = hears(does(CHAIN, { kind: 'let-go', terminal: at(13) }), 12, { kind: 'heard', from: 13 });
     expect(news(later(does(left, { kind: 'close', terminal: at(13) })))).toStrictEqual([['12: stopped'], []]);
     // It comes back, and what it answers then is news.
     expect(news(does(does(left, { kind: 'bring-back', terminal: at(13) }), ...answer('passed', 13)))).toStrictEqual([[], ['13: passed']]);
@@ -120,7 +154,7 @@ describe('one in the middle, who waits itself', () => {
 
   it('waits for the next news when the person has taken the first one out of its line themselves: no turn has begun with that', () => {
     const two = { ...CHAIN, terminals: CHAIN.terminals.map((one) => (one.address.number === 12 ? { ...one, owed: [{ from: 13, answer: 'failed' }, { from: 14, answer: null }] } : one)) };
-    expect([of(hears(two, 12, { kind: 'told', from: 13 }), 12)?.isDone, of(sentTo(two, 13), 12)?.isDone]).toStrictEqual([true, false]);
+    expect([of(hears(two, 12, heard(two, 13)), 12)?.isDone, of(sentTo(two, 13), 12)?.isDone]).toStrictEqual([true, false]);
   });
 });
 

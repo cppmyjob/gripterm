@@ -1,24 +1,30 @@
 import { oneOfThem } from '../command/expected';
 import { type Address, sameAddress } from '../terminal/address';
-import type { Terminal } from '../terminal/terminal';
+import type { Owed, Terminal } from '../terminal/terminal';
 import { type Desk, change } from './desk';
 import { hasStopped, isWaitedFor } from './finished';
 import { everybody, withChange } from './leaving';
 import { type Outcome, done, refused } from './outcome';
+import type { Telling } from './telling';
 
-/** Whoever has opened this terminal has to be told its answer, or that it has stopped without one. An answer takes the place of that: then it is not true any more. */
+const isAStop = ({ from, answer: word }: Owed, number: number): boolean => from === number && word === null;
+/** That this one has stopped is not true any more. Of its earlier answers they still have to hear. */
+export const withoutStop = ({ owed = [] }: Terminal, number: number): readonly Owed[] => (owed.some((one) => isAStop(one, number)) ? owed.filter((one) => !isAStop(one, number)) : owed);
+
+/** Whoever has opened this terminal has to be told its answer, or that it has stopped without one. */
 function withOwed(desk: Desk, { address, origin }: Terminal, word: string | null): Desk {
   const opener = everybody(desk).find((one) => origin?.by === 'agent' && one.address.number === origin.number);
-  return opener === undefined ? desk : withChange(desk, opener.address, { owed: [...(opener.owed ?? []).filter(({ from }) => from !== address.number), { from: address.number, answer: word }] });
+  return opener === undefined ? desk : withChange(desk, opener.address, { owed: [...withoutStop(opener, address.number), { from: address.number, answer: word }] });
 }
 
-/** Its agent gives one of the answers somebody waits for. */
+/** Its agent gives one of the answers somebody waits for. When they have written to it since, and it has not read that yet, they wait for one more. */
 export function answer(desk: Desk, terminal: Terminal, word: string): Outcome {
-  const { address, expects = null } = terminal;
+  const { address, expects = null, mail = [], origin, closes = null } = terminal;
   if (expects === null) return refused('Nobody waits for an answer of this terminal, or it was given already.');
   const meant = oneOfThem(expects, word);
   if (meant === undefined) return refused(`Nobody waits for that. One of these is expected: ${expects.join(', ')}. When none of them fits, give none.`);
-  return done(withOwed(change(desk, address, { expects: null }), terminal, meant));
+  const isAsked = mail.some(({ from }) => origin?.by === 'agent' && from === origin.number);
+  return done(withOwed(change(desk, address, isAsked ? { saidStop: false } : { expects: null, ...(closes === null ? {} : { closes: 'answered' }) }), terminal, meant));
 }
 
 /** The person has said it themselves. */
@@ -27,20 +33,24 @@ export function withoutOwed(desk: Desk, { address, owed }: Terminal, from: numbe
   return owed === undefined || place === -1 ? desk : change(desk, address, { owed: owed.toSpliced(place, 1) });
 }
 
-/**
- * Its agent has heard what came of the terminal with this number, and when that was sent to it
- * a turn begins with it. Or it has heard at once that this one will not come so far, and then
- * nobody has to say so later.
- */
-export function withTold(desk: Desk, terminal: Terminal, { from, isSent = false }: { readonly from: number; readonly isSent?: boolean }): Desk {
-  const after = withoutOwed(desk, terminal, from);
-  if (after === desk) return withChange(desk, { ...terminal.address, number: from }, { saidStop: true });
-  return isSent ? change(after, terminal.address, { isDone: false }) : after;
+/** Its agent has heard `what` it was to be told. When Gripterm has sent that to it a turn begins. A question that stood there is answered by it: nothing else is sent to one that asks. */
+export function withTold(desk: Desk, { address, mail = [], owed = [], reason, isInTurn = false }: Terminal, { what, isSent = false }: { readonly what: Telling; readonly isSent?: boolean }): Desk {
+  return change(desk, address, {
+    owed: owed.filter((one) => one !== what.news),
+    mail: mail.map((one) => (what.mail.includes(one) ? { ...one, isTold: true, told: (one.told ?? 0) + 1 } : one)),
+    ...(isSent ? { isDone: false, isCalled: !isInTurn, ...(reason?.kind === 'asks' ? { reason: null } : {}) } : {}),
+  });
 }
 
-/** Nobody waits any more for those the terminal with this number has opened, and it does not have to be told anything. */
+/** Its agent has heard from Gripterm at once what came of the terminal with this number, or that it will not come so far. Nobody has to say so later. */
+export function withHeard(desk: Desk, terminal: Terminal, from: number): Desk {
+  const after = withoutOwed(desk, terminal, from);
+  return after === desk ? withChange(desk, { ...terminal.address, number: from }, { saidStop: true }) : after;
+}
+
+/** Nobody waits any more for those the terminal with this number has opened, and neither side has anything to say to the other. */
 export function withoutWaiting(desk: Desk, number: number): Desk {
-  const forgets = (one: Terminal): Terminal => (one.origin?.by === 'agent' && one.origin.number === number && (one.expects ?? null) !== null ? { ...one, expects: null } : one);
+  const forgets = (one: Terminal): Terminal => (one.origin?.by === 'agent' && one.origin.number === number ? { ...one, expects: null, isApart: true } : one);
   return { ...desk, terminals: desk.terminals.map(forgets), ...(desk.leaving === undefined ? {} : { leaving: desk.leaving.map((left) => ({ ...left, terminal: forgets(left.terminal) })) }) };
 }
 

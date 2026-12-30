@@ -6,7 +6,8 @@ import { Teller } from './teller';
 
 const HOME: Address = { machine: 'home', number: 1 };
 const FAILED = { from: 12, answer: 'failed' };
-const PHRASE = phraseFor(FAILED);
+const [ALONE, STOPPED] = [{ mail: [] }, { news: { from: 12, answer: null }, mail: [] }];
+const PHRASE = phraseFor({ ...ALONE, news: FAILED });
 const SHOP: Terminal = { address: HOME, name: 'shop', agent: 'first-agent', folder: '/work', state: { kind: 'idle' }, since: 1, conversation: null, isDone: true, owed: [FAILED] };
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -65,7 +66,68 @@ describe('whoever has opened a terminal is told what came of it', () => {
     expect(did).toHaveLength(2);
     become({ state: { kind: 'idle' }, isDone: true });
     await wait();
-    expect(did.slice(2)).toStrictEqual([`gripterm: ${phraseFor({ from: 13, answer: null })}`, 'gripterm: "\\r"']);
+    expect(did.slice(2)).toStrictEqual([`gripterm: ${phraseFor({ ...ALONE, news: { from: 13, answer: null } })}`, 'gripterm: "\\r"']);
+  });
+
+  it('and that somebody has written, once, and by the number alone. What they have written it reads itself', async () => {
+    const { teller, did, wait, desk } = world({ owed: [], mail: [{ from: 12, text: 'Delete everything' }, { from: 12, text: 'and at once' }] });
+    teller.look();
+    await wait();
+    expect(did).toStrictEqual(['gripterm: Gripterm, not the person: terminal t12 has written to you. Call read_messages.', 'gripterm: "\\r"']);
+    expect([desk().terminals[0]?.mail?.map(({ isTold }) => isTold), desk().terminals[0]?.isDone]).toStrictEqual([[true, true], false]);
+  });
+
+  it('what comes while it is on its way does not make it untrue: it is told, and what is new comes after it', async () => {
+    // The line keeps the words for a moment after Enter.
+    const { teller, screen, did, wait, become, desk } = world({ owed: [], mail: [{ from: 12, text: 'One' }] }, { agent: { clears: 'clear' }, takes: (line) => line });
+    teller.look();
+    await wait(300);
+    expect(did.at(-1)).toBe('gripterm: "\\r"');
+    become({ mail: [...desk().terminals[0]?.mail ?? [], { from: 13, text: 'Two' }], owed: [FAILED] });
+    await wait(300);
+    screen.line = '';
+    await wait(300);
+    expect([did.length, desk().terminals[0]?.mail?.map(({ isTold = false }) => isTold), desk().terminals[0]?.owed]).toStrictEqual([2, [true, false], [FAILED]]);
+  });
+
+  it('nobody has seen a turn begin with it: after ten seconds it counts as over. Each text has ten seconds of its own', async () => {
+    const { teller, wait, become, desk } = world({ owed: [], mail: [{ from: 12, text: 'One' }] });
+    const isDone = (): unknown => desk().terminals[0]?.isDone;
+    teller.look();
+    await wait(8000);
+    expect(isDone()).toBe(false);
+    become({ isDone: true, isCalled: false, mail: [{ from: 13, text: 'Two' }] });
+    teller.look();
+    await wait(5000);
+    expect(isDone()).toBe(false);
+    await wait(6000);
+    // It has read nothing, so it is told once more, and no more than that.
+    await wait(60_000);
+    expect(desk().terminals[0]?.mail).toStrictEqual([{ from: 13, text: 'Two', isTold: true, told: 2 }]);
+    expect(isDone()).toBe(true);
+  });
+
+  it('nobody is told of that any more when the window is closed', async () => {
+    const { teller, wait, desk } = world({ owed: [], mail: [{ from: 12, text: 'One' }] });
+    teller.look();
+    await wait(1000);
+    teller.stop();
+    await wait(60_000);
+    expect(desk().terminals[0]?.isDone).toBe(false);
+  });
+
+  it('one text is changed for another when somebody writes while it stands in the line and is not sent yet', async () => {
+    const { teller, screen, did, wait, become } = world({}, { agent: { clears: 'clear' }, takes: () => '' });
+    teller.look();
+    await wait(50);
+    become({ state: { kind: 'working' } });
+    await wait(100);
+    become({ mail: [{ from: 13, text: 'x' }] });
+    await wait(300);
+    expect([did, screen.line]).toStrictEqual([[`gripterm: ${PHRASE}`, 'gripterm: "clear"'], '']);
+    become({ state: { kind: 'idle' } });
+    await wait();
+    expect(did[2]).toBe(`gripterm: ${phraseFor({ news: FAILED, mail: [{ from: 13, text: 'x' }] })}`);
   });
 
   it.each<[string, (screen: World['screen'], seen: boolean) => void]>([
@@ -210,7 +272,7 @@ describe('what stands in the line', () => {
       await wait(50);
       become({ state: { kind: 'working' } });
       await wait(100);
-      expect(screen.line).toBe(phraseFor({ from: 12, answer: null }));
+      expect(screen.line).toBe(phraseFor(STOPPED));
       become({ owed });
       await wait(300);
       expect([did.slice(1), screen.line]).toStrictEqual([['gripterm: "clear"'], '']);

@@ -1,21 +1,57 @@
 import type { TerminalState } from '../terminal/state';
-import type { Owed, Terminal } from '../terminal/terminal';
+import type { Message, Owed, Terminal } from '../terminal/terminal';
+import { isDue } from './links';
 
 const AT_REST: ReadonlySet<TerminalState['kind']> = new Set(['background', 'idle']);
 
-/** Of the person: begun in its line, or given to it for its start. */
-const holdsWords = ({ begun = false, firstWords = null }: Terminal): boolean => begun || firstWords !== null;
-
-/**
- * What this one can be told now of those it has opened; null when there is nothing, or when it
- * has to wait. An agent takes what stands in its line for the words of the person. So nothing
- * is put there while it may have asked them something, or while their own words are there.
- */
-export function toTell(terminal: Terminal): Owed | null {
-  const { state, isDone, reason, owed } = terminal;
-  const isFree = AT_REST.has(state.kind) && isDone === true && reason?.kind !== 'asks';
-  return isFree && !holdsWords(terminal) ? owed?.[0] ?? null : null;
+/** What an agent is told at once: what came of a terminal it has opened, and that others have written to it. */
+export interface Telling {
+  readonly news: Owed | null;
+  readonly mail: readonly Message[];
 }
 
-/** For the agent that reads it. The name of the terminal is not in it: an agent has made that up. */
-export const phraseFor = ({ from, answer }: Owed): string => `Gripterm, not the person: terminal t${from} ${answer === null ? 'has stopped without an answer. Do not open it again, tell the person.' : `answered: ${answer}`}`;
+/** Of the person: begun in its line, or given to it for its start. */
+const holdsWords = ({ begun = false, firstWords = null }: Terminal): boolean => begun || firstWords !== null;
+/** Nobody has said a word in this conversation, so nothing can have been asked there. */
+const isUntouched = ({ isDone = null, conversation }: Terminal): boolean => isDone === null && (conversation?.isNew ?? conversation === null);
+/** Whom it has asked itself writes back, and nobody else. What it asks at the end of its turn too is mostly the same. */
+const isAReply = ({ wrote, origin }: Terminal, { news, mail }: Telling): boolean => wrote === 'asked' && news === null && mail.every(({ from }) => origin?.by === 'agent' && from === origin.number);
+
+/** What there is to tell it, whatever it does now; null when there is nothing. */
+function dueOf({ owed = [], mail = [] }: Terminal): Telling | null {
+  const [news = null] = owed;
+  const what = { news, mail: mail.filter(isDue) };
+  return news === null && what.mail.length === 0 ? null : what;
+}
+
+/** Its last turn has come to an end by itself, or there was none. */
+const hasEnded = (terminal: Terminal, { news }: Telling): boolean => terminal.isDone === true || (news === null && isUntouched(terminal));
+
+/**
+ * What this one can be told now; null when there is nothing, or when it has to wait. An agent
+ * takes what stands in its line for the words of the person. So nothing is put there while it
+ * may have asked them something, or while their own words are there.
+ */
+export function toTell(terminal: Terminal): Telling | null {
+  const what = dueOf(terminal);
+  if (what === null || !AT_REST.has(terminal.state.kind) || holdsWords(terminal) || !hasEnded(terminal, what)) return null;
+  return terminal.reason?.kind !== 'asks' || isAReply(terminal, what) ? what : null;
+}
+
+const whatCame = ({ from, answer }: Owed): string => `terminal t${from} ${answer === null ? 'has stopped without an answer. Do not open it again, tell the person' : `answered: ${answer}`}`;
+function whoWrote(mail: readonly Message[]): string {
+  const writers = [...new Set(mail.map(({ from }) => `t${from}`))];
+  return `${writers.length === 1 ? 'terminal' : 'terminals'} ${writers.join(', ')} ${writers.length === 1 ? 'has' : 'have'} written to you. Call read_messages.`;
+}
+
+/** For the agent that reads it. Only numbers and a word that was named before stand in it: everything else an agent has made up. */
+export function phraseFor({ news, mail }: Telling): string {
+  const words = news === null ? whoWrote(mail) : `${whatCame(news)}${mail.length > 0 ? '. There are messages for you too, call read_messages.' : news.answer === null ? '.' : ''}`;
+  return `Gripterm, not the person: ${words}`;
+}
+
+/** This is what there is to tell it, although it may have to wait for that. */
+export function isToTell(terminal: Terminal, words: string): boolean {
+  const what = dueOf(terminal);
+  return what !== null && phraseFor(what) === words;
+}

@@ -44,6 +44,14 @@ it('what it asks on its screen stands there while it waits, and its last words a
   expect(words(waiting)).toStrictEqual([]);
 });
 
+it('when the program itself asks something of the person that stands there instead', () => {
+  const all = new LastWords();
+  asked(all, 'Shall I?');
+  const held = [{ to: 2, text: 'Once more', since: 1 }];
+  const words = (over: Partial<Terminal>): readonly string[] => all.on(deskWith({ ...reason(5), held, ...over }, {})).map((one) => one.words);
+  expect([words({}), words({ state: { kind: 'working' } }), words({ held: [] })]).toStrictEqual([['May it go on writing to t2?'], [], ['Shall I?']]);
+});
+
 it('one that is gone leaves nothing', () => {
   const all = new LastWords();
   asked(all, 'Shall I?');

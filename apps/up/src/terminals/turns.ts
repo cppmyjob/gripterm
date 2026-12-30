@@ -14,6 +14,12 @@ const GOES_ON_WITHIN_MS = 1000;
 /** A turn that ends so soon after a question was answered, and without a word, has ended with a No. */
 const REFUSED_WITHIN_MS = 10_000;
 const LONG_AGO = -REFUSED_WITHIN_MS;
+/** With so many letters somebody says something, and does not only choose. */
+const A_WORD = 3;
+/** A key without a sign of its own, and what stands around a pasted text. */
+// eslint-disable-next-line no-control-regex -- that is what all of them begin with
+const NO_SIGNS = /\u001B(?:\[[\x30-\x3F]*[\x20-\x2F]*[\x40-\x7E]|O.)/gu;
+const lettersIn = (text: string): number => text.replaceAll(NO_SIGNS, '').match(/\p{L}/gu)?.length ?? 0;
 
 /** Esc and Ctrl with C. */
 const STOPS: ReadonlySet<string> = new Set(['\u001B', '\u0003']);
@@ -60,6 +66,11 @@ export class Turns {
   private _hasSentEarly = false;
   /** The person has said something in this turn, or has begun it so. */
   private _isAnswered = false;
+  /** Gripterm has sent something to it, and that has begun this turn. */
+  private _calledAt = LONG_AGO;
+  private _isCalled = false;
+  /** So many letters they have written into a question. */
+  private _spelled = 0;
   /** No turn has begun in this conversation. An answer that stands there is an old one. */
   private _isUntouched = true;
   /** It rests, and a question with answers to choose from stands on its screen. */
@@ -98,12 +109,17 @@ export class Turns {
   /** The person has pressed a key, or has pasted something. */
   public typed(text: string): void {
     if (!this._isThere) void this._answerEarly(text);
-    if (this._state === 'waiting') { this._chosenAt = Date.now(); return; }
+    if (this._state === 'waiting') { this._choose(text); return; }
     if (STOPS.has(text)) this._isStopped = true;
     if (!this._around.agent.sends.includes(text)) return;
     this._enteredAt = Date.now();
     if (this._state === 'starting') this._hasSentEarly = true;
     if (this._state === 'working') void this._send();
+  }
+
+  /** Gripterm itself has sent something. */
+  public called(): void {
+    this._calledAt = Date.now();
   }
 
   public moved(): void {
@@ -116,6 +132,14 @@ export class Turns {
     clearTimeout(this._timer ?? undefined);
     clearTimeout(this._silence ?? undefined);
     clearTimeout(this._doubt ?? undefined);
+  }
+
+  /** One may also write into a question, and then it is a word to the agent. */
+  private _choose(text: string): void {
+    this._chosenAt = Date.now();
+    if (!this._around.agent.sends.includes(text)) { this._spelled += lettersIn(text); return; }
+    if (this._spelled >= A_WORD && this._isThere) this._takeAnswer();
+    this._spelled = 0;
   }
 
   /** What stands on the screen at this very moment is what the key answers, and nobody may have looked at it yet. Enter behind the answer says nothing more. */
@@ -164,6 +188,7 @@ export class Turns {
 
   private _become(state: TerminalState['kind']): void {
     this._state = state;
+    this._spelled = 0;
     this._isThere ||= state === 'working' || AT_REST.has(state);
     if (!MAY_ASK.has(state)) this._ask(null);
     if (AT_REST.has(state) && this._hasSentEarly) this._arrive();
@@ -188,6 +213,7 @@ export class Turns {
     if (this._isUnderWay) return;
     if (this._hasSentEarly || now - this._enteredAt < TAKEN_UP_WITHIN_MS || (this._hasSent && now - this._overAt < GOES_ON_WITHIN_MS)) this._takeAnswer();
     this._isUnderWay = true;
+    this._isCalled = now - this._calledAt < TAKEN_UP_WITHIN_MS;
     this._hasSent = false;
     this._hasSentEarly = false;
     this._isStopped = false;
@@ -197,7 +223,7 @@ export class Turns {
     const at = Date.now();
     this._isUnderWay = false;
     this._overAt = at;
-    this._ending.begin({ at, isAnswered: this._isAnswered, isStopped: this._isStopped, isAfterAChoice: at - this._chosenAt < REFUSED_WITHIN_MS });
+    this._ending.begin({ at, isAnswered: this._isAnswered || this._isCalled, isStopped: this._isStopped, isAfterAChoice: at - this._chosenAt < REFUSED_WITHIN_MS });
     clearTimeout(this._silence ?? undefined);
     this._silence = setTimeout(() => { this.moved(); }, WORDS_WITHIN_MS);
   }

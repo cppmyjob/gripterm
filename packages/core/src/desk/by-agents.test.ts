@@ -52,7 +52,7 @@ describe('a terminal an agent opens', () => {
   });
 
   it('begins with nothing that changes what belongs to the person, and with a sentence where nobody knows what would. A whole text belongs into a file', () => {
-    expect(why(command(desk(terminal(1)), open({ words: 'a'.repeat(9000) })))).toMatch(/^At most 8000 signs can go with the start\./u);
+    expect(why(command(desk(terminal(1)), open({ words: 'a'.repeat(9000) })))).toMatch(/^At most 8000 signs can go at once\./u);
     expect([open({ words: ' \u200B/model best' }), open({ agent: 'first-agent' })].map((deed) => why(command(desk(terminal(1)), deed)))).toStrictEqual([
       'The first words cannot begin with "/model": it changes the settings, the account or the rights of the person. Tell them what you wanted it for.', 'For this agent the first words have to begin with a letter or a digit.',
     ]);
@@ -93,6 +93,6 @@ describe('everything else an agent may want', () => {
     { kind: 'type', terminal: at(2), text: 'y' }, { kind: 'put', terminal: at(2), text: 'go on', send: true }, { kind: 'close', terminal: at(2) }, { kind: 'let-go', terminal: at(1) }, { kind: 'rename', terminal: at(1), name: 'x' },
     { kind: 'restart', terminal: at(2), fresh: false }, { kind: 'forget-folder', folder: '/' }, { kind: 'bring-back', terminal: at(2) }, { kind: 'close-finished', terminal: at(1) }, { kind: 'dismiss', terminal: at(1) },
   ])('is refused, also in its own terminal: $kind', (deed) => {
-    expect(why(command(desk(terminal(1), terminal(2)), deed))).toBe('An agent can open a terminal, and answer the one who has opened its own. Everything else is for the person.');
+    expect(why(command(desk(terminal(1), terminal(2)), deed))).toBe('An agent can open a terminal, answer the one who has opened its own, and write to that one and to those it has opened. Everything else is for the person.');
   });
 });

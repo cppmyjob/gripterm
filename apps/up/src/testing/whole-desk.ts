@@ -25,6 +25,10 @@ interface Played {
   /** This is drawn now, and that stands in the line. */
   readonly shows: (said: Said | null, line?: string) => void;
   readonly typed: (text: string) => void;
+  /** The person is busy there now, with a key or with the mouse, or is not any more. */
+  readonly uses: (isInUse: boolean) => void;
+  /** They have moved something there just now. */
+  readonly moved: () => void;
   readonly news: (news: News) => void;
 }
 
@@ -36,19 +40,23 @@ interface Whole {
   readonly list: (number: number) => string;
 }
 
-function played(hears: PlaceHears): { readonly agent: Played; readonly run: (program: unknown, following: Following) => void; readonly stop: () => void } {
-  const screen: { said: Said | null; line: string } = { said: { kind: 'nothing' }, line: '' };
+function played(hears: PlaceHears): { readonly agent: Played; readonly isInUse: () => boolean; readonly quietMs: () => number; readonly run: (program: unknown, following: Following) => void; readonly stop: () => void } {
+  const screen: { said: Said | null; line: string; isInUse: boolean; movedAt: number } = { said: { kind: 'nothing' }, line: '', isInUse: false, movedAt: -Infinity };
   const watch = (): Turns => new Turns({ agent: { said: () => screen.said, line: () => screen.line, sends: SILENT.sends }, look, tell: hears.learn, asks: hears.asks });
   let turns = watch();
   const news = (what: News): void => { const now = turns.hear(what); if (now !== null) hears.learn(now); };
   return {
     run: (_program, { follow }) => { turns.stop(); turns = watch(); follow(NOWHERE, news); },
     stop: () => { turns.stop(); },
+    isInUse: () => screen.isInUse,
+    quietMs: () => Date.now() - screen.movedAt,
     agent: {
       news,
       is: (...kinds) => { for (const kind of kinds) news({ kind: 'state', state: kind === 'waiting' ? { kind, about: null } : { kind } }); },
       shows: (said, line = '') => { Object.assign(screen, { said, line }); turns.moved(); },
       typed: (text) => { turns.typed(text); },
+      uses: (isInUse) => { screen.isInUse = isInUse; },
+      moved: () => { screen.movedAt = Date.now(); },
     },
   };
 }
@@ -63,9 +71,9 @@ export async function wholeDesk(conversations: ConstructorParameters<typeof Desk
     prepare: async (_agent, { firstWords = null }) => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: nobody, reads: SILENT, hasWords: firstWords !== null, hasDoor: false, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
     cannotStart: nobody,
     place: (_size, hears, { number }) => {
-      const { agent, run, stop } = played(hears);
+      const { agent, isInUse, quietMs, run, stop } = played(hears);
       all.set(number, agent);
-      return { isInUse: false, quietMs: Infinity, run, close: stop, look, type: nothing, paste: nothing, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing };
+      return { get isInUse() { return isInUse(); }, get quietMs() { return quietMs(); }, run, close: stop, look, type: nothing, paste: nothing, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing };
     },
   });
   /** Nobody hears what is played at a terminal that is not there. */

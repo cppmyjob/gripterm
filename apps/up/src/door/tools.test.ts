@@ -1,28 +1,51 @@
 import { describe, expect, it } from 'vitest';
-import { instructionsFor, toolsFor } from './tools';
+import { type Standing, instructionsFor, toolsFor } from './tools';
 
 const EIGHT = Array.from({ length: 8 }, (_, number) => `answer${number}`.padEnd(16, 'x'));
 
+const ALONE: Standing = { answers: null, expects: null, closes: false, isOpened: false };
+/** Another agent has opened its terminal, and waits for these words. */
+const opened = (expects: readonly string[] | null = null, over: Partial<Standing> = {}): Standing => ({ ...ALONE, isOpened: true, answers: expects, expects, ...over });
+const names = (standing: Standing): readonly string[] => toolsFor({ agents: ['first-agent'], standing }).map(({ name }) => name);
+
 describe('what an agent is told at its start', () => {
-  it('stands in one line that every model sees whole, also with the longest answers', () => {
-    for (const expects of [null, ['passed', 'failed'], EIGHT]) {
-      const line = instructionsFor(expects);
-      expect([line.length <= 247, line.includes('\n'), line.includes('open_terminal'), (expects ?? []).every((one) => line.includes(one)), line.includes('answer with') === (expects !== null)]).toStrictEqual([true, false, true, true, true]);
+  it.each([[null], [['passed', 'failed']], [EIGHT]])('stands in one line that every model sees whole, also with the longest answers: %j', (expects) => {
+    for (const closes of [false, true]) {
+      const line = instructionsFor(opened(expects, { closes }));
+      expect([line.length <= 247, line.includes('\n'), line.includes('open_terminal'), line.includes('send_message'), (expects ?? []).every((one) => line.includes(one)), line.includes('answer with') === (expects !== null), line.includes('closes')]).toStrictEqual([true, false, true, true, true, true, closes]);
     }
+  });
+
+  it('is nothing about others where the person has opened the terminal', () => {
+    expect(instructionsFor(ALONE)).toBe('You run in Gripterm. When the person wants a terminal opened, or work handed to another agent, call open_terminal.');
   });
 });
 
 describe('the tools', () => {
   it('to answer has only the one from whom an answer is expected, with those words to choose from. It is harmless, and to open a terminal is not', () => {
-    const [open, answer] = toolsFor({ agents: ['first-agent', 'second-agent'], expects: ['passed', 'failed'] });
-    expect([open?.name, answer?.name, toolsFor({ agents: ['first-agent'], expects: null }).map(({ name }) => name)]).toStrictEqual(['open_terminal', 'answer', ['open_terminal']]);
+    const [open, , , answer] = toolsFor({ agents: ['first-agent', 'second-agent'], standing: opened(['passed', 'failed']) });
+    expect([open?.name, answer?.name, names(ALONE), names(opened())]).toStrictEqual(['open_terminal', 'answer', ['open_terminal', 'send_message', 'read_messages'], ['open_terminal', 'send_message', 'read_messages']]);
+    // It may have answered already. When somebody writes to it another answer is expected, and an agent looks for its tools only once.
+    expect(names(opened(['passed'], { expects: null }))).toContain('answer');
     expect([open?.annotations, answer?.annotations]).toStrictEqual([{ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }]);
     expect(answer?.inputSchema.properties).toStrictEqual({ word: { type: 'string', enum: ['passed', 'failed'], description: 'The one that is right' } });
   });
 
   it('the first three fields by the alphabet are the agent, the words and the folder: more than these an agent may not show the person it asks', () => {
-    const [open] = toolsFor({ agents: ['first-agent'], expects: null });
+    const [open] = toolsFor({ agents: ['first-agent'], standing: ALONE });
     expect(Object.keys(open?.inputSchema.properties ?? {}).toSorted().slice(0, 3)).toStrictEqual(['agent', 'first_words', 'folder']);
     expect([open?.inputSchema.required, open?.inputSchema.additionalProperties]).toStrictEqual([['agent', 'folder', 'name'], false]);
+    expect(open?.inputSchema.properties.when_done).toMatchObject({ type: 'string', enum: ['stay', 'close'] });
+  });
+
+  it('to write and to read are harmless too', () => {
+    const [, send, read] = toolsFor({ agents: ['first-agent'], standing: ALONE });
+    const HARMLESS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+    expect([send?.annotations, send?.inputSchema.required, read?.annotations, read?.inputSchema.properties]).toStrictEqual([HARMLESS, ['text'], HARMLESS, {}]);
+  });
+
+  it('whoever closes by itself after its answer is told so, and that it need do nothing for that', () => {
+    const says = (closes: boolean): boolean | undefined => toolsFor({ agents: ['first-agent'], standing: opened(['passed'], { closes }) }).at(-1)?.description.includes('closes by itself');
+    expect([says(true), says(false)]).toStrictEqual([true, false]);
   });
 });

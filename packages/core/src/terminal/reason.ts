@@ -5,8 +5,8 @@ import type { TerminalState } from './state';
  * The window has concluded that by itself, so the words for it are not those of the agent.
  */
 export interface Reason {
-  /** Its turn has ended with a question, or has ended and nobody has looked; or it was at work, or a command of it was running, when everything was closed. */
-  readonly kind: 'asks' | 'command-cut-off' | 'cut-off' | 'unseen';
+  /** Its turn has ended with a question, or has ended and nobody has looked; or it was at work, or a command of it was running, when everything was closed. Or it wants to go on writing to another one, and that is for the person to say. */
+  readonly kind: 'asks' | 'command-cut-off' | 'cut-off' | 'unseen' | 'writes-on';
   /** When that was, by the clock of the machine. */
   readonly since: number;
   /** It was so before this program was started. Left out when it was not. */
@@ -40,8 +40,9 @@ const isTooEarly = ({ state, reason }: Listed): boolean => state.kind === 'backg
 /** The one that stands in the list now. */
 export const reasonShown = <Why extends Shown>({ state, reason = null }: Listed<Why>): Why | null => (GIVES_WAY[state.kind] && !isTooEarly({ state, reason }) ? reason : null);
 
-/** The agent says that it waits, or it has asked in plain words. So many are counted above the list. */
-export const needsThePerson = (terminal: Listed): boolean => terminal.state.kind === 'waiting' || reasonShown(terminal)?.kind === 'asks';
+const ASKS: ReadonlySet<Reason['kind'] | undefined> = new Set(['asks', 'writes-on']);
+/** The agent says that it waits, or it has asked in plain words, or the program asks for it. So many are counted above the list. */
+export const needsThePerson = (terminal: Listed): boolean => terminal.state.kind === 'waiting' || ASKS.has(reasonShown(terminal)?.kind);
 
 /** Since when it calls the person, for whatever reason; null when it does not. By that somebody tells one call from the next. */
 export const callsSince = (terminal: Listed<Reason> & { readonly since: number }): number | null => (terminal.state.kind === 'waiting' ? terminal.since : reasonShown(terminal)?.since ?? null);

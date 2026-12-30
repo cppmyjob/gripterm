@@ -35,6 +35,22 @@ describe('the end of a turn whose service has refused', () => {
     expect(told.slice(4)).toStrictEqual(['silent at 3: API Error: 529 Overloaded']);
   });
 
+  it('is told again when Gripterm itself has begun the turn: it looks like the last one, and is a new one', async () => {
+    const { is, shows, told, turns } = watched();
+    is('working', 'idle');
+    shows(REFUSED);
+    await seconds(9);
+    turns.called();
+    is('working', 'idle');
+    await seconds(1);
+    expect(told.at(-1)).toBe('nothing at 9: API Error: 529 Overloaded');
+    // Much later it has begun one by itself.
+    await seconds(9);
+    is('working', 'idle');
+    await seconds(1);
+    expect(told.at(-1)).toBe('nothing at 19');
+  });
+
   it('is not told again as long as the same still stands there: after a turn the person has stopped, one that has begun by itself, or in a conversation that has ended so before. The same words below something else are another one', async () => {
     const { is, shows, told, turns } = watched();
     is('idle');

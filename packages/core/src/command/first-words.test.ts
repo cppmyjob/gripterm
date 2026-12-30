@@ -36,6 +36,6 @@ describe('the first words for a new agent', () => {
 
   it('are refused when they are longer than a start can carry', () => {
     expect(asWords(` ${'a'.repeat(8000)}\n`)).toStrictEqual({ words: 'a'.repeat(8000) });
-    expect(asWords('a'.repeat(8001))).toStrictEqual({ refused: 'At most 8000 signs can go with the start. Write the task into a file and name that file here.' });
+    expect(asWords('a'.repeat(8001))).toStrictEqual({ refused: 'At most 8000 signs can go at once. Write the rest into a file and name that file here.' });
   });
 });

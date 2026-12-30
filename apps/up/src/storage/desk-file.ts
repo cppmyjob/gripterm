@@ -36,6 +36,10 @@ interface KeptTerminal {
   readonly expects?: readonly string[] | undefined;
   /** It had stopped without one of them. Then that is no news any more the next time. */
   readonly inVain?: boolean | undefined;
+  /** The words it can answer with, whether or not somebody waits. Left out when nobody ever has, and by every program before 0.1.8. */
+  readonly answers?: readonly string[] | undefined;
+  /** It has nothing to do any more with the one who has opened it. Left out when it has, and by every program before 0.1.8. */
+  readonly apart?: boolean | undefined;
 }
 type KeptReason = Pick<Reason, 'kind' | 'since'>;
 interface Kept {
@@ -53,7 +57,7 @@ const isReason = record<KeptReason>({ kind: word('asks', 'command-cut-off', 'cut
 const isOrigin = oneOf<Origin>(record<Extract<Origin, { by: 'agent' }>>({ by: word('agent'), number: count, name: text }), record<Extract<Origin, { by: 'person' }>>({ by: word('person') }));
 const isTerminal = record<KeptTerminal>({
   number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo, places: orMissing(isPlaces), written: orMissing(orNull(isWritten)),
-  since: orMissing(count), reason: orMissing(isReason), note: orMissing(text), group: orMissing(count), origin: orMissing(isOrigin), done: orMissing(yesOrNo), expects: orMissing(listOf(text)), inVain: orMissing(yesOrNo),
+  since: orMissing(count), reason: orMissing(isReason), note: orMissing(text), group: orMissing(count), origin: orMissing(isOrigin), done: orMissing(yesOrNo), expects: orMissing(listOf(text)), answers: orMissing(listOf(text)), apart: orMissing(yesOrNo), inVain: orMissing(yesOrNo),
 });
 const isList = record<Kept>({
   version: whole,
@@ -78,8 +82,13 @@ const ownPlace = ({ note = null, group, origin, isDone }: Terminal): Partial<Kep
   ...(note === null ? {} : { note }), ...(group === undefined ? {} : { group }), ...(origin === undefined ? {} : { origin }), ...(isDone === true ? { done: true } : {}),
 });
 
-/** What somebody waits for who has opened it. */
-const waitedFor = ({ expects = null, saidStop = false }: Terminal, isInVain: boolean): Partial<KeptTerminal> => (expects === null ? {} : { expects, ...(saidStop || isInVain ? { inVain: true } : {}) });
+/** That it has stopped is no news the next time. Whoever has written has said something at least. */
+const isKnown = ({ saidStop = false, wrote = null }: Terminal, isInVain: boolean): boolean => isInVain || saidStop || wrote !== null;
+/** What somebody waits for who has opened it. That it was to close by itself is written down nowhere: what the person has left there in the evening they find in the morning. */
+function waitedFor(terminal: Terminal, isInVain: boolean): Partial<KeptTerminal> {
+  const { answers, expects = null, isApart = false } = terminal;
+  return { ...(answers === undefined ? {} : { answers }), ...(isApart ? { apart: true } : {}), ...(expects === null ? {} : { expects, ...(isKnown(terminal, isInVain) ? { inVain: true } : {}) }) };
+}
 
 function terminalAsKept(terminal: Terminal, isInVain: boolean): KeptTerminal {
   const { address, name, agent, folder, places, conversation, state, written = null } = terminal;
@@ -107,7 +116,9 @@ const left = ({ running, since, reason, note, group, origin, done = false }: Kep
   ...(running && since !== undefined ? { restedSince: since } : {}), ...(reason === undefined ? {} : { reason: { ...reason, isEarlier: true } }), ...(note === undefined ? {} : { note }),
   ...(group === undefined ? {} : { group }), ...(origin === undefined ? {} : { origin }), ...(done ? { isDone: true } : {}),
 });
-const stillWaitedFor = ({ expects, inVain: isInVain = false }: KeptTerminal): Partial<Terminal> => (expects === undefined ? {} : { expects, ...(isInVain ? { saidStop: true } : {}) });
+const stillWaitedFor = ({ expects, answers = expects, apart: isApart = false, inVain: isInVain = false }: KeptTerminal): Partial<Terminal> => ({
+  ...(answers === undefined ? {} : { answers }), ...(isApart ? { isApart } : {}), ...(expects === undefined ? {} : { expects, ...(isInVain ? { saidStop: true } : {}) }),
+});
 
 /** A terminal as it was, without its program. */
 function again(kept: KeptTerminal, address: Address, now: number): Terminal {

@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, callsSince, finishedIn, visitedOn } from '@gripterm/core';
+import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, asksToWrite, callsSince, finishedIn, visitedOn, whyCome } from '@gripterm/core';
 import { address } from './address';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
@@ -24,6 +24,8 @@ interface Watching {
 /** What a page says to a program. */
 export type PageLetter =
   | { readonly kind: 'command'; readonly id: string; readonly deed: Deed }
+  /** The person is in the middle of something with these, and the program would not know it. They are not to close by themselves meanwhile. */
+  | { readonly kind: 'hold'; readonly terminals: readonly Address[] }
   /** How much room the page has for a terminal. */
   | { readonly kind: 'room'; readonly size: Size }
   /** A setting shall go a step up or down. The program counts, or a press that comes before its answer would be lost. */
@@ -73,10 +75,24 @@ export interface TerminalView {
   readonly group: number | null;
   /** What the terminal was called whose agent has opened this one; null when the person has opened it. */
   readonly openedBy: string | null;
+  /** The number of that terminal. */
+  readonly opener: number | null;
   /** Its work is done, and it goes when those who have finished in its group are closed. */
   readonly canGo: boolean;
+  /** It closes by itself when its work is done. Not as long as the person has noted something on it. */
+  readonly closes: boolean;
   /** What came of terminals it has opened, as long as nobody has told it so, the first news first. */
   readonly owed: readonly Owed[];
+  /** What others have written to its agent, as long as nobody has told it so. */
+  readonly mail: readonly WrittenView[];
+  /** Its agent would go on writing `to` the terminal with that number, and the person has to say whether it may; null when it does not ask. */
+  readonly asks: { readonly to: number; readonly words: string } | null;
+}
+
+/** How a message begins, and the number of the terminal it is from. */
+export interface WrittenView {
+  readonly from: number;
+  readonly words: string;
 }
 
 export interface ReasonView extends Pick<Reason, 'isUrgent' | 'kind'> {
@@ -179,7 +195,7 @@ export const isSettings = record<Settings>({ terminalText: within(DIALS.terminal
 const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
 const deed: Check<Deed> = oneOf<Deed>(
-  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text, conversation: orMissing(record<{ readonly id: string; readonly called: string }>({ id: text, called: text })), words: orMissing(text), under: orMissing(address), answers: orMissing(listOf(text)) }),
+  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text, conversation: orMissing(record<{ readonly id: string; readonly called: string }>({ id: text, called: text })), words: orMissing(text), under: orMissing(address), answers: orMissing(listOf(text)), closes: orMissing(yesOrNo) }),
   record<Extract<Deed, { kind: 'forget-folder' }>>({ kind: word('forget-folder'), folder: text }),
   record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
   record<Extract<Deed, { kind: 'let-go' }>>({ kind: word('let-go'), terminal: address }),
@@ -189,6 +205,7 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'note' }>>({ kind: word('note'), terminal: address, note: text }),
   record<Extract<Deed, { kind: 'dismiss' }>>({ kind: word('dismiss'), terminal: address }),
   record<Extract<Deed, { kind: 'drop-owed' }>>({ kind: word('drop-owed'), terminal: address, from: count }),
+  record<Extract<Deed, { kind: 'let-write' }>>({ kind: word('let-write'), terminal: address, to: count, allowed: yesOrNo }),
   record<Extract<Deed, { kind: 'move' }>>({ kind: word('move'), terminal: address, before: orNull(address) }),
   record<Extract<Deed, { kind: 'add-folder' | 'drop-folder' }>>({ kind: word('add-folder', 'drop-folder'), terminal: address, folder: text }),
   record<Extract<Deed, { kind: 'seen-folders' }>>({ kind: word('seen-folders'), terminal: address }),
@@ -208,6 +225,7 @@ const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'question' }>>({ kind: word('question'), id: text, question: isQuestion }),
   record<Watching>({ kind: word('watch', 'unwatch'), terminal: address }),
   record<Extract<PageLetter, { kind: 'view' }>>({ kind: word('view'), terminal: orNull(address) }),
+  record<Extract<PageLetter, { kind: 'hold' }>>({ kind: word('hold'), terminals: listOf(address) }),
   record<Extract<PageLetter, { kind: 'seen' }>>({ kind: word('seen'), terminal: address, chars: count }),
 );
 
@@ -223,7 +241,7 @@ const part: Check<ScreenPart> = oneOf<ScreenPart>(
   record<Extract<ScreenPart, { kind: 'size' }>>({ kind: word('size'), size }),
 );
 
-const reason: Check<ReasonView> = record<ReasonView>({ kind: word('asks', 'command-cut-off', 'cut-off', 'unseen'), isUrgent: orMissing(yesOrNo), isEarlier: yesOrNo, forMs: count });
+const reason: Check<ReasonView> = record<ReasonView>({ kind: word('asks', 'command-cut-off', 'cut-off', 'unseen', 'writes-on'), isUrgent: orMissing(yesOrNo), isEarlier: yesOrNo, forMs: count });
 
 const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<DeskLetter>({
@@ -233,7 +251,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), canGo: yesOrNo, owed: listOf(record<Owed>({ from: count, answer: orNull(text) })) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: yesOrNo, owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, words: text })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count) })),
   }),
@@ -273,15 +291,28 @@ export const readProgramLetter = (written: string): Reading<ProgramLetter> => re
 
 const reasonView = ({ kind, since, isEarlier = false, isUrgent }: Reason, now: number): ReasonView => ({ kind, ...(isUrgent === undefined ? {} : { isUrgent }), isEarlier, forMs: Math.max(0, now - since) });
 
-/** Where it stands among the others, why, and what it is to hear of them. */
-function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'canGo' | 'group' | 'openedBy' | 'owed'> {
-  const { group = null, origin, owed = [] } = terminal;
-  return { group, openedBy: origin?.by === 'agent' ? origin.name : null, canGo: finishedIn(terminals, terminal).includes(terminal), owed };
+/** Enough to see what it is about. */
+const MOST_OF_A_MESSAGE = 300;
+const beginning = (words: string): string => (words.length > MOST_OF_A_MESSAGE ? `${words.slice(0, MOST_OF_A_MESSAGE)}\u2026` : words);
+
+/** Where it stands among the others, why, and what becomes of it. */
+function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'canGo' | 'closes' | 'group' | 'openedBy' | 'opener'> {
+  const { group = null, origin, closes = null, note = null } = terminal;
+  const { name: openedBy, number: opener } = origin?.by === 'agent' ? origin : { name: null, number: null };
+  return { group, openedBy, opener, canGo: finishedIn(terminals, terminal).includes(terminal), closes: closes !== null && note === null };
+}
+
+/** What its agent is still to hear of others, and what it would say to them. */
+function wordsBetween(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'asks' | 'mail' | 'owed'> {
+  const { owed = [], mail = [] } = terminal;
+  const asks = asksToWrite(terminals, terminal);
+  return { owed, mail: mail.filter((one) => one.isTold !== true).map(({ from, text: words }) => ({ from, words: beginning(words) })), asks: asks === null ? null : { to: asks.to, words: beginning(asks.text) } };
 }
 
 function terminalView(terminals: readonly Terminal[], terminal: Terminal, now: number): TerminalView {
-  const { address: where, name, agent, folder, state: what, since, begun = false, firstWords = null, reason: why = null, note = null } = terminal;
-  return { address: where, name, agent, folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), call: callsSince(terminal), note, ...placeIn(terminals, terminal) };
+  const { address: where, name, agent, folder, state: what, since, begun = false, firstWords = null, note = null } = terminal;
+  const why = whyCome(terminals, terminal);
+  return { address: where, name, agent, folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), call: callsSince({ ...terminal, reason: why }), note, ...placeIn(terminals, terminal), ...wordsBetween(terminals, terminal) };
 }
 
 /** The desk as a page may see it. The conversation stays at home: nobody else can use its number. Whoever wants to know about folders asks. */

@@ -93,6 +93,21 @@ describe('what the person answers', () => {
     expect(told).toStrictEqual([]);
   });
 
+  it('written into a question in the middle of a turn is a word to the agent. Whoever only chooses says nothing to it', async () => {
+    const after = async (...keys: readonly string[]): Promise<readonly string[]> => {
+      const { is, told, turns } = watched();
+      is('working', 'waiting');
+      for (const key of keys) turns.typed(key);
+      is('working');
+      await seconds(1);
+      return told;
+    };
+    const chosen = await Promise.all([[ENTER], ['2', ENTER], ['n', ENTER], ['\u001B[A', '\u001B[B', '\u001BOB', '\u001B[A', ENTER], ['not yet']].map(async (keys) => await after(...keys)));
+    expect(chosen.flat()).toStrictEqual([]);
+    const written = await Promise.all([['n', 'o', 't', ENTER], ['Use the other folder', ENTER], ['\u001B[200~\u0434\u0440\u0443\u0433\u0430\u044F\u001B[201~', ENTER]].map(async (keys) => await after(...keys)));
+    expect(written).toStrictEqual([['answered'], ['answered'], ['answered']]);
+  });
+
   it('to a question with choices at the end of a turn is one with every key that takes it off the screen', async () => {
     const ended = async (): Promise<ReturnType<typeof watched>> => {
       const all = watched();

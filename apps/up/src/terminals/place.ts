@@ -103,6 +103,7 @@ export class Place {
     const isAKey = by === 'person' && !IS_LOOKED_AT.has(text);
     // Before the program hears of it: it may answer at once.
     if (isAKey) this._turns?.typed(text);
+    if (by === 'gripterm' && text === ENTER) this._turns?.called();
     this._run?.type(text);
     if (isAKey) this._follow(text);
   }

@@ -106,6 +106,26 @@ that into the first terminal, and the agent goes on:
 While the first agent works, has asked you something, or you have begun to write there, that line
 waits above its terminal. A press on it takes it away, when you have said it yourself.
 
+**Does the new terminal close?** The agent that opens it says so with `when_done`. With `stay`, the
+usual, you close it. With `close` it goes by itself, a few seconds after the new agent has given its
+answer and has come to rest, and for ten seconds `Alt+Z` brings it back. It stays all the same when
+it ends with a question or an error, when you have said or noted something there or have started it
+again, and as long as you are busy in it. Without an answer to give it also waits until the first
+agent has read what it has written, and has come back to it when that was a question. What is still
+there when you close the window stays until you close it. So tell the first agent, and not the new
+one: "open a terminal for the test, and let it close by itself".
+
+**They can write to each other**, any text and as often as they like, with `send_message` and
+`read_messages`. Gripterm types only that there is something, and the agent fetches the words
+itself. So it does not take them for yours:
+
+    Gripterm, not the person: terminal t12 has written to you. Call read_messages.
+
+Whoever has answered and gets another message can answer once more: "I have mended it, test it
+again". When the first agent has written ten times to the same terminal without a word from you, the
+next message waits. The first one asks you then, in red, and below its terminal you say whether it
+may go on.
+
 When to do this and what to wait for your own rules say, in `CLAUDE.md` for Claude Code and in
 `AGENTS.md` for Codex. For example:
 
@@ -119,17 +139,19 @@ conversation it comes from.
 **Whether you are asked** is a matter of your permissions, as with everything an agent does. In
 Claude Code the name to use is `mcp__gripterm__open_terminal`. Under `permissions` in its settings
 `ask` asks you every time, `allow` never does, and `deny` takes it away. In Codex these lines in
-`config.toml` take it away, and the answers with it:
+`config.toml` take it away, and the answers and messages with it:
 
     [mcp_servers.gripterm]
     enabled = false
     url = "http://127.0.0.1"
 
-To answer needs no permission: an agent can say one of the words somebody waits for, and nothing
-else.
+To answer, to write and to read need no permission. In Claude Code `ask` or `deny` with
+`mcp__gripterm__send_message` changes that.
 
-Agents can have eight terminals open that are not done yet, and thirty in all. For you there is no
-limit. An agent cannot write into another terminal, close it or give it a name, and first words
+Agents can have eight terminals open that are not done yet, and thirty in all. Without a word from
+you they open no more than thirty one after the other, also when each closes by itself. For you
+there is no limit. An agent cannot type into another terminal, close it or give it a name. It
+reaches nobody but the one that has opened its terminal and those it has opened itself. First words
 that would change your settings, your account or your rights are refused.
 
 A proxy that the environment names does not stand between the agents and Gripterm. One that stands
