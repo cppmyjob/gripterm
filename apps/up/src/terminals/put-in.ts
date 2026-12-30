@@ -28,20 +28,37 @@ async function comesTo({ look }: Line, is: (line: string | null) => boolean): Pr
   return false;
 }
 
-/**
- * Puts a text into the line of an agent, and sends it only when it is seen there. A question
- * that has come up meanwhile has taken its place, and nothing answers that. Tells why not.
- */
-export async function putIn(line: Line, text: string, send: boolean): Promise<string | null> {
-  const before = await line.look();
-  if (before === null) return 'The agent shows no line to write in now. Have a look at its terminal.';
-  if (!send) {
-    line.paste(before === '' ? text : ` ${text}`);
-    return null;
-  }
+/** Sends it only when it is seen there. A question that has come up meanwhile has taken its place, and nothing answers that. */
+async function sendIn(line: Line, before: string, text: string): Promise<string | null> {
   if (before !== '') return 'Something is begun in the line of the agent already. Send it or take it away in its terminal.';
   line.paste(text);
   if (!await comesTo(line, (now) => shows(now, text))) return 'Your words are not seen in the line of the agent, so they were not sent. Have a look at its terminal.';
   line.enter();
   return await comesTo(line, (now) => now === null || now === '') ? null : 'Your words stand in the line of the agent and have not left it. Have a look at its terminal.';
+}
+
+/** What came of a text: why it is not there, and whether it was seen. The next one waits for that. */
+interface Put {
+  readonly refused: string | null;
+  readonly isSeen?: Promise<boolean>;
+}
+
+async function putIn(line: Line, text: string, send: boolean): Promise<Put> {
+  const before = await line.look();
+  if (before === null) return { refused: 'The agent shows no line to write in now. Have a look at its terminal.' };
+  if (send) return { refused: await sendIn(line, before, text) };
+  line.paste(before === '' ? text : ` ${text}`);
+  return { refused: null, isSeen: comesTo(line, (now) => now !== before) };
+}
+
+/** Puts texts into the lines of agents. One may take two that come in one breath for one, so each waits until the one before it is seen. */
+export class Lines {
+  private readonly _last = new Map<string, Promise<unknown>>();
+
+  /** `whose` tells one line from the others. Tells why not. */
+  public async put(whose: string, line: Line, text: string, send: boolean): Promise<string | null> {
+    const put = (this._last.get(whose) ?? Promise.resolve()).then(async () => await putIn(line, text, send));
+    this._last.set(whose, put.then(async ({ isSeen }) => await isSeen, () => undefined));
+    return (await put).refused;
+  }
 }

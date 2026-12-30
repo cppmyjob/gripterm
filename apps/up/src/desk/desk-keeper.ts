@@ -3,7 +3,7 @@ import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
 import type { Place } from '../terminals/place';
-import { putIn } from '../terminals/put-in';
+import { Lines } from '../terminals/put-in';
 import { LastWords } from './last-words';
 import { Stops } from './stops';
 import { Teller } from './teller';
@@ -55,6 +55,7 @@ export class DeskKeeper {
   /** Which terminal the person has before them, by the page, and since when. */
   private readonly _inView = new Map<string, { readonly terminal: Address; readonly since: number }>();
   private readonly _words = new LastWords();
+  private readonly _lines = new Lines();
   private readonly _teller: Teller;
   private readonly _stops = new Stops((terminal) => { this.learn(terminal, { kind: 'in-vain' }); });
   private _desk: Desk;
@@ -243,7 +244,7 @@ export class DeskKeeper {
   /** The state on the desk may be older than the screen, so the agent looks at that first. */
   private async _put(terminal: Terminal, { text, send }: Extract<Effect, { kind: 'put' }>): Promise<string | null> {
     const [place, agent] = [this._placeOf(terminal.address), this._agent(terminal.agent)];
-    return await putIn({
+    return await this._lines.put(keyOf(terminal.address), {
       look: async () => agent?.line(await place.look()) ?? null,
       paste: (words) => { place.paste(words); },
       enter: () => { place.type('\r'); },

@@ -181,9 +181,11 @@ describe('the path of a file for the agent', () => {
     await key('KeyI', ALT);
     await answered('The agent asks something. Answer it in its terminal first.');
     expect([text('.notice'), document.activeElement?.textContent.includes('a.ts')]).toStrictEqual(['The agent asks something. Answer it in its terminal first.', true]);
-    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-    await page.whenStable();
-    expect(root().querySelector('.notice')).toBeNull();
+    // Whoever writes on just then has not read it yet.
+    const goOn = async (): Promise<Element | null> => { document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })); await page.whenStable(); return root().querySelector('.notice'); };
+    expect(await goOn()).not.toBeNull();
+    vi.advanceTimersByTime(3000);
+    expect(await goOn()).toBeNull();
   });
 
   it('beside a file in the whole width it goes to the words that are begun', async () => {

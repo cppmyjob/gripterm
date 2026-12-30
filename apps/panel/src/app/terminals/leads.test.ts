@@ -167,11 +167,13 @@ describe('a press goes there', () => {
     expect(text('g-which-file')).toContain('There is no file “src/lost.ts” here.');
   });
 
-  it('a page of the web opens in the browser of the person, and they hear when it does not. The next thing they do takes that away', async () => {
+  it('a page of the web opens in the browser of the person, and they hear when it does not. What they do when they have had the time to read it takes that away', async () => {
     await follow(words('the change', { addresses: ['https://example.com/12'] }));
     expect(program.questions('elsewhere')).toStrictEqual([{ kind: 'elsewhere', what: 'browser', path: 'https://example.com/12', line: null }]);
     await tell('elsewhere', 'There is no browser.');
+    await key('KeyA');
     expect(text('.notice')).toBe('There is no browser.');
+    vi.setSystemTime(Date.now() + 3000);
     await key('KeyA');
     expect(root().querySelector('.notice')).toBeNull();
   });

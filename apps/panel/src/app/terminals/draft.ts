@@ -25,11 +25,13 @@ export class Draft {
   public readonly isUnder = signal(false);
   /** What the agent is to begin with. */
   public readonly words = signal('');
-  /** A file the person has come here from. Its path alone is no message yet. */
-  public readonly file = signal<Handed | null>(null);
+  /** The files that stand in the words. Their paths alone are no message yet. */
+  public readonly files = signal<readonly Handed[]>([]);
   /** Another one, and the form does not know of it yet. */
   public readonly handed = signal<Handed | null>(null);
-  public readonly isBegun = computed(() => { const words = this.words().trim(); return words !== '' && words !== this.file()?.words; });
+  public readonly isBegun = computed(() => { const words = this.words().trim(); return words !== '' && words !== this.files().map((file) => file.words).join(' '); });
+  /** Pictures that were let go here, until their copies are made. */
+  private _coming: Promise<unknown> = Promise.resolve();
 
   /** The form is there. Whoever has begun nothing mostly wants the same agent as the one in front, in the same folder. */
   public open({ agent, folder, under }: { readonly agent: string | null; readonly folder: string; readonly under: Address | null }): void {
@@ -43,11 +45,21 @@ export class Draft {
     this._empty();
   }
 
-  /** The path of the file comes behind what is begun, and the next words behind that. */
+  /** The path of the file comes behind what stands there, and the next words behind that. */
   public take(file: Handed): void {
-    this.words.set(`${this.isBegun() ? `${this.words().trimEnd()} ` : ''}${file.words} `);
-    this.file.set(file);
+    const words = this.words().trimEnd();
+    this.words.set(`${words === '' ? '' : `${words} `}${file.words} `);
+    this.files.update((all) => [...all, file]);
     this.handed.set(null);
+  }
+
+  /** The agent is not to begin without what is on its way here. */
+  public expect(coming: Promise<unknown>): void {
+    this._coming = Promise.all([this._coming, coming]);
+  }
+
+  public async whole(): Promise<void> {
+    await this._coming;
   }
 
   /** The terminal is there. What was written meanwhile is for another one. */
@@ -57,6 +69,6 @@ export class Draft {
 
   private _empty(): void {
     this.words.set('');
-    this.file.set(null);
+    this.files.set([]);
   }
 }

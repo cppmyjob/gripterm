@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { keyOf } from '@gripterm/core';
+import { type Address, keyOf } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { Sheets } from '../files/sheets';
 
@@ -31,11 +31,10 @@ export class Replies {
     this._become(this._key(), { ...NOTHING, words, beside: this._sheets.front()?.path ?? null });
   }
 
-  /** The path of a file, after what is there. The words before it may be on their way. */
-  public add(path: string): void {
-    const { words, leaves } = this.reply();
-    this.write(words.trim() === '' ? path : `${words.trimEnd()} ${path}`);
-    this._become(this._key(), { ...this.reply(), leaves });
+  /** The path of a file, after what is there for this terminal. The words before it may be on their way. */
+  public add(path: string, { terminal, beside }: { readonly terminal: Address; readonly beside: string | null }): void {
+    const { words, leaves } = this._all().get(keyOf(terminal)) ?? NOTHING;
+    this._become(keyOf(terminal), { ...NOTHING, words: words.trim() === '' ? path : `${words.trimEnd()} ${path}`, leaves, beside });
   }
 
   public async send(): Promise<void> {

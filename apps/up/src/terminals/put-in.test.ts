@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { putIn } from './put-in';
+import { Lines } from './put-in';
 
 const LONG = 'word and '.repeat(20).trim();
 
@@ -7,11 +7,11 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 /** An agent whose line is drawn by the test: `after` tells what stands in it after a paste and after Enter. */
-function line(before: string | null, after: { readonly paste?: (text: string) => string | null; readonly enter?: () => string | null } = {}): { readonly did: string[]; readonly put: (text: string, send?: boolean) => Promise<string | null> } {
+function line(before: string | null, after: { readonly paste?: (text: string) => string | null; readonly enter?: () => string | null } = {}, lines = new Lines()): { readonly did: string[]; readonly put: (text: string, send?: boolean) => Promise<string | null> } {
   let now = before;
   const did: string[] = [];
   const put = async (text: string, send = true): Promise<string | null> => {
-    const answer = putIn({
+    const answer = lines.put('one', {
       look: async () => await Promise.resolve(now),
       paste: (words) => { did.push(`paste ${words}`); now = (after.paste ?? ((same): string => same))(words); },
       enter: () => { did.push('enter'); now = (after.enter ?? ((): string => ''))(); },
@@ -55,6 +55,30 @@ describe('a path', () => {
     const [empty, begun] = [line(''), line('look at')];
     expect([await empty.put('C:\\a.md', false), empty.did]).toStrictEqual([null, ['paste C:\\a.md']]);
     expect([await begun.put('C:\\a.md', false), begun.did]).toStrictEqual([null, ['paste  C:\\a.md']]);
+  });
+
+  it('waits until the one before it is seen, because an agent may take two that come in one breath for one, but not for ever', async () => {
+    const did: string[] = [];
+    const now = { line: 'look at' };
+    const lines = new Lines();
+    const one = { look: async () => await Promise.resolve(now.line), paste: (text: string) => { did.push(text); }, enter: () => undefined };
+    const all = ['a.png', 'b.png', 'c.png'].map(async (text) => await lines.put('one', one, text, false));
+    const [another] = [lines.put('two', one, 'x.png', false), await vi.advanceTimersByTimeAsync(1000)];
+    expect([await all[0], await another, did]).toStrictEqual([null, null, [' a.png', ' x.png']]);
+    now.line = 'look at [Image #1]';
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(did.slice(2)).toStrictEqual([' b.png']);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect([await Promise.all(all), did.slice(3)]).toStrictEqual([[null, null, null], [' c.png']]);
+  });
+
+  it('goes there also when the terminal of the one before it was gone just then', async () => {
+    const did: string[] = [];
+    const [lines, takes] = [new Lines(), { paste: (text: string) => { did.push(text); }, enter: () => undefined }];
+    const first = lines.put('one', { ...takes, look: async () => await Promise.reject(new Error('gone')) }, 'a.png', false).catch((error: unknown) => String(error));
+    const second = lines.put('one', { ...takes, look: async () => await Promise.resolve('') }, 'b.png', false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect([await first, await second, did]).toStrictEqual(['Error: gone', null, ['b.png']]);
   });
 
   it('answers no question', async () => {

@@ -245,8 +245,13 @@ newer one on its first screen, and "Update now" is chosen already.
   file appears with the first task. `codex resume <whole id>` brings the
   conversation back.
 - A folder nobody trusted: a question on the screen, and no title of its own. While
-  nobody is signed in a moving picture is drawn above it, so the screen is not still
-  (sources). After a No it clears the screen and ends, with the code 0 (2026-12-30).
+  nobody is signed in a moving picture is drawn above it: 410 pieces in 8.5 s and never a
+  pause of 0.1 s. Whoever is signed in sees the question alone, and nothing moves. After a
+  No it clears the screen within 0.1 s and ends a second later, with the code 0 (2026-12-30).
+- It takes the path of a picture for the picture only when nothing else comes with it. Two
+  pastes one after the other are one text for it. When the next one waits until the first is
+  seen in the line, after 0.12 s, each becomes a picture. In the first seconds after the start
+  even one may stay a path. Claude Code takes several at once (2026-12-30).
 - Hooks work, but on Windows each of them starts PowerShell. We do not use them.
 - Keys that come faster than a person types are taken for a paste, and in a paste Enter
   begins a new line.

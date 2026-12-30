@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import type { Address } from '@gripterm/core';
 import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
 import { asWords } from '../files/carried';
@@ -13,6 +14,16 @@ import { Replies } from './replies';
 /** One in a letter takes a third more, and a letter has its limit. */
 const LARGEST_PICTURE = 10_485_760;
 const ONLY_PICTURES = 'Only a picture can be dropped here: the browser does not say where a file lies. In the Explorer Ctrl+Shift+C copies its path, and here Ctrl+V pastes it.';
+const TOO_LARGE = 'Only a picture of up to 10 MB can be dropped here. In the Explorer Ctrl+Shift+C copies the path of a larger one, and here Ctrl+V pastes it.';
+
+/** Takes words, and tells why not. */
+type Taker = (words: readonly string[]) => Promise<string | null> | null;
+
+/** Why these are not taken; null when they are. */
+function whyNot(files: readonly File[]): string | null {
+  if (!files.every(({ type }) => type.startsWith('image/'))) return ONLY_PICTURES;
+  return files.some(({ size }) => size > LARGEST_PICTURE) ? TOO_LARGE : null;
+}
 
 /** What is in a file, in the letters of a letter; nothing when it cannot be read, and that is no picture. */
 async function dataOf(file: File): Promise<string> {
@@ -49,18 +60,45 @@ export class HandOver {
 
   /** Files of another program, let go over the terminal. An agent gets a copy of a picture. Of a text it would change the copy, and the person would look at the file. */
   public async bring(files: readonly File[]): Promise<void> {
-    if (!files.every(({ type, size }) => type.startsWith('image/') && size <= LARGEST_PICTURE)) { this._notice.words.set(ONLY_PICTURES); return; }
-    const answers = await Promise.all(files.map(async (file) => await this._questions.ask({ kind: 'copy', name: file.name, data: await dataOf(file) })));
-    const refused = answers.find((answer) => answer.refused !== null)?.refused;
-    if (refused === undefined) await this.give(answers.map(({ told }) => asWords(told?.path ?? '')).join(' '));
-    else this._notice.words.set(refused);
+    const why = whyNot(files);
+    this._notice.words.set(why);
+    if (why !== null) return;
+    // The copies take a moment, and the person may be somewhere else by then. So the keyboard comes here now and not later.
+    const take = this._whoeverIsHere();
+    this._attention.toTheTerminal();
+    const brought = this._copied(files, take);
+    if (this._doing.creating()) this._draft.expect(brought);
+    const refused = await brought;
+    if (refused !== null) this._notice.words.set(refused);
   }
 
-  public async give(words: string): Promise<void> {
-    const terminal = this._desk.chosen()?.address;
-    if (this._sheets.wide()) this._replies.add(words);
-    const { refused } = this._sheets.wide() || terminal === undefined ? { refused: null } : await this._desk.ask({ kind: 'put', terminal, text: words, send: false });
+  public async give(path: string, words = asWords(path)): Promise<void> {
+    if (this._doing.creating()) { this._draft.handed.set({ path, words }); return; }
+    const refused = await this._whoeverIsHere()([words]);
     this._notice.words.set(refused);
     if (refused === null) this._attention.toTheTerminal();
+  }
+
+  private async _copied(files: readonly File[], take: Taker): Promise<string | null> {
+    const answers = await Promise.all(files.map(async (file) => await this._questions.ask({ kind: 'copy', name: file.name, data: await dataOf(file) })));
+    return answers.find((answer) => answer.refused !== null)?.refused ?? await take(answers.map(({ told }) => asWords(told?.path ?? '')));
+  }
+
+  /** What the person has before them now: the form for a new terminal, the line below a file, or the terminal in front. */
+  private _whoeverIsHere(): Taker {
+    const terminal = this._desk.chosen()?.address;
+    if (terminal === undefined || this._doing.creating()) return (words) => { for (const one of words) this._draft.take({ path: '', words: one }); return null; };
+    if (!this._sheets.wide()) return async (words) => await this._put(terminal, words);
+    const beside = this._sheets.front()?.path ?? null;
+    return (words) => { this._replies.add(words.join(' '), { terminal, beside }); return null; };
+  }
+
+  /** One after the other: an agent takes a path for a picture only when it comes alone. */
+  private async _put(terminal: Address, words: readonly string[]): Promise<string | null> {
+    for (const text of words) {
+      const { refused } = await this._desk.ask({ kind: 'put', terminal, text, send: false });
+      if (refused !== null) return refused;
+    }
+    return null;
   }
 }

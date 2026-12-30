@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, inje
 import { needsThePerson } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
-import { carried, carries } from '../files/carried';
+import { bringsFiles, carried, carries } from '../files/carried';
 import { Attention } from '../look/attention';
 import { HandOver } from './hand-over';
 import { Replies } from './replies';
@@ -63,10 +63,11 @@ export class ReplyLine {
   }
 
   protected over(event: DragEvent): void {
-    if (carries(event)) event.preventDefault();
+    if (carries(event) || bringsFiles(event)) event.preventDefault();
   }
 
   protected take(event: DragEvent): void {
     if (carries(event)) void this._handOver.give(carried(event));
+    else if (bringsFiles(event)) void this._handOver.bring([...event.dataTransfer?.files ?? []]);
   }
 }

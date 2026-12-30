@@ -228,7 +228,7 @@ export class App {
   }
 
   protected over(event: DragEvent): void {
-    if ((carries(event) || bringsFiles(event)) && this.desk.chosen() !== null) event.preventDefault();
+    if (carries(event) || bringsFiles(event)) event.preventDefault();
   }
 
   /** A file from one of the lists, or from another program. */
@@ -265,7 +265,7 @@ export class App {
   private _givePath(): void {
     const path = this.attention.row() ?? (this.files().open ? this.sheets.front()?.path ?? null : null);
     if (path === null) this.notice.words.set('Which file? Open one, or go to it in the list of files.');
-    else void this._handOver.give(this._handOver.asPlace(path));
+    else void this._handOver.give(path, this._handOver.asPlace(path));
   }
 
   /** A key that is still held after it has done its work means the same, and the agent does not hear the rest of it. */

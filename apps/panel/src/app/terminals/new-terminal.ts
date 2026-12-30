@@ -103,12 +103,12 @@ export class NewTerminal {
   protected readonly taken = computed<EarlierView | null>(() => { const chosen = this.draft.conversation(); return this.fitting().find(({ id }) => id === chosen?.id) ?? chosen; });
 
   /** The words name a file whose changes only this window knows. */
-  protected readonly isUnsaved = computed(() => { const file = this.draft.file(); return file !== null && this.draft.words().includes(file.words) && this._sheets.unsaved().includes(file.path); });
+  protected readonly isUnsaved = computed(() => this.draft.files().some((file) => this.draft.words().includes(file.words) && this._sheets.unsaved().includes(file.path)));
 
   private readonly _sheets = inject(Sheets);
   private readonly _attention = inject(Attention);
   private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private _gone = false;
+  private readonly _gone = signal(false);
 
   constructor() {
     // Taken once: the agent in front may move to another folder, and the person is writing here.
@@ -131,7 +131,7 @@ export class NewTerminal {
       }
     });
     inject(DestroyRef).onDestroy(() => {
-      this._gone = true;
+      this._gone.set(true);
       this.desk.stopBrowsing();
     });
     effect((onCleanup) => {
@@ -183,7 +183,7 @@ export class NewTerminal {
   protected async browse(field: HTMLInputElement): Promise<void> {
     this.refused.set(null);
     const { folder, refused } = await this.desk.browse(asCopied(this.place()));
-    if (this._gone) return;
+    if (this._gone()) return;
     this.refused.set(refused);
     if (folder === null) return;
     this.sought.set('');
@@ -192,16 +192,19 @@ export class NewTerminal {
   }
 
   protected async start(): Promise<void> {
-    const [agent, taken, words] = [this.picked(), this.taken(), this.draft.words()];
+    const [agent, taken] = [this.picked(), this.taken()];
     if (agent === null || this.pending()) return;
     this.refused.set(null);
     this.pending.set(true);
+    await this.draft.whole();
+    if (this._gone()) return;
+    const words = this.draft.words();
     // What is written there has found that conversation, and is not to be its new name.
     const talk = taken === null ? { name: this.typed() } : { name: '', conversation: { id: taken.id, called: taken.called } };
     const { refused, opened } = await this.desk.ask({ kind: 'open', agent, folder: this.where(), ...talk, ...this._more(words) });
     if (refused === null) this.draft.started(words);
     // The person has gone on to something else, or the first terminal has taken the place of this form.
-    if (this._gone) return;
+    if (this._gone()) return;
     this.pending.set(false);
     this.refused.set(refused);
     if (refused !== null) return;

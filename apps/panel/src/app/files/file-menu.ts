@@ -3,7 +3,6 @@ import { lastPart } from '@gripterm/core';
 import { Questions } from '../connection/questions';
 import { givesTheKeyboardBack } from '../look/gives-back';
 import { HandOver } from '../terminals/hand-over';
-import { asWords } from './carried';
 import { Tree, folderOf } from './tree';
 
 /** What the menu is about. */
@@ -88,7 +87,7 @@ export class FileMenuList {
         { words: 'Rename', key: 'F2', act: (): void => { this._tree.write('name', path); } },
         { words: 'Move to the Recycle Bin', key: 'Delete', act: (): void => { this.menu.leaving.set(path); } },
       ] : []),
-      { words: 'Put the path into the terminal', key: 'Alt+I', act: () => { void this._handOver.give(asWords(path)); } },
+      { words: 'Put the path into the terminal', key: 'Alt+I', act: () => { void this._handOver.give(path); } },
       ...(isFolder ? [] : [{ words: 'New terminal with this file', act: (): void => { this._handOver.toANewOne(path); } }]),
       { words: 'Copy the path', act: () => { this.menu.copy(path); } },
       ...(isFolder ? [] : [{ words: 'Open in the editor', act: (): void => { void this.menu.elsewhere('editor', path); } }]),

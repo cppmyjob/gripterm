@@ -69,6 +69,13 @@ describe('a new terminal for a file', () => {
     expect(words()).toBe(`Compare ${at('a.ts')} with "${at('my plan.md')}" |`);
   });
 
+  it('takes the path too when that is given to the terminal while the form lies over it', async () => {
+    await key('KeyN', ALT);
+    find('g-file-row button', 'a.ts').focus();
+    await key('KeyI', ALT);
+    expect([words(), program.deeds]).toStrictEqual([`${at('a.ts')} |`, []]);
+  });
+
   it('is no message yet as long as there is nothing but the path', async () => {
     await fromTheMenu('a.ts');
     expect(asks()).toBe(false);
@@ -92,6 +99,9 @@ describe('a new terminal for a file', () => {
     await press('Cancel');
     await fromTheFile();
     expect([words(), status()]).toStrictEqual([`${at('a.ts')} |`, 'This file has changes that are not saved. The agent reads what is on the disk.']);
+    // Also with another one behind it.
+    await fromTheMenu('my plan.md');
+    expect(status()).not.toBeNull();
     await say('check the prices');
     expect(status()).toBeNull();
   });
