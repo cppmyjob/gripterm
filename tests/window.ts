@@ -124,6 +124,12 @@ export class OpenedWindow {
     return await this.page.locator('g-terminal-list li button', { has: this.page.getByText(name, { exact: true }) }).getAttribute('data-state');
   }
 
+  /** What the list says of a terminal, and the words of its agent below the name; null when there are none. */
+  public async says(name: string): Promise<{ readonly word: string; readonly words: string | null }> {
+    const row = this.page.locator('g-terminal-list li button', { has: this.page.locator('.name').getByText(name, { exact: true }) });
+    return { word: await row.locator('.state').innerText(), words: (await row.locator('.words').allInnerTexts())[0] ?? null };
+  }
+
   /** Who is in the list, from the top. */
   public async names(): Promise<readonly string[]> {
     return await this.page.locator('g-terminal-list .name').allInnerTexts();

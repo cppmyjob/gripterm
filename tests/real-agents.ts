@@ -6,8 +6,8 @@ import { codexEnvironment } from './models/codex-profile.ts';
 import { scriptedOpenAi } from './models/openai.ts';
 import type { OpenedWindow } from './window.ts';
 
-/** Long enough for a person to see that somebody works, and for the list to show it. */
-const THINKS_MS = 1500;
+/** Long enough for a person to see that somebody works, and for the list to show it: a shorter turn passes it by now and then. */
+const THINKS_MS = 2000;
 /** As a quick person types. What comes faster is taken for a paste, and in a paste Enter begins a new line. */
 const BETWEEN_KEYS_MS = 45;
 const BEFORE_ENTER_MS = 400;
@@ -25,6 +25,8 @@ function orderIn(text: string): { readonly order: string; readonly name: string 
   return { order, name };
 }
 export const answerFor = (name: string): string => `This is the answer for ${name}.`;
+/** What an agent asks in plain words after `order:wonder`. */
+export const QUESTION = 'The price is a third of a second late. Shall I move it to the server?';
 
 /** Two scripted models, and the environment in which both real agents know nobody else. */
 export interface Agents {
@@ -45,13 +47,14 @@ export async function realAgents(home: string, folders: readonly string[], claud
   let spokeAt = 0;
   let asked = 0;
   const think = async (text: string, hasResult: boolean): Promise<{ readonly order: string; readonly name: string }> => {
-    const said = hasResult ? { order: 'answer', name: 'the one who was allowed' } : orderIn(text);
+    // After a No the next order comes together with the news of it.
+    const said = hasResult && !text.includes('order:') ? { order: 'answer', name: 'the one who was allowed' } : orderIn(text);
     await pause(THINKS_MS);
     spokeAt = Date.now();
     asked += 1;
     return said;
   };
-  const wordsFor = (order: string, name: string): string => (order === 'tell' ? told : answerFor(name));
+  const wordsFor = (order: string, name: string): string => ({ tell: told, wonder: `I have looked at it.\n\n${QUESTION}` }[order] ?? answerFor(name));
   const anthropic = await scriptedAnthropic(async ({ text, results }) => {
     const { order, name } = await think(text, results.length > 0);
     if (order === 'think') return null;
