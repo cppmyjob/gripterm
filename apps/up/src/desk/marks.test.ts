@@ -112,6 +112,18 @@ describe('an error of the service', () => {
     expect(lines).toStrictEqual([ERROR, ERROR, 'background', ERROR]);
   });
 
+  it('is told each time when the person says the same again and again, and nothing on the screen tells one from the next', async () => {
+    const world = await wholeDesk();
+    const lines: string[] = [];
+    for (let time = 0; time < 4; time += 1) {
+      await turn(world, refused('go on'));
+      lines.push(world.list(1));
+      comes(world);
+      goes(world);
+    }
+    expect(lines).toStrictEqual([ERROR, ERROR, ERROR, ERROR]);
+  });
+
   it('is told also when the person has only closed something with Esc in that turn, or has stopped the one before and asked again at once', async () => {
     const [closed, again] = [await wholeDesk(), await wholeDesk()];
     closed.agent(1).typed(ENTER);
@@ -174,6 +186,50 @@ describe('a program that ends before its agent is there', () => {
     return world.keeper.desk.terminals[1]?.state;
   };
   const TRUST: Said = { kind: 'choice', words: 'Trust this folder?' };
+
+  /** For so long this stands on the screen, and a picture moves above it. */
+  const moves = async ({ agent }: World, said: Said, forSeconds: number): Promise<void> => {
+    for (let gone = 0; gone < forSeconds; gone += 0.05) { agent(2).shows(said); await seconds(0.05); }
+  };
+  const opened = async (): Promise<World> => {
+    const world = await wholeDesk();
+    await world.keeper.command(PERSON, { kind: 'open', name: '', agent: 'first', folder: '/' });
+    await seconds(0);
+    return world;
+  };
+
+  it('waits for the person as soon as its question stands there, whatever moves above it, and only starts when that is gone. What looks like one only while an old conversation is drawn calls nobody, and the agent may speak for itself', async () => {
+    const [world, silent] = [await opened(), await opened()];
+    const lines = [world.list(2)];
+    for (const said of [TRUST, NOTHING]) { await moves(world, said, 1); lines.push(world.list(2)); }
+    world.agent(2).is('idle');
+    expect([...lines, world.list(2)]).toStrictEqual(['starting', 'waiting: Trust this folder?', 'starting', 'idle']);
+    // Somebody else may have found that out by the silence of the program.
+    await moves(silent, TRUST, 1);
+    silent.agent(2).is('waiting');
+    await moves(silent, NOTHING, 1);
+    expect(silent.list(2)).toBe('starting');
+    const [drawn, speaks] = [await opened(), await opened()];
+    await moves(drawn, TRUST, 0.4);
+    await moves(drawn, NOTHING, 2);
+    await moves(speaks, TRUST, 0.4);
+    speaks.agent(2).news({ kind: 'state', state: { kind: 'waiting', about: 'dialog open' } });
+    await moves(speaks, TRUST, 2);
+    expect([drawn, speaks].map(({ saved }) => saved.flatMap(({ terminals }) => terminals.flatMap(({ state }) => (state.kind === 'waiting' ? [state.about] : []))).at(-1))).toStrictEqual([undefined, 'dialog open']);
+  });
+
+  it('was refused however quickly the No has come, and when Enter has followed it', async () => {
+    const quickly = async (...keys: readonly string[]): Promise<unknown> => {
+      const world = await opened();
+      await moves(world, TRUST, 0.1);
+      for (const key of keys) { world.agent(2).typed(key); await seconds(0.03); await moves(world, NOTHING, 0.1); }
+      world.agent(2).news({ kind: 'ended', code: 1, why: null });
+      await seconds(0);
+      return world.keeper.desk.terminals[1]?.state;
+    };
+    const [no, end] = [{ kind: 'stopped', code: 1, why: null, isRefused: true }, { kind: 'stopped', code: 1, why: null }];
+    expect([await quickly(ESC), await quickly('2', ENTER), await quickly('2', 'x')]).toStrictEqual([no, no, end]);
+  });
 
   it('was refused by the person when they have answered what it has asked, and not when they have only typed', async () => {
     const [REFUSED, ENDED] = [{ kind: 'stopped', code: 1, why: null, isRefused: true }, { kind: 'stopped', code: 1, why: null }];

@@ -3,8 +3,10 @@ import { Ending, WORDS_WITHIN_MS } from './ending';
 
 /** Nothing has moved for so long, so what is on the screen is drawn. */
 const DRAWN_AFTER_MS = 100;
-/** One that goes on moving is looked at all the same. */
-const LONGEST_DRAWING_MS = 3000;
+/** One that goes on moving is looked at all the same. A question is drawn at once, also below a picture that never rests. */
+const LONGEST_DRAWING_MS = { words: 3000, question: 300 };
+/** While an old conversation is drawn a part of it may look like a question. */
+const SURELY_ASKS_AFTER_MS = 500;
 /** The slowest agent has shown after 1.2 s that it works on what was sent. */
 export const TAKEN_UP_WITHIN_MS = 5000;
 /** What has waited for the end of a turn begins the next one at once. */
@@ -46,6 +48,8 @@ export class Turns {
   private _overAt = LONG_AGO;
   /** Looks once more when words would have been drawn long ago. */
   private _silence: ReturnType<typeof setTimeout> | null = null;
+  /** Until it is certain that its program asks something before it is there. */
+  private _doubt: ReturnType<typeof setTimeout> | null = null;
   private _enteredAt = LONG_AGO;
   /** At a question, or in a list of its program. That says nothing to the agent itself. */
   private _chosenAt = LONG_AGO;
@@ -93,7 +97,7 @@ export class Turns {
 
   /** The person has pressed a key, or has pasted something. */
   public typed(text: string): void {
-    if (!this._isThere) this._answeredEarlyAt = this._asked === null ? LONG_AGO : Date.now();
+    if (!this._isThere) void this._answerEarly(text);
     if (this._state === 'waiting') { this._chosenAt = Date.now(); return; }
     if (STOPS.has(text)) this._isStopped = true;
     if (!this._around.agent.sends.includes(text)) return;
@@ -111,6 +115,21 @@ export class Turns {
     this._isGone = true;
     clearTimeout(this._timer ?? undefined);
     clearTimeout(this._silence ?? undefined);
+    clearTimeout(this._doubt ?? undefined);
+  }
+
+  /** What stands on the screen at this very moment is what the key answers, and nobody may have looked at it yet. Enter behind the answer says nothing more. */
+  private async _answerEarly(text: string): Promise<void> {
+    const now = Date.now();
+    await this._read();
+    if (this._asked === null) {
+      if (!this._around.agent.sends.includes(text)) this._answeredEarlyAt = LONG_AGO;
+      return;
+    }
+    this._answeredEarlyAt = now;
+    // That was for its program, and no word for the agent.
+    this._enteredAt = LONG_AGO;
+    this._hasSentEarly = false;
   }
 
   private _release(): void {
@@ -201,7 +220,8 @@ export class Turns {
     return setTimeout(() => {
       const now = Date.now();
       const left = DRAWN_AFTER_MS - (now - this._movedAt);
-      this._timer = left > 0 && now - since < LONGEST_DRAWING_MS ? this._lookIn(left, since) : null;
+      const longest = LONGEST_DRAWING_MS[MAY_ASK.has(this._state) ? 'question' : 'words'];
+      this._timer = left > 0 && now - since < longest ? this._lookIn(left, since) : null;
       if (this._timer === null) void this._read();
     }, ms);
   }
@@ -228,5 +248,12 @@ export class Turns {
     if (words === this._asked) return;
     this._asked = words;
     this._around.asks(words);
+    clearTimeout(this._doubt ?? undefined);
+    if (this._isThere) return;
+    // Its program says nothing about itself before it is there, so its state is told from here.
+    if (words === null) {
+      this._state = 'starting';
+      this._around.tell({ kind: 'state', state: { kind: 'starting' } }, null);
+    } else this._doubt = setTimeout(() => { if (this._state === 'starting') this._around.tell({ kind: 'state', state: { kind: 'waiting', about: null } }, null); }, SURELY_ASKS_AFTER_MS);
   }
 }

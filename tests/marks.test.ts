@@ -55,8 +55,10 @@ describe.each(BOTH)('%s', (_title, agent, name) => {
     await goTo(name);
     const person = handsOf(window, agent, name);
     await person.write('/status');
-    await window.page.waitForTimeout(1500);
+    // The window of its program may take its time to open, and an Escape before that closes nothing.
+    await expect.poll(async () => await window.screen(), SOON).toMatch(/esc to close|Session:/iu);
     await window.page.keyboard.press('Escape');
+    await expect.poll(async () => await window.screen(), SOON).not.toMatch(/esc to close/iu);
     await expect.poll(async () => await window.kind(name), SOON).toBe('idle');
     await person.write('/compact');
     await window.page.waitForTimeout(4000);

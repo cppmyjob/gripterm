@@ -98,8 +98,10 @@ export class Ending {
   }
 
   private _judgeRefusal(said: Refused): void {
+    const { isAnswered, isStopped } = this._turn;
     const isTheLast = this._lastRefusal?.words === said.words && this._lastRefusal.below === said.below;
-    if (isTheLast && !this._isRefused) { this._judgeNothing(); return; }
+    // Below an old one the words of the person would stand. They may say the same each time, and then it is a new one that only looks like the last.
+    if (isTheLast && !this._isRefused && (isStopped || !isAnswered)) { this._judgeNothing(); return; }
     const how = this._isCertain() ? 'silent' : 'nothing';
     if (isTheLast && this._told === how) return;
     this._lastRefusal = said;

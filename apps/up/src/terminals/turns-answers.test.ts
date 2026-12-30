@@ -125,6 +125,13 @@ describe('what it asks while it waits', () => {
     expect([asked, told]).toStrictEqual([['npm run build', `git push ${'x'.repeat(60)}\u2026`, null], []]);
   });
 
+  it('is read also while a picture moves above it', async () => {
+    const { asked, is, shows } = watched();
+    is('waiting');
+    for (let time = 0; time < 10; time += 1) { shows(choice('Trust this folder?')); await seconds(0.05); }
+    expect(asked).toStrictEqual(['Trust this folder?']);
+  });
+
   it('nothing is told when the screen shows no question', async () => {
     const { asked, is, shows } = watched();
     is('waiting');
