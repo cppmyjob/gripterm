@@ -12,7 +12,9 @@
    is. The agent also finds on its screen the line where one writes to it, or says that
    there is none now; what it has said last; and what it asks. It knows its own mark,
    which conversations it has had in a folder, and what each of them is called and by
-   whom.
+   whom. And it knows how its program is given the first words and the door of Gripterm at
+   its start, and which of its commands change settings, the account or what it may do. What
+   an agent cannot do its module leaves out, and the common code gets along without that.
 3. **The screen lives in the program.** A page that opens, reloads or falls behind
    gets a picture of the screen and then goes on with the stream. So a page keeps
    nothing it cannot lose. What somebody has written into a file and not saved lies with
@@ -49,8 +51,11 @@ The parts and the arrows between them are drawn in `harness/map.ts`.
   the file says what the agent does and takes words for it.
 - What changes by itself waits while the mouse is over a list, and is counted above it: a
   row that slips away is another file. In the list of terminals only the words below a name
-  wait, and only as long as the mouse moves: what an agent does is seen at once there, so
-  nothing above tells of it.
+  and a new row from an agent wait, and only as long as the mouse moves: what an agent does
+  is seen at once there, so nothing above tells of it.
+- A terminal that an agent has opened, or that the person has put there, stands below the one
+  it belongs to. They are a group with one number, that of the first. The others have one row
+  each as long as they need nothing from the person.
 - One warm colour on the whole screen, and it means "waits for you". What the window has
   only concluded is white. The names of files have the colours git has in an editor, and
   the marks of the agents have cool ones. They call nobody.

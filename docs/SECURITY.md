@@ -13,19 +13,43 @@ work of the person. Those two things are what this page is about.
 | Whoever has written a file: a document, a picture, a repository | run something in the window, start a program, learn who reads it | a document is drawn piece by piece and never as a page, a picture is known by its content and only drawn, neither fetches anything; git starts nothing that a repository names when it only looks |
 | The relay, or whoever breaks into it | read screens, type, send old letters again | it carries closed envelopes and has neither the key nor the code that opens them |
 | Another machine | start something here | only what a process file on this disk describes |
+| An agent that a foreign text has talked into something | open terminals, type into others, turn another agent round | its door opens a terminal with the usual settings of the person and says one word somebody waits for, and nothing else; see below |
 | A library | run code while it is installed, bring a fresh surprise | no install scripts, versions fixed in the lock file, nothing younger than a day |
 | Whoever wants to give people another Gripterm | publish a version in its name | npm takes a version only from the check of this repository on GitHub, and only the owner can push there |
 
 ## Not from
 
 - the person's own programs and an administrator: they can do everything anyway;
-- an agent: it works with the rights of the person, and its own questions are its
-  own business;
+- an agent, in whatever it does in its own terminal: it works with the rights of the
+  person, and its own questions are its own business. What it asks of Gripterm is another
+  thing, see below;
 - a broken operating system or browser.
 
 So these are **not worth the code**: hiding the key from the same user, encrypting
 the list on the disk, limiting how often this computer may ask, cleaning what an
 agent prints.
+
+## The door of the agents
+
+An agent that runs here can ask for another terminal, and answer the one who has opened its
+own. Its door is on this computer only, beside that of the page, and the key of one opens
+nothing at the other.
+
+- Every terminal has a key of its own, in its environment and new with every start. By that
+  the program knows who asks, and not by what somebody says. It is worth nothing any more when
+  the terminal is closed or its agent has ended.
+- No browser gets in: whatever names an `Origin` is refused.
+- A new agent may be allowed more than the one that opens it. So the command is marked as one
+  that can do harm, and the program of the agent asks the person, or does not, by the rules
+  they have set there. The answer is marked as harmless, and is allowed from the start.
+- At most eight that have not done their work, and thirty in all. The person has no limit.
+- Words that begin with `!`, or with a command known to change settings, the account or what
+  the agent may do, are refused. So is a folder on another computer where the person has
+  opened no terminal, before the program looks there.
+- What the opener is told the program types itself, and says that it is not the person. Only
+  the number of the terminal and the word stand there: a name was made up by an agent.
+- Where the environment names a proxy, the program adds `127.0.0.1` to `NO_PROXY`. The key
+  would go through the proxy otherwise.
 
 ## Files and git
 
@@ -57,7 +81,8 @@ a relay has none for them.
   `https`, their editor or a folder of Windows for a file, TortoiseGit or TortoiseSVN for a
   project. The file itself is never started.
 - A path or a reply for an agent is put into its line only when the screen shows that line
-  and no question. Enter is pressed only for a reply, and only when it is seen there.
+  and no question. Enter is pressed only for a reply, for what an opener is told and for first
+  words that an agent does not take at its start, and only when they are seen there.
 - Names of files are read off the screens, and only the folders they lead to are kept.
 
 ## Earlier conversations
@@ -79,9 +104,10 @@ long ago: by their names, and by the first words of the person where there is no
 ## What never leaves
 
 Screens, key presses, names of conversations and what an agent asks or answers are not
-logged. The log has starts, stops, states and the complaints of the program itself, and
-how every Check now, Pull and Push has ended, with the words of git when it was refused. A
-test uses made-up data and an account that does not exist.
+logged. The log has starts, stops, states and the complaints of the program itself, which
+terminal has opened which, by their numbers, and how every Check now, Pull and Push has
+ended, with the words of git when it was refused. First words are not in it, and no answer
+one agent has given another. A test uses made-up data and an account that does not exist.
 
 ## When it goes to the network
 
