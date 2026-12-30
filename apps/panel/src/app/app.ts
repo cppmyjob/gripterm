@@ -160,6 +160,8 @@ export class App {
     const unsaved = this.sheets.unsaved();
     const next = unsaved[(unsaved.indexOf(this.sheets.front()?.path ?? '') + 1) % unsaved.length];
     if (next !== undefined) this.sheets.open(next);
+    // Whoever comes for it wants to save it, or to go on.
+    this.attention.toTheFile();
   }
 
   /** The first message nobody sees is there again. A file that was closed meanwhile is opened for that. */

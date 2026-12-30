@@ -54,11 +54,11 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
           @if (sheet.theirs; as theirs) {
             <p role="alert">{{ theirs.file === null ? 'This file is not there any more. What you have written is still here.' : 'Somebody else has written into this file meanwhile. What differs between theirs and yours is shown above.' }}</p>
             @if (theirs.file === null) {
-              <button type="button" (click)="sheets.undo(sheet.path)">Undo all</button>
+              <button type="button" (click)="sheets.undo(sheet.path); attention.toTheFile()">Undo all</button>
             } @else {
-              <button type="button" (click)="sheets.undo(sheet.path)">Take theirs</button>
+              <button type="button" (click)="sheets.undo(sheet.path); attention.toTheFile()">Take theirs</button>
             }
-            <button type="button" class="main" (click)="sheets.keepMine(sheet.path)">Keep mine</button>
+            <button type="button" class="main" (click)="sheets.keepMine(sheet.path); attention.toTheFile()">Keep mine</button>
           } @else {
             <p [attr.role]="sheet.note === null ? null : 'status'">{{ says(sheet) }}</p>
             @if (sheet.file !== null && sheets.past() === null) {
@@ -69,8 +69,8 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
               </label>
             }
             @if (sheet.draft !== null) {
-              <button type="button" (click)="sheets.undo(sheet.path)">Undo all</button>
-              <button type="button" class="main" (click)="sheets.save(sheet.path)">Save <kbd>Ctrl+S</kbd></button>
+              <button type="button" (click)="sheets.undo(sheet.path); attention.toTheFile()">Undo all</button>
+              <button type="button" class="main" (click)="sheets.save(sheet.path); attention.toTheFile()">Save <kbd>Ctrl+S</kbd></button>
             }
           }
         </footer>
