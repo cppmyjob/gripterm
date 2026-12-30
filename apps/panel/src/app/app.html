@@ -9,44 +9,44 @@
   }
   @if (unsent()[0]; as next) { <button type="button" class="settings unsent" [title]="unsentOf()" (click)="showUnsent(next)">{{ unsent().length }} {{ unsent().length === 1 ? 'message' : 'messages' }} not sent</button> }
   <button type="button" class="settings" [attr.aria-pressed]="files().open" (mousedown)="$event.preventDefault()" (click)="showFiles(!files().open)">Files @if (errands.words(); as words) { <span class="busy">{{ words }}</span> } <kbd>Alt+F</kbd></button>
-  <button type="button" class="settings" [attr.aria-expanded]="adjusting()" (mousedown)="$event.preventDefault()" (click)="adjusting.set(!adjusting())">Settings <kbd>Ctrl+,</kbd></button>
+  <button type="button" class="settings" [attr.aria-expanded]="doing.adjusting()" (mousedown)="$event.preventDefault()" (click)="doing.adjusting.set(!doing.adjusting())">Settings <kbd>Ctrl+,</kbd></button>
 </header>
 
 @if (desk.letter() !== null && !connection.open()) {
   <p class="gone" role="alert">Gripterm is not running any more. Start it again: it opens a window of its own.</p>
 }
 
-<g-terminal-list (choose)="choose($event)" (startNew)="begin('new')" (dragged)="goOn()" />
+<g-terminal-list (choose)="choose($event)" (startNew)="doing.begin('new')" (dragged)="goOn()" />
 
-<main (pointerdown)="adjusting.set(false)" (focusin)="attention.toTheTerminal()" (dragover)="over($event)" (drop)="take($event)">
-  <div class="terminal" [attr.inert]="covered() ? '' : null">
+<main (pointerdown)="doing.adjusting.set(false)" (focusin)="attention.toTheTerminal()" (dragover)="over($event)" (drop)="take($event)">
+  <div class="terminal" [attr.inert]="doing.covered() ? '' : null">
     @if (desk.chosen(); as terminal) {
-      <g-terminal-head [terminal]="terminal" [naming]="doing() === 'rename'" (rename)="begin('rename')" (closing)="askToClose()" (named)="rename($event)" />
+      <g-terminal-head [terminal]="terminal" [naming]="doing.now() === 'rename'" (rename)="doing.begin('rename')" (closing)="askToClose()" (named)="rename($event)" />
     }
-    <g-screen-view [listens]="talking() && ended() === null" />
+    <g-screen-view [listens]="doing.talking() && ended() === null" />
     @if (ended(); as state) {
-      <g-stopped-bar [state]="state" [free]="talking()" (restart)="restart($event)" (closing)="askToClose()" />
+      <g-stopped-bar [state]="state" [free]="doing.talking()" (restart)="restart($event)" (closing)="askToClose()" />
     }
   </div>
   @if (notice.words() !== null) { <p class="notice" role="alert">{{ notice.words() }}</p> }
-  @if (creating()) {
-    <g-new-terminal [canLeave]="desk.terminals().length > 0" (done)="finish()" />
-  } @else if (doing() === 'close') {
+  @if (doing.creating()) {
+    <g-new-terminal [canLeave]="desk.terminals().length > 0" (done)="doing.finish()" />
+  } @else if (doing.now() === 'close') {
     @if (desk.chosen(); as terminal) { <g-close-question [terminal]="terminal" (answer)="close($event)" /> }
   }
 </main>
 
-<g-leaving-ones [class.below]="doing() === 'close'" (back)="bringBack($event)" />
+<g-leaving-ones [class.below]="doing.now() === 'close'" (back)="bringBack($event)" />
 
 @if (files().open && desk.chosen() !== null) {
-  <g-files [wide]="wide()" (focusin)="attention.entered($event)" (pointerdown)="adjusting.set(false)" (done)="showFiles(false)" />
+  <g-files [wide]="doing.wide()" (focusin)="attention.entered($event)" (pointerdown)="doing.adjusting.set(false)" (done)="showFiles(false)" />
 }
 
 @if (menu.asked() !== null) { <g-file-menu [scale]="rest()" /> }
 
 @if (which.asked() !== null) { <g-which-file [scale]="rest()" /> }
 
-@if (adjusting()) { <g-settings (done)="adjusting.set(false)" /> }
+@if (doing.adjusting()) { <g-settings (done)="doing.adjusting.set(false)" /> }
 
 <footer>
   @if (shuts()) {
