@@ -89,6 +89,17 @@ export interface Seen {
   readonly cursor: number | null;
 }
 
+/** What the screen of an agent says when it has stopped. */
+export type Said =
+  /** It asks, and there are answers to choose from: the question, or the command it wants to run. */
+  | { readonly kind: 'choice'; readonly words: string }
+  /** Its last answer, paragraph by paragraph. The beginning of a long one has left the screen. */
+  | { readonly kind: 'answer'; readonly paragraphs: readonly string[]; readonly isWhole: boolean }
+  /** The turn has left no words: somebody has stopped it, its service has refused, or it had nothing to say. */
+  | { readonly kind: 'nothing' }
+  /** There was no turn. The conversation was only made shorter. */
+  | { readonly kind: 'shortened' };
+
 /** Why it is better not to start now, for the person who reads it. */
 export interface NotNow {
   readonly refused: string;

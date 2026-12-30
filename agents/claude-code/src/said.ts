@@ -1,0 +1,108 @@
+import { type Said, type Seen, paragraphsOf } from '@gripterm/core';
+
+/** From one edge to the other: above the line where one writes, above a question, and the thick one above a window of the program itself. */
+const EDGE = /^[\u2500\u2594]{3}/u;
+const PERSON = '\u276F';
+const SIGN = /^\S/u;
+const BAR = '\u2502';
+
+/** The point stands before what it says and before what it does. What it does has an angle below. */
+const POINT = '\u25CF ';
+const ANGLE = /^\s+\u23BF/u;
+/** These have the point of an answer or the sign of a mishap, and what stands above them holds. */
+const OWN = /^[\u2237\u25CF] (?:Background command "|How is Claude doing this session\?|Ran \d+ stop hook|Task ")/u;
+const MISHAP = '\u2237';
+const SHORTENED = /^\s+\u23BF\s+Compacted/u;
+/** After an hour of rest. Nobody has seen how that is drawn, only what it says. */
+const SHORTENED_AT_REST = /^\W*Compacted while idle\b/u;
+/** In the ordinary look it draws the last answers once more below this. */
+const DRAWN_ANEW = '\u2237 Conversation compacted';
+/** A hook of the person may say something, and that hangs on the answer. */
+const HOOK = /^\s+\u23BF\s+\S+ says: /u;
+const QUOTATION = /^(?<before>\s*)\u258E ?/u;
+
+const SCROLLED = /\(ctrl\+end\) \u2193\s*$/u;
+/** Where that is said: above the line, with nothing or one more hint between them. */
+const NEAR = 3;
+
+const DASHES = /^\s*\u254C{3}/u;
+const COMMAND = 'command';
+const BEFORE_A_COMMAND = /^\s*(?:\u2502 ?)?/u;
+const FIRST_ANSWER = /^\s+(?:\u276F )?1\. \S/u;
+const MARKED_ANSWER = /^\s+\u276F /u;
+
+/** The place of the bar in a row. A sign that is as wide as two moves it to the left. */
+const barIn = (row: string, column: number): number => row.lastIndexOf(BAR, column);
+
+/** What stands beside the conversation is behind a bar, in one column of every row down to the edge. A table has it only in some. */
+function withoutPanel(rows: readonly string[]): readonly string[] {
+  const [top = ''] = rows;
+  for (let column = top.lastIndexOf(BAR); column > 0; column = top.lastIndexOf(BAR, column - 1)) {
+    const end = rows.findIndex((row) => barIn(row, column) * 2 < column);
+    if (end === -1 || EDGE.test(rows[end] ?? '')) return rows.map((row, place) => (end === -1 || place < end ? row.slice(0, barIn(row, column)).trimEnd() : row));
+  }
+  return rows;
+}
+
+/** The command it wants to run, or what stands above the answers. */
+function choiceOn(rows: readonly string[]): Said | null {
+  const marked = rows.findLastIndex((row) => MARKED_ANSWER.test(row));
+  // Points with numbers may stand in any text. Of answers to choose from one is marked.
+  const numbered = rows.findLastIndex((row, place) => place <= marked && FIRST_ANSWER.test(row));
+  const answers = numbered === -1 ? marked : numbered;
+  const top = rows.findLastIndex((row, place) => place < answers && EDGE.test(row));
+  if (top === -1) return null;
+  const [title = '', ...asked] = rows.slice(top + 1, answers);
+  const from = asked.findIndex((row) => DASHES.test(row));
+  if (title.endsWith(COMMAND) && from !== -1) {
+    const command = asked.slice(from + 1, asked.findIndex((row, place) => place > from && DASHES.test(row)));
+    return { kind: 'choice', words: command.map((row) => row.replace(BEFORE_A_COMMAND, '').trim()).join(' ') };
+  }
+  const paragraphs = paragraphsOf([title, ...asked]);
+  return { kind: 'choice', words: paragraphs.findLast((paragraph) => paragraph.endsWith('?')) ?? paragraphs.at(-1) ?? '' };
+}
+
+function withoutHook(rows: readonly string[]): readonly string[] {
+  const hook = rows.findIndex((row) => HOOK.test(row));
+  return hook === -1 ? rows : rows.slice(0, hook);
+}
+
+const withoutPoint = (row: string): string => (row.startsWith(POINT) ? row.slice(POINT.length) : row);
+
+const answerOf = (rows: readonly string[], isWhole: boolean): Said => {
+  const paragraphs = paragraphsOf(withoutHook(rows).map((row) => withoutPoint(row).replace(QUOTATION, '$<before>')));
+  return paragraphs.length === 0 ? { kind: 'nothing' } : { kind: 'answer', paragraphs, isWhole };
+};
+
+/** By a command of the person, which stands above that, or by itself. */
+const isShortened = (first: string, rest: readonly string[]): boolean => [first, ...rest].some((row) => SHORTENED_AT_REST.test(row)) || (first.startsWith(PERSON) && rest.some((row) => SHORTENED.test(row)));
+
+/** What begins with the last sign at the left edge, from the bottom up, until it is something that was said or done. */
+function lastOf(rows: readonly string[]): Said {
+  const at = rows.findLastIndex((row) => SIGN.test(row));
+  if (at === -1) return answerOf(rows, false);
+  const [first = '', ...rest] = rows.slice(at);
+  if (isShortened(first, rest)) return { kind: 'shortened' };
+  // In the first row the words of the person stay while a long answer moves up behind them.
+  if (first.startsWith(PERSON)) return at === 0 ? answerOf(rest, false) : { kind: 'nothing' };
+  if (OWN.test(first)) return lastOf(rows.slice(0, at));
+  if (first.startsWith(MISHAP)) return { kind: 'nothing' };
+  if (!first.startsWith(POINT)) return lastOf(rows.slice(0, at));
+  return withoutHook(rest).some((row) => ANGLE.test(row)) ? { kind: 'nothing' } : answerOf([first, ...rest], true);
+}
+
+/** What begins in the right half is said by the program: how hard it tries, or how full the conversation is. */
+const isHint = (row: string, width: number): boolean => row.search(/\S/u) * 2 > width;
+
+/** What Claude Code has said last, or what it asks. */
+export function saidOnScreen({ rows: all }: Seen): Said | null {
+  const rows = withoutPanel(all);
+  const line = rows.findLastIndex((row, place) => row.startsWith(PERSON) && EDGE.test(rows[place - 1] ?? ''));
+  if (line === -1) return choiceOn(rows);
+  const edge = line - 1;
+  if (rows.slice(Math.max(0, edge - NEAR), edge).some((row) => SCROLLED.test(row))) return null;
+  const above = rows.slice(0, edge).filter((row, place) => place < edge - 1 || !isHint(row, rows[edge]?.length ?? 0));
+  // Nobody has said a word since then, so this answer is an old one.
+  const isOld = above.findLastIndex((row) => row.startsWith(DRAWN_ANEW)) > above.findLastIndex((row) => row.startsWith(PERSON));
+  return isOld ? { kind: 'shortened' } : lastOf(above);
+}

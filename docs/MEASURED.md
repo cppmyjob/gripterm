@@ -151,7 +151,8 @@ Seen at 200, 160, 120 and 90 columns, in both looks, with a scripted model.
 - What it has done begins with `●` too and has a row with `⎿` below it. These begin so and have
   none: `● Background command "…" completed (exit code 0)`, `● Task "…" still running in
   background` (below a compaction), and the survey `● How is Claude doing this session? (optional)`,
-  which came after 10 minutes, 2.6 s after the end of a turn.
+  which came after 10 minutes, 2.6 s after the end of a turn, and in the ordinary look 3.4 s after
+  Enter.
 - A hook of the person that fails at the end of a turn, or blocks it, stands between the answer and
   the time: `∷ Ran 1 stop hook` with `⎿ Stop hook failed` below. Older versions had `●` there (reports
   on GitHub). What a hook says (`systemMessage`) hangs on the answer itself: `⎿ Stop says: …`.
@@ -174,6 +175,9 @@ Seen at 200, 160, 120 and 90 columns, in both looks, with a scripted model.
   `sessionId`, the same name. Below the command stands `⎿ Compacted`. When it comes by itself in the
   middle of a turn nothing is left of it in full screen. The ordinary look is drawn anew: `∷
   Conversation compacted` on top, below it the last old answer once more.
+- After an hour of rest it may make a conversation shorter by itself, `Compacted while idle`
+  (documentation). A conversation that the scripted model counted as 230 000 tokens rested for 66
+  minutes in both looks, and nothing came but the recap.
 - Words sent while it works, or while it makes a conversation shorter: it goes from one to the other
   without a moment of `idle`.
 - With up to ten agents at once `working` was known 0.2 to 1.2 s after Enter, and `idle` 0.2 to 1.9 s

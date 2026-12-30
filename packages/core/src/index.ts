@@ -1,4 +1,6 @@
-export type { Agent, AgentNews, Ask, Earlier, EnvChange, Launch, LaunchPlan, Monogram, NotNow, Running, Seen, Talk } from './agent/agent';
+export type { Agent, AgentNews, Ask, Earlier, EnvChange, Launch, LaunchPlan, Monogram, NotNow, Running, Said, Seen, Talk } from './agent/agent';
+export { paragraphsOf } from './agent/paragraphs';
+export { beginningOf, questionIn } from './agent/last-words';
 export type { Author, Command, Deed } from './command/command';
 export { type Desk, type Machine, find, holderOf } from './desk/desk';
 export { type News, learn } from './desk/learn';
