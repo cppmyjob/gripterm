@@ -6,7 +6,7 @@ const HOME = { machine: 'home', number: 1 };
 const SIZE = { cols: 120, rows: 40 };
 const VERSION = { number: '0.1.0', commit: 'abc1234' };
 /** A terminal in the list, whatever it does. */
-const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0, begun: false, reason: null, call: null };
+const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0, begun: false, reason: null, call: null, note: null };
 const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 
 const FROM_A_PAGE: readonly PageLetter[] = [
@@ -24,6 +24,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'command', id: 'a8', deed: { kind: 'add-folder', terminal: HOME, folder: '/api' } },
   { kind: 'command', id: 'a9', deed: { kind: 'drop-folder', terminal: HOME, folder: '/api' } },
   { kind: 'command', id: 'b4', deed: { kind: 'seen-folders', terminal: HOME } },
+  { kind: 'command', id: 'b6', deed: { kind: 'note', terminal: HOME, note: 'waits for Ben' } },
   { kind: 'command', id: 'b7', deed: { kind: 'dismiss', terminal: HOME } },
   { kind: 'command', id: 'b8', deed: { kind: 'look', terminal: HOME } },
   { kind: 'room', size: SIZE },
@@ -40,7 +41,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
     kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', mark: { letters: 'FA', ground: '#102030', ink: '#c0d0e0' }, found: true }, { kind: 'second-agent', title: 'Second Agent', found: false }],
-    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700 }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben' }],
     visited: [{ folder: '/work', agoMs: 20 }, { folder: '/old', agoMs: null }],
     leaving: [{ address: HOME, name: 'x', leftMs: 7000 }],
   },
@@ -158,15 +159,15 @@ describe('the desk in a letter', () => {
   const around = { now: 9000, version: VERSION, windowsBuild: null, folder: '/work', agents: [] };
 
   it('says how long a state has lasted, because two machines may disagree about the time, and keeps the rest at home', () => {
-    expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null }]);
+    expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null, note: null }]);
   });
 
-  it('says why the person should come and since when, and keeps to itself what else it knows of a turn', () => {
+  it('says why the person should come and since when, and what they have noted', () => {
     const [terminal] = desk.terminals;
     if (terminal === undefined) throw new Error('nobody is there');
     const reasonOf = (over: Partial<typeof terminal>): unknown => deskLetter({ ...desk, terminals: [{ ...terminal, ...over }] }, around).terminals[0]?.reason;
     expect([reasonOf({ reason: { kind: 'asks', since: 8000 } }), reasonOf({ reason: { kind: 'cut-off', since: 9500, isEarlier: true } })]).toStrictEqual([{ kind: 'asks', isEarlier: false, forMs: 1000 }, { kind: 'cut-off', isEarlier: true, forMs: 0 }]);
-    expect(deskLetter({ ...desk, terminals: [{ ...terminal, answered: { before: null }, isInTurn: true, restedSince: 7 }] }, around).terminals[0]).toStrictEqual({ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null });
+    expect(deskLetter({ ...desk, terminals: [{ ...terminal, note: 'waits for Ben', answered: { before: null }, isInTurn: true, restedSince: 7 }] }, around).terminals[0]).toStrictEqual({ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null, note: 'waits for Ben' });
   });
 
   it('tells one call from the next: by the time it has begun, on whichever clock', () => {

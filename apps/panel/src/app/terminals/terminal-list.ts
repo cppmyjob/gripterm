@@ -31,7 +31,10 @@ const RESTS_AFTER_MS = 2000;
             } @else {
               <span class="agent">{{ agent.title }}</span>
             }
-            <span class="state">{{ says.word }}</span>
+            <span class="says">
+              <span class="state">{{ says.word }}</span>
+              @if (terminal.note; as note) { <span class="note">{{ note }}</span> }
+            </span>
             <span class="time">{{ says.time }}</span>
             @if (words) { <span class="words">{{ words }}</span> }
           </button>
@@ -60,7 +63,10 @@ const RESTS_AFTER_MS = 2000;
     .name { grid-area: name; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .agent { grid-area: agent; color: var(--dim); font-size: 12px; }
     .mark { align-self: center; justify-self: end; min-width: 24px; padding: 0 4px; border-radius: 4px; font: 700 10.5px/17px var(--text); letter-spacing: 0.02em; text-align: center; }
-    .state { grid-area: state; overflow: hidden; color: var(--idle); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    /* One line. The note is what gives way when there is little room, and goes when there is hardly any. */
+    .says { grid-area: state; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; height: 19px; overflow: hidden; }
+    .state { max-width: 100%; overflow: hidden; color: var(--idle); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .note { flex: 1 1 48px; max-width: max-content; padding: 1px 6px; overflow: hidden; border-radius: 4px; background: #ffffff1c; font: 400 12px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
     /* A row of its own only when there are any. */
     .words { grid-area: 3 / 2 / auto / -1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--dim); font: 400 12.5px/1.35 var(--text); overflow-wrap: anywhere; }
     .time { grid-area: time; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }

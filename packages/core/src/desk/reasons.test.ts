@@ -78,3 +78,16 @@ describe('how long an agent is at rest', () => {
     expect(hears(deskWith({ state: { kind: 'starting' } }), state('idle'))?.since).toBe(NOW);
   });
 });
+
+describe('the note of the person', () => {
+  const noted = (note: string, before: Partial<Terminal> = {}): string | null | undefined => after(deskWith(before), { kind: 'note', terminal: ONE, note })?.note;
+
+  it('is one line of forty signs, and nothing takes it away', () => {
+    expect([noted('  waits \n for Ben '), noted('x'.repeat(50)), noted('  ', { note: 'old' })]).toStrictEqual(['waits for Ben', 'x'.repeat(40), null]);
+  });
+
+  it('stays with another conversation', () => {
+    const written = command(deskWith({ state: { kind: 'stopped', code: 0, why: null } }), { kind: 'note', terminal: ONE, note: 'waits for Ben' });
+    expect(written.kind === 'done' && after(written.desk, { kind: 'restart', terminal: ONE, fresh: true })?.note).toBe('waits for Ben');
+  });
+});

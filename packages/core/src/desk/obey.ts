@@ -7,7 +7,7 @@ import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find, holderOf } from './desk';
 import { LEAVES_AFTER_MS, findLeaving, withLeaving, withoutLeaving } from './leaving';
-import { nameFor } from './names';
+import { asNote, nameFor } from './names';
 import { withoutTurn } from './turns';
 import { withVisited, withoutVisited } from './visited';
 
@@ -156,13 +156,14 @@ function put(desk: Desk, { address, state }: Terminal, { text, send }: { readonl
   return done(desk, { kind: 'put', terminal: address, text, send });
 }
 
-type AboutTheList = Extract<Deed, { kind: 'dismiss' | 'look' | 'move' | 'rename' }>;
+type AboutTheList = Extract<Deed, { kind: 'dismiss' | 'look' | 'move' | 'note' | 'rename' }>;
 /** Its program hears nothing of these. */
-const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'look', 'move', 'rename'].includes(deed.kind);
+const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'look', 'move', 'note', 'rename'].includes(deed.kind);
 
 function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number): Outcome {
   switch (deed.kind) {
     case 'rename': return rename(desk, terminal, deed.name, now);
+    case 'note': return done(change(desk, terminal.address, { note: asNote(deed.note) }));
     case 'dismiss': return dismiss(desk, terminal);
     case 'look': return look(desk, terminal);
     case 'move': return move(desk, terminal, deed.before);

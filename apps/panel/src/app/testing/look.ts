@@ -6,7 +6,7 @@ export function findIn(root: HTMLElement, selector: string, words: string): HTML
 }
 
 /** The list as it is read, row by row. */
-export const rowsIn = (root: HTMLElement): readonly string[] => [...root.querySelectorAll('g-terminal-list li')].map((row) => [...row.querySelectorAll('span')].map((part) => part.textContent).join(' '));
+export const rowsIn = (root: HTMLElement): readonly string[] => [...root.querySelectorAll('g-terminal-list li')].map((row) => [...row.querySelectorAll('span')].filter((part) => part.children.length === 0).map((part) => part.textContent).join(' '));
 
 /** What is typed now goes to an agent. */
 export const inTheTerminal = (): boolean => document.activeElement?.classList.contains('xterm-helper-textarea') ?? false;

@@ -33,6 +33,7 @@ import { Sight } from './terminals/sight';
 import { StoppedBar } from './terminals/stopped-bar';
 import { TerminalHead } from './terminals/terminal-head';
 import { TerminalList } from './terminals/terminal-list';
+import type { WrittenDown } from './terminals/writing-down';
 
 /** A message somebody has begun to write, and nobody sees it now. */
 interface Unsent {
@@ -101,7 +102,7 @@ export class App {
   private readonly _deeds: { readonly [Kind in Action['kind']]: (action: Extract<Action, { kind: Kind }>) => void } = {
     settings: () => { this.doing.adjusting.update((open) => !open); },
     new: () => { this.doing.begin('new'); },
-    rename: () => { this.doing.begin('rename'); },
+    rename: () => { this.doing.begin('name'); },
     close: () => { this.askToClose(); },
     'bring-back': () => { const last = this.desk.leaving().at(-1); if (last !== undefined) void this.bringBack(last.address); },
     move: ({ way }) => { this.desk.step(way); },
@@ -190,10 +191,11 @@ export class App {
     if (sure && terminal !== null) this._end(terminal);
   }
 
-  protected rename(name: string | null): void {
+  protected writeDown({ name, note }: WrittenDown): void {
     const terminal = this.doing.about();
     this.doing.finish();
-    if (name !== null && terminal !== undefined) void this.desk.ask({ kind: 'rename', terminal, name });
+    if (terminal !== undefined && name !== null) void this.desk.ask({ kind: 'rename', terminal, name });
+    if (terminal !== undefined && note !== null) void this.desk.ask({ kind: 'note', terminal, note });
   }
 
   protected restart(fresh: boolean): void {

@@ -4,7 +4,8 @@ import { Desk } from '../desk/desk';
 import { Sheets } from '../files/sheets';
 import { Attention } from './attention';
 
-type What = 'close' | 'new' | 'rename';
+/** Writing another name or a note, starting a new terminal, or being asked whether one shall really be closed. */
+type What = 'close' | 'name' | 'new' | 'note';
 
 /** Something the person has begun, and with which terminal. */
 interface Begun {
@@ -22,6 +23,8 @@ export class Doing {
     const begun = this._begun();
     return begun?.kind === 'new' || same(begun?.terminal, this._desk.chosen()?.address) ? begun?.kind ?? null : null;
   });
+  /** The field where they have begun to write something about the terminal in front. */
+  public readonly writing = computed(() => { const now = this.now(); return now === 'name' || now === 'note' ? now : null; });
   /** The terminal it was begun with, also when another one is in front by now. */
   public readonly about = computed(() => this._begun()?.terminal);
   public readonly creating = computed(() => this._desk.letter() !== null && (this.now() === 'new' || this._desk.terminals().length === 0));

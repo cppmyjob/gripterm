@@ -23,6 +23,12 @@ function withNumber(name: string, number: number): string {
   return `${cut(name, LONGEST_NAME - ending.length)}${ending}`;
 }
 
+/** As much as fits beside the state in the list. */
+const LONGEST_NOTE = 40;
+
+/** What the person has noted, as it stands there; null when that is nothing. */
+export const asNote = (words: string): string | null => cut(inOneLine(words), LONGEST_NOTE) || null;
+
 /** These words as they would stand in the list. */
 export const asName = (words: string): string => cut(inOneLine(words), LONGEST_NAME);
 

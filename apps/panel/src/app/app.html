@@ -21,7 +21,7 @@
 <main (pointerdown)="doing.adjusting.set(false)" (focusin)="attention.toTheTerminal()" (dragover)="over($event)" (drop)="take($event)">
   <div class="terminal" [attr.inert]="doing.covered() ? '' : null">
     @if (desk.chosen(); as terminal) {
-      <g-terminal-head [terminal]="terminal" [naming]="doing.now() === 'rename'" (rename)="doing.begin('rename')" (dismiss)="dismiss()" (closing)="askToClose()" (named)="rename($event)" />
+      <g-terminal-head [terminal]="terminal" [writing]="doing.writing()" (write)="doing.begin($event)" (written)="writeDown($event)" (dismiss)="dismiss()" (closing)="askToClose()" />
     }
     <g-screen-view [listens]="doing.talking() && ended() === null" />
     @if (ended(); as state) {

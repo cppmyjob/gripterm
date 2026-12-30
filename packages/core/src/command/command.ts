@@ -20,6 +20,8 @@ export type Deed =
   | { readonly kind: 'let-go'; readonly terminal: Address }
   | { readonly kind: 'bring-back'; readonly terminal: Address }
   | { readonly kind: 'rename'; readonly terminal: Address; readonly name: string }
+  /** Any words of their own about it; none take the note away. */
+  | { readonly kind: 'note'; readonly terminal: Address; readonly note: string }
   /** Takes away the reason to come that stands in the list, without an answer. */
   | { readonly kind: 'dismiss'; readonly terminal: Address }
   /** The person is at this terminal, and nothing covers it. */

@@ -51,7 +51,7 @@ export class PretendConnection implements Connection {
 }
 
 export const terminal = (number: number, state: TerminalState = { kind: 'idle' }, over: Partial<TerminalView> = {}): TerminalView => ({
-  address: { machine: 'home', number }, name: `task ${number}`, agent: 'first', folder: `C:\\work\\${number}`, state, forMs: 0, begun: false, reason: null, call: state.kind === 'waiting' ? 1 : null, ...over,
+  address: { machine: 'home', number }, name: `task ${number}`, agent: 'first', folder: `C:\\work\\${number}`, state, forMs: 0, begun: false, reason: null, call: state.kind === 'waiting' ? 1 : null, note: null, ...over,
 });
 /** One the window has concluded something about. Another call is another question. */
 export const marked = (number: number, kind: ReasonView['kind'], over: Partial<TerminalView> = {}): TerminalView => terminal(number, { kind: 'idle' }, { reason: { kind, isEarlier: false, forMs: 0 }, call: 1, ...over });

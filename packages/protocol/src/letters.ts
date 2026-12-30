@@ -65,6 +65,8 @@ export interface TerminalView {
   readonly reason: ReasonView | null;
   /** Another number with everything new that calls the person there, and null when nothing does. It is a time by the clock of that machine, so it says nothing more. */
   readonly call: number | null;
+  /** What the person has noted down about it. */
+  readonly note: string | null;
 }
 
 export interface ReasonView extends Pick<Reason, 'kind'> {
@@ -171,6 +173,7 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'let-go' }>>({ kind: word('let-go'), terminal: address }),
   record<Extract<Deed, { kind: 'bring-back' }>>({ kind: word('bring-back'), terminal: address }),
   record<Extract<Deed, { kind: 'rename' }>>({ kind: word('rename'), terminal: address, name: text }),
+  record<Extract<Deed, { kind: 'note' }>>({ kind: word('note'), terminal: address, note: text }),
   record<Extract<Deed, { kind: 'dismiss' }>>({ kind: word('dismiss'), terminal: address }),
   record<Extract<Deed, { kind: 'look' }>>({ kind: word('look'), terminal: address }),
   record<Extract<Deed, { kind: 'move' }>>({ kind: word('move'), terminal: address, before: orNull(address) }),
@@ -216,7 +219,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count })),
   }),
@@ -257,8 +260,8 @@ export const readProgramLetter = (written: string): Reading<ProgramLetter> => re
 const reasonView = ({ kind, since, isEarlier = false }: Reason, now: number): ReasonView => ({ kind, isEarlier, forMs: Math.max(0, now - since) });
 
 function terminalView(terminal: Terminal, now: number): TerminalView {
-  const { address: where, name, agent, folder, state: what, since, begun = false, reason: why = null } = terminal;
-  return { address: where, name, agent, folder, state: what, forMs: Math.max(0, now - since), begun, reason: why === null ? null : reasonView(why, now), call: callsSince(terminal) };
+  const { address: where, name, agent, folder, state: what, since, begun = false, reason: why = null, note = null } = terminal;
+  return { address: where, name, agent, folder, state: what, forMs: Math.max(0, now - since), begun, reason: why === null ? null : reasonView(why, now), call: callsSince(terminal), note };
 }
 
 /** The desk as a page may see it. The conversation stays at home: nobody else can use its number. Whoever wants to know about folders asks. */

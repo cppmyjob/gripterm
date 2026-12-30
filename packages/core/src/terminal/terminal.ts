@@ -46,4 +46,6 @@ export interface Terminal {
   readonly isInTurn?: boolean;
   /** Since when it has been at rest, when that was before this program was started. */
   readonly restedSince?: number | null;
+  /** What the person has noted down about it. */
+  readonly note?: string | null;
 }

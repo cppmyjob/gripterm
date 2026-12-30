@@ -228,7 +228,7 @@ describe('a name', () => {
     await lay([terminal(1, { kind: 'idle' }, { name: 'old' })]);
     await pressTheName();
     await write('title', 'new');
-    find('input[name=title]').dispatchEvent(new FocusEvent('blur'));
+    find('input[name=title]').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await page.whenStable();
     expect(program.deeds).toStrictEqual([{ kind: 'rename', terminal: at(1), name: 'new' }]);
   });

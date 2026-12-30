@@ -25,6 +25,8 @@ interface KeptTerminal {
   readonly since?: number | undefined;
   /** Why the person should come there the next time. Left out when there is no reason, and by every program before 0.1.5. What the agent has asked is written down nowhere. */
   readonly reason?: KeptReason | undefined;
+  /** The own words of the person about it. Left out when there are none. */
+  readonly note?: string | undefined;
 }
 type KeptReason = Pick<Reason, 'kind' | 'since'>;
 interface Kept {
@@ -41,7 +43,7 @@ const isWritten = record<Written>({ name: text, at: count, conversation: orNull(
 const isReason = record<KeptReason>({ kind: word('asks', 'command-cut-off', 'cut-off', 'unseen'), since: count });
 const isTerminal = record<KeptTerminal>({
   number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo, places: orMissing(isPlaces), written: orMissing(orNull(isWritten)),
-  since: orMissing(count), reason: orMissing(isReason),
+  since: orMissing(count), reason: orMissing(isReason), note: orMissing(text),
 });
 const isList = record<Kept>({
   version: whole,
@@ -62,11 +64,11 @@ const RESTS: ReadonlySet<TerminalState['kind']> = new Set(['background', 'idle',
 const restOf = ({ state, since, restedSince = null }: Terminal): number | null => (RESTS.has(state.kind) ? since : restedSince);
 
 function terminalAsKept(terminal: Terminal): KeptTerminal {
-  const { address, name, agent, folder, places, conversation, state, written = null } = terminal;
+  const { address, name, agent, folder, places, conversation, state, written = null, note = null } = terminal;
   const [since, reason] = [restOf(terminal), reasonForTomorrow(terminal)];
   return {
     number: address.number, name, agent, folder, conversation: conversation?.id ?? null, running: state.kind !== 'stopped', ...(isEmpty(places) ? {} : { places }), written,
-    ...(since === null ? {} : { since }), ...(reason === null ? {} : { reason: { kind: reason.kind, since: reason.since } }),
+    ...(since === null ? {} : { since }), ...(reason === null ? {} : { reason: { kind: reason.kind, since: reason.since } }), ...(note === null ? {} : { note }),
   };
 }
 
@@ -80,9 +82,9 @@ const asKept = ({ nextNumber, terminals, visited }: Desk): string => {
   return `${JSON.stringify(kept, null, 2)}\n`;
 };
 
-/** Why the person should come, and since when the agent is at rest that is started again now. */
-const left = ({ running, since, reason }: KeptTerminal): Partial<Terminal> => ({
-  ...(running && since !== undefined ? { restedSince: since } : {}), ...(reason === undefined ? {} : { reason: { ...reason, isEarlier: true } }),
+/** Why the person should come, what they have noted, and since when the agent is at rest that is started again now. */
+const left = ({ running, since, reason, note }: KeptTerminal): Partial<Terminal> => ({
+  ...(running && since !== undefined ? { restedSince: since } : {}), ...(reason === undefined ? {} : { reason: { ...reason, isEarlier: true } }), ...(note === undefined ? {} : { note }),
 });
 
 /** A terminal as it was, without its program. */

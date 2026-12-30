@@ -140,6 +140,10 @@ describe('the morning after', () => {
     expect(times({ state: { kind: 'stopped', code: 1, why: null }, since: 8 })).toStrictEqual([8, undefined]);
   });
 
+  it('the note of the person is there', () => {
+    expect([morning({ note: 'waits for Ben' }).note, morning({ note: null }).note]).toStrictEqual(['waits for Ben', undefined]);
+  });
+
   it('a list of 0.1.4 says nothing of all that, and everything else in it is there', () => {
     const { name, conversation, reason } = morning({ state: IDLE, since: 8, reason: { kind: 'asks', since: 7 } });
     expect(reason?.isEarlier).toBe(true);
