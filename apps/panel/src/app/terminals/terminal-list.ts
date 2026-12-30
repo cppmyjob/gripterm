@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, type ElementRef, computed, inject, linkedSignal, output, signal, viewChildren } from '@angular/core';
-import { type Address, groupOf, isUnder, keyOf, movedTo, reasonShown, sameAddress } from '@gripterm/core';
+import { type Address, groupOf, isUnder, keyOf, movedTo, needsThePerson, reasonShown, sameAddress } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { IntoSight } from './into-sight';
@@ -23,7 +23,7 @@ const RESTS_AFTER_MS = 2000;
         <li #row draggable="true" [class.under]="number === 0" [class.lifted]="isLifted(terminal)" [class.gap]="gap() === place" [class.gap-after]="$last && gap() === place + 1" (dragstart)="lift($event, terminal)" (dragend)="letGo()">
           @let words = below().get(keyOf(terminal.address));
           @let says = inWords(terminal, desk.clock(), words !== undefined || number === 0);
-          <button type="button" [gIntoSight]="terminal === desk.chosen()" [attr.aria-current]="terminal === desk.chosen()" [attr.data-state]="terminal.state.kind" [class.marked]="reasonShown(terminal) !== null" [title]="terminal.name + ' (t' + terminal.address.number + ')'" (click)="choose.emit(terminal.address)">
+          <button type="button" [gIntoSight]="terminal === desk.chosen()" [attr.aria-current]="terminal === desk.chosen()" [attr.data-state]="terminal.state.kind" [class.marked]="reasonShown(terminal) !== null" [class.calls]="needsThePerson(terminal)" [title]="terminal.name + ' (t' + terminal.address.number + ')'" (click)="choose.emit(terminal.address)">
             @if (number > 0) { <span class="place">{{ number }}</span> }
             <span class="name">{{ terminal.name }}</span>
             @let agent = desk.agentOf(terminal.agent);
@@ -82,12 +82,13 @@ const RESTS_AFTER_MS = 2000;
     [data-state=working]::before { border-color: var(--work) !important; background: linear-gradient(90deg, var(--work) 50%, transparent 50%); }
     [data-state=background]::before { border-color: var(--work) !important; }
     [data-state=starting]::before { border-color: var(--work) !important; border-style: dotted !important; }
-    [data-state=waiting] .state { color: var(--wait); font-weight: 600; }
-    [data-state=waiting]::before { border-color: var(--wait) !important; background: var(--wait); }
     [data-state=unclear]::before { border-style: dotted !important; }
     [data-state=stopped]::before { height: 2px !important; border-width: 1px !important; border-radius: 0 !important; }
     .marked .state { color: var(--ink); font-weight: 600; }
     .marked::before { border: 2px solid var(--ink) !important; background: var(--ink) !important; }
+    /* As many as are counted above the list. */
+    .calls .state { color: var(--wait); font-weight: 600; }
+    .calls::before { border-color: var(--wait) !important; background: var(--wait) !important; }
     .new { display: flex; justify-content: space-between; align-items: center; margin: 12px 14px 14px; }
   `,
   host: { '(dragover)': 'over($event)', '(drop)': 'put($event)', '(pointermove)': 'move()', '(pointerleave)': 'leave()' },
@@ -101,6 +102,7 @@ export class TerminalList {
   protected readonly desk = inject(Desk);
   protected readonly keyOf = keyOf;
   protected readonly reasonShown = reasonShown;
+  protected readonly needsThePerson = needsThePerson;
   protected readonly inWords = inWords;
   protected readonly inOneRow = inOneRow;
   /** The rows. A new one that an agent has opened comes into the middle of them, so it waits like the words below. */

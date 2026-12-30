@@ -29,6 +29,13 @@ describe('why somebody should come', () => {
     expect([...root().querySelectorAll('g-terminal-list li button')].map((row) => row.classList.contains('marked'))).toStrictEqual([false, true, true]);
   });
 
+  it('is as warm as the count above when the person has to answer: whoever waits, and whoever has asked in plain words, also the day before', async () => {
+    const yesterday = { kind: 'asks', isEarlier: true, forMs: 0 } as const;
+    await lay([terminal(1), terminal(2, { kind: 'waiting', about: null }), marked(3, 'asks'), marked(4, 'asks', { reason: yesterday }), marked(5, 'unseen'), marked(6, 'cut-off'), marked(7, 'asks', { state: { kind: 'working' } })]);
+    const warm = [...root().querySelectorAll('g-terminal-list .calls .name')].map((name) => name.textContent);
+    expect([warm, find('header .waiting').textContent.trim()]).toStrictEqual([['task 2', 'task 3', 'task 4'], '3 wait for you Alt+J']);
+  });
+
   it('waits below the own word of the agent as long as it works', async () => {
     await lay([terminal(1), marked(2, 'asks', { state: { kind: 'working' } })]);
     expect([rowsIn(root())[1], root().querySelector('.marked')]).toStrictEqual(['2 task 2 First Agent working now', null]);

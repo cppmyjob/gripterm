@@ -3,7 +3,7 @@ import { at, recent, textFile } from '../testing/files';
 import { appears, click, isText, opened, shown, tell, text, withFiles } from '../testing/files-page';
 import { inTheTerminal } from '../testing/look';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root, send, write } from '../testing/open-page';
-import { terminal } from '../testing/pretend-connection';
+import { marked, terminal } from '../testing/pretend-connection';
 
 const HERE = { machine: 'home', number: 1 };
 const ASKS = { kind: 'waiting', about: null } as const;
@@ -98,7 +98,9 @@ describe('the whole width', () => {
     await key('Digit1', ALT);
     expect([inFront(), isWide(), document.activeElement === field()]).toStrictEqual(['task 1', true, true]);
     await lay([terminal(1, ASKS), terminal(2)]);
-    expect([isWide(), text('g-reply p')]).toStrictEqual([true, 'waits for you · now task 1']);
+    expect([isWide(), text('g-reply .calls')]).toStrictEqual([true, 'waits for you · now task 1']);
+    await lay([marked(1, 'asks'), terminal(2)]);
+    expect(text('g-reply .calls')).toBe('asks you · now task 1');
     await press('task 1');
     expect([isWide(), root().querySelector('g-file-view') === null, inTheTerminal()]).toStrictEqual([false, false, true]);
     await lay([terminal(1), terminal(2)]);
