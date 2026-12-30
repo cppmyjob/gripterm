@@ -22,6 +22,8 @@ export interface Now {
   readonly now: number;
   /** The agents this program knows, by their short words. */
   readonly agents: readonly string[];
+  /** By the same words: the commands of each that change what belongs to the person. Nobody knows them of one that is left out. */
+  readonly guarded?: Readonly<Partial<Record<string, ReadonlySet<string>>>>;
 }
 
 export const NOT_HERE = 'This terminal is not here any more.';

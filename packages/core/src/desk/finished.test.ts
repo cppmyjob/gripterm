@@ -56,8 +56,8 @@ describe('a terminal has finished', () => {
     expect([is({ kind: 'starting' }), is({ kind: 'waiting', about: null }), is({ kind: 'stopped', code: 0, why: null }), is({ kind: 'background' }), is({ kind: 'unclear' })]).toStrictEqual([true, true, true, false, false]);
   });
 
-  it('not as long as the person has noted something on it, or has begun to write to it, or it has not taken its first words', () => {
+  it('not as long as the person has noted something on it, or has begun to write to it, or it has not taken its first words, or has to be told what came of another one', () => {
     const is = (more: Partial<Terminal>): boolean => isFinished(terminal(1, { isDone: true, ...more }));
-    expect([is({ reason: { kind: 'unseen', since: 1 } }), is({ reason: { kind: 'cut-off', since: 1 } }), is({ note: 'waits for Ben' }), is({ begun: true }), is({ firstWords: 'go' })]).toStrictEqual([true, false, false, false, false]);
+    expect([is({ reason: { kind: 'unseen', since: 1 } }), is({ reason: { kind: 'cut-off', since: 1 } }), is({ note: 'waits for Ben' }), is({ begun: true }), is({ firstWords: 'go' }), is({ owed: [{ from: 2, answer: 'passed' }] }), is({ owed: [] })]).toStrictEqual([true, false, false, false, false, false, true]);
   });
 });

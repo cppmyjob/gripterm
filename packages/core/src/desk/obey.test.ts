@@ -66,14 +66,14 @@ describe('a new terminal', () => {
 });
 
 describe('from another machine, from a rule and from an agent', () => {
-  it.each<[string, Author]>([
-    ['a person far away', { kind: 'person', at: 'away' }],
-    ['a rule', { kind: 'rule', name: 'after the plan' }],
-    ['an agent', { kind: 'agent', terminal: at(1) }],
-  ])('%s starts nothing by naming a folder', (_who, by) => {
-    const refusal = 'Only a person at this computer can start this.';
-    expect(why(command(desk(), { kind: 'open', name: '', agent: 'first-agent', folder: '/' }, by))).toBe(refusal);
-    expect(why(command(desk(terminal(1, { state: STOPPED })), { kind: 'restart', terminal: at(1), fresh: false }, by))).toBe(refusal);
+  const ONLY_HERE = 'Only a person at this computer can start this.';
+  it.each<[string, Author, string, string]>([
+    ['a person far away', { kind: 'person', at: 'away' }, ONLY_HERE, ONLY_HERE],
+    ['a rule', { kind: 'rule', name: 'after the plan' }, ONLY_HERE, ONLY_HERE],
+    ['an agent that is gone', { kind: 'agent', terminal: at(7) }, 'This terminal is not here any more.', 'An agent can open a terminal, and answer the one who has opened its own. Everything else is for the person.'],
+  ])('%s starts nothing by naming a folder', (_who, by, opening, again) => {
+    expect(why(command(desk(), { kind: 'open', name: '', agent: 'first-agent', folder: '/' }, by))).toBe(opening);
+    expect(why(command(desk(terminal(1, { state: STOPPED })), { kind: 'restart', terminal: at(1), fresh: false }, by))).toBe(again);
   });
 
   it('an answer to an agent that runs is taken', () => {

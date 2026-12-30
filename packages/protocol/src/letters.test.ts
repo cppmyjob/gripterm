@@ -6,7 +6,7 @@ const HOME = { machine: 'home', number: 1 };
 const SIZE = { cols: 120, rows: 40 };
 const VERSION = { number: '0.1.0', commit: 'abc1234' };
 /** A terminal in the list, whatever it does. */
-const ALONE = { group: null, openedBy: null, canGo: false };
+const ALONE = { group: null, openedBy: null, canGo: false, owed: [] };
 const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0, begun: false, reason: null, call: null, note: null, ...ALONE };
 const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 
@@ -28,6 +28,8 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'command', id: 'b6', deed: { kind: 'note', terminal: HOME, note: 'waits for Ben' } },
   { kind: 'command', id: 'b7', deed: { kind: 'dismiss', terminal: HOME } },
   { kind: 'command', id: 'b8', deed: { kind: 'look', terminal: HOME } },
+  { kind: 'command', id: 'b9', deed: { kind: 'drop-owed', terminal: HOME, from: 12 } },
+  { kind: 'command', id: 'c1', deed: { kind: 'close-finished', terminal: HOME } },
   { kind: 'room', size: SIZE },
   { kind: 'watch', terminal: HOME },
   { kind: 'unwatch', terminal: HOME },
@@ -42,7 +44,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
     kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', mark: { letters: 'FA', ground: '#102030', ink: '#c0d0e0' }, found: true }, { kind: 'second-agent', title: 'Second Agent', found: false }],
-    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', canGo: true }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', canGo: true, owed: [{ from: 12, answer: 'failed' }, { from: 13, answer: null }] }],
     visited: [{ folder: '/work', agoMs: 20 }, { folder: '/old', agoMs: null }],
     leaving: [{ address: HOME, name: 'x', leftMs: 7000, together: 1 }],
   },
@@ -143,6 +145,11 @@ describe('a letter nobody can trust is not read', () => {
     expect(readPageLetter(JSON.stringify({ v: 1, kind: 'arrange', files: { open: true, width } })).ok).toBe(taken);
   });
 
+  it('a page can say that an agent need not be told any more, and it cannot answer for one', () => {
+    const reads = (deed: object): boolean => readPageLetter(JSON.stringify({ v: 1, kind: 'command', id: 'a', deed: { terminal: HOME, ...deed } })).ok;
+    expect([reads({ kind: 'drop-owed', from: 12 }), reads({ kind: 'drop-owed' }), reads({ kind: 'answer', answer: 'passed' })]).toStrictEqual([true, false, false]);
+  });
+
   it('a step is taken for a setting there is, one way or the other, and for nothing else', () => {
     const taken = (setting: string, way: string): boolean => readPageLetter(JSON.stringify({ v: 1, kind: 'turn', setting, way })).ok;
     expect([taken('rest', 'down'), taken('terminalText', 'up'), taken('toString', 'up'), taken('rest', 'sideways')]).toStrictEqual([true, true, false, false]);
@@ -182,6 +189,11 @@ describe('the desk in a letter', () => {
     if (one === undefined) throw new Error('nobody is there');
     const terminals = [{ ...one, group: 1 }, { ...one, address: { ...HOME, number: 7 }, state: { kind: 'idle' } as const, group: 1, isDone: true, origin: { by: 'agent', number: 1, name: 'the shop' } as const }, { ...one, address: { ...HOME, number: 8 }, group: 1, origin: { by: 'person' } as const }];
     expect(deskLetter({ ...desk, terminals }, around).terminals.map(({ group, openedBy, canGo }) => ({ group, openedBy, canGo }))).toStrictEqual([{ group: 1, openedBy: null, canGo: false }, { group: 1, openedBy: 'the shop', canGo: true }, { group: 1, openedBy: null, canGo: false }]);
+  });
+
+  it('says what an agent is still to hear of those it has opened', () => {
+    const owed = [{ from: 12, answer: 'failed' }, { from: 13, answer: null }];
+    expect(deskLetter({ ...desk, terminals: desk.terminals.flatMap((one) => [one, { ...one, owed }]) }, around).terminals.map((one) => one.owed)).toStrictEqual([[], owed]);
   });
 
   it('tells one call from the next: by the time it has begun, on whichever clock', () => {

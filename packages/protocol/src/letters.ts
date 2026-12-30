@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Reason, type Settings, type Terminal, type TerminalState, type Way, callsSince, finishedIn, visitedOn } from '@gripterm/core';
+import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, callsSince, finishedIn, visitedOn } from '@gripterm/core';
 import { address } from './address';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
@@ -73,6 +73,8 @@ export interface TerminalView {
   readonly openedBy: string | null;
   /** Its work is done, and it goes when those who have finished in its group are closed. */
   readonly canGo: boolean;
+  /** What came of terminals it has opened, as long as nobody has told it so, the first news first. */
+  readonly owed: readonly Owed[];
 }
 
 export interface ReasonView extends Pick<Reason, 'kind'> {
@@ -175,7 +177,7 @@ export const isSettings = record<Settings>({ terminalText: within(DIALS.terminal
 const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
 const deed: Check<Deed> = oneOf<Deed>(
-  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text, conversation: orMissing(record<{ readonly id: string; readonly called: string }>({ id: text, called: text })), words: orMissing(text), under: orMissing(address) }),
+  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text, conversation: orMissing(record<{ readonly id: string; readonly called: string }>({ id: text, called: text })), words: orMissing(text), under: orMissing(address), answers: orMissing(listOf(text)) }),
   record<Extract<Deed, { kind: 'forget-folder' }>>({ kind: word('forget-folder'), folder: text }),
   record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
   record<Extract<Deed, { kind: 'let-go' }>>({ kind: word('let-go'), terminal: address }),
@@ -185,6 +187,7 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'note' }>>({ kind: word('note'), terminal: address, note: text }),
   record<Extract<Deed, { kind: 'dismiss' }>>({ kind: word('dismiss'), terminal: address }),
   record<Extract<Deed, { kind: 'look' }>>({ kind: word('look'), terminal: address }),
+  record<Extract<Deed, { kind: 'drop-owed' }>>({ kind: word('drop-owed'), terminal: address, from: count }),
   record<Extract<Deed, { kind: 'move' }>>({ kind: word('move'), terminal: address, before: orNull(address) }),
   record<Extract<Deed, { kind: 'add-folder' | 'drop-folder' }>>({ kind: word('add-folder', 'drop-folder'), terminal: address, folder: text }),
   record<Extract<Deed, { kind: 'seen-folders' }>>({ kind: word('seen-folders'), terminal: address }),
@@ -228,7 +231,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), canGo: yesOrNo })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), canGo: yesOrNo, owed: listOf(record<Owed>({ from: count, answer: orNull(text) })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count) })),
   }),
@@ -268,10 +271,10 @@ export const readProgramLetter = (written: string): Reading<ProgramLetter> => re
 
 const reasonView = ({ kind, since, isEarlier = false }: Reason, now: number): ReasonView => ({ kind, isEarlier, forMs: Math.max(0, now - since) });
 
-/** Where it stands among the others, and why. */
-function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'canGo' | 'group' | 'openedBy'> {
-  const { group = null, origin } = terminal;
-  return { group, openedBy: origin?.by === 'agent' ? origin.name : null, canGo: finishedIn(terminals, terminal).includes(terminal) };
+/** Where it stands among the others, why, and what it is to hear of them. */
+function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'canGo' | 'group' | 'openedBy' | 'owed'> {
+  const { group = null, origin, owed = [] } = terminal;
+  return { group, openedBy: origin?.by === 'agent' ? origin.name : null, canGo: finishedIn(terminals, terminal).includes(terminal), owed };
 }
 
 function terminalView(terminals: readonly Terminal[], terminal: Terminal, now: number): TerminalView {

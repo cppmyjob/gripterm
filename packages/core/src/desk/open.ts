@@ -1,26 +1,31 @@
+import { notForAnAgent } from '../command/begun-by-an-agent';
 import type { Author, Deed } from '../command/command';
+import { asExpected } from '../command/expected';
 import { asWords } from '../command/first-words';
 import type { Address } from '../terminal/address';
-import type { Terminal } from '../terminal/terminal';
+import type { Origin, Terminal } from '../terminal/terminal';
 import { type Desk, find, holderOf } from './desk';
 import { backIn, withUnder } from './groups';
 import { type Leaving, findLeaving, withoutLeaving } from './leaving';
-import { nameFor } from './names';
+import { asName, nameFor } from './names';
 import { NOT_HERE, type Now, type Outcome, done, refused } from './outcome';
+import { noRoom } from './room';
 import { withVisited } from './visited';
 
 type Opening = Extract<Deed, { kind: 'open' }>;
+/** Of more signs than that nobody sees anything in the list. */
+const MOST_OF_A_NAME = 1000;
 
 /** From anywhere else only what a file on this disk describes may be started. There are no such files yet. */
 export const mayStart = (by: Author): boolean => by.kind === 'person' && by.at === 'here';
 export const NOT_FROM_THERE = 'Only a person at this computer can start this.';
 
-function newTerminal({ machine, nextNumber, terminals }: Desk, { name, agent, folder, conversation, words = '' }: Opening, now: number): Terminal {
+function newTerminal({ machine, nextNumber }: Desk, { name, agent, folder, conversation, words = '' }: Opening, { taken, now }: { readonly taken: readonly Terminal[]; readonly now: number }): Terminal {
   const written = name.trim();
   const id = conversation?.id ?? null;
   return {
     address: { machine: machine.id, number: nextNumber },
-    name: nameFor(written || (conversation?.called ?? ''), folder, terminals.map((other) => other.name)),
+    name: nameFor(written || (conversation?.called ?? ''), folder, taken.map((other) => other.name)),
     agent,
     folder,
     state: { kind: 'starting' },
@@ -53,19 +58,45 @@ function leadTo(desk: Desk, there: Terminal, words: string): Outcome {
   return find(desk, there.address) === undefined ? bringBack(desk, there.address) : { ...done(desk), opened: there.address };
 }
 
-/** The list with this one in it: below the one it belongs to, as long as that is there, or at the end. */
-function withNew({ terminals }: Desk, terminal: Terminal, under: Terminal | undefined): readonly Terminal[] {
-  return under === undefined ? [...terminals, terminal] : withUnder(terminals, under, { ...terminal, origin: { by: 'person' } });
+/** The desk with this one in it, at the end of the list or below another one, and its program to start. */
+function start(desk: Desk, terminal: Terminal, under?: { readonly above: Terminal; readonly origin: Origin }): Outcome {
+  const { address, folder, since } = terminal;
+  const terminals = under === undefined ? [...desk.terminals, terminal] : withUnder(desk.terminals, under.above, { ...terminal, origin: under.origin });
+  return { kind: 'done', desk: { ...desk, nextNumber: desk.nextNumber + 1, terminals, visited: withVisited(desk, folder, since) }, effects: [{ kind: 'start', terminal: address }], opened: address };
 }
 
-export function open(desk: Desk, by: Author, deed: Opening, { now, agents }: Now): Outcome {
-  if (!mayStart(by)) return refused(NOT_FROM_THERE);
-  if (!agents.includes(deed.agent)) return refused(`This program does not know the agent "${deed.agent}".`);
+/** What an agent wants to open, or why it may not. It has made up everything it says, so it is held to more than a person. */
+function askedFor(desk: Desk, { name, agent, words = '', answers = [] }: Opening, { guarded = {} }: Now): { readonly name: string; readonly words: string; readonly expected: readonly string[] } | { readonly refused: string } {
+  const [called, first, waits] = [asWords(name.slice(0, MOST_OF_A_NAME)), asWords(words), asExpected(answers)];
+  if ('refused' in called) return called;
+  if (asName(called.words) === '') return { refused: 'Give the terminal a name: one line of at most 60 signs.' };
+  if ('refused' in first) return first;
+  if ('refused' in waits) return waits;
+  const why = noRoom(desk) ?? notForAnAgent(first.words, guarded[agent]);
+  return why === null ? { name: asName(called.words), ...first, ...waits } : { refused: why };
+}
+
+function openForAnAgent(desk: Desk, by: Address, deed: Opening, around: Now): Outcome {
+  const above = find(desk, by);
+  if (above === undefined) return refused(NOT_HERE);
+  const asked = askedFor(desk, deed, around);
+  if ('refused' in asked) return refused(asked.refused);
+  const taken = [...desk.terminals, ...(desk.leaving ?? []).map(({ terminal }) => terminal)];
+  const terminal = newTerminal(desk, { ...deed, ...asked, conversation: undefined }, { taken, now: around.now });
+  return start(desk, { ...terminal, ...(asked.expected.length === 0 ? {} : { expects: asked.expected }) }, { above, origin: { by: 'agent', number: by.number, name: above.name } });
+}
+
+function openForThePerson(desk: Desk, deed: Opening, { now }: Now): Outcome {
   const first = asWords(deed.words ?? '');
   if ('refused' in first) return refused(first.refused);
   const there = deed.conversation === undefined ? undefined : holderOf(desk, deed.agent, deed.conversation.id);
   if (there !== undefined) return leadTo(desk, there, first.words);
-  const terminal = newTerminal(desk, { ...deed, ...first }, now);
-  const terminals = withNew(desk, terminal, deed.under === undefined ? undefined : find(desk, deed.under));
-  return { kind: 'done', desk: { ...desk, nextNumber: desk.nextNumber + 1, terminals, visited: withVisited(desk, deed.folder, now) }, effects: [{ kind: 'start', terminal: terminal.address }], opened: terminal.address };
+  const above = deed.under === undefined ? undefined : find(desk, deed.under);
+  return start(desk, newTerminal(desk, { ...deed, ...first }, { taken: desk.terminals, now }), above === undefined ? undefined : { above, origin: { by: 'person' } });
+}
+
+export function open(desk: Desk, by: Author, deed: Opening, now: Now): Outcome {
+  if (by.kind !== 'agent' && !mayStart(by)) return refused(NOT_FROM_THERE);
+  if (!now.agents.includes(deed.agent)) return refused(`This program does not know the agent "${deed.agent}".`);
+  return by.kind === 'agent' ? openForAnAgent(desk, by.terminal, deed, now) : openForThePerson(desk, deed, now);
 }

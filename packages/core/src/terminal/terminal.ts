@@ -22,6 +22,12 @@ export interface Written {
 /** How a terminal has come below another one: the person has put it there, or an agent has opened it, in the terminal with this number. The name is what that was called then. */
 export type Origin = { readonly by: 'agent'; readonly number: number; readonly name: string } | { readonly by: 'person' };
 
+/** The answer of the terminal with this number; null when it has stopped without one. */
+export interface Owed {
+  readonly from: number;
+  readonly answer: string | null;
+}
+
 export interface Terminal {
   readonly address: Address;
   /** What stands in the list, and nobody else has it there. */
@@ -32,6 +38,12 @@ export interface Terminal {
   readonly group?: number;
   /** Left out for one that was opened by itself. It stays so when it becomes the first of its group. */
   readonly origin?: Origin;
+  /** The answers that somebody waits for who has opened this one. Null when nobody waits any more. */
+  readonly expects?: readonly string[] | null;
+  /** They were told that it has stopped without one. */
+  readonly saidStop?: boolean;
+  /** What this one has to be told of those it has opened, the first one first. It is written down nowhere. */
+  readonly owed?: readonly Owed[];
   /** Which agent runs here, by its short word. */
   readonly agent: string;
   readonly folder: string;

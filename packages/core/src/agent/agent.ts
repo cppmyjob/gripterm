@@ -57,6 +57,13 @@ export interface Launch {
   readonly follow: (running: Running, tell: (news: AgentNews) => void) => () => void;
 }
 
+/** Where the agents of this computer find Gripterm. */
+export interface Door {
+  readonly url: string;
+  /** The name under which its terminal has the key. It never stands in a command line: everybody here can read those. */
+  readonly keyIn: string;
+}
+
 export interface LaunchPlan {
   /** What the person has called the terminal; null when nobody has called it anything. `isKnown` says that the conversation to go on with is not to be told. */
   readonly name: { readonly words: string; readonly isKnown: boolean } | null;
@@ -126,6 +133,14 @@ export interface Agent {
   readonly launch: (plan: LaunchPlan) => Promise<Launch | NotNow>;
   /** What gives its program the words it is to begin with, behind all other arguments. Left out when it takes none at its start. */
   readonly beginsWith?: (words: string) => readonly string[];
+  /** Its commands, without the slash, that change the settings of the person, their account or their rights. No other agent may set it to these. Left out when nobody knows them. */
+  readonly guarded?: ReadonlySet<string>;
+  /**
+   * What tells its program at the start where Gripterm is. Left out when there is no way: then
+   * it opens no terminals and answers nobody. `isForbidden` finds the words on its screen with
+   * which it has ended because an administrator allows no such thing.
+   */
+  readonly door?: { readonly args: (door: Door) => readonly string[]; readonly isForbidden?: (seen: Seen) => boolean };
   /**
    * What stands in the line where one writes to it, and nothing when it is empty. Null when
    * that line is not there: it asks something, or shows something else. What it says of its
@@ -139,6 +154,8 @@ export interface Agent {
   readonly said: (seen: Seen) => Said | null;
   /** The keys that send what stands in that line. The first one is Enter. */
   readonly sends: readonly string[];
+  /** The key that empties that line, or the row of it where the cursor is. Left out when there is none. */
+  readonly clears?: string;
   /** The last conversations it has had in a folder, and no more than `most`: the newest first, and those alone that its own list shows. Null when it cannot say. */
   readonly earlier?: (where: Pick<LaunchPlan, 'ask' | 'env' | 'folder'>, most: number) => Promise<readonly Earlier[] | null>;
   /** The folder of the texts it writes for the person outside their projects, plans for example. It may show no more than the end of their names. */
