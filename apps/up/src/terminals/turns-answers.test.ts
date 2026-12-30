@@ -1,0 +1,186 @@
+import type { News } from '@gripterm/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ENTER, NOTHING, START, answer, choice, watched } from '../testing/watched-agent';
+
+const seconds = async (count: number): Promise<void> => { await vi.advanceTimersByTimeAsync(count * 1000); };
+
+beforeEach(() => { vi.useFakeTimers({ now: START }); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe('what the person answers', () => {
+  it('is an answer when the agent begins to work on it, and not when it begins by itself much later', async () => {
+    const { is, told, turns } = watched();
+    is('idle');
+    turns.typed('y');
+    is('working', 'idle');
+    turns.typed(ENTER);
+    await seconds(1.2);
+    is('working');
+    const answers = (): number => told.filter((one) => one === 'answered').length;
+    expect(answers()).toBe(1);
+    is('idle');
+    turns.typed(ENTER);
+    await seconds(5);
+    is('working');
+    expect(answers()).toBe(1);
+  });
+
+  it('a key that has closed a window of its program is none, also when the agent begins by itself just then', async () => {
+    const { is, told, turns } = watched();
+    is('idle', 'waiting');
+    turns.typed(ENTER);
+    is('idle', 'working');
+    await seconds(1);
+    expect(told).toStrictEqual([]);
+  });
+
+  it('while it works only words are one, and what is for its program is none', async () => {
+    const { is, shows, told, turns } = watched();
+    is('working');
+    for (const line of ['', null, '/btw what is it', 'and the letter']) {
+      shows(NOTHING, line);
+      turns.typed(ENTER);
+      await seconds(1);
+    }
+    expect(told).toStrictEqual(['answered']);
+  });
+
+  it('may wait for the end of the turn, and begins the next one then', async () => {
+    const { is, shows, told, turns } = watched([ENTER, '\t']);
+    is('working');
+    await seconds(9);
+    shows(NOTHING, 'and the letter');
+    turns.typed('\t');
+    await seconds(9);
+    is('idle');
+    await seconds(0.07);
+    is('working');
+    expect(told).toStrictEqual(['answered', 'answered']);
+    await seconds(9);
+    is('idle', 'working');
+    expect(told).toHaveLength(2);
+  });
+
+  it('may be written before the agent is there, and begins its first turn, however long it takes to start', async () => {
+    const early = async (...states: readonly ('idle' | 'waiting' | 'working')[]): Promise<number> => {
+      const { is, told, turns } = watched();
+      turns.typed(ENTER);
+      await seconds(9);
+      for (const state of states) { is(state); await seconds(3); }
+      return told.filter((one) => one === 'answered').length;
+    };
+    // When it takes long somebody may guess that its program asks something first.
+    expect([await early('working'), await early('idle', 'working'), await early('waiting', 'idle', 'working'), await early('idle', 'working', 'idle', 'working')]).toStrictEqual([1, 1, 1, 1]);
+    // The agent begins by itself much later.
+    expect(await early('idle', 'idle', 'working')).toBe(0);
+  });
+
+  it('a key that sends nothing in this agent is none', async () => {
+    const { is, told, turns } = watched();
+    is('idle');
+    turns.typed('\t');
+    is('working');
+    await seconds(1);
+    expect(told).toStrictEqual([]);
+  });
+
+  it('to a question in the middle of a turn is no answer to the one before', async () => {
+    const { is, told, turns } = watched();
+    is('working', 'waiting');
+    turns.typed(ENTER);
+    is('working');
+    await seconds(1);
+    expect(told).toStrictEqual([]);
+  });
+
+  it('to a question with choices at the end of a turn is one with every key that takes it off the screen', async () => {
+    const ended = async (): Promise<ReturnType<typeof watched>> => {
+      const all = watched();
+      all.is('working', 'idle');
+      all.shows(choice('Implement this plan?'));
+      await seconds(1);
+      return all;
+    };
+    const [byNumber, byNo, hidden] = [await ended(), await ended(), await ended()];
+    byNumber.is('working');
+    byNo.shows(answer('Proposed plan'));
+    hidden.shows(null);
+    hidden.shows(choice('Implement this plan?'));
+    await seconds(1);
+    byNo.shows(answer('Proposed plan'));
+    await seconds(1);
+    expect([byNumber, byNo, hidden].map(({ told }) => told.map((one) => one.replace(/ at \d+/u, '')))).toStrictEqual([['question: Implement this plan?', 'answered'], ['question: Implement this plan?', 'question-gone'], ['question: Implement this plan?']]);
+  });
+});
+
+describe('what it asks while it waits', () => {
+  it('goes with the screen, each once, and is gone when it does not wait any more', async () => {
+    const { asked, is, shows, told } = watched();
+    is('working', 'waiting');
+    await seconds(1);
+    for (const words of ['npm run build', 'npm run build', `git push ${'x'.repeat(90)}`]) { shows(choice(words)); await seconds(1); }
+    is('working');
+    shows(choice('late'));
+    await seconds(1);
+    expect([asked, told]).toStrictEqual([['npm run build', `git push ${'x'.repeat(60)}\u2026`, null], []]);
+  });
+
+  it('nothing is told when the screen shows no question', async () => {
+    const { asked, is, shows } = watched();
+    is('waiting');
+    shows(answer('It is done.'));
+    await seconds(1);
+    expect(asked).toStrictEqual([]);
+  });
+});
+
+describe('another conversation', () => {
+  it('is one the person has gone to when they have pressed Enter just before, also in a list of the program', async () => {
+    const { is, turns } = watched();
+    const other: News = { kind: 'conversation', id: 'other' };
+    expect(turns.hear(other)).toStrictEqual(other);
+    is('waiting');
+    turns.typed(ENTER);
+    await seconds(4);
+    expect(turns.hear(other)).toStrictEqual({ ...other, byThePerson: true });
+    await seconds(1);
+    expect(turns.hear(other)).toStrictEqual(other);
+  });
+
+  it('all other news passes by', () => {
+    const news: News = { kind: 'name', name: 'a', saidAt: null };
+    expect(watched().turns.hear(news)).toBe(news);
+  });
+});
+
+describe('a turn that ends soon after a question was answered', () => {
+  const allowed = async (): Promise<ReturnType<typeof watched>> => {
+    const all = watched();
+    all.is('working', 'waiting');
+    all.turns.typed('y');
+    all.is('working');
+    await seconds(4);
+    all.is('idle');
+    all.shows(NOTHING);
+    await seconds(1);
+    return all;
+  };
+
+  it('and without a word has ended with a No, unless its words are only drawn late', async () => {
+    const { shows, told } = await allowed();
+    expect(told).toStrictEqual(['stopped at 4']);
+    shows(NOTHING);
+    await seconds(1);
+    shows(answer('It is made. Shall I push it?'));
+    await seconds(1);
+    expect(told).toStrictEqual(['stopped at 4', 'question at 4: It is made. Shall I push it?']);
+  });
+
+  it('nobody waits for them for long: what is drawn much later is an old answer', async () => {
+    const { shows, told } = await allowed();
+    await seconds(9);
+    shows(answer('Shall I?'));
+    await seconds(1);
+    expect(told).toStrictEqual(['stopped at 4']);
+  });
+});

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { type Address, type Agent, type Arrangement, type DIALS, type Desk, type Settings, type Terminal, USUAL_SETTINGS, type Way, keyOf, turned } from '@gripterm/core';
-import { type AgentView, type DeskLetter, type ProgramLetter, type Version, deskLetter } from '@gripterm/protocol';
+import { type AgentView, type DeskLetter, type ProgramLetter, type Version, type WordsView, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
 import { committed } from './files/committed';
 import { deeds } from './files/deeds';
@@ -90,6 +90,16 @@ function remember<Thing>(what: string, file: { readonly write: (thing: Thing) =>
   };
 }
 
+/** Tells only what is not the same as the last time. */
+function whenOthers<Thing>(tell: (thing: Thing) => void): (thing: Thing) => void {
+  let last = '';
+  return (thing) => {
+    const now = JSON.stringify(thing);
+    if (now !== last) tell(thing);
+    last = now;
+  };
+}
+
 async function viewsOf(agents: readonly Agent[], find: (command: string) => Promise<Found | null>): Promise<readonly AgentView[]> {
   return await Promise.all(agents.map(async ({ kind, title, mark, command }) => ({ kind, title, mark, found: await find(command) !== null })));
 }
@@ -165,17 +175,19 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   if (putAside !== null) complain(`The list of terminals could not be read. It was put aside: ${putAside}`);
 
   const linesFor = changes();
+  const tellWords = whenOthers<readonly WordsView[]>((words) => { tell({ kind: 'words', words }); });
   const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), version, windowsBuild, folder, agents: views });
   const keeper = new DeskKeeper(desk, {
     agents,
     prepare: async (agent, terminal) => await prepare(agent, terminal, around),
     cannotStart: async (agent, where) => await cannotStart(agent, where, around),
-    place: (size, learn, whose) => new Place({ size, windowsBuild, learn, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
+    place: (size, tells, whose) => new Place({ size, windowsBuild, ...tells, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
     save: remember('The list of terminals', file, complain),
-    changed: (now) => {
+    changed: (now, words) => {
       for (const line of linesFor(now)) journal.write(line);
       works.changed(now);
       tell(letter());
+      tellWords(words);
     },
   });
   const { works, answer, errands } = filesAround(keeper, options, { journal, complain, tell });

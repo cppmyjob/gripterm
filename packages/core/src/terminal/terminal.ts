@@ -1,5 +1,6 @@
 import type { Address } from './address';
 import type { Places } from './places';
+import type { Reason } from './reason';
 import type { TerminalState } from './state';
 
 /** What the agent's own program calls this conversation. With it the conversation can be gone on with. */
@@ -35,4 +36,14 @@ export interface Terminal {
   readonly conversation: Conversation | null;
   /** Something stands in the line of the agent that nobody has sent. Left out while nobody has looked. */
   readonly begun?: boolean;
+  /** Why the person should come here, by what the window has concluded. Left out, or null, when there is no reason. */
+  readonly reason?: Reason | null;
+  /** The person has said something in the turn that is under way, and this is what stood there before. */
+  readonly answered?: { readonly before: Reason | null } | null;
+  /** How it was before the last turn has ended, and when that was. Its end may be told once more. */
+  readonly ended?: { readonly at: number; readonly answered: { readonly before: Reason | null } | null; readonly reason: Reason | null } | null;
+  /** The agent has begun to work and has not come to rest since. */
+  readonly isInTurn?: boolean;
+  /** Since when it has been at rest, when that was before this program was started. */
+  readonly restedSince?: number | null;
 }

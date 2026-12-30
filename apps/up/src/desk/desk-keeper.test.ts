@@ -1,8 +1,9 @@
-import type { Address, Agent, Author, Desk, News, Seen, TerminalState } from '@gripterm/core';
+import type { Address, Agent, Author, Desk, Seen, TerminalState } from '@gripterm/core';
 import type { ScreenPart, Size } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ready } from '../programs/prepare';
-import { DeskKeeper } from './desk-keeper';
+import { SILENT } from '../testing/silent';
+import { DeskKeeper, type PlaceHears } from './desk-keeper';
 
 const HERE: Author = { kind: 'person', at: 'here' };
 const at = (number: number): { machine: string; number: number } => ({ machine: 'home', number });
@@ -11,12 +12,14 @@ const STOPPED: TerminalState = { kind: 'stopped', code: null, why: null };
 /** A place that only writes down what is done to it. */
 class PretendPlace {
   public readonly did: string[] = [];
-  public readonly learn: (news: News) => void;
+  public readonly learn: PlaceHears['learn'];
+  public readonly asks: PlaceHears['asks'];
   public readonly whose: number;
 
-  constructor(size: Size, learn: (news: News) => void, { number }: Address) {
+  constructor(size: Size, { learn, asks }: PlaceHears, { number }: Address) {
     this.did.push(`born ${size.cols}x${size.rows}`);
     this.learn = learn;
+    this.asks = asks;
     this.whose = number;
   }
 
@@ -31,7 +34,7 @@ class PretendPlace {
   public close(): void { this.did.push('close'); }
 }
 
-const AGENT: Agent = { kind: 'first-agent', title: 'First Agent', command: 'first', launch: async () => await Promise.resolve({ refused: 'not used here' }), line: ({ rows: [first = null] }) => first };
+const AGENT: Agent = { kind: 'first-agent', title: 'First Agent', command: 'first', launch: async () => await Promise.resolve({ refused: 'not used here' }), ...SILENT, line: ({ rows: [first = null] }) => first };
 /** What stands in the line of every agent here; null when there is none. */
 let line: string | null = '';
 
@@ -39,7 +42,7 @@ let places: PretendPlace[] = [];
 let desks: Desk[] = [];
 let saved: Desk[] = [];
 let ready: (name: string) => Ready | { refused: string } = (name) => ({
-  program: { file: 'x', args: [name], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), line: () => null, launch: { args: [], env: {}, conversation: `of ${name}`, follow: () => () => undefined },
+  program: { file: 'x', args: [name], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, launch: { args: [], env: {}, conversation: `of ${name}`, follow: () => () => undefined },
 });
 const usual = ready;
 let cannot: string | null = null;
@@ -54,7 +57,7 @@ const keep = (desk = emptyDesk()): DeskKeeper => new DeskKeeper(desk, {
   agents: [AGENT],
   prepare: async (_agent, { name }) => { await looking; return ready(name); },
   cannotStart: async () => await Promise.resolve(cannot),
-  place: (size, learn, whose) => { const place = new PretendPlace(size, learn, whose); places.push(place); return place; },
+  place: (size, hears, whose) => { const place = new PretendPlace(size, hears, whose); places.push(place); return place; },
   save: (one) => { saved.push(one); },
   changed: (one) => { desks.push(one); },
 });
@@ -110,7 +113,7 @@ describe('opening a terminal', () => {
     found();
     await settled();
     await keeper.command(HERE, { kind: 'type', terminal: at(1), text: '!' });
-    expect(places[0]?.did.slice(1)).toStrictEqual(['run shop', 'type fix the tests', 'type !']);
+    expect(places[0]?.did.slice(1)).toStrictEqual(['run shop', 'type fix ', 'type the tests', 'type !']);
 
     ready = () => ({ refused: 'not today' });
     await open('second');

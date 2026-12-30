@@ -1,8 +1,9 @@
 import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, find, findLeaving, keyOf, learn, obey } from '@gripterm/core';
-import type { ScreenPart, Size } from '@gripterm/protocol';
+import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Place } from '../terminals/place';
 import { putIn } from '../terminals/put-in';
+import { LastWords } from './last-words';
 
 /** What a page is told about its command. */
 export interface Answer {
@@ -10,16 +11,22 @@ export interface Answer {
   readonly opened: Address | null;
 }
 
+/** What a place tells about its terminal. */
+export type PlaceHears = Pick<ConstructorParameters<typeof Place>[0], 'asks' | 'learn'>;
 type Stage = Pick<Place, 'close' | 'look' | 'paste' | 'resize' | 'run' | 'seen' | 'type' | 'unwatch' | 'watch'>;
 
 interface World {
   readonly agents: readonly Agent[];
   readonly prepare: (agent: Agent, terminal: Terminal) => Promise<NotNow | Ready>;
   readonly cannotStart: (agent: Agent, folder: string) => Promise<string | null>;
-  readonly place: (size: Size, learn: (news: News) => void, whose: Address) => Stage;
+  readonly place: (size: Size, hears: PlaceHears, whose: Address) => Stage;
   readonly save: (desk: Desk) => void;
-  readonly changed: (desk: Desk) => void;
+  /** `words` are the last ones of its agents, as far as they stand in the list. They go nowhere but to a page. */
+  readonly changed: (desk: Desk, words: readonly WordsView[]) => void;
 }
+
+/** Also one that is leaving: its program has to be there if it comes back. */
+const terminalOn = (desk: Desk, address: Address): Terminal | undefined => find(desk, address) ?? findLeaving(desk, address)?.terminal;
 
 /** Until a page has said how much room it has. */
 const USUAL_SIZE: Size = { cols: 120, rows: 30 };
@@ -37,10 +44,11 @@ export class DeskKeeper {
   private readonly _places = new Map<string, Stage>();
   /** Which pages look at which terminals, by the page. */
   private readonly _looking = new Map<string, Set<string>>();
+  private readonly _words = new LastWords();
   private _desk: Desk;
   private _size: Size | null = null;
   /** What was typed into those whose program is not there yet. It gets it with its first breath, as in any terminal. */
-  private readonly _early = new Map<string, string>();
+  private readonly _early = new Map<string, readonly string[]>();
   /** Those that are closed when their time is over. */
   private readonly _leaving = new Map<string, ReturnType<typeof setTimeout>>();
   /** Already "starting" on the desk, and waiting for their turn. */
@@ -56,6 +64,10 @@ export class DeskKeeper {
 
   public get desk(): Desk {
     return this._desk;
+  }
+
+  public get words(): readonly WordsView[] {
+    return this._words.on(this._desk);
   }
 
   public async command(by: Author, deed: Deed): Promise<Answer> {
@@ -79,7 +91,7 @@ export class DeskKeeper {
       const outcome = this._obey(THE_PERSON_HERE, { kind: 'restart', terminal, fresh: false });
       if (outcome.kind === 'refused') continue;
       this._become(outcome.desk);
-      this._early.set(keyOf(terminal), '');
+      this._early.set(keyOf(terminal), []);
       this._queue.push(terminal);
     }
     this._startNext();
@@ -110,10 +122,12 @@ export class DeskKeeper {
     this._places.get(keyOf(address))?.seen(page, chars);
   }
 
-  /** Something has become known about a terminal. */
-  public learn(address: Address, news: News): void {
+  /** Something has become known about a terminal, and with it maybe the words that say why somebody should come. */
+  public learn(address: Address, news: News, words: string | null = null): void {
     if (this._over) return;
-    this._become(learn(this._desk, address, news, Date.now()));
+    const desk = learn(this._desk, address, news, Date.now());
+    this._words.hear(address, news, { words, reason: terminalOn(desk, address)?.reason ?? null });
+    this._become(desk);
     if (this._find(address)?.state.kind !== 'starting') this._started(keyOf(address));
   }
 
@@ -145,9 +159,8 @@ export class DeskKeeper {
     return agent === undefined || deed.kind !== 'open' ? null : await this._world.cannotStart(agent, deed.folder);
   }
 
-  /** Also one that is leaving: its program has to be there if it comes back. */
   private _find(address: Address): Terminal | undefined {
-    return find(this._desk, address) ?? findLeaving(this._desk, address)?.terminal;
+    return terminalOn(this._desk, address);
   }
 
   private _agent(kind: string): Agent | undefined {
@@ -157,21 +170,34 @@ export class DeskKeeper {
   /** Tells why it could not be done, as far as that is known at once. */
   private async _do(effect: Effect): Promise<string | null> {
     const key = keyOf(effect.terminal);
-    const terminal = find(this._desk, effect.terminal);
     switch (effect.kind) {
-      case 'put': return terminal === undefined ? null : await this._put(terminal, effect);
-      case 'start': if (terminal !== undefined) void this._start(terminal); break;
+      case 'look':
+      case 'put':
+      case 'start': return await this._doWith(effect, find(this._desk, effect.terminal));
       case 'type': this._type(key, effect.text); break;
       case 'close-later': this._leaving.set(key, setTimeout(() => { void this.command(THE_PERSON_HERE, { kind: 'close', terminal: effect.terminal }); }, effect.afterMs)); break;
       case 'stay': this._stays(key); break;
-      case 'stop':
-        this._stays(key);
-        this._places.get(key)?.close();
-        this._places.delete(key);
-        this._early.delete(key);
-        this._started(key);
+      case 'stop': this._stop(effect.terminal); break;
     }
     return null;
+  }
+
+  /** The terminal may be gone by now. */
+  private async _doWith(effect: Extract<Effect, { kind: 'look' | 'put' | 'start' }>, terminal?: Terminal): Promise<string | null> {
+    if (terminal && effect.kind === 'put') return await this._put(terminal, effect);
+    if (terminal && effect.kind === 'look') await this._look(terminal);
+    if (terminal && effect.kind === 'start') void this._start(terminal);
+    return null;
+  }
+
+  private _stop(terminal: Address): void {
+    const key = keyOf(terminal);
+    this._stays(key);
+    this._places.get(key)?.close();
+    this._places.delete(key);
+    this._early.delete(key);
+    this._words.forget(terminal);
+    this._started(key);
   }
 
   /** It is not closed later: it has come back, or it is closed now. */
@@ -190,25 +216,31 @@ export class DeskKeeper {
     }, text, send);
   }
 
+  /** Whoever has scrolled up has not seen how it ends. */
+  private async _look({ address, agent }: Terminal): Promise<void> {
+    const seen = await this._placeOf(address).look();
+    if (this._agent(agent)?.said(seen) !== null) this.learn(address, { kind: 'looked' });
+  }
+
   private _type(key: string, text: string): void {
     const early = this._early.get(key);
     if (early === undefined) this._places.get(key)?.type(text);
-    else this._early.set(key, early + text);
+    else this._early.set(key, [...early, text]);
   }
 
   private async _start(terminal: Terminal): Promise<void> {
     const { address } = terminal;
     const key = keyOf(address);
-    if (!this._early.has(key)) this._early.set(key, '');
+    if (!this._early.has(key)) this._early.set(key, []);
     const ready = await this._prepare(terminal).catch((error: unknown): NotNow => ({ refused: error instanceof Error ? error.message : String(error) }));
-    const early = this._early.get(key) ?? '';
+    const early = this._early.get(key) ?? [];
     this._early.delete(key);
     if (this._over || this._find(address) === undefined) return;
     if ('refused' in ready) { this.learn(address, { kind: 'ended', code: null, why: ready.refused }); return; }
     if (ready.launch.conversation !== null) this.learn(address, { kind: 'conversation', id: ready.launch.conversation });
     const place = this._placeOf(address);
-    place.run(ready.program, { follow: ready.launch.follow, ask: ready.ask, line: ready.line });
-    if (early !== '') place.type(early);
+    place.run(ready.program, { follow: ready.launch.follow, ask: ready.ask, reads: ready.reads });
+    for (const text of early) place.type(text);
   }
 
   private async _prepare(terminal: Terminal): Promise<NotNow | Ready> {
@@ -219,7 +251,10 @@ export class DeskKeeper {
 
   private _placeOf(address: Address): Stage {
     const key = keyOf(address);
-    const place = this._places.get(key) ?? this._world.place(this._size ?? USUAL_SIZE, (news) => { this.learn(address, news); }, address);
+    const place = this._places.get(key) ?? this._world.place(this._size ?? USUAL_SIZE, {
+      learn: (news, words) => { this.learn(address, news, words); },
+      asks: (words) => { this._words.ask(address, words); this._world.changed(this._desk, this.words); },
+    }, address);
     this._places.set(key, place);
     return place;
   }
@@ -228,7 +263,7 @@ export class DeskKeeper {
     if (desk === this._desk) return;
     this._desk = desk;
     this._world.save(desk);
-    this._world.changed(desk);
+    this._world.changed(desk, this.words);
   }
 
   private _startNext(): void {

@@ -4,6 +4,7 @@ import { fileOf } from './conversation-file';
 import { followWith } from './follow';
 import { homeOf } from './home';
 import { lineOnScreen } from './line';
+import { saidOnScreen } from './said';
 import { LISTING, WITH_THE_VIEW, readListing } from './listing';
 import { ownList } from './own-list';
 import { plansFolder } from './plans-folder';
@@ -64,6 +65,8 @@ export const claudeCode: Agent = {
     };
   },
   line: lineOnScreen,
+  said: saidOnScreen,
+  sends: ['\r'],
   earlier: async ({ folder, env }, most) => await ownList(folder, env, most),
   papers: plansFolder,
   isItsOwn: (file, env) => {

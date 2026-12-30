@@ -7,6 +7,7 @@ import { type DeskLetter, type PageLetter, type ProgramLetter, type Question, re
 import { WebSocket } from 'ws';
 import { type UpOptions, up } from '../up';
 import { clear } from './patience';
+import { SILENT } from './silent';
 
 /** Several checks may run beside each other, and then a terminal takes its time. */
 const LONGEST_MS = 40_000;
@@ -26,6 +27,7 @@ const STAND_IN: Agent = {
       return () => undefined;
     },
   }),
+  ...SILENT,
   line: ({ rows }) => (rows.join('').includes('hello') ? '' : null),
   earlier: async ({ folder }) => await Promise.resolve([{ id: 'c1', called: `said in ${path.basename(folder)}`, isNamed: false, at: 0 }]),
 };

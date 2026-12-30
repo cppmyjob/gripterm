@@ -7,6 +7,7 @@ import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
 import { findLeaving } from './leaving';
 import { nameFor } from './names';
+import { type NewsOfTurns, learnTurn, withoutTurn } from './turns';
 
 /** Where an agent works. The files it has named are looked for on the disk, and that takes a moment. */
 type NewsOfPlaces =
@@ -16,17 +17,29 @@ type NewsOfPlaces =
   | { readonly kind: 'folder-gone'; readonly folder: string };
 
 export type News =
-  | AgentNews
+  | Exclude<AgentNews, { kind: 'conversation' }>
+  /** `byThePerson` when they have pressed a key for it a moment ago. */
+  | (Extract<AgentNews, { kind: 'conversation' }> & { readonly byThePerson?: true })
   | NewsOfPlaces
+  | NewsOfTurns
   /** The person has begun to write to the agent and has not sent it; or it is sent, or taken away. */
   | { readonly kind: 'line'; readonly isBegun: boolean }
   | { readonly kind: 'ended'; readonly code: number | null; readonly why: string | null };
 
 const sameState = (one: TerminalState, other: TerminalState): boolean => one.kind === other.kind && (one.kind !== 'waiting' || other.kind !== 'waiting' || one.about === other.about);
 
+/** It has only been started, and nobody has set it to work: it is at rest since the day before. */
+const restSince = ({ restedSince }: Terminal, { kind }: TerminalState, now: number): number => (kind === 'idle' ? restedSince ?? now : now);
+
+/** What a turn is made of: it begins with work and ends with the next rest. */
+function turnWith({ isInTurn = false }: Terminal, { kind }: TerminalState): Partial<Terminal> {
+  if (kind === 'working') return { isInTurn: true, restedSince: null };
+  return isInTurn && (kind === 'idle' || kind === 'background') ? { isInTurn: false } : {};
+}
+
 function enter(desk: Desk, terminal: Terminal, state: TerminalState, now: number): Desk {
   if (sameState(terminal.state, state)) return desk;
-  return change(desk, terminal.address, { state, since: terminal.state.kind === state.kind ? terminal.since : now });
+  return change(desk, terminal.address, { state, since: terminal.state.kind === state.kind ? terminal.since : restSince(terminal, state, now), ...turnWith(terminal, state) });
 }
 
 const isAboutPlaces = (news: News): news is NewsOfPlaces => news.kind === 'works-in' || news.kind === 'folder-gone';
@@ -36,7 +49,7 @@ function learnPlaces(desk: Desk, { address, places: before = NO_PLACES }: Termin
   return places === before ? desk : change(desk, address, { places });
 }
 
-type NewsOfNames = Extract<AgentNews, { kind: 'conversation' | 'knows-name' | 'name' }>;
+type NewsOfNames = Extract<News, { kind: 'conversation' | 'knows-name' | 'name' }>;
 const isAboutNames = (news: News): news is NewsOfNames => news.kind === 'conversation' || news.kind === 'knows-name' || news.kind === 'name';
 
 /** The later word of the person counts: what they have written here, or what they have said there since. Two terminals with one name nobody can tell apart, so it may get a number here that it does not have there. */
@@ -52,9 +65,16 @@ function isMeantFor(written: Written, before: string | null, continues: boolean)
   return written.conversation === null || (continues && written.conversation === before);
 }
 
-function learnConversation(desk: Desk, { address, conversation, written }: Terminal, { id, continues = false }: { readonly id: string; readonly continues?: boolean }): Desk {
+/** An agent may have told only the beginning of the number, and the whole one later. */
+const isTheSame = (one: string, other: string): boolean => one.startsWith(other) || other.startsWith(one);
+
+/** The person has gone to this conversation. What the one before has asked is no matter of this one. */
+const withoutReason = (terminal: Terminal, id: string): Partial<Terminal> => (terminal.conversation === null || isTheSame(terminal.conversation.id, id) ? {} : { ...withoutTurn(terminal), reason: null, ended: null });
+
+function learnConversation(desk: Desk, terminal: Terminal, { id, continues = false, byThePerson = false }: { readonly id: string; readonly continues?: boolean; readonly byThePerson?: boolean }): Desk {
+  const { address, conversation, written } = terminal;
   if (conversation?.id === id) return desk;
-  return change(desk, address, { conversation: { id }, ...(written && isMeantFor(written, conversation?.id ?? null, continues) ? { written: { ...written, conversation: id } } : {}) });
+  return change(desk, address, { conversation: { id }, ...(byThePerson ? withoutReason(terminal, id) : {}), ...(written && isMeantFor(written, conversation?.id ?? null, continues) ? { written: { ...written, conversation: id } } : {}) });
 }
 
 function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
@@ -64,13 +84,20 @@ function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
   return written ? change(desk, address, { written: { ...written, conversation: conversation?.id ?? null, isKnown: true } }) : desk;
 }
 
+const isAboutTurns = (news: News): news is NewsOfTurns => news.kind === 'answered' || news.kind === 'question-gone' || news.kind === 'looked' || news.kind === 'turn-over';
+
+function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns): Desk {
+  const difference = learnTurn(terminal, news);
+  return difference === null ? desk : change(desk, terminal.address, difference);
+}
+
 const learnLine = (desk: Desk, { address, begun = false }: Terminal, isBegun: boolean): Desk => (begun === isBegun ? desk : change(desk, address, { begun: isBegun }));
 
-function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfNames | NewsOfPlaces>, now: number): Desk {
+function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfNames | NewsOfPlaces | NewsOfTurns>, now: number): Desk {
   const { address } = terminal;
   switch (news.kind) {
     // What was not sent is gone with the program.
-    case 'ended': return change(desk, address, { state: { kind: 'stopped', code: news.code, why: news.why }, since: now, begun: false });
+    case 'ended': return change(desk, address, { state: { kind: 'stopped', code: news.code, why: news.why }, since: now, begun: false, ...withoutTurn(terminal) });
     case 'line': return learnLine(desk, terminal, news.isBegun);
     case 'folder': return terminal.folder === news.folder ? desk : change(desk, address, { folder: news.folder });
     case 'state': return enter(desk, terminal, news.state, now);
@@ -94,5 +121,6 @@ export function learn(desk: Desk, address: Address, news: News, now: number): De
   if (isAboutPlaces(news)) return learnPlaces(desk, terminal, news);
   // After the end only a new start counts: what comes now was said before it.
   if (terminal.state.kind === 'stopped') return desk;
+  if (isAboutTurns(news)) return learnTurns(desk, terminal, news);
   return isAboutNames(news) ? learnNames(desk, terminal, news) : learnRun(desk, terminal, news, now);
 }

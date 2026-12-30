@@ -3,4 +3,4 @@ export * as shape from './shape';
 export type { Errand } from './errands';
 export type { Commit, Commits, History, ServerBranch } from './history';
 export type { ChangedFile, CommittedFile, Draft, EarlierView, Entry, Listed, Mark, Named, Picture, Question, RecentFile, Subject, TextFile, Told, WorkFolder } from './questions';
-export { SCROLLBACK, type AgentView, type DeskLetter, type FolderChoice, type LeavingView, type Link, type PageLetter, type ProgramLetter, type Reading, type ScreenPart, type Size, type TerminalView, type VisitedView, type Version, deskLetter, isSettings, readPageLetter, readProgramLetter, writeLetter } from './letters';
+export { SCROLLBACK, type AgentView, type DeskLetter, type FolderChoice, type LeavingView, type Link, type PageLetter, type ProgramLetter, type Reading, type ReasonView, type ScreenPart, type Size, type TerminalView, type VisitedView, type Version, type WordsView, deskLetter, isSettings, readPageLetter, readProgramLetter, writeLetter } from './letters';

@@ -1,10 +1,11 @@
 import type { Agent, Author, Desk } from '@gripterm/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { SILENT } from '../testing/silent';
 import { DeskKeeper } from './desk-keeper';
 
 const HERE: Author = { kind: 'person', at: 'here' };
 const terminal = { machine: 'home', number: 1 };
-const AGENT: Agent = { kind: 'first', title: 'First', command: 'first', launch: async () => await Promise.resolve({ refused: 'not used here' }), line: () => null };
+const AGENT: Agent = { kind: 'first', title: 'First', command: 'first', launch: async () => await Promise.resolve({ refused: 'not used here' }), ...SILENT };
 const EMPTY: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 1, terminals: [] };
 
 let did: string[] = [];
@@ -18,7 +19,7 @@ beforeEach(async () => {
   [did, saved, looking] = [[], [], Promise.resolve()];
   keeper = new DeskKeeper(EMPTY, {
     agents: [AGENT],
-    prepare: async () => { await looking; return { program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), line: () => null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }; },
+    prepare: async () => { await looking; return { program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }; },
     cannotStart: async () => await Promise.resolve(null),
     place: () => ({ run: () => { did.push('run'); }, close: () => { did.push('close'); }, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), type: nothing, paste: nothing, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing }),
     save: (desk) => { saved.push(desk); },

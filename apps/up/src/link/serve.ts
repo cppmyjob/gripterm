@@ -57,5 +57,6 @@ export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, { settin
   // The page measures its room for a terminal by how big the text is, so it has to know that first.
   visitor.send(settings.letter());
   visitor.send(desk());
+  visitor.send({ kind: 'words', words: keeper.words });
   visitor.send(errands());
 }

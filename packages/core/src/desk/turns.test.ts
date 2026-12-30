@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import type { Reason } from '../terminal/reason';
+import type { TerminalState } from '../terminal/state';
+import type { Terminal } from '../terminal/terminal';
+import { type NewsOfTurns, learnTurn, reasonForTomorrow } from './turns';
+
+const AT = 90;
+type How = Extract<NewsOfTurns, { kind: 'turn-over' }>['how'];
+const over = (how: How): NewsOfTurns => ({ kind: 'turn-over', how, at: AT });
+const old = (kind: Reason['kind']): Reason => ({ kind, since: 7 });
+/** The reason after all of this news, one after the other. */
+const after = (reason: Reason | null, ...news: readonly NewsOfTurns[]): Reason | null | undefined => news.reduce<Pick<Terminal, 'answered' | 'ended' | 'reason'>>((terminal, one) => ({ ...terminal, ...learnTurn(terminal, one) }), { reason }).reason;
+
+describe('a turn that is over', () => {
+  it.each<[How, Reason | null]>([
+    ['question', { kind: 'asks', since: AT }],
+    ['words', { kind: 'unseen', since: AT }],
+    ['nothing', { kind: 'unseen', since: AT }],
+    ['stopped', null],
+    ['shortened', null],
+  ])('with "%s" gives the person a reason to come, or none', (how, reason) => {
+    expect([after(null, over(how)), after(null, { kind: 'answered' }, over(how))]).toStrictEqual([reason, reason]);
+  });
+
+  it.each<Reason['kind']>(['asks', 'cut-off', 'command-cut-off'])('and was begun by nobody here leaves "%s" as it is, unless there is a new question', (kind) => {
+    expect((['words', 'nothing', 'stopped', 'shortened'] as const).map((how) => after(old(kind), over(how)))).toStrictEqual([old(kind), old(kind), old(kind), old(kind)]);
+    expect(after(old(kind), over('question'))).toStrictEqual({ kind: 'asks', since: AT });
+  });
+
+  it('is newer than one nobody has looked at', () => {
+    expect(after(old('unseen'), over('words'))).toStrictEqual({ kind: 'unseen', since: AT });
+  });
+
+  it('may be told again when more of its words are drawn, and then what was told first counts for nothing', () => {
+    expect((['nothing', 'stopped'] as const).map((first) => after(old('cut-off'), { kind: 'answered' }, over(first), over('question')))).toStrictEqual([{ kind: 'asks', since: AT }, { kind: 'asks', since: AT }]);
+    expect([after(old('asks'), { kind: 'answered' }, over('nothing'), over('shortened')), after(old('unseen'), over('nothing'), over('shortened')), after(null, over('nothing'), over('shortened'))]).toStrictEqual([old('asks'), old('unseen'), null]);
+    expect(after(old('asks'), over('nothing'), over('words'))).toStrictEqual(old('asks'));
+  });
+});
+
+describe('what was asked', () => {
+  it('is answered when the person has said something, whatever comes of that', () => {
+    expect((['words', 'stopped'] as const).map((how) => after(old('asks'), { kind: 'answered' }, over(how)))).toStrictEqual([{ kind: 'unseen', since: AT }, null]);
+    expect(after(old('asks'), { kind: 'answered' })).toBeNull();
+  });
+
+  it('stands again when there was no turn: the conversation was only made shorter', () => {
+    expect(after(old('asks'), { kind: 'answered' }, { kind: 'answered' }, over('shortened'))).toStrictEqual(old('asks'));
+    expect(after(old('asks'), { kind: 'answered' }, over('shortened'), over('shortened'))).toStrictEqual(old('asks'));
+  });
+
+  it('is gone when its choices have left the screen of an agent at rest, and does not come back when the conversation is made shorter later', () => {
+    const gone: NewsOfTurns = { kind: 'question-gone' };
+    expect([after(old('asks'), gone), after(old('asks'), gone, { kind: 'answered' }, over('shortened')), after(old('cut-off'), gone)]).toStrictEqual([null, null, old('cut-off')]);
+  });
+
+  it('is not answered by a look, and one that was not seen is', () => {
+    const kinds = ['asks', 'cut-off', 'command-cut-off', 'unseen'] as const;
+    expect(kinds.map((kind) => after(old(kind), { kind: 'looked' }))).toStrictEqual([old('asks'), old('cut-off'), old('command-cut-off'), null]);
+  });
+
+  it('nothing changes with news that says nothing new', () => {
+    const reason = old('asks');
+    expect([learnTurn({ reason }, over('words')), learnTurn({ reason }, { kind: 'looked' }), learnTurn({}, { kind: 'looked' }), learnTurn({ answered: { before: null } }, { kind: 'answered' }), learnTurn({}, over('stopped'))]).toStrictEqual([null, null, null, null, null]);
+    expect(learnTurn({ reason: old('unseen'), answered: { before: reason } }, { kind: 'looked' })).toStrictEqual({ reason: null });
+  });
+});
+
+describe('when everything ends now, the next time', () => {
+  const tomorrow = (state: TerminalState, reason: Reason | null = null, isInTurn = true): Reason | null => reasonForTomorrow({ state, since: 50, reason, isInTurn });
+  const WAITING: TerminalState = { kind: 'waiting', about: null };
+
+  it('a question, the work and a command are remembered with their time', () => {
+    expect([tomorrow(WAITING), tomorrow({ kind: 'working' }), tomorrow({ kind: 'background' }, null, false)]).toStrictEqual([{ kind: 'asks', since: 50 }, { kind: 'cut-off', since: 50 }, { kind: 'command-cut-off', since: 50 }]);
+  });
+
+  it('a question it has asked outside of a turn it asks again by itself', () => {
+    expect(tomorrow(WAITING, null, false)).toBeNull();
+  });
+
+  it.each<TerminalState>([{ kind: 'idle' }, { kind: 'starting' }, { kind: 'unclear' }, { kind: 'stopped', code: 0, why: null }])('one that is $kind keeps the reason it has', (state) => {
+    expect([tomorrow(state), tomorrow(state, old('unseen')), tomorrow(state, old('asks'), false)]).toStrictEqual([null, old('unseen'), old('asks')]);
+  });
+
+  it('a question counts more than what was cut off, that more than a command, and that more than what nobody has seen', () => {
+    expect([tomorrow({ kind: 'working' }, old('asks')), tomorrow({ kind: 'background' }, old('cut-off')), tomorrow({ kind: 'working' }, old('unseen')), tomorrow({ kind: 'background' }, old('unseen')), tomorrow({ kind: 'working' }, old('command-cut-off')), tomorrow(WAITING, old('cut-off')), tomorrow(WAITING, old('asks'))])
+      .toStrictEqual([old('asks'), old('cut-off'), { kind: 'cut-off', since: 50 }, { kind: 'command-cut-off', since: 50 }, { kind: 'cut-off', since: 50 }, { kind: 'asks', since: 50 }, old('asks')]);
+  });
+});

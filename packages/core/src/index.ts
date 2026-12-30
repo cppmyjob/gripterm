@@ -4,6 +4,7 @@ export { beginningOf, questionIn } from './agent/last-words';
 export type { Author, Command, Deed } from './command/command';
 export { type Desk, type Machine, find, holderOf } from './desk/desk';
 export { type News, learn } from './desk/learn';
+export type { NewsOfTurns } from './desk/turns';
 export { LEAVES_AFTER_MS, type Leaving, findLeaving } from './desk/leaving';
 export { asName, isOfTheFolder, nameToTell } from './desk/names';
 export { nextWaiting } from './desk/next-waiting';
@@ -17,5 +18,6 @@ export { type Shown, looksLikeAFile, mentionsIn, mentionsOn, placeIn } from './f
 export { type Arrangement, DIALS, FILES_WIDTH, type Settings, USUAL_SETTINGS, type Way, turned } from './settings/settings';
 export { type Address, keyOf, sameAddress } from './terminal/address';
 export { NO_PLACES, type Places } from './terminal/places';
+export { type Reason, callsSince, needsThePerson, reasonShown } from './terminal/reason';
 export { type TerminalState, inTheMiddle } from './terminal/state';
 export type { Conversation, Terminal, Written } from './terminal/terminal';

@@ -2,6 +2,7 @@ import type { AgentNews, Launch, News, Running } from '@gripterm/core';
 import type { ScreenPart } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Program } from '../programs/ask';
+import { SILENT } from '../testing/silent';
 import type { Hears } from './kept-program';
 import { Place } from './place';
 
@@ -44,7 +45,7 @@ let named: (readonly string[])[] = [];
 const ask = vi.fn(async () => await Promise.resolve('asked'));
 
 const newPlace = (): Place => new Place({
-  size: SIZE, windowsBuild: null, learn: (one) => { news.push(one); }, named: (words) => { named.push(words); },
+  size: SIZE, windowsBuild: null, learn: (one) => { news.push(one); }, asks: () => undefined, named: (words) => { named.push(words); },
   start: (_program, _size, hears) => { const program = new PretendProgram(hears); programs.push(program); return program; },
 });
 let place = newPlace();
@@ -58,7 +59,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); place.close(); });
 
 /** What the program around it knows of its agent. */
-const following = (): Parameters<Place['run']>[1] => ({ follow: agent.follow, ask, line: ({ rows: [first = ''] }) => (first.startsWith('> ') ? first.slice('> '.length).trim() : null) });
+const following = (): Parameters<Place['run']>[1] => ({ follow: agent.follow, ask, reads: { ...SILENT, line: ({ rows: [first = ''] }) => (first.startsWith('> ') ? first.slice('> '.length).trim() : null) } });
 const run = (): PretendProgram => {
   place.run(PROGRAM, following());
   const program = programs.at(-1);

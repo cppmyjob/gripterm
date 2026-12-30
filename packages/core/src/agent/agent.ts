@@ -130,6 +130,13 @@ export interface Agent {
    * state may be a second old, so its screen is looked at before anything is put there.
    */
   readonly line: (seen: Seen) => string | null;
+  /**
+   * What it has said last, or what it asks, without what its program writes around that. Null
+   * when the end of it is not to be seen: the screen is scrolled up, or something lies over it.
+   */
+  readonly said: (seen: Seen) => Said | null;
+  /** The keys that send what stands in that line. The first one is Enter. */
+  readonly sends: readonly string[];
   /** The last conversations it has had in a folder, and no more than `most`: the newest first, and those alone that its own list shows. Null when it cannot say. */
   readonly earlier?: (where: Pick<LaunchPlan, 'ask' | 'env' | 'folder'>, most: number) => Promise<readonly Earlier[] | null>;
   /** The folder of the texts it writes for the person outside their projects, plans for example. It may show no more than the end of their names. */

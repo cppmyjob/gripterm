@@ -1,0 +1,64 @@
+import type { AgentNews, News, Said } from '@gripterm/core';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { SILENT } from '../testing/silent';
+import type { Hears } from './kept-program';
+import { Place } from './place';
+
+const nothing = (): void => undefined;
+let news: News[] = [];
+/** The words of the agent that went with them. */
+let words: string[] = [];
+let hears: Hears;
+let tell: (one: AgentNews) => void = nothing;
+let isAsking = false;
+let place: Place;
+
+/** Whatever stands on its screen, this agent asks it. */
+const said = (text: string): Said => (isAsking ? { kind: 'choice', words: text } : { kind: 'answer', paragraphs: [text], isWhole: true });
+function run(): void {
+  place.run({ file: 'agent', args: [], folder: '/work', env: {} }, { follow: (_running, listener) => { tell = listener; return nothing; }, ask: async () => await Promise.resolve(null), reads: { ...SILENT, said: ({ rows }) => said(rows.join(' ').trim()) } });
+  hears.started(77);
+}
+const becomes = (kind: 'idle' | 'waiting' | 'working'): void => { isAsking = kind === 'waiting'; tell({ kind: 'state', state: kind === 'waiting' ? { kind, about: null } : { kind } }); };
+
+beforeEach(() => {
+  [news, words] = [[], []];
+  place = new Place({
+    size: { cols: 40, rows: 6 }, windowsBuild: null, named: nothing,
+    learn: (one, its = null) => { news.push(one); if (its !== null) words.push(its); },
+    asks: (its) => { words.push(`asks ${its}`); },
+    start: (_program, _size, listens) => { hears = listens; return { write: nothing, resize: nothing, hold: nothing, stop: nothing }; },
+  });
+  run();
+});
+afterEach(() => { place.close(); });
+
+it('a turn begins with what the person has sent and ends with the last words on the screen, and while the agent waits its question is told', async () => {
+  becomes('idle');
+  place.type('\r');
+  becomes('working');
+  hears.text('Shall I move it?');
+  becomes('idle');
+  await expect.poll(() => words, { timeout: 40_000 }).toStrictEqual(['Shall I move it?']);
+  becomes('waiting');
+  await expect.poll(() => words.at(-1), { timeout: 40_000 }).toBe('asks Shall I move it?');
+  expect(news.map((one) => (one.kind === 'turn-over' ? one.how : one.kind)).filter((kind) => kind !== 'line')).toStrictEqual(['state', 'answered', 'state', 'state', 'question', 'state']);
+});
+
+it('nothing is told of a turn when another program has come, or the place is closed', async () => {
+  becomes('working');
+  becomes('idle');
+  run();
+  becomes('working');
+  becomes('idle');
+  place.close();
+  await new Promise((resolve) => { setTimeout(resolve, 1000); });
+  expect(news.filter(({ kind }) => kind === 'turn-over')).toStrictEqual([]);
+});
+
+it('a conversation the person has gone to with a key is told as one', () => {
+  tell({ kind: 'conversation', id: 'first' });
+  place.type('\r');
+  tell({ kind: 'conversation', id: 'other' });
+  expect(news.filter(({ kind }) => kind === 'conversation')).toStrictEqual([{ kind: 'conversation', id: 'first' }, { kind: 'conversation', id: 'other', byThePerson: true }]);
+});

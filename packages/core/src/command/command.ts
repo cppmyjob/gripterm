@@ -20,6 +20,10 @@ export type Deed =
   | { readonly kind: 'let-go'; readonly terminal: Address }
   | { readonly kind: 'bring-back'; readonly terminal: Address }
   | { readonly kind: 'rename'; readonly terminal: Address; readonly name: string }
+  /** Takes away the reason to come that stands in the list, without an answer. */
+  | { readonly kind: 'dismiss'; readonly terminal: Address }
+  /** The person is at this terminal, and nothing covers it. */
+  | { readonly kind: 'look'; readonly terminal: Address }
   /** To another place in the list: before this one, or to the end. */
   | { readonly kind: 'move'; readonly terminal: Address; readonly before: Address | null }
   /** The person wants to see this folder beside the one the terminal was opened in, or does not want to any more. */

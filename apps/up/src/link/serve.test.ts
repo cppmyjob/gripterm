@@ -17,6 +17,7 @@ it('letters become commands of the person here, and what happens becomes letters
   let leave: () => void = () => undefined;
   const did: unknown[][] = [];
   const keeper = {
+    words: [{ terminal: TERMINAL, words: 'Shall I?' }],
     command: vi.fn(async (by: unknown, deed: Deed) => { did.push(['command', by, deed]); return await Promise.resolve({ refused: 'no', opened: null }); }),
     room: (size: unknown) => { did.push(['room', size]); },
     watch: (page: string, terminal: unknown, send: (part: ScreenPart) => void) => { did.push(['watch', page, terminal]); send({ kind: 'more', text: 'x' }); },
@@ -29,7 +30,7 @@ it('letters become commands of the person here, and what happens becomes letters
   const answer = async (question: Question): Promise<Answered> => { did.push(['asks', question]); return await Promise.resolve({ refused: 'not now', told: null }); };
   serve({ id: 'page', send: (letter) => { sent.push(letter); }, onLetter: (listener) => { write = listener; }, onLeave: (listener) => { leave = listener; } }, { keeper: keeper as unknown as DeskKeeper, letter: () => DESK }, { settings, folders, answer, errands: () => ERRANDS });
   // How big things are comes first: the page measures its room for a terminal by it.
-  expect(sent).toStrictEqual([USUAL, DESK, ERRANDS]);
+  expect(sent).toStrictEqual([USUAL, DESK, { kind: 'words', words: [{ terminal: TERMINAL, words: 'Shall I?' }] }, ERRANDS]);
 
   const deed: Deed = { kind: 'close', terminal: TERMINAL };
   write({ kind: 'command', id: 'a', deed });

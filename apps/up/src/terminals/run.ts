@@ -1,6 +1,7 @@
-import type { Agent, AgentNews, Ask, Launch, News } from '@gripterm/core';
+import type { AgentNews, Ask, Launch, News } from '@gripterm/core';
 import type { Size } from '@gripterm/protocol';
 import type { Program } from '../programs/ask';
+import type { Reads } from '../programs/prepare';
 import { Flow } from '../watch/flow';
 import { StartQuestion } from '../watch/start-question';
 import type { Hears, KeptProgram } from './kept-program';
@@ -13,14 +14,14 @@ export type Start = (program: Program, size: Size, hears: Hears) => Pick<KeptPro
 export interface Following {
   readonly follow: Launch['follow'];
   readonly ask: Ask;
-  readonly line: Agent['line'];
+  readonly reads: Reads;
 }
 
 /** So much output may wait for the screen. Far beyond what a program prints for a person to read. */
 const MOST_UNREAD = 2_000_000;
 const READ_AGAIN = 200_000;
 
-interface Around extends Omit<Following, 'line'> {
+interface Around extends Omit<Following, 'reads'> {
   readonly start: Start;
   readonly size: Size;
   readonly screen: Screen;

@@ -6,13 +6,15 @@ import { type Program, ask } from './ask';
 import { type FullEnv, changed } from './environment';
 import type { Found } from './find-program';
 
+/** Finds on the screen of an agent what somebody has begun to write to it, and what it has said last. */
+export type Reads = Pick<Agent, 'line' | 'said' | 'sends'>;
+
 /** A program that can be started, and how to follow the agent in it. */
 export interface Ready {
   readonly program: Program;
   readonly launch: Launch;
   readonly ask: Ask;
-  /** Finds on its screen what somebody has begun to write to it. */
-  readonly line: Agent['line'];
+  readonly reads: Reads;
 }
 
 export interface Around {
@@ -49,5 +51,5 @@ export async function prepare(agent: Agent, terminal: Pick<Terminal, 'conversati
   const asking = askerOf(found, folder, env);
   const launch = await agent.launch({ name: nameToTell(terminal), folder, conversation, freshId: randomUUID(), env, ask: asking });
   if ('refused' in launch) return launch;
-  return { program: { file: found.file, args: [...found.before, ...launch.args], folder, env: changed(env, launch.env) }, launch, ask: asking, line: agent.line };
+  return { program: { file: found.file, args: [...found.before, ...launch.args], folder, env: changed(env, launch.env) }, launch, ask: asking, reads: agent };
 }

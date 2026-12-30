@@ -1,6 +1,7 @@
 import { tmpdir } from 'node:os';
 import type { Agent, LaunchPlan } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
+import { SILENT } from '../testing/silent';
 import { cannotStart, prepare } from './prepare';
 
 const ENV = { HOME: '/me', OLD: 'x' };
@@ -15,7 +16,7 @@ const agent = (over: Partial<Agent> = {}): Agent => {
       plans.push(plan);
       return await Promise.resolve({ args: ['--go'], env: { OLD: null, NEW: '1' }, conversation: 'c1', follow: () => () => undefined });
     },
-    line: () => null,
+    ...SILENT,
     ...over,
   };
 };

@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Agent, Desk, Earlier, Terminal } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
+import { SILENT } from '../testing/silent';
 import { earlier } from './earlier';
 
 const FOLDER = tmpdir();
@@ -15,7 +16,7 @@ function agentWith(all: readonly Earlier[] | null): { readonly agent: Agent; rea
   return {
     asked,
     agent: {
-      kind: 'first', title: 'First Agent', command: 'first', line: () => null, launch: async () => await Promise.resolve({ refused: 'not here' }),
+      kind: 'first', title: 'First Agent', command: 'first', ...SILENT, launch: async () => await Promise.resolve({ refused: 'not here' }),
       earlier: async ({ folder, env, ask }, most) => { asked.push(folder, env, most, await ask(['x'], { NEW: 'two' })); return all; },
     },
   };

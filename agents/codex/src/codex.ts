@@ -3,6 +3,7 @@ import { type Agent, wayTo } from '@gripterm/core';
 import { Called } from './called';
 import { homeOf, wholeId } from './conversation-file';
 import { lineOnScreen } from './line';
+import { saidOnScreen } from './said';
 import { threads } from './threads';
 import { SAY_IT_IN_THE_TITLE, readTitle } from './title';
 
@@ -35,6 +36,9 @@ export const codex: Agent = {
     };
   }),
   line: lineOnScreen,
+  said: saidOnScreen,
+  // With Tab it waits until the turn that is under way is over.
+  sends: ['\r', '\t'],
   earlier: async ({ folder, ask }, most) => await threads(ask, { folder, most }).then((all) => all?.flatMap(({ id, name, words, saidAt }) => {
     const called = name ?? words;
     return called === null ? [] : [{ id, called, isNamed: name !== null, at: saidAt }];

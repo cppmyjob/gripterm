@@ -1,13 +1,13 @@
 import type { Said } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
-import { saidOnScreen } from './said';
+import { codex } from './codex';
 
 const EDGE = '\u2500'.repeat(60);
 const HINT = '\u203A ~Ask Codex to do anything~';
 /** What is between two waves is pale. The cursor stands in the last line that has the sign, and nowhere when `cursor` is false. */
 function said(rows: readonly string[], cursor = true): Said | null {
   const plain = rows.map((row) => row.replaceAll('~', ''));
-  return saidOnScreen({ rows: plain, written: rows.map((row) => row.replaceAll(/~.*?~/gu, '').trimEnd()), cursor: cursor ? plain.findLastIndex((row) => row.startsWith('\u203A')) : null });
+  return codex.said({ rows: plain, written: rows.map((row) => row.replaceAll(/~.*?~/gu, '').trimEnd()), cursor: cursor ? plain.findLastIndex((row) => row.startsWith('\u203A')) : null });
 }
 const older = (...rows: readonly string[]): Said | null => said([...rows, '', '', HINT, '', '  gpt-5 default']);
 const newer = (...rows: readonly string[]): Said | null => said([...rows, '', EDGE, HINT, EDGE, '  gpt-5 default']);

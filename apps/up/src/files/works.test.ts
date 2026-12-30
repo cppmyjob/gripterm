@@ -10,6 +10,7 @@ import { Git } from '../git/git';
 import { Reach } from './reach';
 import { Works } from './works';
 import { NOBODY } from '../testing/shops';
+import { SILENT } from '../testing/silent';
 import { PATIENT, clear } from '../testing/patience';
 
 vi.setConfig(PATIENT);
@@ -55,7 +56,7 @@ beforeEach(() => {
   world = new Git({ find: async () => await Promise.resolve('git'), env: ENV });
   works = new Works({
     git: world, reach: new Reach(() => []), home: at('home'), temp: at('nowhere'), env: {}, locale: 'en-US', desk,
-    agents: [{ kind: 'first', title: 'First', command: 'first', launch: async () => await Promise.resolve({ refused: 'not here' }), line: () => null, papers: async () => await Promise.resolve(at('papers')) }],
+    agents: [{ kind: 'first', title: 'First', command: 'first', launch: async () => await Promise.resolve({ refused: 'not here' }), ...SILENT, papers: async () => await Promise.resolve(at('papers')) }],
     learn: ({ number }, news) => { told.push([number, news]); },
     stirred: ({ number }) => { told.push([number, 'stirred']); },
     tortoises: { nameFor: async (keeper) => await Promise.resolve(keeper === 'svn' ? 'TortoiseSVN' : null) },

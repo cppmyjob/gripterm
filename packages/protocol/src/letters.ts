@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Settings, type TerminalState, type Way, visitedOn } from '@gripterm/core';
+import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Reason, type Settings, type Terminal, type TerminalState, type Way, callsSince, visitedOn } from '@gripterm/core';
 import { address } from './address';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
@@ -61,6 +61,22 @@ export interface TerminalView {
   readonly forMs: number;
   /** Something stands in the line of the agent that nobody has sent. What it is only its screen says. */
   readonly begun: boolean;
+  /** Why the person should come, by what the program has concluded; null when there is no reason. */
+  readonly reason: ReasonView | null;
+  /** Another number with everything new that calls the person there, and null when nothing does. It is a time by the clock of that machine, so it says nothing more. */
+  readonly call: number | null;
+}
+
+export interface ReasonView extends Pick<Reason, 'kind'> {
+  /** It was so before the program was started. */
+  readonly isEarlier: boolean;
+  readonly forMs: number;
+}
+
+/** What an agent has asked or said last, as far as the list has room for it. */
+export interface WordsView {
+  readonly terminal: Address;
+  readonly words: string;
 }
 
 /** Words on a screen that a program has made a link. */
@@ -126,6 +142,8 @@ export type ProgramLetter =
   | { readonly kind: 'told'; readonly id: string; readonly refused: string | null; readonly told: Told | null }
   /** What is under way with the servers, and how the last of it has ended. */
   | ErrandsLetter
+  /** All last words that stand in the list now. Not with the desk, so that somebody can be shown the one without the other. */
+  | { readonly kind: 'words'; readonly words: readonly WordsView[] }
   /** There is something new about the files of this terminal. Whoever wants to know asks. */
   | { readonly kind: 'stirred'; readonly terminal: Address }
   | { readonly kind: 'screen'; readonly terminal: Address; readonly part: ScreenPart };
@@ -153,6 +171,8 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'let-go' }>>({ kind: word('let-go'), terminal: address }),
   record<Extract<Deed, { kind: 'bring-back' }>>({ kind: word('bring-back'), terminal: address }),
   record<Extract<Deed, { kind: 'rename' }>>({ kind: word('rename'), terminal: address, name: text }),
+  record<Extract<Deed, { kind: 'dismiss' }>>({ kind: word('dismiss'), terminal: address }),
+  record<Extract<Deed, { kind: 'look' }>>({ kind: word('look'), terminal: address }),
   record<Extract<Deed, { kind: 'move' }>>({ kind: word('move'), terminal: address, before: orNull(address) }),
   record<Extract<Deed, { kind: 'add-folder' | 'drop-folder' }>>({ kind: word('add-folder', 'drop-folder'), terminal: address, folder: text }),
   record<Extract<Deed, { kind: 'seen-folders' }>>({ kind: word('seen-folders'), terminal: address }),
@@ -186,6 +206,8 @@ const part: Check<ScreenPart> = oneOf<ScreenPart>(
   record<Extract<ScreenPart, { kind: 'size' }>>({ kind: word('size'), size }),
 );
 
+const reason: Check<ReasonView> = record<ReasonView>({ kind: word('asks', 'command-cut-off', 'cut-off', 'unseen'), isEarlier: yesOrNo, forMs: count });
+
 const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<DeskLetter>({
     kind: word('desk'),
@@ -194,7 +216,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count })),
   }),
@@ -203,6 +225,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<Extract<ProgramLetter, { kind: 'browsed' }>>({ kind: word('browsed'), id: text, folder: orNull(text), refused: orNull(text) }),
   record<Extract<ProgramLetter, { kind: 'told' }>>({ kind: word('told'), id: text, refused: orNull(text), told: orNull(isTold) }),
   errandsLetter,
+  record<Extract<ProgramLetter, { kind: 'words' }>>({ kind: word('words'), words: listOf(record<WordsView>({ terminal: address, words: text })) }),
   record<Extract<ProgramLetter, { kind: 'stirred' }>>({ kind: word('stirred'), terminal: address }),
   record<Extract<ProgramLetter, { kind: 'screen' }>>({ kind: word('screen'), terminal: address, part }),
 );
@@ -231,6 +254,13 @@ function read<Letter extends object>(written: string, check: Check<Letter>): Rea
 export const readPageLetter = (written: string): Reading<PageLetter> => read(written, pageLetter);
 export const readProgramLetter = (written: string): Reading<ProgramLetter> => read(written, programLetter);
 
+const reasonView = ({ kind, since, isEarlier = false }: Reason, now: number): ReasonView => ({ kind, isEarlier, forMs: Math.max(0, now - since) });
+
+function terminalView(terminal: Terminal, now: number): TerminalView {
+  const { address: where, name, agent, folder, state: what, since, begun = false, reason: why = null } = terminal;
+  return { address: where, name, agent, folder, state: what, forMs: Math.max(0, now - since), begun, reason: why === null ? null : reasonView(why, now), call: callsSince(terminal) };
+}
+
 /** The desk as a page may see it. The conversation stays at home: nobody else can use its number. Whoever wants to know about folders asks. */
 export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'agents' | 'folder' | 'version' | 'windowsBuild'> & { readonly now: number }): DeskLetter {
   return {
@@ -239,6 +269,6 @@ export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'age
     ...around,
     visited: visitedOn(desk).map(({ folder, at }) => ({ folder, agoMs: at === null ? null : Math.max(0, now - at) })),
     leaving: (desk.leaving ?? []).map(({ terminal, since }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now) })),
-    terminals: desk.terminals.map(({ since, conversation: _conversation, places: _places, written: _written, begun = false, ...seen }) => ({ ...seen, forMs: Math.max(0, now - since), begun })),
+    terminals: desk.terminals.map((terminal) => terminalView(terminal, now)),
   };
 }

@@ -6,6 +6,7 @@ import { LineReader } from './line-reader';
 import { NameReader } from './name-reader';
 import { type Following, Run, type Start } from './run';
 import { Screen } from './screen';
+import { Turns } from './turns';
 
 type Send = (part: ScreenPart) => void;
 
@@ -20,7 +21,10 @@ interface Options {
   readonly size: Size;
   readonly windowsBuild: number | null;
   readonly start: Start;
-  readonly learn: (news: News) => void;
+  /** `words` are those of the agent that go with this news. They are for the eyes of the person only. */
+  readonly learn: (news: News, words?: string | null) => void;
+  /** What the agent asks on its screen just now, while it waits. */
+  readonly asks: (words: string | null) => void;
   /** What stands on the screen that may be the name of a file, while an agent works or asks. */
   readonly named: (words: readonly string[]) => void;
 }
@@ -36,6 +40,7 @@ export class Place {
   private _screen: Screen;
   private _run: Run | null = null;
   private _line: LineReader | null = null;
+  private _turns: Turns | null = null;
   private readonly _names: NameReader;
 
   constructor(options: Options) {
@@ -49,10 +54,15 @@ export class Place {
   public run(program: Program, following: Following): void {
     this._run?.stop();
     this._line?.stop();
+    this._turns?.stop();
     this._screen.dispose();
     this._screen = this._newScreen();
-    const line = new LineReader(async () => following.line(await this.look()), (isBegun) => { this._options.learn({ kind: 'line', isBegun }); });
+    const { reads } = following;
+    const look = async (): Promise<Seen> => await this.look();
+    const line = new LineReader(async () => reads.line(await look()), (isBegun) => { this._options.learn({ kind: 'line', isBegun }); });
+    const turns = new Turns({ agent: reads, look, tell: this._options.learn, asks: this._options.asks });
     this._line = line;
+    this._turns = turns;
     this._screen.onLink((address) => { this._names.link(address); });
     for (const [page, { send }] of this._viewers) this._look(page, send);
     this._run = new Run(program, {
@@ -60,7 +70,7 @@ export class Place {
       start: this._options.start,
       learn: (news) => {
         this._names.hear(news);
-        this._options.learn(news);
+        this._options.learn(turns.hear(news));
       },
       size: this._size,
       screen: this._screen,
@@ -68,14 +78,18 @@ export class Place {
         for (const { feed } of this._viewers.values()) feed.more(piece);
         this._names.moved();
         line.moved();
+        turns.moved();
       },
     });
   }
 
   public type(text: string): void {
+    const isAKey = !IS_LOOKED_AT.has(text);
+    // Before the program hears of it: it may answer at once.
+    if (isAKey) this._turns?.typed(text);
     this._run?.type(text);
     if (text === ENTER) this._line?.sent();
-    else if (!IS_LOOKED_AT.has(text)) this._line?.typed();
+    else if (isAKey) this._line?.typed();
   }
 
   public paste(text: string): void {
@@ -112,6 +126,7 @@ export class Place {
   public close(): void {
     this._names.stop();
     this._line?.stop();
+    this._turns?.stop();
     this._run?.stop();
     for (const page of [...this._viewers.keys()]) this.unwatch(page);
     this._screen.dispose();

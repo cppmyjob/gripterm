@@ -1,13 +1,13 @@
 import type { Said } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
-import { saidOnScreen } from './said';
+import { claudeCode } from './claude-code';
 
 const EDGE = '\u2500'.repeat(60);
 const DOTS = '\u254C'.repeat(60);
 const LINE = ['', EDGE, '\u276F\u00A0', EDGE, '  ? for shortcuts'];
 const DONE = '\u273B Baked for 2s \u00B7 done 4:48 PM';
 
-const said = (...rows: readonly string[]): Said | null => saidOnScreen({ rows, written: rows, cursor: null });
+const said = (...rows: readonly string[]): Said | null => claudeCode.said({ rows, written: rows, cursor: null });
 /** With the line where one writes below them. */
 const above = (...rows: readonly string[]): Said | null => said(...rows, ...LINE);
 const answer = (...paragraphs: readonly string[]): Said => ({ kind: 'answer', paragraphs, isWhole: true });

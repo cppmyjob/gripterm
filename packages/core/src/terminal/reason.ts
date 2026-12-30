@@ -1,0 +1,40 @@
+import type { TerminalState } from './state';
+
+/**
+ * Why the person should come to a terminal, although its agent says nothing of the kind.
+ * The window has concluded that by itself, so the words for it are not those of the agent.
+ */
+export interface Reason {
+  /** Its turn has ended with a question, or has ended and nobody has looked; or it was at work, or a command of it was running, when everything was closed. */
+  readonly kind: 'asks' | 'command-cut-off' | 'cut-off' | 'unseen';
+  /** When that was, by the clock of the machine. */
+  readonly since: number;
+  /** It was so before this program was started. Left out when it was not. */
+  readonly isEarlier?: boolean | undefined;
+}
+
+/** One in the list, and why the person should come there. */
+export interface Listed<Why extends Pick<Reason, 'kind'> = Pick<Reason, 'kind'>> {
+  readonly state: TerminalState;
+  readonly reason?: Why | null;
+}
+
+/** Whoever works, waits, has ended or cannot be read says so with the own word of the agent. The reason waits below it. */
+const GIVES_WAY: Readonly<Record<TerminalState['kind'], boolean>> = {
+  starting: true,
+  idle: true,
+  background: true,
+  working: false,
+  waiting: false,
+  unclear: false,
+  stopped: false,
+};
+
+/** The one that stands in the list now. */
+export const reasonShown = <Why extends Pick<Reason, 'kind'>>({ state, reason = null }: Listed<Why>): Why | null => (GIVES_WAY[state.kind] ? reason : null);
+
+/** The agent says that it waits, or it has asked in plain words. So many are counted above the list. */
+export const needsThePerson = (terminal: Listed): boolean => terminal.state.kind === 'waiting' || reasonShown(terminal)?.kind === 'asks';
+
+/** Since when it calls the person, for whatever reason; null when it does not. By that somebody tells one call from the next. */
+export const callsSince = (terminal: Listed<Reason> & { readonly since: number }): number | null => (terminal.state.kind === 'waiting' ? terminal.since : reasonShown(terminal)?.since ?? null);

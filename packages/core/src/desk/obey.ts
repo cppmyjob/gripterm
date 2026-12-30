@@ -2,16 +2,21 @@ import type { Author, Command, Deed } from '../command/command';
 import { wayTo } from '../files/paths';
 import { type Address, sameAddress } from '../terminal/address';
 import { NO_PLACES, withAdded, withDropped, withSeen } from '../terminal/places';
+import { reasonShown } from '../terminal/reason';
 import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find, holderOf } from './desk';
 import { LEAVES_AFTER_MS, findLeaving, withLeaving, withoutLeaving } from './leaving';
 import { nameFor } from './names';
+import { withoutTurn } from './turns';
 import { withVisited, withoutVisited } from './visited';
 
 /** What has to be done in the world. The program does it and decides nothing. */
 export type Effect =
-  | { readonly kind: 'start' | 'stop'; readonly terminal: Address }
+  | { readonly kind: 'start'; readonly terminal: Address }
+  | { readonly kind: 'stop'; readonly terminal: Address }
+  /** Is the end of the last answer to be seen on its screen? */
+  | { readonly kind: 'look'; readonly terminal: Address }
   /** Closes it when so much time is over, unless it stays after all. */
   | { readonly kind: 'close-later'; readonly terminal: Address; readonly afterMs: number }
   | { readonly kind: 'stay'; readonly terminal: Address }
@@ -124,9 +129,18 @@ function restart(desk: Desk, by: Author, terminal: Terminal, { fresh, now }: { r
   if (!mayStart(by)) return refused('Only a person at this computer can start this.');
   if (terminal.state.kind !== 'stopped') return refused('It is running already.');
   // In a fresh conversation nobody has said a word, so it is not called anything yet.
-  const anew = { conversation: null, ...(terminal.written ? {} : { name: nameFor('', terminal.folder, namesBeside(desk, terminal)) }) };
-  return done(change(desk, terminal.address, { state: { kind: 'starting' }, since: now, ...(fresh ? anew : {}) }), { kind: 'start', terminal: terminal.address });
+  const anew = { conversation: null, reason: null, restedSince: null, ...(terminal.written ? {} : { name: nameFor('', terminal.folder, namesBeside(desk, terminal)) }) };
+  return done(change(desk, terminal.address, { state: { kind: 'starting' }, since: now, ...withoutTurn(terminal), ...(fresh ? anew : {}) }), { kind: 'start', terminal: terminal.address });
 }
+
+/** Only what stands in the list: below the own word of the agent nobody sees what they would take away. */
+function dismiss(desk: Desk, terminal: Terminal): Outcome {
+  const kind = reasonShown(terminal)?.kind ?? 'unseen';
+  return done(kind === 'unseen' ? desk : change(desk, terminal.address, { reason: null }));
+}
+
+/** While its program only starts there is nothing on the screen that somebody could have seen. */
+const look = (desk: Desk, terminal: Terminal): Outcome => (reasonShown(terminal)?.kind === 'unseen' && terminal.state.kind !== 'starting' ? done(desk, { kind: 'look', terminal: terminal.address }) : done(desk));
 
 function type(desk: Desk, terminal: Terminal, text: string): Outcome {
   if (terminal.state.kind === 'stopped') return refused(NOTHING_RUNS);
@@ -142,12 +156,23 @@ function put(desk: Desk, { address, state }: Terminal, { text, send }: { readonl
   return done(desk, { kind: 'put', terminal: address, text, send });
 }
 
-function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
+type AboutTheList = Extract<Deed, { kind: 'dismiss' | 'look' | 'move' | 'rename' }>;
+/** Its program hears nothing of these. */
+const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'look', 'move', 'rename'].includes(deed.kind);
+
+function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number): Outcome {
+  switch (deed.kind) {
+    case 'rename': return rename(desk, terminal, deed.name, now);
+    case 'dismiss': return dismiss(desk, terminal);
+    case 'look': return look(desk, terminal);
+    case 'move': return move(desk, terminal, deed.before);
+  }
+}
+
+function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutTheList | { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
   switch (deed.kind) {
     case 'close': return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, { kind: 'stop', terminal: terminal.address });
     case 'let-go': return letGo(desk, terminal, now.now);
-    case 'rename': return rename(desk, terminal, deed.name, now.now);
-    case 'move': return move(desk, terminal, deed.before);
     case 'add-folder': return addFolder(desk, terminal, deed.folder);
     case 'drop-folder': return dropFolder(desk, terminal, deed.folder);
     case 'restart': return restart(desk, by, terminal, { fresh: deed.fresh, now: now.now });
@@ -166,5 +191,5 @@ export function obey(desk: Desk, { by, deed }: Command, now: Now): Outcome {
   const terminal = find(desk, deed.terminal);
   if (terminal === undefined) return refused(NOT_HERE);
   if (deed.kind === 'seen-folders') return done(terminal.places === undefined ? desk : change(desk, deed.terminal, { places: withSeen(terminal.places) }));
-  return obeyFor(desk, terminal, { by, deed }, now);
+  return isAboutTheList(deed) ? arrange(desk, terminal, deed, now.now) : obeyFor(desk, terminal, { by, deed }, now);
 }
