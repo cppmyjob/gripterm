@@ -1,4 +1,5 @@
 import type { Author, Command, Deed } from '../command/command';
+import { asWords } from '../command/first-words';
 import { wayTo } from '../files/paths';
 import { type Address, sameAddress } from '../terminal/address';
 import { NO_PLACES, withAdded, withDropped, withSeen } from '../terminal/places';
@@ -55,7 +56,7 @@ type Opening = Extract<Deed, { kind: 'open' }>;
 /** From anywhere else only what a file on this disk describes may be started. There are no such files yet. */
 const mayStart = (by: Author): boolean => by.kind === 'person' && by.at === 'here';
 
-function newTerminal({ machine, nextNumber, terminals }: Desk, { name, agent, folder, conversation }: Opening, now: number): Terminal {
+function newTerminal({ machine, nextNumber, terminals }: Desk, { name, agent, folder, conversation, words = '' }: Opening, now: number): Terminal {
   const written = name.trim();
   const id = conversation?.id ?? null;
   return {
@@ -67,16 +68,20 @@ function newTerminal({ machine, nextNumber, terminals }: Desk, { name, agent, fo
     since: now,
     conversation: id === null ? null : { id },
     ...(written === '' ? {} : { written: { name: written, at: now, conversation: id, isKnown: false } }),
+    ...(words === '' ? {} : { firstWords: words }),
   };
 }
 
-/** Whoever goes on with a conversation that is there already is led to it. */
+/** Whoever goes on with a conversation that is there already is led to it. What they wanted to say first is not lost on the way: they hear where it belongs. */
 function open(desk: Desk, by: Author, deed: Opening, { now, agents }: Now): Outcome {
   if (!mayStart(by)) return refused('Only a person at this computer can start this.');
   if (!agents.includes(deed.agent)) return refused(`This program does not know the agent "${deed.agent}".`);
   const there = deed.conversation === undefined ? undefined : holderOf(desk, deed.agent, deed.conversation.id);
+  const first = asWords(deed.words ?? '');
+  if ('refused' in first) return refused(first.refused);
+  if (there !== undefined && first.words !== '') return refused(`This conversation is open already, in "${there.name}". Write your words there.`);
   if (there !== undefined) return find(desk, there.address) === undefined ? bringBack(desk, there.address) : { ...done(desk), opened: there.address };
-  const terminal = newTerminal(desk, deed, now);
+  const terminal = newTerminal(desk, { ...deed, ...first }, now);
   const { address } = terminal;
   return { kind: 'done', desk: { ...desk, nextNumber: desk.nextNumber + 1, terminals: [...desk.terminals, terminal], visited: withVisited(desk, deed.folder, now) }, effects: [{ kind: 'start', terminal: address }], opened: address };
 }

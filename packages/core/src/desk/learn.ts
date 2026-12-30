@@ -24,6 +24,8 @@ export type News =
   | NewsOfTurns
   /** The person has begun to write to the agent and has not sent it; or it is sent, or taken away. */
   | { readonly kind: 'line'; readonly isBegun: boolean }
+  /** The agent has what it was to begin with. */
+  | { readonly kind: 'words-taken' }
   | { readonly kind: 'ended'; readonly code: number | null; readonly why: string | null };
 
 const sameState = (one: TerminalState, other: TerminalState): boolean => one.kind === other.kind && (one.kind !== 'waiting' || other.kind !== 'waiting' || one.about === other.about);
@@ -99,6 +101,7 @@ function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfName
     // What was not sent is gone with the program.
     case 'ended': return change(desk, address, { state: { kind: 'stopped', code: news.code, why: news.why }, since: now, begun: false, ...withoutTurn(terminal) });
     case 'line': return learnLine(desk, terminal, news.isBegun);
+    case 'words-taken': return (terminal.firstWords ?? null) === null ? desk : change(desk, address, { firstWords: null });
     case 'folder': return terminal.folder === news.folder ? desk : change(desk, address, { folder: news.folder });
     case 'state': return enter(desk, terminal, news.state, now);
   }

@@ -45,6 +45,10 @@ describe('a new conversation', () => {
   });
 });
 
+it('takes what it is to begin with as its last words, whatever they look like', () => {
+  expect(claudeCode.beginsWith?.('--resume it')).toStrictEqual(['--', '--resume it']);
+});
+
 describe('an old conversation', () => {
   it('is gone on with, and is called as it was. A name the person has written since is given to it once', async () => {
     const launch = launched(await claudeCode.launch(plan(SAID)));

@@ -124,6 +124,8 @@ export interface Agent {
   /** The program to look for on this computer. */
   readonly command: string;
   readonly launch: (plan: LaunchPlan) => Promise<Launch | NotNow>;
+  /** What gives its program the words it is to begin with, behind all other arguments. Left out when it takes none at its start. */
+  readonly beginsWith?: (words: string) => readonly string[];
   /**
    * What stands in the line where one writes to it, and nothing when it is empty. Null when
    * that line is not there: it asks something, or shows something else. What it says of its

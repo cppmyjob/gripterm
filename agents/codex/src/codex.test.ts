@@ -56,6 +56,10 @@ describe('how it is started', () => {
   });
 });
 
+it('takes what it is to begin with as its last words, whatever they look like', () => {
+  expect(codex.beginsWith?.('resume it')).toStrictEqual(['--', 'resume it']);
+});
+
 describe('the conversations it has had in a folder', () => {
   const told = async (...rows: readonly object[]): Promise<readonly Earlier[] | null | undefined> => {
     const running = new PretendRunning();

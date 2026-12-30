@@ -35,6 +35,7 @@ export const codex: Agent = {
       },
     };
   }),
+  beginsWith: (words) => ['--', words],
   line: lineOnScreen,
   said: saidOnScreen,
   // With Tab it waits until the turn that is under way is over.

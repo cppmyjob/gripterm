@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, find, findLeaving, keyOf, learn, obey } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, keyOf, learn, obey } from '@gripterm/core';
 import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Place } from '../terminals/place';
@@ -34,6 +34,8 @@ const AT_ONCE = 2;
 /** One that has not said a word by then may be asking something, and the others should not wait for the answer. */
 const LONGEST_START_MS = 10_000;
 const THE_PERSON_HERE: Author = { kind: 'person', at: 'here' };
+/** Before it is there an agent may ask something, whether it may work in this folder for example. */
+const NOT_THERE_YET: ReadonlySet<TerminalState['kind']> = new Set(['starting', 'waiting']);
 
 /**
  * Holds the desk. The core decides, this does what was decided: starts and stops
@@ -49,6 +51,8 @@ export class DeskKeeper {
   private _size: Size | null = null;
   /** What was typed into those whose program is not there yet. It gets it with its first breath, as in any terminal. */
   private readonly _early = new Map<string, readonly string[]>();
+  /** Whose programs were started with the words they are to begin with. They have them when they are there. */
+  private readonly _given = new Set<string>();
   /** Those that are closed when their time is over. */
   private readonly _leaving = new Map<string, ReturnType<typeof setTimeout>>();
   /** Already "starting" on the desk, and waiting for their turn. */
@@ -129,6 +133,7 @@ export class DeskKeeper {
     this._words.hear(address, news, { words, reason: terminalOn(desk, address)?.reason ?? null });
     this._become(desk);
     if (this._find(address)?.state.kind !== 'starting') this._started(keyOf(address));
+    if (news.kind === 'state' && !NOT_THERE_YET.has(news.state.kind) && this._given.delete(keyOf(address))) this.learn(address, { kind: 'words-taken' });
   }
 
   /** The page is gone. */
@@ -239,6 +244,7 @@ export class DeskKeeper {
     if ('refused' in ready) { this.learn(address, { kind: 'ended', code: null, why: ready.refused }); return; }
     if (ready.launch.conversation !== null) this.learn(address, { kind: 'conversation', id: ready.launch.conversation });
     const place = this._placeOf(address);
+    if (ready.hasWords) this._given.add(key);
     place.run(ready.program, { follow: ready.launch.follow, ask: ready.ask, reads: ready.reads });
     for (const text of early) place.type(text);
   }

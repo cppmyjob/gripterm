@@ -64,6 +64,7 @@ export const claudeCode: Agent = {
       follow: followWith({ env, folder, conversation: goOnWith ?? freshId, isNamed: named.length > 0 }),
     };
   },
+  beginsWith: (words) => ['--', words],
   line: lineOnScreen,
   said: saidOnScreen,
   sends: ['\r'],

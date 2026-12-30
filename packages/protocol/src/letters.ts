@@ -59,7 +59,7 @@ export interface TerminalView {
   readonly state: TerminalState;
   /** How long the state has lasted. Not when it began: two machines may disagree about the time. */
   readonly forMs: number;
-  /** Something stands in the line of the agent that nobody has sent. What it is only its screen says. */
+  /** Something stands in the line of the agent that nobody has sent, and what it is only its screen says; or the agent has not taken yet what it is to begin with. */
   readonly begun: boolean;
   /** Why the person should come, by what the program has concluded; null when there is no reason. */
   readonly reason: ReasonView | null;
@@ -167,7 +167,7 @@ export const isSettings = record<Settings>({ terminalText: within(DIALS.terminal
 const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
 const deed: Check<Deed> = oneOf<Deed>(
-  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text, conversation: orMissing(record<{ readonly id: string; readonly called: string }>({ id: text, called: text })) }),
+  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text, conversation: orMissing(record<{ readonly id: string; readonly called: string }>({ id: text, called: text })), words: orMissing(text) }),
   record<Extract<Deed, { kind: 'forget-folder' }>>({ kind: word('forget-folder'), folder: text }),
   record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
   record<Extract<Deed, { kind: 'let-go' }>>({ kind: word('let-go'), terminal: address }),
@@ -260,8 +260,8 @@ export const readProgramLetter = (written: string): Reading<ProgramLetter> => re
 const reasonView = ({ kind, since, isEarlier = false }: Reason, now: number): ReasonView => ({ kind, isEarlier, forMs: Math.max(0, now - since) });
 
 function terminalView(terminal: Terminal, now: number): TerminalView {
-  const { address: where, name, agent, folder, state: what, since, begun = false, reason: why = null, note = null } = terminal;
-  return { address: where, name, agent, folder, state: what, forMs: Math.max(0, now - since), begun, reason: why === null ? null : reasonView(why, now), call: callsSince(terminal), note };
+  const { address: where, name, agent, folder, state: what, since, begun = false, firstWords = null, reason: why = null, note = null } = terminal;
+  return { address: where, name, agent, folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), call: callsSince(terminal), note };
 }
 
 /** The desk as a page may see it. The conversation stays at home: nobody else can use its number. Whoever wants to know about folders asks. */

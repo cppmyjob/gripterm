@@ -22,7 +22,7 @@ beforeEach(async () => {
   [saved, told, isInSight] = [[], [], true];
   keeper = new DeskKeeper(EMPTY, {
     agents: [AGENT],
-    prepare: async () => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
+    prepare: async () => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
     cannotStart: async () => await Promise.resolve(null),
     place: (_size, hears) => { place = hears; return { run: nothing, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), type: nothing, paste: nothing, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing }; },
     save: (desk) => { saved.push(desk); },

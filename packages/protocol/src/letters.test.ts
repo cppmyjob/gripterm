@@ -102,6 +102,7 @@ describe('a letter nobody can trust is not read', () => {
     ['a number below nothing', { ...written, deed: { kind: 'close', terminal: { machine: 'home', number: -1 } } }],
     ['a list where one thing belongs', { ...written, deed: [] }],
     ['a word where yes or no belongs', { ...written, deed: { kind: 'restart', terminal: HOME, fresh: 'yes' } }],
+    ['a number where first words belong', { ...written, deed: { kind: 'open', name: '', agent: 'a', folder: '/', words: 7 } }],
     ['room for nothing', { v: 1, kind: 'room', size: { cols: 0, rows: 40 } }],
     ['room without an end', { v: 1, kind: 'room', size: { cols: 100_000, rows: 40 } }],
     ['a letter of the other side', { v: 1, kind: 'answer', id: 'a', refused: null, opened: null }],
@@ -168,6 +169,11 @@ describe('the desk in a letter', () => {
     const reasonOf = (over: Partial<typeof terminal>): unknown => deskLetter({ ...desk, terminals: [{ ...terminal, ...over }] }, around).terminals[0]?.reason;
     expect([reasonOf({ reason: { kind: 'asks', since: 8000 } }), reasonOf({ reason: { kind: 'cut-off', since: 9500, isEarlier: true } })]).toStrictEqual([{ kind: 'asks', isEarlier: false, forMs: 1000 }, { kind: 'cut-off', isEarlier: true, forMs: 0 }]);
     expect(deskLetter({ ...desk, terminals: [{ ...terminal, note: 'waits for Ben', answered: { before: null }, isInTurn: true, restedSince: 7 }] }, around).terminals[0]).toStrictEqual({ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null, note: 'waits for Ben' });
+  });
+
+  it('words that the agent has not taken yet count as a message somebody has begun, and which ones they are stays at home', () => {
+    const begunWith = (firstWords: string | null): unknown => { const letter = deskLetter({ ...desk, terminals: desk.terminals.map((one) => ({ ...one, firstWords })) }, around); return [letter.terminals[0]?.begun, JSON.stringify(letter).includes('the price')]; };
+    expect([begunWith('look at the price'), begunWith(null)]).toStrictEqual([[true, false], [false, false]]);
   });
 
   it('tells one call from the next: by the time it has begun, on whichever clock', () => {

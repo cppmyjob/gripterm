@@ -34,6 +34,8 @@ export interface Terminal {
   /** When this state began, by the clock of the machine. */
   readonly since: number;
   readonly conversation: Conversation | null;
+  /** What its agent is to begin with. Null when it has taken that, and left out when there is nothing. It is written down nowhere. */
+  readonly firstWords?: string | null;
   /** Something stands in the line of the agent that nobody has sent. Left out while nobody has looked. */
   readonly begun?: boolean;
   /** Why the person should come here, by what the window has concluded. Left out, or null, when there is no reason. */

@@ -15,6 +15,8 @@ export interface Ready {
   readonly launch: Launch;
   readonly ask: Ask;
   readonly reads: Reads;
+  /** What the agent is to begin with goes along. */
+  readonly hasWords: boolean;
 }
 
 export interface Around {
@@ -43,13 +45,14 @@ export async function cannotStart(agent: Agent, folder: string, around: Around):
 export const askerOf = ({ file, before }: Found, folder: string, env: FullEnv): Ask => async (args, change, talk) => await ask({ file, args: [...before, ...args], folder, env: changed(env, change ?? {}), talk });
 
 /** Everything it takes to start the agent of a terminal. */
-export async function prepare(agent: Agent, terminal: Pick<Terminal, 'conversation' | 'folder' | 'written'>, around: Around): Promise<NotNow | Ready> {
-  const { folder, conversation } = terminal;
+export async function prepare(agent: Agent, terminal: Pick<Terminal, 'conversation' | 'firstWords' | 'folder' | 'written'>, around: Around): Promise<NotNow | Ready> {
+  const { folder, conversation, firstWords = null } = terminal;
   const found = await lookFor(agent, folder, around);
   if ('refused' in found) return found;
   const { env } = around;
   const asking = askerOf(found, folder, env);
   const launch = await agent.launch({ name: nameToTell(terminal), folder, conversation, freshId: randomUUID(), env, ask: asking });
   if ('refused' in launch) return launch;
-  return { program: { file: found.file, args: [...found.before, ...launch.args], folder, env: changed(env, launch.env) }, launch, ask: asking, reads: agent };
+  const words = firstWords === null ? [] : agent.beginsWith?.(firstWords) ?? [];
+  return { program: { file: found.file, args: [...found.before, ...launch.args, ...words], folder, env: changed(env, launch.env) }, launch, ask: asking, reads: agent, hasWords: words.length > 0 };
 }

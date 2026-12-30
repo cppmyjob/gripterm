@@ -33,6 +33,15 @@ describe('before a program is started', () => {
     expect(plans[0]?.freshId).toMatch(/^[\da-f-]{36}$/u);
   });
 
+  it('what the agent is to begin with goes behind everything else, to one that takes it at its start', async () => {
+    const takes = { beginsWith: (words: string): readonly string[] => ['--', words] };
+    const started = async (over: Partial<Agent>, words: { readonly firstWords?: string | null }): Promise<unknown> => {
+      const ready = await prepare(agent(over), { ...WANTED, ...words }, { env: ENV, find: found });
+      return 'refused' in ready ? ready : [ready.program.args.slice(1), ready.hasWords];
+    };
+    expect(await Promise.all([started(takes, { firstWords: '--all' }), started(takes, { firstWords: null }), started(takes, {}), started({}, { firstWords: '--all' })])).toStrictEqual([[['--go', '--', '--all'], true], [['--go'], false], [['--go'], false], [['--go'], false]]);
+  });
+
   it('the agent can ask its own program, in the same folder, with a change of its own', async () => {
     const ready = await prepare(agent(), WANTED, { env: ENV, find: async () => await Promise.resolve({ file: process.execPath, before: ['-e', 'process.stdout.write([process.env.HOME, process.env.OLD, process.env.NEW, process.argv.at(-1)].join(" "))'] }) });
     if ('refused' in ready) throw new Error(ready.refused);
