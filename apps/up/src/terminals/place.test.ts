@@ -102,11 +102,12 @@ it('that somebody has begun to write to the agent is told, and no more than that
   await expect.poll(line, { timeout: 40_000 }).toStrictEqual([{ kind: 'line', isBegun: true }, { kind: 'line', isBegun: false }]);
 });
 
-it('after Enter an answer that is only half drawn is not taken for something begun', async () => {
+it.each([['stays', []], ['goes to another terminal', ['\u001B[O']], ['comes back', ['\u001B[O', '\u001B[I']]])('after Enter an answer that is only half drawn is not taken for something begun when the person %s: that the terminal tells of it is no key', async (_what, reports) => {
   const { hears } = run();
   const line = (): readonly News[] => news.filter(({ kind }) => kind === 'line');
   hears.text('> ');
   place.type('\r');
+  for (const report of reports) place.type(report);
   await expect.poll(line, { timeout: 40_000 }).toStrictEqual([{ kind: 'line', isBegun: false }]);
   hears.text('what was said before');
   await new Promise((resolve) => { setTimeout(resolve, 1500); });

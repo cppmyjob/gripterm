@@ -4,6 +4,8 @@ const READ_AFTER_MS = 500;
 const AGAIN_AFTER_MS = 100;
 /** So long after the last key it is looked for: the slowest agent has shown it seven times sooner. */
 const SHOWN_WITHIN_MS = 10_000;
+/** And so long after Enter it has taken the words out of the line, if it has taken them at all. */
+const SENT_WITHIN_MS = 3000;
 
 /** Tells whether something stands in the line of an agent that nobody has sent. What that is stays on the screen. */
 export class LineReader {
@@ -33,6 +35,7 @@ export class LineReader {
   public sent(): void {
     this.typed();
     this._isSent = true;
+    if (this._isBegun) void this._leave();
   }
 
   /** The screen is another one now. Without the person nothing comes into the line, and an agent that works moves its screen all the time. */
@@ -43,6 +46,11 @@ export class LineReader {
   public stop(): void {
     this._isOver = true;
     this._forget();
+  }
+
+  /** Whoever goes to another terminal now is not to hear that something here is not sent. At a question that lies over the line Enter sends nothing. */
+  private async _leave(): Promise<void> {
+    if (await this._look() !== null && !this._isOver) this._tell(false);
   }
 
   private _isExpected(): boolean {
@@ -63,15 +71,16 @@ export class LineReader {
     const line = await this._look();
     if (this._isOver) return;
     if (line !== null) this._isBegun = line !== '';
-    if (this._isSent) this._follow();
-    if (line !== null) this._tell(this._isBegun);
+    if (this._isSent) this._follow(line);
+    const isOnItsWay = this._isSent && this._isBegun && Date.now() - this._typedAt < SENT_WITHIN_MS;
+    if (line !== null && !isOnItsWay) this._tell(this._isBegun);
   }
 
   /** After Enter the line is looked at until it is empty, and then no more. An answer that is only half drawn may look like words in it. */
-  private _follow(): void {
+  private _follow(line: string | null): void {
     // Somebody may have wanted another look while this one was under way.
     this._forget();
-    if (!this._isBegun) this._typedAt = -SHOWN_WITHIN_MS;
+    if (line === '') this._typedAt = -SHOWN_WITHIN_MS;
     else if (this._isExpected()) this._wait(AGAIN_AFTER_MS);
   }
 }

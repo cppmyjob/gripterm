@@ -42,11 +42,46 @@ it('after Enter the line is empty until the next key. What looks like words in i
   reader.sent();
   await pass(500);
   for (const seen of ['', 'fix']) { line = seen; reader.moved(); await pass(500); }
-  expect(told).toStrictEqual([true, true, false]);
+  expect(told).toStrictEqual([true, false, false]);
   line = 'and';
   reader.typed();
   await pass(500);
-  expect(told).toStrictEqual([true, true, false, true]);
+  expect(told).toStrictEqual([true, false, false, true]);
+});
+
+it('with Enter it is sent at once, also while the agent still shows it. When it stands there for longer Enter has sent nothing', async () => {
+  line = 'fix';
+  reader.typed();
+  await pass(500);
+  reader.sent();
+  await pass(0);
+  expect(told).toStrictEqual([true, false]);
+  await pass(2900);
+  expect(told).toStrictEqual([true, false]);
+  await pass(200);
+  expect(told.at(-1)).toBe(true);
+});
+
+it('Enter at a question that lies over the line sends nothing of what is begun there', async () => {
+  line = 'fix';
+  reader.typed();
+  await pass(500);
+  line = null;
+  reader.sent();
+  await pass(1000);
+  line = 'fix';
+  reader.moved();
+  await pass(60_000);
+  expect(told.filter((isBegun) => !isBegun)).toStrictEqual([]);
+});
+
+it('what was sent before the agent was there may stand in its line all the same', async () => {
+  line = null;
+  reader.sent();
+  await pass(4000);
+  line = 'fix';
+  await pass(1000);
+  expect([...new Set(told)]).toStrictEqual([true]);
 });
 
 it.each([['hidden', null], ['taken for older words', 'fix']])('a line that is %s after Enter is looked at again soon, and not for ever', async (_how, seen) => {
@@ -68,19 +103,6 @@ it.each([['hidden', null], ['taken for older words', 'fix']])('a line that is %s
   expect(looks).toBeLessThan(120);
 });
 
-it('Enter at a question that lies over the line sends nothing of what is begun there', async () => {
-  line = 'fix';
-  reader.typed();
-  await pass(500);
-  line = null;
-  reader.sent();
-  await pass(1000);
-  line = 'fix';
-  reader.moved();
-  await pass(60_000);
-  expect(told.filter((isBegun) => !isBegun)).toStrictEqual([]);
-});
-
 it('when the program ends while somebody looks, nothing is told and nobody looks again', async () => {
   const last: LineReader = new LineReader(async () => { looks += 1; last.stop(); return await Promise.resolve('fix'); }, (isBegun) => { told.push(isBegun); });
   last.sent();
@@ -98,7 +120,7 @@ it('a move of the screen while somebody looks brings no other look after Enter',
   await pass(500);
   line = 'fix';
   await pass(60_000);
-  expect(told).toStrictEqual([true, false]);
+  expect(told).toStrictEqual([true, false, false]);
 });
 
 it('where nobody writes nobody looks: an agent that works moves its screen all the time', async () => {

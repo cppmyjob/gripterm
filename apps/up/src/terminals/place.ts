@@ -13,6 +13,8 @@ type Send = (part: ScreenPart) => void;
 const PASTE = { begins: '\u001B[200~', ends: '\u001B[201~' };
 /** What the key sends when nothing is held with it. */
 const ENTER = '\r';
+/** A terminal tells its program by itself whether somebody looks at it. That is no key. */
+const IS_LOOKED_AT: ReadonlySet<string> = new Set(['\u001B[I', '\u001B[O']);
 
 interface Options {
   readonly size: Size;
@@ -73,7 +75,7 @@ export class Place {
   public type(text: string): void {
     this._run?.type(text);
     if (text === ENTER) this._line?.sent();
-    else this._line?.typed();
+    else if (!IS_LOOKED_AT.has(text)) this._line?.typed();
   }
 
   public paste(text: string): void {
