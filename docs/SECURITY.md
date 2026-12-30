@@ -9,7 +9,7 @@ work of the person. Those two things are what this page is about.
 |---|---|---|
 | A web page in another browser of the person | talk to the program on this computer | listens on 127.0.0.1 only; letters need a key, the right `Host` and the right `Origin` |
 | Another user of the same computer | the same | the key is new at every start and never travels in an address a server sees |
-| Text an agent prints | steer the page or the terminal | it is drawn by a terminal, never as a page; the program answers its questions, the page does not |
+| Text an agent prints | steer the page or the terminal | it is drawn by a terminal, never as a page; a line or two of it stand in the list as bare words, cut short and without links; the program answers its questions, the page does not |
 | Whoever has written a file: a document, a picture, a repository | run something in the window, start a program, learn who reads it | a document is drawn piece by piece and never as a page, a picture is known by its content and only drawn, neither fetches anything; git starts nothing that a repository names when it only looks |
 | The relay, or whoever breaks into it | read screens, type, send old letters again | it carries closed envelopes and has neither the key nor the code that opens them |
 | Another machine | start something here | only what a process file on this disk describes |
@@ -78,10 +78,10 @@ long ago: by their names, and by the first words of the person where there is no
 
 ## What never leaves
 
-Screens, key presses and names of conversations are not logged. The log has starts, stops,
-states and the complaints of the program itself, and how every Check now, Pull and Push has
-ended, with the words of git when it was refused. A test uses made-up data and an account
-that does not exist.
+Screens, key presses, names of conversations and what an agent asks or answers are not
+logged. The log has starts, stops, states and the complaints of the program itself, and
+how every Check now, Pull and Push has ended, with the words of git when it was refused. A
+test uses made-up data and an account that does not exist.
 
 ## When it goes to the network
 

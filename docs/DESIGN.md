@@ -7,11 +7,12 @@
    sees no files, no network and no clock. Whoever gives commands later, a person,
    a rule or another agent, comes in through the same door. A question about files or git
    is no command: nothing on the desk changes, so the program answers it by itself.
-2. **An agent knows how to learn its own state.** Common code offers it the title,
-   the silence of the screen and a way to ask its own program. It never asks which
-   agent this is. The agent also finds on its screen the line where one writes to it, or
-   says that there is none now. It knows its own mark, which conversations it has had in a
-   folder, and what each of them is called and by whom.
+2. **An agent knows how to learn its own state.** Common code offers it the title, the
+   silence of the screen and a way to ask its own program. It never asks which agent this
+   is. The agent also finds on its screen the line where one writes to it, or says that
+   there is none now; what it has said last; and what it asks. It knows its own mark,
+   which conversations it has had in a folder, and what each of them is called and by
+   whom.
 3. **The screen lives in the program.** A page that opens, reloads or falls behind
    gets a picture of the screen and then goes on with the stream. So a page keeps
    nothing it cannot lose. What somebody has written into a file and not saved lies with
@@ -47,9 +48,11 @@ The parts and the arrows between them are drawn in `harness/map.ts`.
 - A file can take the whole width. The terminal stays under it as it is, and a line below
   the file says what the agent does and takes words for it.
 - What changes by itself waits while the mouse is over a list, and is counted above it: a
-  row that slips away is another file.
-- One warm colour on the whole screen, and it means "waits for you". The names of files
-  have the colours git has in an editor, and the marks of the agents have cool ones. They
-  call nobody.
+  row that slips away is another file. In the list of terminals only the words below a name
+  wait, and only as long as the mouse moves: what an agent does is seen at once there, so
+  nothing above tells of it.
+- One warm colour on the whole screen, and it means "waits for you". What the window has
+  only concluded is white. The names of files have the colours git has in an editor, and
+  the marks of the agents have cool ones. They call nobody.
 - Keys are found by their place on the keyboard, so they work in every layout.
 - Everything can be done without a mouse and read by a screen reader.

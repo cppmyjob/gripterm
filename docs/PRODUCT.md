@@ -7,10 +7,12 @@ gone.
 ## Principles
 
 1. **"Who waits for me?" comes first.** The answer is on the screen without a
-   click and at most a second old. Two questions may take longer: one asked before the
-   agent has started, and one asked before it has shown that it works. One the agent
-   itself does not tell of is not counted: it looks free then. Everything else gives way
-   to this.
+   click and at most a second old. Three questions may take longer: one asked before the
+   agent has started, one asked before it has shown that it works, and one in plain words
+   while a command of it runs in the background. What the agent does not tell of itself,
+   the window looks for in its last words and calls by a word of its own: `asks you`. When
+   it finds no question there, it says `not seen yet` until the person has looked, and not
+   that the agent is free. Everything else gives way to this.
 2. **Any agent.** None is special. Each passes the same exam, and what is known
    about one of them stays in its own folder.
 3. **A real terminal.** An agent has the whole computer, as if it had been started
@@ -23,10 +25,12 @@ gone.
    overwritten.
 6. **The person decides.** Agents start because somebody asked for it.
 7. **What is on the screens belongs to the person.** It is not written to disk, not
-   counted and not sent to anybody. Two things are remembered with a terminal, so that it
-   is known again the next day: the folders its agent has worked in, and its name. When
-   nobody has given it one, that is what the agent calls its conversation, and as long as
-   the agent does not call it anything the first words of the person.
+   counted and not sent to anybody: no question of an agent, and no answer. So that a
+   terminal is known again the next day, this is remembered with it: the folders its agent
+   has worked in; whether it was at rest, at work or had asked something, and since when;
+   the note the person has written on it; and its name. When nobody has given it one, that
+   is what the agent calls its conversation, and as long as the agent does not call it
+   anything the first words of the person.
 8. **One command to start, one window to close.** No service, no account, nothing
    to set up first.
 
