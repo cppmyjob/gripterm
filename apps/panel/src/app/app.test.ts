@@ -89,6 +89,11 @@ describe('keys', () => {
     expect(program.deeds).toStrictEqual([]);
   });
 
+  it('at the bottom those give way that stand on their buttons too, when there is little room', async () => {
+    await lay([terminal(1)]);
+    expect([...root().querySelectorAll('footer .also-above')].map((one) => one.textContent.trim())).toStrictEqual(['Alt+F files', 'Alt+N new', 'Ctrl+, settings']);
+  });
+
   it('that would close the window go to the agent and not to the browser', async () => {
     await lay([terminal(1)]);
     const event = await key('KeyW', { ctrlKey: true });

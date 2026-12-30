@@ -24,7 +24,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
   template: `
     @if (sheets.sheet(); as sheet) {
       <header (contextmenu)="menu.ask({ path: sheet.path, isFolder: false, stands: 'list' }, $event)">
-        @if (sheets.front()?.before; as before) { <button type="button" class="quiet back" [title]="'Back to ' + before.path + ': Alt+←'" (click)="back()">← {{ name(before) }}</button> }
+        @if (sheets.front()?.before; as before) { <button type="button" class="quiet back" [title]="'Back to ' + before.path + ': Alt+←'" (click)="back()">←<span> {{ name(before) }}</span></button> }
         <h3 [title]="sheet.path" (dblclick)="sheets.widen(!sheets.wide())">@if (sheet.draft !== null) { <span title="Not saved yet">●</span> } {{ name(sheet) }}</h3>
         <p [title]="sheets.past()?.words ?? sheet.path">{{ sheets.past()?.words ?? where(sheet) }}</p>
         @if (sheets.modes().length > 1 && ready()) {
@@ -88,6 +88,15 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
     .sign { display: none; font: 600 13px/1 var(--mono); }
     /* The name of the file is worth more than words on a button. */
     @container (max-width: 560px) { .new span { display: none; } .new .sign { display: inline; } }
+    /* How it is shown has a row of its own then, and nothing is beside the window. */
+    @container (max-width: 420px) {
+      header { flex-wrap: wrap; gap: 4px; padding-inline: 8px; }
+      header p { display: none; }
+      h3 { flex: 1 1 0; }
+      header .quiet { padding: 0 8px; }
+      .back span { display: none; }
+      .modes { order: 1; }
+    }
     .modes { display: flex; flex: none; border: 1px solid var(--field); border-radius: 6px; overflow: hidden; }
     .modes button { border: 0; border-radius: 0; background: none; color: var(--dim); }
     .modes button[aria-pressed=true] { background: var(--pick); color: var(--ink); }

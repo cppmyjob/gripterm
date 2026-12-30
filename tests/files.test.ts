@@ -127,6 +127,28 @@ it('a file with a long name keeps to its place, and nothing pushes the window as
   rmSync(at('work/a folder with quite a long name'), { recursive: true });
 });
 
+it('in half of a wide screen with large letters nothing that can be pressed is beside the window', async () => {
+  const { page } = window;
+  put('work/a review that somebody has given a very long name 2026-12-29.md', '# Review\n');
+  await window.newTerminal({ name: 'half', agent: CLAUDE.title });
+  await page.keyboard.press('Alt+f');
+  await page.locator('g-recent-files .name').first().click({ timeout: SOON.timeout });
+  await page.locator('g-file-view .cm-content').waitFor(SOON);
+  await page.setViewportSize({ width: 960, height: 700 });
+  expect(await page.evaluate(`(() => {
+    const beside = (parts) => [...document.querySelectorAll(parts)].filter((one) => one.getBoundingClientRect().right > innerWidth).map((one) => one.textContent);
+    const pile = document.querySelector('g-files .pile');
+    return [beside('g-file-view header button'), beside('g-app > footer > span'), pile.scrollWidth - pile.clientWidth];
+  })()`)).toStrictEqual([[], [], 0]);
+  await page.setViewportSize({ width: 1536, height: 900 });
+  await page.getByRole('button', { name: 'Close the file' }).click();
+  await page.keyboard.press('Alt+f');
+  await becomes('half', 'idle');
+  await page.keyboard.press('Alt+x');
+  await expect.poll(async () => await window.names(), SOON).toStrictEqual([]);
+  rmSync(at('work/a review that somebody has given a very long name 2026-12-29.md'));
+});
+
 it('a path in a document leads to the project beside, while it is written and while it is read, and back again', async () => {
   const { page } = window;
   const [NAMED, EDITOR] = ['other-shop/source/code/web/delivery.ts', 'g-file-view .cm-content'];

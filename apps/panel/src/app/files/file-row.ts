@@ -26,7 +26,7 @@ import { MARKS } from './marks';
     button:hover { background: var(--field); }
     button[aria-current=true] { background: var(--pick); }
     .icon { align-self: center; }
-    .name { flex: none; max-width: 60%; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .name { flex: 0 1 auto; max-width: 60%; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .where { flex: 1; overflow: hidden; color: var(--dim); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
     .more { flex: none; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
     ins { color: var(--plus); text-decoration: none; }
