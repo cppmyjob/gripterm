@@ -56,6 +56,9 @@ The parts and the arrows between them are drawn in `harness/map.ts`.
 - A terminal that an agent has opened, or that the person has put there, stands below the one
   it belongs to. They are a group with one number, that of the first. The others have one row
   each as long as they need nothing from the person.
+- What can be done with something stands beside it and says what it does, in words that make
+  sense to somebody who sees it for the first time. The head of a terminal has only what is
+  about the terminal itself.
 - One warm colour on the whole screen, and it means "waits for you": the agent says so, its
   turn has ended with a question, or Gripterm asks whether it may go on writing to another
   one. Whoever is counted above the list is warm in it too, and nobody else. What the window

@@ -53,7 +53,9 @@ on this computer only, beside that of the page, and the key of one opens nothing
 - An agent closes no terminal, neither its own nor another one. When it opens one it may say
   that Gripterm is to close it when the work there is done. What was said and done in it
   stays in its conversation, and the person finds that again.
-- At most eight that have not done their work, and thirty in all. The person has no limit.
+- At most eight that have not done their work, and thirty in all. Without a word of the
+  person no more than thirty are opened one after the other, also when each closes by itself,
+  so that a chain of agents comes to an end too. The person has no limit.
 - Words that begin with `!`, or with a command known to change settings, the account or what
   the agent may do, are refused. So is a folder on another computer where the person has
   opened no terminal, before the program looks there.
