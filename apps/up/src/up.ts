@@ -275,7 +275,10 @@ export async function up(options: UpOptions): Promise<number> {
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
-    visitor.onLeave(() => { visitors.delete(visitor.id); });
+    visitor.onLeave(() => {
+      visitors.delete(visitor.id);
+      journal.write('a page has gone');
+    });
     serve(visitor, { keeper, letter }, { settings, folders: options.folders, answer, errands: () => ({ kind: 'errands', errands: errands.now }) });
     window.connected();
   }, (request, response) => { door.hear(request, response); });
@@ -287,7 +290,10 @@ export async function up(options: UpOptions): Promise<number> {
       journal.write('the window opens');
       return options.openWindow(`${link.address}/#${key}`, data);
     },
-    closed: () => { end(0); },
+    closed: () => {
+      journal.write('the window is closed');
+      end(0);
+    },
     failed: (why) => { complain(why); end(1); },
   });
   showItself = (): void => { if (visitors.size === 0) window.again(); };

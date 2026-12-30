@@ -273,3 +273,14 @@ it('the log says what happened and nothing that was on a screen or typed', async
   expect(log).toMatch(/stopped/u);
   expect(log).not.toMatch(/secret|hello/u);
 });
+
+it('the log says how long the end took: when the page went, when the window was closed and when everything was over', async () => {
+  const run = start();
+  const { page } = await withOneTerminal();
+  page.leave();
+  const log = (): string => readFileSync(path.join(home, 'data/log.txt'), 'utf8');
+  await expect.poll(log, SOON).toMatch(/a page has gone/u);
+  windows[0]?.end(0);
+  await run;
+  expect([...log().matchAll(/a page has gone|the window is closed|stopped$/gmu)].map(([line]) => line)).toStrictEqual(['a page has gone', 'the window is closed', 'stopped']);
+});
