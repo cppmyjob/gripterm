@@ -1,5 +1,6 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Talk } from './anthropic.ts';
 
 /**
  * Stands in for the model behind Codex, so that the real program can be driven
@@ -8,6 +9,8 @@ import type { AddressInfo } from 'node:net';
 type Move =
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'command'; readonly command: readonly string[] }
+  /** A tool of a server, by its own name. */
+  | { readonly type: 'tool'; readonly name: string; readonly input: Readonly<Record<string, unknown>> }
   /** The service refuses the whole question. */
   | { readonly type: 'error'; readonly text: string };
 
@@ -16,6 +19,7 @@ interface Asked {
   readonly text: string;
   /** The program brings back what a command printed, or that it was not allowed. */
   readonly results: readonly string[];
+  readonly talk: Talk;
 }
 
 /** The answer of the model; null leaves the program waiting for as long as it likes. */
@@ -26,8 +30,10 @@ const NEWER_TOOL = 'exec_command';
 
 interface Question {
   readonly input?: readonly Item[];
-  readonly tools?: readonly { readonly name?: string }[];
+  readonly tools?: readonly Tool[];
 }
+/** A newer program puts the tools of one server together under its name. */
+interface Tool { readonly name?: string; readonly tools?: readonly Tool[] }
 interface Item { readonly type: string; readonly role?: string; readonly content?: readonly { readonly text?: string }[]; readonly output?: unknown }
 
 const OK = 200;
@@ -35,16 +41,26 @@ const BAD_REQUEST = 400;
 const JSON_TYPE = { 'content-type': 'application/json' };
 const NOTHING_USED = { input_tokens: 0, input_tokens_details: null, output_tokens: 0, output_tokens_details: null, total_tokens: 0 };
 
-function askedIn(items: readonly Item[]): Asked {
-  const fresh = items.slice(items.findLastIndex((item) => item.role === 'assistant' || item.type === 'function_call') + 1);
+const isOfTheModel = ({ role, type }: Item): boolean => role === 'assistant' || type === 'function_call';
+const textOf = (items: readonly Item[]): string => items.filter((item) => item.role === 'user').flatMap((item) => item.content ?? []).map((piece) => piece.text ?? '').join('\n');
+
+function askedIn(question: Question): Asked {
+  const { input: items = [] } = question;
+  const first = items.findIndex(isOfTheModel);
+  const fresh = items.slice(items.findLastIndex(isOfTheModel) + 1);
   return {
-    text: fresh.filter((item) => item.role === 'user').flatMap((item) => item.content ?? []).map((piece) => piece.text ?? '').join('\n'),
+    text: textOf(fresh),
     results: fresh.filter((item) => item.type === 'function_call_output').map((item) => JSON.stringify(item.output)),
+    talk: { begins: textOf(first === -1 ? items : items.slice(0, first)), spoken: items.filter(isOfTheModel).length, whole: JSON.stringify(question) },
   };
 }
 
 function itemOf(move: Exclude<Move, { type: 'error' }>, id: string, { tools = [] }: Question): Readonly<Record<string, unknown>> {
   if (move.type === 'text') return { type: 'message', role: 'assistant', id, content: [{ type: 'output_text', text: move.text }] };
+  if (move.type === 'tool') {
+    const [found] = tools.flatMap(({ name = '', tools: inner }) => (inner ?? [{ name }]).map((tool) => ({ name: tool.name ?? '', ...(inner === undefined ? {} : { namespace: name }) }))).filter(({ name }) => name.endsWith(move.name));
+    return found === undefined ? { type: 'message', role: 'assistant', id, content: [{ type: 'output_text', text: `I have no ${move.name}.` }] } : { type: 'function_call', call_id: `call_${id}`, ...found, arguments: JSON.stringify(move.input) };
+  }
   const call = tools.some(({ name }) => name === NEWER_TOOL)
     ? { name: NEWER_TOOL, arguments: JSON.stringify({ cmd: move.command.join(' ') }) }
     : { name: 'shell', arguments: JSON.stringify({ command: move.command }) };
@@ -77,7 +93,7 @@ export async function scriptedOpenAi(reply: Reply): Promise<OpenAiModel> {
     turns += 1;
     const id = `r${turns}`;
     const question = JSON.parse(body) as Question;
-    const move = await reply(askedIn(question.input ?? []));
+    const move = await reply(askedIn(question));
     if (move !== null) send(response, id, move, question);
   };
   const server = http.createServer((request, response) => {

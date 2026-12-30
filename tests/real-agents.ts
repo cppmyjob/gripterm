@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Hands, Order } from '../packages/testkit/src';
-import { scriptedAnthropic } from './models/anthropic.ts';
+import { type Talk, scriptedAnthropic } from './models/anthropic.ts';
 import { claudeEnvironment } from './models/claude-profile.ts';
 import { codexEnvironment } from './models/codex-profile.ts';
 import { scriptedOpenAi } from './models/openai.ts';
@@ -42,10 +42,18 @@ export interface Agents {
 interface Words {
   readonly told?: string;
   readonly title?: (words: string) => string;
+  /** What a model does in a conversation of its own kind: it calls a tool of Gripterm or says something. Null for one that follows orders. */
+  readonly does?: (talk: Talk) => Call | string | null;
+}
+
+/** A tool of Gripterm, by its short name. */
+export interface Call {
+  readonly tool: string;
+  readonly input: Readonly<Record<string, unknown>>;
 }
 
 /** `home` becomes the whole memory of both programs. */
-export async function realAgents(home: string, folders: readonly string[], claudeSettings: Readonly<Record<string, unknown>> = {}, { told = '', title }: Words = {}): Promise<Agents> {
+export async function realAgents(home: string, folders: readonly string[], claudeSettings: Readonly<Record<string, unknown>> = {}, { told = '', title, does }: Words = {}): Promise<Agents> {
   let spokeAt = 0;
   let asked = 0;
   const heard: string[] = [];
@@ -59,16 +67,23 @@ export async function realAgents(home: string, folders: readonly string[], claud
     return said;
   };
   const wordsFor = (order: string, name: string): string => ({ tell: told, wonder: `I have looked at it.\n\n${QUESTION}` }[order] ?? answerFor(name));
-  const anthropic = await scriptedAnthropic(async ({ text, results }) => {
-    const { order, name } = await think(text, results.length > 0);
+  const anthropic = await scriptedAnthropic(async ({ text, results, talk }) => {
+    const { order, name } = await think([text, ...results.map((one) => one.text)].join('\n'), results.length > 0);
+    const step = does?.(talk) ?? null;
+    if (typeof step === 'string') return { type: 'text', text: step };
+    // In the first question it does not know them yet, so it looks at something first.
+    if (step !== null) return { type: 'tool_use', id: `tool_${asked}`, ...(talk.whole.includes(`mcp__gripterm__${step.tool}`) ? { name: `mcp__gripterm__${step.tool}`, input: step.input } : { name: 'Glob', input: { pattern: '*' } }) };
     if (order === 'think') return null;
     if (order === 'fail') return { type: 'error', text: 'The service does not like this.' };
     return order === 'ask'
       ? { type: 'tool_use', id: `tool_${asked}`, name: 'Write', input: { file_path: path.join(folders[0] ?? home, `file-${asked}.txt`), content: 'hello\n' } }
       : { type: 'text', text: wordsFor(order, name) };
   }, title);
-  const openAi = await scriptedOpenAi(async ({ text, results }) => {
-    const { order, name } = await think(text, results.length > 0);
+  const openAi = await scriptedOpenAi(async ({ text, results, talk }) => {
+    const { order, name } = await think([text, ...results].join('\n'), results.length > 0);
+    const step = does?.(talk) ?? null;
+    if (typeof step === 'string') return { type: 'text', text: step };
+    if (step !== null) return { type: 'tool', name: step.tool, input: step.input };
     if (order === 'think') return null;
     if (order === 'fail') return { type: 'error', text: 'The service does not like this.' };
     // Not in the folder itself: a newer Codex asks in a repository which copy of it a new conversation is to work in.

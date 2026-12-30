@@ -16,6 +16,17 @@ type Block =
 export interface Said {
   readonly text: string;
   readonly results: readonly { readonly id: string; readonly refused: boolean; readonly text: string }[];
+  readonly talk: Talk;
+}
+
+/** The whole conversation, for a model that does one thing after the other. */
+export interface Talk {
+  /** The first message of the person, with everything the program has put around it. */
+  readonly begins: string;
+  /** So many times the model has spoken in it. */
+  readonly spoken: number;
+  /** Everything that was sent, also the tools the model may use. */
+  readonly whole: string;
 }
 
 /** The answer of the model; null leaves the program waiting for as long as it likes. */
@@ -31,12 +42,16 @@ const JSON_TYPE = { 'content-type': 'application/json' };
 
 const wordsOf = (content: Part['content']): string => (typeof content === 'string' ? content : (content ?? []).map((piece) => piece.text ?? '').join(' '));
 
-function saidIn(messages: readonly Message[]): Said {
+const talkIn = (question: Question): Talk => ({ begins: JSON.stringify(question.messages?.[0]?.content ?? ''), spoken: (question.messages ?? []).filter(({ role }) => role === 'assistant').length, whole: JSON.stringify(question) });
+
+function saidIn(question: Question): Said {
+  const { messages = [] } = question;
   const parts = messages.slice(messages.findLastIndex(({ role }) => role === 'assistant') + 1)
     .flatMap(({ content }) => (typeof content === 'string' ? [{ type: 'text', text: content }] : content));
   return {
     text: parts.map((part) => part.text ?? '').join('\n'),
     results: parts.filter((part) => part.type === 'tool_result').map((part) => ({ id: part.tool_use_id ?? '', refused: part.is_error === true, text: wordsOf(part.content) })),
+    talk: talkIn(question),
   };
 }
 
@@ -76,7 +91,7 @@ function send(response: http.ServerResponse, question: Question, block: Block): 
 async function answer(question: Question, response: http.ServerResponse, { think, title }: Mind): Promise<void> {
   // The program also asks small things on the side, such as a title. Those come without its tools.
   const main = question.tools?.some((tool) => tool.name === 'Write') === true;
-  const said = saidIn(question.messages ?? []);
+  const said = saidIn(question);
   const block = main ? await think(said) : { type: 'text' as const, text: title === undefined ? 'ok' : JSON.stringify({ title: title(said.text) }) };
   if (block !== null) send(response, question, block);
 }
