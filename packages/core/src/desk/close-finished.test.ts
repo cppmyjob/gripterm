@@ -27,6 +27,11 @@ describe('those who have finished in a group', () => {
   });
 });
 
+it('one that has not given the answer somebody waits for has not finished what it was opened for', () => {
+  const opened = (expects: readonly string[] | null): readonly number[] => numbers(finishedIn([terminal(1, { group: 1 }), terminal(2, { ...DONE, ...byAgent(1), expects })], terminal(1, DONE)));
+  expect([opened(['passed']), opened(null)]).toStrictEqual([[], [2]]);
+});
+
 describe('closing all of them at once', () => {
   const before = desk(terminal(1, { group: 1 }), terminal(2, { ...DONE, ...byAgent(1) }), terminal(3, { group: 1, ...byAgent(1) }), terminal(4, { ...DONE, ...byAgent(1) }), terminal(5));
   const { desk: after, effects } = done(command(before, { kind: 'close-finished', terminal: at(3) }));

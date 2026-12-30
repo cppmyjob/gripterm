@@ -56,18 +56,23 @@ const IN_ONE_ROW: Readonly<Record<string, string>> = {
 };
 export const inOneRow = (word: string): string => IN_ONE_ROW[word] ?? word;
 
+/** It was opened for some work, and that is done. */
+export const FINISHED = 'finished';
+type Said = Pick<TerminalView, 'forMs' | 'reason' | 'state'> & Partial<Pick<TerminalView, 'canGo'>>;
+
 /** What the agent says of itself, in one word. Whether it works or a command it has left behind makes no difference to somebody who waits for the end. */
-function wordOf(state: TerminalState, isAskedBelow: boolean): string {
+function wordOf({ state, canGo = false }: Said, isAskedBelow: boolean): string {
   if (state.kind === 'background') return 'working';
+  if (state.kind === 'idle' && canGo) return FINISHED;
   return wordsFor(state.kind === 'waiting' && isAskedBelow ? { ...state, about: null } : state);
 }
 
 /** What stands beside a name: why the person should come, or what the agent says of itself; and for how long that has been so. What it asks may stand below that, and then it is not said twice. */
-export function inWords({ state, reason, forMs }: Pick<TerminalView, 'forMs' | 'reason' | 'state'>, { now, passed }: { readonly now: number; readonly passed: number }, isAskedBelow = false): { readonly word: string; readonly time: string } {
-  const why = reasonShown({ state, reason });
-  const ms = (why?.forMs ?? forMs) + passed;
+export function inWords(terminal: Said, { now, passed }: { readonly now: number; readonly passed: number }, isAskedBelow = false): { readonly word: string; readonly time: string } {
+  const why = reasonShown(terminal);
+  const ms = (why?.forMs ?? terminal.forMs) + passed;
   const time = howLong(ms);
-  if (why === null) return { word: wordOf(state, isAskedBelow), time };
+  if (why === null) return { word: wordOf(terminal, isAskedBelow), time };
   if (why.kind !== 'asks' || !why.isEarlier) return { word: WHY[why.kind], time };
   return { word: isYesterday(now - ms, now) ? 'asked you yesterday' : 'asked you earlier', time };
 }

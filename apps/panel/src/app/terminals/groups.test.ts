@@ -90,21 +90,22 @@ it('the heading says which agent has opened a terminal, and the number that agen
 describe('those who have finished in a group', () => {
   const SHIFT_ALT = { ...ALT, shiftKey: true };
   const DONE = [{ ...REVIEW, reason: null, canGo: true }, marked(8, 'unseen', { name: 'test', group: 1, canGo: true })] as const;
-  const button = (): string | null => root().querySelector('g-terminal-head .finished')?.textContent.trim().replaceAll('\u00A0', ' ') ?? null;
+  /** It stands below the last one of them. */
+  const button = (): string | null => root().querySelector('li:has(.name) + .gather')?.textContent.trim() ?? null;
 
-  it('are closed with one press at any of them, and it is said how many nobody has looked at. Elsewhere there are none, and the key is for the agent', async () => {
+  it('say so in the list. Several are closed with one press below them, and a single one like any other. Elsewhere there are none, and the key is for the agent', async () => {
     await lay([MAIN, ...DONE, OTHER]);
-    expect(button()).toBe('Close 2 finished, 1 not seen Alt+Shift+X');
-    expect(keepsTheKeyboard('.finished')).toBe(true);
-    find('.finished').click();
+    expect(rowsIn(root()).slice(1)).toStrictEqual(['review First Agent finished now', 'test First Agent not seen yet now', '2 task 2 First Agent free now']);
+    expect([button(), find('g-terminal-head').textContent.includes('finished'), keepsTheKeyboard('.gather button')]).toStrictEqual(['Close 2 finished Alt+Shift+X', false, true]);
+    find('.gather button').click();
     await key('KeyX', SHIFT_ALT);
     await press('New terminal');
     await key('KeyX', SHIFT_ALT);
     // Behind the form nobody sees who that would be.
-    expect(program.deeds).toStrictEqual([1, 2].map(() => ({ kind: 'close-finished', terminal: at(1) })));
+    expect(program.deeds).toStrictEqual([8, 1].map((number) => ({ kind: 'close-finished', terminal: at(number) })));
     await press('Cancel');
     await lay([MAIN, DONE[0], OTHER]);
-    expect(button()).toBe('Close 1 finished Alt+Shift+X');
+    expect(button()).toBeNull();
     await press('task 2');
     program.forget();
     expect(button()).toBeNull();

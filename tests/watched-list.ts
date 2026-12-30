@@ -13,7 +13,7 @@ const WATCH = `
   const list = document.querySelector('g-terminal-list');
   const last = new Map();
   const look = () => {
-    for (const row of list.querySelectorAll('li button')) {
+    for (const row of list.querySelectorAll('.row')) {
       const name = row.querySelector('.name').textContent;
       const kind = row.dataset.state;
       if (last.get(name) !== kind) globalThis.seen.push({ name, kind, at: Date.now() });

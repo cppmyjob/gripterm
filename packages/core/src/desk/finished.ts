@@ -41,5 +41,5 @@ const isOver = (terminal: Terminal): boolean => terminal.state.kind === 'stopped
 /** The same, when it has nobody to hear from any more: whoever still has to hear that another one has stopped goes on then. */
 export const hasStopped = (terminals: readonly Terminal[], terminal: Terminal): boolean => terminal.state.kind === 'stopped' || (hasDone(terminal) && hasGathered(terminals, terminal, (one) => isOver(one) && !isWaitedFor(one)));
 
-/** Those in the group of this one who can go. Never one that was opened by itself: the person has a use of their own for that. */
-export const finishedIn = (terminals: readonly Terminal[], terminal: Terminal): readonly Terminal[] => groupOf(terminals, terminal).filter((one) => one.origin !== undefined && hasFinished(terminals, one));
+/** Those in the group of this one who have done what they were opened for, and can go. Never one that was opened by itself: the person has a use of their own for that. */
+export const finishedIn = (terminals: readonly Terminal[], terminal: Terminal): readonly Terminal[] => groupOf(terminals, terminal).filter((one) => one.origin !== undefined && (one.expects ?? null) === null && hasFinished(terminals, one));

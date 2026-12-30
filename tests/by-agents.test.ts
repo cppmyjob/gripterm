@@ -59,7 +59,10 @@ describe.each([[CLAUDE.title, CODEX.title, CLAUDE, 'codex', {}], [CODEX.title, C
     expect(agents.heard().some((said) => said.includes(kind === 'codex' ? '/run-it SHOP-101' : 'the made-up command for SHOP-101'))).toBe(true);
     const refused = agents.heard().filter((said) => /Nobody waits for (?:that|an answer)/u.test(said));
     expect(refused.map((said) => /One of these is expected: passed, failed|it was given already/u.exec(said)?.[0])).toStrictEqual(['One of these is expected: passed, failed', 'it was given already']);
-    await expect.poll(async () => await window.page.locator('g-terminal-head .finished').innerText(), SOON).toMatch(/^Close.1.finished,.1.not.seen/u);
+    const last = window.page.locator('g-terminal-list li').last();
+    await expect.poll(async () => await last.innerText(), SOON).toContain('not seen yet');
+    await last.click();
+    await expect.poll(async () => await last.innerText(), SOON).toContain('finished');
     const log = readFileSync(at('data/log.txt'), 'utf8');
     expect([log.includes('terminal 1 opened terminal 2'), /run-it|the test|SHOP-101|failed/u.test(log)]).toStrictEqual([true, false]);
   });

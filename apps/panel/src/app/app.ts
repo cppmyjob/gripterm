@@ -1,5 +1,5 @@
 import { ApplicationRef, ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, inject } from '@angular/core';
-import { type Address, USUAL_SETTINGS, inTheMiddle } from '@gripterm/core';
+import { type Address, USUAL_SETTINGS, inTheMiddle, sameAddress } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from './connection/connection';
 import { Questions } from './connection/questions';
@@ -113,7 +113,7 @@ export class App {
     new: () => { this.doing.begin('new'); },
     rename: () => { this.doing.begin('name'); },
     close: () => { this.askToClose(); },
-    'close-finished': () => { this.closeFinished(); },
+    'close-finished': () => { this._withTheChosen((terminal) => { this.closeFinished(terminal); }); },
     'bring-back': () => { const last = this.desk.leaving().at(-1); if (last !== undefined) void this.bringBack(last.address); },
     move: ({ way }) => { this.desk.step(way); },
     files: () => { this.showFiles(!this.files().open); },
@@ -123,7 +123,7 @@ export class App {
     'shut-file': () => { this.sheets.shut(); },
     go: ({ place }) => { this._goTo(place); },
     'next-waiting': () => { this._rounds.next(); },
-    dismiss: () => { this.dismiss(); },
+    dismiss: () => { this._withTheChosen((terminal) => { this.dismiss(terminal); }); },
   };
 
   /** A key that has nothing to do now is for the agent. */
@@ -190,18 +190,18 @@ export class App {
     if (!isBusy) this._end(terminal);
   }
 
-  /** All of its group who have done their work. When the one in front goes too, the first of the group comes there. */
-  protected closeFinished(): void {
-    const terminal = this.desk.chosen();
-    if (terminal === null || this.doing.creating()) return;
-    const [first] = this.desk.group();
-    if (terminal.canGo && first?.canGo === false) this.choose(first.address);
-    void this.desk.ask({ kind: 'close-finished', terminal: terminal.address });
+  /** All in the group of this one who have done their work. When the one in front goes too, the first of the group comes there. */
+  protected closeFinished(terminal: Address): void {
+    const [chosen, group] = [this.desk.chosen(), this.desk.group()];
+    const [first] = group;
+    const isThere = group.some(({ address }) => sameAddress(address, terminal));
+    if (isThere && chosen?.canGo === true && first?.canGo === false) this.choose(first.address);
+    void this.desk.ask({ kind: 'close-finished', terminal });
   }
 
-  protected dismiss(): void {
-    const terminal = this.desk.chosen()?.address;
-    if (terminal !== undefined) void this.desk.ask({ kind: 'dismiss', terminal });
+  /** Nobody has to come for what this one is marked with. */
+  protected dismiss(terminal: Address): void {
+    void this.desk.ask({ kind: 'dismiss', terminal });
   }
 
   protected async bringBack(terminal: Address): Promise<void> {
@@ -248,6 +248,12 @@ export class App {
   }
 
   /** Pressed again while Alt is held, the number leads on through its group. */
+  /** A key is about the terminal in front. Behind the form for a new one nobody sees which one that would be. */
+  private _withTheChosen(does: (terminal: Address) => void): void {
+    const terminal = this.desk.chosen();
+    if (terminal !== null && !this.doing.creating()) does(terminal.address);
+  }
+
   private _goTo(place: number): void {
     this.doing.begin(null);
     if (this._held === place) this.desk.chooseNextAt(place);

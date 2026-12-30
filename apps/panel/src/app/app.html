@@ -16,12 +16,12 @@
   <p class="gone" role="alert">Gripterm is not running any more. Start it again: it opens a window of its own.</p>
 }
 
-<g-terminal-list (choose)="choose($event)" (startNew)="doing.begin('new')" (dragged)="goOn()" />
+<g-terminal-list (choose)="choose($event)" (startNew)="doing.begin('new')" (left)="dismiss($event)" (gathered)="closeFinished($event)" (givesBack)="goOn()" />
 
 <main (pointerdown)="doing.adjusting.set(false)" (focusin)="attention.toTheTerminal()" (dragover)="over($event)" (drop)="take($event)">
   <div class="terminal" [attr.inert]="doing.covered() ? '' : null">
     @if (desk.chosen(); as terminal) {
-      <g-terminal-head [terminal]="terminal" [writing]="doing.writing()" (write)="doing.begin($event)" (written)="writeDown($event)" (dismiss)="dismiss()" (gathering)="closeFinished()" (closing)="askToClose()" />
+      <g-terminal-head [terminal]="terminal" [writing]="doing.writing()" (write)="doing.begin($event)" (written)="writeDown($event)" (closing)="askToClose()" />
     }
     <g-screen-view [listens]="doing.talking() && ended() === null" />
     @if (ended(); as state) {

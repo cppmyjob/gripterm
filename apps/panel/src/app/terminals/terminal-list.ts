@@ -3,12 +3,21 @@ import { type Address, groupOf, isUnder, keyOf, movedTo, needsThePerson, reasonS
 import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { IntoSight } from './into-sight';
-import { inOneRow, inWords } from './words';
+import { isFirst } from './presses';
+import { FINISHED, inOneRow, inWords } from './words';
 
 /** What the browser is told that somebody drags. Nobody but this list knows it, so no field takes it for a text. */
 const A_TERMINAL = 'application/x-gripterm-terminal';
 /** A mouse that has not moved for so long rests. */
 const RESTS_AFTER_MS = 2000;
+
+/** What can be done with something in the list, as buttons below the row it is about. */
+interface Offers {
+  /** The mark of this terminal can be taken off. */
+  readonly leave: { readonly key: string; readonly words: string } | null;
+  /** Below the last one of its group: so many of them can be closed together. */
+  readonly gather: { readonly key: string; readonly count: number } | null;
+}
 
 /** Everybody at once: who works, who waits and for how long. In the order the person gives them. */
 @Component({
@@ -23,7 +32,7 @@ const RESTS_AFTER_MS = 2000;
         <li #row draggable="true" [class.under]="number === 0" [class.lifted]="isLifted(terminal)" [class.gap]="gap() === place" [class.gap-after]="$last && gap() === place + 1" (dragstart)="lift($event, terminal)" (dragend)="letGo()">
           @let words = below().get(keyOf(terminal.address));
           @let says = inWords(terminal, desk.clock(), words !== undefined || number === 0);
-          <button type="button" [gIntoSight]="terminal === desk.chosen()" [attr.aria-current]="terminal === desk.chosen()" [attr.data-state]="terminal.state.kind" [class.marked]="reasonShown(terminal) !== null" [class.calls]="needsThePerson(terminal)" [title]="terminal.name + ' (t' + terminal.address.number + ')'" (click)="choose.emit(terminal.address)">
+          <button type="button" class="row" [gIntoSight]="terminal === desk.chosen()" [attr.aria-current]="terminal === desk.chosen()" [attr.data-state]="terminal.state.kind" [class.marked]="reasonShown(terminal) !== null" [class.calls]="needsThePerson(terminal)" [class.finished]="says.word === FINISHED" [title]="terminal.name + ' (t' + terminal.address.number + ')'" (click)="choose.emit(terminal.address)">
             @if (number > 0) { <span class="place">{{ number }}</span> }
             <span class="name">{{ terminal.name }}</span>
             @let agent = desk.agentOf(terminal.agent);
@@ -39,7 +48,17 @@ const RESTS_AFTER_MS = 2000;
             <span class="time">{{ says.time }}</span>
             @if (words) { <span class="words">{{ words }}</span> }
           </button>
+          @if (offers().leave; as leave) {
+            @if (leave.key === keyOf(terminal.address)) {
+              <button type="button" class="offer" [gIntoSight]="true" title="Takes the mark off the list. The agent hears nothing of it. When you answer the mark goes by itself" (mousedown)="$event.preventDefault()" (click)="leaveIt($event, terminal.address)">{{ leave.words }} <kbd>Alt+S</kbd></button>
+            }
+          }
         </li>
+        @if (offers().gather; as gather) {
+          @if (gather.key === keyOf(terminal.address)) {
+            <li class="gather"><button type="button" class="offer" title="Closes those of this group whose work is done. Alt+Z brings them back" (mousedown)="$event.preventDefault()" (click)="press($event) && gathered.emit(terminal.address)">Close {{ gather.count }} finished <kbd>Alt+Shift+X</kbd></button></li>
+          }
+        }
       }
     </ol>
     <button type="button" class="new" (click)="startNew.emit()">New terminal <kbd>Alt+N</kbd></button>
@@ -53,13 +72,21 @@ const RESTS_AFTER_MS = 2000;
     .gap::before, .gap-after::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; height: 3px; background: var(--ink); pointer-events: none; }
     .gap::before { top: -1px; }
     .gap-after::after { bottom: 0; }
-    li button {
+    .row {
       display: grid; grid-template: "place name agent agent" auto "mark state state time" auto / 20px 1fr auto auto; gap: 3px 6px; align-items: baseline;
-      width: 100%; padding: 9px 14px 10px 12px; border: 0; border-left: 4px solid transparent; border-radius: 0; background: none; color: var(--ink); text-align: left;
+      width: 100%; padding: 9px 14px 10px 12px; border: 0; border-radius: 0; background: none; color: var(--ink); text-align: left;
     }
-    li button:hover { background: var(--field); }
-    li button[aria-current=true] { border-left-color: var(--ink); background: var(--pick); }
-    li button::before { content: ""; grid-area: mark; align-self: center; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--idle); border-radius: 50%; }
+    li { display: flow-root; border-left: 4px solid transparent; }
+    .row:hover { background: var(--field); }
+    .row[aria-current=true] { background: none; }
+    li:has(> .row[aria-current=true]) { border-left-color: var(--ink); background: var(--pick); }
+    /* It stands below the words it is about, and is as wide as its own. */
+    .offer { display: block; min-height: 26px; margin: -3px 12px 10px 38px; padding: 0 9px; background: #ffffff1c; font-size: 12.5px; }
+    .offer:hover { background: #ffffff33; }
+    .under .offer { margin: 0 12px 8px 68px; }
+    .gather .offer { margin: 2px 12px 10px 38px; background: none; color: var(--dim); }
+    .gather .offer:hover { background: var(--field); color: var(--ink); }
+    .row::before { content: ""; grid-area: mark; align-self: center; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--idle); border-radius: 50%; }
     .place { grid-area: place; color: var(--dim); font-size: 12px; }
     .name { grid-area: name; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .agent { grid-area: agent; color: var(--dim); font-size: 12px; }
@@ -72,9 +99,9 @@ const RESTS_AFTER_MS = 2000;
     .words { grid-area: 3 / 2 / auto / -1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--dim); font: 400 12.5px/1.35 var(--text); overflow-wrap: anywhere; }
     .time { grid-area: time; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
     /* Whoever belongs to the one above has a row to themselves, and a second one only for the words of the agent. The dots of all of them stand in one line. */
-    .under button { grid-template: "mark agent name state time" auto / 20px auto minmax(0, 1fr) auto auto; gap: 1px 6px; padding: 4px 12px 5px 12px; }
-    li:has(+ .under):not(.under) button { padding-bottom: 5px; }
-    .under:not(:has(+ .under)) button { padding-bottom: 9px; }
+    .under .row { grid-template: "mark agent name state time" auto / 20px auto minmax(0, 1fr) auto auto; gap: 1px 6px; padding: 4px 12px 5px 12px; }
+    li:has(+ .under):not(.under) .row { padding-bottom: 5px; }
+    .under:not(:has(+ .under)) .row { padding-bottom: 9px; }
     .under .name { font-size: 13.5px; font-weight: 500; }
     .under .says { flex-wrap: nowrap; height: auto; max-width: 150px; }
     .under .words { grid-area: 2 / 3 / auto / -1; }
@@ -84,6 +111,7 @@ const RESTS_AFTER_MS = 2000;
     [data-state=starting]::before { border-color: var(--work) !important; border-style: dotted !important; }
     [data-state=unclear]::before { border-style: dotted !important; }
     [data-state=stopped]::before { height: 2px !important; border-width: 1px !important; border-radius: 0 !important; }
+    .finished::before { content: "\u2713" !important; width: auto !important; height: auto !important; border: 0 !important; color: var(--idle); font: 700 12px/10px var(--text); }
     .marked .state { color: var(--ink); font-weight: 600; }
     .marked::before { border: 2px solid var(--ink) !important; background: var(--ink) !important; }
     /* As many as are counted above the list. */
@@ -96,8 +124,12 @@ const RESTS_AFTER_MS = 2000;
 export class TerminalList {
   public readonly choose = output<Address>();
   public readonly startNew = output();
-  /** One was dragged, wherever it is now. The press that has begun that has taken the keyboard. */
-  public readonly dragged = output();
+  /** The keyboard was here, for a drag or a press, and goes back to the terminal. */
+  public readonly givesBack = output();
+  /** Nobody has to come for the mark of this one. */
+  public readonly left = output<Address>();
+  /** Those in the group of this one whose work is done shall go. */
+  public readonly gathered = output<Address>();
 
   protected readonly desk = inject(Desk);
   protected readonly keyOf = keyOf;
@@ -105,6 +137,7 @@ export class TerminalList {
   protected readonly needsThePerson = needsThePerson;
   protected readonly inWords = inWords;
   protected readonly inOneRow = inOneRow;
+  protected readonly FINISHED = FINISHED;
   /** The rows. A new one that an agent has opened comes into the middle of them, so it waits like the words below. */
   protected readonly listed = linkedSignal<{ readonly all: readonly TerminalView[]; readonly waits: boolean }, readonly TerminalView[]>({
     source: () => ({ all: this.desk.terminals(), waits: this._isMoving() }),
@@ -114,6 +147,11 @@ export class TerminalList {
   protected readonly below = linkedSignal<{ readonly words: ReadonlyMap<string, string>; readonly waits: boolean }, ReadonlyMap<string, string>>({
     source: () => ({ words: this.desk.words(), waits: this._isMoving() }),
     computation: ({ words, waits }, before) => (waits && before !== undefined ? before.value : words),
+  });
+  /** These push the rows aside too. */
+  protected readonly offers = linkedSignal<{ readonly now: Offers; readonly waits: boolean }, Offers>({
+    source: () => ({ now: this._offers(), waits: this._isMoving() }),
+    computation: ({ now, waits }, before) => (waits && before !== undefined ? before.value : now),
   });
   /** Above which row the dragged terminal would go, counted from the top; null when it would stay where it is, or cannot go there. */
   protected readonly gap = computed(() => this._place());
@@ -128,6 +166,14 @@ export class TerminalList {
     if (one === undefined) return [];
     return isUnder(listed, one) ? [one] : groupOf(listed, one);
   });
+  private readonly _offers = computed<Offers>(() => {
+    const [chosen, last, count] = [this.desk.chosen(), this.desk.group().at(-1), this.desk.finished().length];
+    const canLeave = chosen !== null && this.desk.canDismiss();
+    return {
+      leave: canLeave ? { key: keyOf(chosen.address), words: chosen.reason?.kind === 'asks' ? 'No answer needed' : 'Leave it so' } : null,
+      gather: last !== undefined && count > 1 ? { key: keyOf(last.address), count } : null,
+    };
+  });
   /** When the mouse has moved the last time; null when it is somewhere else. */
   private readonly _movedAt = signal<number | null>(null);
   private readonly _isMoving = computed(() => { const at = this._movedAt(); return at !== null && this.desk.clock().now - at < RESTS_AFTER_MS; });
@@ -138,6 +184,21 @@ export class TerminalList {
 
   protected leave(): void {
     this._movedAt.set(null);
+  }
+
+  /** The mark goes at once, and what stood below it goes too, also under the mouse. */
+  protected leaveIt(event: MouseEvent, terminal: Address): void {
+    if (!this.press(event)) return;
+    this.below.update((before) => new Map([...before].filter(([key]) => key !== keyOf(terminal))));
+    this.left.emit(terminal);
+  }
+
+  /** The button has done its work. Whoever has pressed a key for it goes on in the terminal. */
+  protected press(event: MouseEvent): boolean {
+    if (!isFirst(event)) return false;
+    this.offers.set({ leave: null, gather: null });
+    if (event.detail === 0) this.givesBack.emit();
+    return true;
   }
 
   /** The first of a group is lifted with all of it. */
@@ -172,7 +233,7 @@ export class TerminalList {
     this.leave();
     this._lifted.set(null);
     this._place.set(null);
-    this.dragged.emit();
+    this.givesBack.emit();
   }
 
   /** The list as it would be, or null when they cannot stand there. */

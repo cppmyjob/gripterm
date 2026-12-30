@@ -108,7 +108,7 @@ describe.each(BOTH)('%s', (_title, agent, name) => {
     await orders(agent, name, 'wonder');
     await says(name, 'asks you', QUESTION);
     await goTo(name);
-    await window.page.locator('g-terminal-head button', { hasText: 'Dismiss' }).click();
+    await window.page.locator('g-terminal-list .offer', { hasText: 'No answer needed' }).click();
     await says(name, 'free', null);
     await window.page.keyboard.type('and more');
     await expect.poll(async () => await window.screen(), SOON).toContain('and more');

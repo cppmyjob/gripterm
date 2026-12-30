@@ -53,7 +53,7 @@ comes before that, and an answer to you that you have not seen.
 `Alt+J` leads round: to everybody who waits or asks, back to where you were, then to those you have
 not seen, and back again. The number above and on the icon of the window says how many wait or ask.
 
-A question you will not answer goes away with `Dismiss` above the terminal, or `Alt+S`. A press on
+A question you will not answer goes away with `No answer needed` below it, or `Alt+S`. A press on
 `note` beside the name, or `Alt+E` and then `Tab`, writes your own words about a terminal, "waits
 for Ben" for example. They stand in the list too, until you take them away. A note belongs to the
 conversation: when you have closed the terminal and go on with that later, it is there again.
@@ -80,9 +80,11 @@ of that file.
 
 Tick `Under …`, and the new one stands below the terminal you were at. A group has one number, that
 of its first terminal: `Alt+1` goes there, and `1` again, while you hold `Alt`, to the next one
-below it. Those below take one line as long as they need nothing from you. When their work is done,
-`Close 3 finished` or `Alt+Shift+X` closes all of them, and `Alt+Z` brings them all back. A terminal
-that you have opened by itself is never closed so.
+below it. Those below take one line as long as they need nothing from you. When the work of one is
+done, and the answer given that another agent waits for, it is **finished**, and you close it like
+any other. For several `Close 3 finished` stands below the group: that or `Alt+Shift+X` closes all
+of them, and `Alt+Z` brings them all back. A terminal that you have opened by itself is never
+closed so.
 
 A terminal is called what its conversation is called. At first that is what you have said there,
 then the title the agent finds for it, and with `/rename` or `/resume` in the agent the name you
