@@ -1,5 +1,4 @@
-import { ApplicationRef, ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, effect, inject } from '@angular/core';
-import { Title } from '@angular/platform-browser';
+import { ApplicationRef, ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, inject } from '@angular/core';
 import { type Address, USUAL_SETTINGS, inTheMiddle } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from './connection/connection';
@@ -18,6 +17,7 @@ import { Attention } from './look/attention';
 import { Doing } from './look/doing';
 import { Notice } from './look/notice';
 import { WhichFile, WhichFileList } from './look/which-file';
+import { WindowSign } from './look/window-sign';
 import { SettingsPanel } from './settings/settings-panel';
 import { Sizes } from './settings/sizes';
 import { CloseQuestion } from './terminals/close-question';
@@ -57,7 +57,7 @@ const hasStrayed = ({ key, target }: KeyboardEvent, began: EventTarget | null): 
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CloseQuestion, FileMenuList, FilesPanel, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList],
-  providers: [Attention, Desk, Doing, Errands, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile],
+  providers: [Attention, Desk, Doing, Errands, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'files().open && desk.chosen() !== null ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
@@ -122,8 +122,7 @@ export class App {
   };
 
   constructor() {
-    const title = inject(Title);
-    effect(() => { title.setTitle(this.desk.waiting() === 0 ? 'Gripterm' : `(${this.desk.waiting()}) Gripterm`); });
+    inject(WindowSign);
     this._listen();
   }
 
