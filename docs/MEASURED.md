@@ -214,6 +214,9 @@ Seen with `--mcp-config=<json>`: `type: http` on 127.0.0.1, a key in a header th
 - Its start is not slower: 0.5 to 1.7 s to the first question with the server, 0.5 to 2.1 s without
   one, six starts each.
 - Tabs in the first words arrive. It sends no `Origin` to such a server, and neither does Codex.
+- One word behind `--` that is the name of a command of the program runs that command: `claude --
+  auth` shows how `claude auth` is used, and its help lists `update` and `install` too. With a
+  space behind the word, or in a sentence, it is the first message.
 - `NO_PROXY` without a proxy changes other programs: Python 3.12 finds something in the environment
   then, and does not look at the proxy in the settings of Windows any more.
 
@@ -349,6 +352,8 @@ Seen in both versions with `-c mcp_servers.<name>.url="…"` and
 - Two at once, with one home and a key each: every call came with the key of its own window.
 - With a proxy in the environment it is as in Claude Code: the server is asked only with
   `NO_PROXY=127.0.0.1`.
+- One word behind `--` is the first message in both, also `login` and `features`, which are
+  commands of the program.
 - First words arrive letter for letter in both: rows, tabs, quotes, `%PATH%`, Cyrillic, a beginning
   like `--`, and 7889 signs.
 - 0.180.0 offers a newer model before it begins (`Try new model`, `Use existing model`), without a
