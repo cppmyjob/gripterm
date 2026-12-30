@@ -70,6 +70,14 @@ describe('Alt with a number', () => {
     await key('Digit2', ALT);
     expect(inFront()).toBe('task 1');
   });
+
+  it('leads to the first one again after the person was in another window: there they have let go of Alt', async () => {
+    await lay([OTHER, MAIN, REVIEW]);
+    await key('Digit2', ALT);
+    window.dispatchEvent(new Event('blur'));
+    await key('Digit2', ALT);
+    expect(inFront()).toBe('task 1');
+  });
 });
 
 it('the heading says which agent has opened a terminal, and the number that agent knows it by', async () => {

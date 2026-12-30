@@ -330,6 +330,8 @@ export class App {
     window?.addEventListener('keydown', pressed, { capture: true, signal: gone.signal });
     window?.addEventListener('keyup', released, { capture: true, signal: gone.signal });
     window?.addEventListener('keydown', left, { signal: gone.signal });
+    // Alt is let go in another window, and nobody hears of it here.
+    window?.addEventListener('blur', () => { this._held = null; }, { signal: gone.signal });
     window?.addEventListener('click', draw, { signal: gone.signal });
     window?.addEventListener('beforeunload', leaving, { signal: gone.signal });
     window?.addEventListener('dragover', dragged, { signal: gone.signal });
