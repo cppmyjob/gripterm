@@ -64,6 +64,14 @@ describe('drawing', () => {
     expect(line(0)).toBe('one two');
   });
 
+  it('a new picture has a cursor again when the one before had none', async () => {
+    paper.focus();
+    whole('one\u001B[?25l');
+    whole('two');
+    await drawn('');
+    await vi.waitFor(() => { expect([line(0), place.querySelector('.xterm-cursor') === null]).toStrictEqual(['two', false]); });
+  });
+
   it('a new picture takes the place of all that was there', async () => {
     whole('something long\r\nand a second line\u001B[?1000h');
     whole('new', { cols: 20, rows: 3 });

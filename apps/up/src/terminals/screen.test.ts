@@ -36,6 +36,21 @@ describe('a picture of the screen, drawn on another one', () => {
   });
 
   it.each([
+    ['above a last row that is full to its edge', `${ESC}[8;1H${' '.repeat(40)}${ESC}[5;3H`],
+    ['above a full row with nothing below it', `${ESC}[6;1H${'-'.repeat(40)}${ESC}[5;3H`],
+    ['above a last row that ends with a wide sign', `${ESC}[8;1H${'\u4E2D'.repeat(20)}${ESC}[5;3H`],
+    ['behind the last cell of the last row', `${ESC}[8;1H${'a'.repeat(40)}`],
+    ['in the first cell', `${ESC}[8;1H${' '.repeat(40)}${ESC}[H`],
+  ])('the cursor is where it was: %s', async (_where, feed) => {
+    const first = screenWith(`${ESC}[?1049h${feed}`);
+    const second = screenWith(await picture(first));
+    first.feed('!');
+    second.feed('!');
+    const [here, there] = await Promise.all([look(first), look(second)]);
+    expect(there).toStrictEqual(here);
+  });
+
+  it.each([
     ['a hidden cursor', `${ESC}[?25l`],
     ['the way the mouse is reported', `${ESC}[?1000h${ESC}[?1006h`],
     ['an update that is still open', `${ESC}[?2026h`],
@@ -79,7 +94,8 @@ describe('a picture of the screen, drawn on another one', () => {
     screen.feed('first');
     const taken = picture(screen);
     screen.feed('second');
-    expect(await taken).toBe('first');
+    // With the address of the cursor behind it.
+    expect(await taken).toBe(`first${ESC}[1;6H`);
   });
 
   it('keeps as many lines above the screen as the page does', async () => {

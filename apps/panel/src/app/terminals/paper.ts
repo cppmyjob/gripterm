@@ -6,8 +6,8 @@ import { THEME } from '../look/theme';
 import { letterOf } from './keys';
 import { type Follower, Pointing } from './pointing';
 
-/** Clears everything: the text, the colours and the modes a program has switched on. */
-const FROM_THE_BEGINNING = '\u001Bc';
+/** Clears everything: the text, the colours and the modes a program has switched on. The first of these leaves a hidden cursor hidden, and the second one shows it. */
+const FROM_THE_BEGINNING = '\u001Bc\u001B[!p';
 /** What agents take for a new line inside a message. The library sends the same for Enter with Shift and without. */
 const NEW_LINE = '\u001B\r';
 /** The page is still being laid out when it opens, and somebody who pulls at its edge or turns up the text passes many sizes. A program draws itself anew for each. */

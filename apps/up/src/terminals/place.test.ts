@@ -7,6 +7,7 @@ import type { Hears } from './kept-program';
 import { Place } from './place';
 
 const ESC = '\u001B';
+const CURSOR = new RegExp(`${ESC}\\[\\d+;\\d+H`, 'gu');
 const SIZE = { cols: 40, rows: 6 };
 const PROGRAM: Program = { file: 'agent', args: [], folder: '/work', env: {} };
 
@@ -75,7 +76,8 @@ const settled = async (): Promise<void> => {
 };
 function viewer(): { readonly parts: ScreenPart[]; readonly words: () => string } {
   const parts: ScreenPart[] = [];
-  return { parts, words: () => parts.map((part) => (part.kind === 'size' ? `[${part.size.cols}]` : part.text)).join('|') };
+  // Where the cursor stands in a picture is tested with the screen.
+  return { parts, words: () => parts.map((part) => (part.kind === 'size' ? `[${part.size.cols}]` : part.text)).join('|').replaceAll(CURSOR, '') };
 }
 
 describe('names of files', () => {

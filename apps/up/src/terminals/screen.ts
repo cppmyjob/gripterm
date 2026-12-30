@@ -204,11 +204,13 @@ export class Screen {
   }
 
   private _leftOut(): string {
-    const { cursorX, cursorY, type } = this._terminal.buffer.active;
-    const lines = this._regions[type];
-    // A new region sends the cursor home, so it is put back.
-    const region = lines === null ? '' : `${ESC}[${lines}r${ESC}[${cursorY + 1};${cursorX + 1}H`;
+    const { active } = this._terminal.buffer;
+    const lines = this._regions[active.type];
+    const region = lines === null ? '' : `${ESC}[${lines}r`;
+    // The library leads the cursor there step by step from the end of what it has drawn, and when that row is full to its edge it goes one cell too far. Only a cursor that waits behind the last cell for the next letter has no address. A new region sends it home.
+    const isWaiting = active.cursorX === this._terminal.cols;
+    const place = isWaiting && lines === null ? '' : `${ESC}[${active.cursorY + 1};${active.cursorX + 1}H`;
     const modes = [...this._modes].map((mode) => `${ESC}[?${mode}h`).join('');
-    return `${region}${this._cursorHidden ? `${ESC}[?${CURSOR}l` : ''}${modes}`;
+    return `${region}${place}${this._cursorHidden ? `${ESC}[?${CURSOR}l` : ''}${modes}`;
   }
 }
