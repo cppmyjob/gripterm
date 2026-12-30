@@ -5,7 +5,7 @@ computer. The agents in it, Claude Code and Codex, work in real terminals with f
 access to that computer, as if you had started them by hand. The list on the left says
 who works, who is free, who needs you and why.
 
-![Four agents work in one window. The list says who needs you and why, and Alt+J leads from one to the next.](https://raw.githubusercontent.com/cppmyjob/gripterm/main/docs/pictures/gripterm.gif)
+![Four agents work in one window. The list says who needs you and why, and Alt+J leads from one to the next. One opens a terminal for a tester and goes on when it hears the answer.](https://raw.githubusercontent.com/cppmyjob/gripterm/main/docs/pictures/gripterm.gif)
 
 This is an early version, made to be tried.
 
@@ -67,6 +67,17 @@ name the conversations the agent has had there. `Enter` begins a new one. The ar
 one, and `Enter` goes on with it: one that is open already is shown where it is. The arrows go
 through the list of the field you are in, and a part of a name finds a folder or a conversation.
 
+What stands in **First words** the agent does as soon as it is there: a task, or a command of your
+own like `/run-tests`. `Shift+Enter` begins a new line. Words you have begun wait for you when you
+leave the form. `New terminal` above an open file, or in the menu of a list, begins with the path
+of that file.
+
+Tick `Under …`, and the new one stands below the terminal you were at. A group has one number, that
+of its first terminal: `Alt+1` goes there, and `1` again, while you hold `Alt`, to the next one
+below it. Those below take one line as long as they need nothing from you. When their work is done,
+`Close 3 finished` or `Alt+Shift+X` closes all of them, and `Alt+Z` brings them all back. A terminal
+that you have opened by itself is never closed so.
+
 A terminal is called what its conversation is called. At first that is what you have said there,
 then the title the agent finds for it, and with `/rename` or `/resume` in the agent the name you
 have given. A press on the name above the terminal, or `Alt+E`, writes another one. `Enter` keeps
@@ -74,6 +85,47 @@ it, whatever the agent finds later. The names are remembered with the list, the 
 
 `Alt+X` or `Close` closes a terminal. One that is free goes at once, and for ten seconds `Alt+Z`
 brings it back as it was. One whose agent is busy is asked about first.
+
+## One agent opens another
+
+An agent can open a terminal by itself. Tell it to send its change to testing: it opens one below
+its own, gives the new agent its first words and says which answers it waits for, `passed` or
+`failed` for example. The new one answers with one of these words when it is done. Gripterm types
+that into the first terminal, and the agent goes on:
+
+    Gripterm, not the person: terminal t12 answered: failed
+
+While the first agent works, has asked you something, or you have begun to write there, that line
+waits above its terminal. A press on it takes it away, when you have said it yourself.
+
+When to do this and what to wait for your own rules say, in `CLAUDE.md` for Claude Code and in
+`AGENTS.md` for Codex. For example:
+
+    When a change is ready, open a terminal for codex in C:\work\shop-tests with the first
+    words "test SHOP-101" and wait for passed or failed. After failed read report.md there,
+    mend what it says, and send it to testing again.
+
+The new agent knows what stands in its folder and its first words. It knows nothing of the
+conversation it comes from.
+
+**Whether you are asked** is a matter of your permissions, as with everything an agent does. In
+Claude Code the name to use is `mcp__gripterm__open_terminal`. Under `permissions` in its settings
+`ask` asks you every time, `allow` never does, and `deny` takes it away. In Codex these lines in
+`config.toml` take it away, and the answers with it:
+
+    [mcp_servers.gripterm]
+    enabled = false
+    url = "http://127.0.0.1"
+
+To answer needs no permission: an agent can say one of the words somebody waits for, and nothing
+else.
+
+Agents can have eight terminals open that are not done yet, and thirty in all. For you there is no
+limit. An agent cannot write into another terminal, close it or give it a name, and first words
+that would change your settings, your account or your rights are refused.
+
+A proxy that the environment names does not stand between the agents and Gripterm. One that stands
+in the settings of the agent itself does: let it leave out `127.0.0.1`.
 
 ## Files
 

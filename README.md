@@ -6,7 +6,7 @@ Claude Code and Codex run in it together, each in a real terminal, as if you had
 hand. The list on the left says who works, who is free and who waits for your answer. One key
 takes you there.
 
-![Four agents work in one window. The list says who needs you and why: one waits for a permission, one has asked something, one has ended and nobody has looked. Alt+J leads from one to the next. Alt+F shows what was changed, a commit is pushed, and Alt+N goes on with an old conversation.](docs/pictures/gripterm.gif)
+![Four agents work in one window. The list says who needs you and why: one waits for a permission, one has asked something, one has ended and nobody has looked. Alt+J leads from one to the next. One sends its work to testing: it opens a terminal for the tester below its own, and goes on when it hears the answer. Alt+F shows what was changed, a commit is pushed, and Alt+N goes on with an old conversation.](docs/pictures/gripterm.gif)
 
 ## Try it
 
@@ -21,8 +21,12 @@ agents you work with: Claude Code, Codex or both. This is an early version, made
 - **Says who needs you, and why.** One that waits for a permission shows the command, one that has
   ended its turn with a question shows the question, and one you have not looked at says so.
   `Alt+J` leads round them and back to where you were.
+- **One agent hands work to another.** Tell an agent to send its change to testing. It opens a
+  terminal for the tester below its own, and when that one says `passed` or `failed` it reads the
+  word and goes on. You need not carry it from one terminal to the other.
 - **Real terminals.** An agent has your computer, your settings and your account, as always.
-  Gripterm never answers for you.
+  Gripterm never answers for you. The one line it types by itself tells an agent what came of a
+  terminal that agent has opened, and says that it is not from you.
 - **Shows what was changed.** `Alt+F` opens the files beside the agent: what is not committed yet,
   the whole project, and every difference since the last commit. Put one back, or write into the
   file yourself.
