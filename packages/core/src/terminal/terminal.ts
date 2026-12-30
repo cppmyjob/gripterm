@@ -62,7 +62,7 @@ export interface Terminal {
   /** The person has said something in the turn that is under way, and this is what stood there before. */
   readonly answered?: { readonly before: Reason | null } | null;
   /** How it was before the last turn has ended, and when that was. Its end may be told once more. */
-  readonly ended?: { readonly at: number; readonly answered: { readonly before: Reason | null } | null; readonly reason: Reason | null } | null;
+  readonly ended?: { readonly at: number; readonly answered: { readonly before: Reason | null } | null; readonly reason: Reason | null; readonly isSeen?: true } | null;
   /** The agent has begun to work and has not come to rest since. */
   readonly isInTurn?: boolean;
   /** Its last turn has come to an end by itself, and that end was read. Null, or left out, as long as nobody has set it to work. */

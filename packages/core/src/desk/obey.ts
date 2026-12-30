@@ -82,9 +82,6 @@ function dismiss(desk: Desk, terminal: Terminal): Outcome {
   return done(kind === 'unseen' ? desk : change(desk, terminal.address, { reason: null }));
 }
 
-/** While its program only starts there is nothing on the screen that somebody could have seen. */
-const look = (desk: Desk, terminal: Terminal): Outcome => (reasonShown(terminal)?.kind === 'unseen' && terminal.state.kind !== 'starting' ? done(desk, { kind: 'look', terminal: terminal.address }) : done(desk));
-
 function type(desk: Desk, terminal: Terminal, text: string): Outcome {
   if (terminal.state.kind === 'stopped') return refused(NOTHING_RUNS);
   return done(desk, { kind: 'type', terminal: terminal.address, text });
@@ -99,9 +96,9 @@ function put(desk: Desk, { address, state }: Terminal, { text, send }: { readonl
   return done(desk, { kind: 'put', terminal: address, text, send });
 }
 
-type AboutTheList = Extract<Deed, { kind: 'dismiss' | 'drop-owed' | 'look' | 'move' | 'note' | 'rename' }>;
+type AboutTheList = Extract<Deed, { kind: 'dismiss' | 'drop-owed' | 'move' | 'note' | 'rename' }>;
 /** Its program hears nothing of these. */
-const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'drop-owed', 'look', 'move', 'note', 'rename'].includes(deed.kind);
+const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'drop-owed', 'move', 'note', 'rename'].includes(deed.kind);
 
 function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number): Outcome {
   switch (deed.kind) {
@@ -109,7 +106,6 @@ function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number
     case 'note': return done(change(desk, terminal.address, { note: asNote(deed.note) }));
     case 'dismiss': return dismiss(desk, terminal);
     case 'drop-owed': return done(withoutOwed(desk, terminal, deed.from));
-    case 'look': return look(desk, terminal);
     case 'move': return move(desk, terminal, deed.before);
   }
 }

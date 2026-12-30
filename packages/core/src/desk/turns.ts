@@ -15,7 +15,7 @@ export type NewsOfTurns =
    * were before, or when it is certain that there are none.
    */
   | { readonly kind: 'turn-over'; readonly how: 'nothing' | 'question' | 'shortened' | 'silent' | 'stopped' | 'words'; readonly at: number }
-  /** The person has seen the end of the last answer. */
+  /** The person has this terminal before them. */
   | { readonly kind: 'looked' };
 
 type Turned = Pick<Terminal, 'answered' | 'ended' | 'reason'>;
@@ -35,14 +35,20 @@ function reasonAfter(terminal: Pick<Terminal, 'answered' | 'reason'>, { how, at 
   }
 }
 
+/** An end that the person has seen is not one that nobody has seen, however much more of it is drawn. */
+const unlessSeen = ({ isSeen = false }: { readonly isSeen?: boolean }, reason: Reason | null): Reason | null => (isSeen && reason?.kind === 'unseen' ? null : reason);
+
 /** What was told of this end first counts for nothing when more is known. */
 function learnTheEnd({ answered = null, ended = null, reason: now = null }: Turned, news: Extract<NewsOfTurns, { kind: 'turn-over' }>): Turned | null {
   const before = ended?.at === news.at ? ended : { at: news.at, answered, reason: now };
-  const reason = reasonAfter(before, news);
+  const reason = unlessSeen(before, reasonAfter(before, news));
   return reason === now && answered === null ? null : { reason, answered: null, ended: before };
 }
 
 const without = (kind: Reason['kind'], { reason }: Turned): Turned | null => (reason?.kind === kind ? { reason: null } : null);
+
+/** It is seen for good, also when more of its words are drawn later. Of a question the person has only seen that it is there. */
+const seen = ({ reason, ended = null }: Turned): Turned | null => (reason?.kind === 'unseen' ? { reason: null, ...(ended === null ? {} : { ended: { ...ended, isSeen: true } }) } : null);
 
 /** What changes at a terminal with this news; null when nothing does. */
 export function learnTurn(terminal: Turned, news: NewsOfTurns): Turned | null {
@@ -50,7 +56,7 @@ export function learnTurn(terminal: Turned, news: NewsOfTurns): Turned | null {
   switch (news.kind) {
     case 'answered': return answered ? null : { reason: null, answered: { before: reason } };
     case 'question-gone': return without('asks', terminal);
-    case 'looked': return without('unseen', terminal);
+    case 'looked': return seen(terminal);
     // That there are no words is only certain now. The person may have looked at it meanwhile.
     case 'turn-over': return news.how === 'silent' && terminal.ended?.at === news.at ? null : learnTheEnd(terminal, news);
   }

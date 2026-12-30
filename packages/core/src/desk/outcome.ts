@@ -5,8 +5,6 @@ import type { Desk } from './desk';
 export type Effect =
   | { readonly kind: 'start'; readonly terminal: Address }
   | { readonly kind: 'stop'; readonly terminal: Address }
-  /** Is the end of the last answer to be seen on its screen? */
-  | { readonly kind: 'look'; readonly terminal: Address }
   /** Closes it when so much time is over, unless it stays after all. */
   | { readonly kind: 'close-later'; readonly terminal: Address; readonly afterMs: number }
   | { readonly kind: 'stay'; readonly terminal: Address }

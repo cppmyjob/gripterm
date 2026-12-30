@@ -102,6 +102,8 @@ function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
 const isAboutTurns = (news: News): news is NewsOfTurns => news.kind === 'answered' || news.kind === 'question-gone' || news.kind === 'looked' || news.kind === 'turn-over';
 
 function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns): Desk {
+  // While its program only starts there is nothing on the screen that somebody could see.
+  if (news.kind === 'looked' && terminal.state.kind === 'starting') return desk;
   const difference = { ...learnTurn(terminal, news), ...doneAfter(terminal, news) };
   return Object.keys(difference).length === 0 ? desk : change(desk, terminal.address, difference);
 }

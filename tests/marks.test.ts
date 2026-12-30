@@ -40,8 +40,6 @@ const inFront = async (): Promise<string> => await window.page.locator('g-termin
 const goTo = async (name: string): Promise<void> => { await window.page.keyboard.press(`Alt+${PLACES[name]}`); await vi.waitUntil(async () => await inFront() === name, SOON); };
 const says = async (name: string, word: string, words: string | null): Promise<void> => { await expect.poll(async () => await window.says(name), SOON).toStrictEqual({ word, words }); };
 const title = async (): Promise<string> => await window.page.title();
-/** Somebody is at the window. */
-const moves = async (): Promise<void> => { await window.page.mouse.move(700, 300); await window.page.mouse.move(705, 305); };
 /** Writes to one of them and goes back to the one in front. */
 async function orders(agent: RealAgent, name: string, order: 'answer' | 'ask' | 'wonder'): Promise<void> {
   await goTo(name);
@@ -55,7 +53,6 @@ describe.each(BOTH)('%s', (_title, agent, name) => {
     await says(name, 'asks you', QUESTION);
     expect([await title(), await window.page.locator('header .waiting').innerText()]).toStrictEqual(['(1) Gripterm', expect.stringContaining('1 waits for you')]);
     await goTo(name);
-    await moves();
     const person = handsOf(window, agent, name);
     await person.write('/status');
     await window.page.waitForTimeout(1500);
@@ -69,12 +66,11 @@ describe.each(BOTH)('%s', (_title, agent, name) => {
     await says(name, 'asks you', QUESTION);
   });
 
-  it('the answer takes that away. Its own answer nobody has seen until somebody is there', async () => {
+  it('the answer takes that away. Its own answer nobody has seen until somebody comes to it, and then nothing has to be moved', async () => {
     await orders(agent, name, 'answer');
     await says(name, 'not seen yet', answerFor(name));
     expect(await title()).toBe('Gripterm');
     await goTo(name);
-    await moves();
     await says(name, 'free', null);
   });
 

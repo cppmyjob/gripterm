@@ -49,6 +49,8 @@ export class DeskKeeper {
   private readonly _places = new Map<string, Stage>();
   /** Which pages look at which terminals, by the page. */
   private readonly _looking = new Map<string, Set<string>>();
+  /** Which terminal the person has before them, by the page. */
+  private readonly _inView = new Map<string, Address>();
   private readonly _words = new LastWords();
   private readonly _teller: Teller;
   private readonly _stops = new Stops((terminal) => { this.learn(terminal, { kind: 'in-vain' }); });
@@ -138,15 +140,23 @@ export class DeskKeeper {
   /** Something has become known about a terminal, and with it maybe the words that say why somebody should come. */
   public learn(address: Address, news: News, words: string | null = null): void {
     if (this._over) return;
-    const desk = learn(this._desk, address, news, Date.now());
+    const desk = this._seen(learn(this._desk, address, news, Date.now()));
     this._words.hear(address, news, { words, reason: terminalOn(desk, address)?.reason ?? null });
     this._become(desk);
     if (this._find(address)?.state.kind !== 'starting') this._started(keyOf(address));
     if (news.kind === 'state' && !NOT_THERE_YET.has(news.state.kind)) this._arrives(address);
   }
 
+  /** The person has this terminal before them on that page, or none. What ends there meanwhile they see. */
+  public view(page: string, terminal: Address | null): void {
+    if (terminal === null) this._inView.delete(page);
+    else this._inView.set(page, terminal);
+    this._become(this._seen(this._desk));
+  }
+
   /** The page is gone. */
   public leave(page: string): void {
+    this._inView.delete(page);
     for (const key of this._looking.get(page) ?? []) this._places.get(key)?.unwatch(page);
     this._looking.delete(page);
   }
@@ -190,7 +200,6 @@ export class DeskKeeper {
   private async _do(effect: Effect): Promise<string | null> {
     const key = keyOf(effect.terminal);
     switch (effect.kind) {
-      case 'look':
       case 'put':
       case 'start': return await this._doWith(effect, find(this._desk, effect.terminal));
       case 'type': this._type(key, effect.text); break;
@@ -202,9 +211,8 @@ export class DeskKeeper {
   }
 
   /** The terminal may be gone by now. */
-  private async _doWith(effect: Extract<Effect, { kind: 'look' | 'put' | 'start' }>, terminal?: Terminal): Promise<string | null> {
+  private async _doWith(effect: Extract<Effect, { kind: 'put' | 'start' }>, terminal?: Terminal): Promise<string | null> {
     if (terminal && effect.kind === 'put') return await this._put(terminal, effect);
-    if (terminal && effect.kind === 'look') await this._look(terminal);
     if (terminal && effect.kind === 'start') void this._start(terminal);
     return null;
   }
@@ -235,10 +243,9 @@ export class DeskKeeper {
     }, text, send);
   }
 
-  /** Whoever has scrolled up has not seen how it ends. */
-  private async _look({ address, agent }: Terminal): Promise<void> {
-    const seen = await this._placeOf(address).look();
-    if (this._agent(agent)?.said(seen) !== null) this.learn(address, { kind: 'looked' });
+  /** Nobody is told of an end that the person has before them, not even for a moment. */
+  private _seen(desk: Desk): Desk {
+    return [...this._inView.values()].reduce((now, address) => learn(now, address, { kind: 'looked' }, Date.now()), desk);
   }
 
   private _type(key: string, text: string): void {

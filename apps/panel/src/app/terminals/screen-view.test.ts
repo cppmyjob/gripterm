@@ -11,7 +11,6 @@ import { PATIENTLY } from '../testing/patience';
 import { PretendConnection, deskWith, terminal } from '../testing/pretend-connection';
 import { Leads } from './leads';
 import { ScreenView } from './screen-view';
-import { Sight } from './sight';
 
 const FIRST = { machine: 'home', number: 1 };
 const SECOND = { machine: 'home', number: 2 };
@@ -20,7 +19,6 @@ const ROOM = { kind: 'room', size: { cols: 100, rows: 30 } };
 
 /** Where words lead has tests of its own. */
 const leads = { find: vi.fn(async (words: readonly string[]) => await Promise.resolve(words.map(() => []))), point: vi.fn(async () => { await Promise.resolve(); }), follow: vi.fn(async () => { await Promise.resolve(); }), typed: vi.fn() };
-const sight = { isAtTheEnd: (): boolean => false };
 let program = new PretendConnection();
 let view: ComponentFixture<ScreenView>;
 let desk: Desk;
@@ -28,7 +26,7 @@ beforeEach(async () => {
   addBrowserParts();
   vi.spyOn(FitAddon.prototype, 'proposeDimensions').mockReturnValue({ cols: 100, rows: 30 });
   program = new PretendConnection();
-  TestBed.configureTestingModule({ providers: [Desk, Sizes, { provide: Leads, useValue: leads }, { provide: Sight, useValue: sight }, { provide: CONNECTION, useValue: program }] });
+  TestBed.configureTestingModule({ providers: [Desk, Sizes, { provide: Leads, useValue: leads }, { provide: CONNECTION, useValue: program }] });
   desk = TestBed.inject(Desk);
   view = TestBed.createComponent(ScreenView);
   view.componentRef.setInput('listens', true);
@@ -70,18 +68,6 @@ describe('one terminal of a program', () => {
     await expect.poll(text, PATIENTLY).toBe(before);
     program.say({ kind: 'screen', terminal: FIRST, part: picture });
     await expect.poll(text, PATIENTLY).toBe(before);
-  });
-
-  it('its end is on the screen when its own picture is there and nobody has scrolled up', async () => {
-    const LINES = Array.from({ length: 30 }, (_, number) => `line ${number}`).join('\r\n');
-    await show(FIRST);
-    expect(sight.isAtTheEnd()).toBe(false);
-    program.say({ kind: 'screen', terminal: FIRST, part: { kind: 'whole', text: LINES, size: SIZE, links: [] } });
-    await expect.poll(text, PATIENTLY).toContain('line 29');
-    expect(sight.isAtTheEnd()).toBe(true);
-    (view.nativeElement as HTMLElement).querySelector('textarea')?.dispatchEvent(keyDown('PageUp', { shiftKey: true }));
-    await expect.poll(text, PATIENTLY).not.toContain('line 29');
-    expect(sight.isAtTheEnd()).toBe(false);
   });
 
   it('what is pressed with Ctrl leads somewhere', async () => {

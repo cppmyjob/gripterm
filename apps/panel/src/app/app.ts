@@ -133,6 +133,7 @@ export class App {
 
   constructor() {
     inject(WindowSign);
+    inject(Sight);
     this._listen();
   }
 

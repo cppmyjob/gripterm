@@ -59,10 +59,17 @@ describe('the reasons to come to a terminal', () => {
     expect([dismissed({ reason: ASKED, state: { kind: 'working' } }), dismissed({})]).toStrictEqual([ASKED, undefined]);
   });
 
-  it('a look goes to the screen first, when there is something nobody has seen', () => {
-    const effects = (over: Partial<Terminal>): unknown => { const outcome = command(deskWith(over), { kind: 'look', terminal: ONE }); return outcome.kind === 'done' ? outcome.effects : null; };
+  it('what the person has before them they have seen, but there is nothing to see of a program that only starts', () => {
     const unseen: Reason = { kind: 'unseen', since: 1 };
-    expect([effects({ reason: unseen }), effects({ reason: ASKED }), effects({ reason: unseen, state: { kind: 'working' } }), effects({ reason: unseen, state: { kind: 'starting' } })]).toStrictEqual([[{ kind: 'look', terminal: ONE }], [], [], []]);
+    const seen = (over: Partial<Terminal>): unknown => learn(deskWith({ reason: unseen, ...over }), ONE, { kind: 'looked' }, NOW).terminals[0]?.reason;
+    expect([seen({}), seen({ reason: ASKED }), seen({ state: { kind: 'starting' } })]).toStrictEqual([null, ASKED, unseen]);
+  });
+
+  it('an end that was seen is not told as unseen once more when more of its words are drawn. A question in them is', () => {
+    const over = (how: 'nothing' | 'question' | 'words', at = 7): News => ({ kind: 'turn-over', how, at });
+    const reasonAfter = (...news: readonly News[]): unknown => news.reduce((desk, one) => learn(desk, ONE, one, NOW), deskWith({})).terminals[0]?.reason?.kind;
+    const looked: News = { kind: 'looked' };
+    expect([reasonAfter(over('nothing'), over('words')), reasonAfter(over('nothing'), looked, over('words')), reasonAfter(over('nothing'), looked, over('question')), reasonAfter(over('words'), looked, over('words', 8))]).toStrictEqual(['unseen', undefined, 'asks', 'unseen']);
   });
 });
 

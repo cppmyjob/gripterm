@@ -39,6 +39,8 @@ export type PageLetter =
   /** About the files of this machine. */
   | { readonly kind: 'question'; readonly id: string; readonly question: Question }
   | Watching
+  /** The person has this terminal before them now: the window is in front, and nothing lies over it. Null when they have none. */
+  | { readonly kind: 'view'; readonly terminal: Address | null }
   /** So many characters of the stream have been drawn. */
   | { readonly kind: 'seen'; readonly terminal: Address; readonly chars: number };
 
@@ -186,7 +188,6 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'rename' }>>({ kind: word('rename'), terminal: address, name: text }),
   record<Extract<Deed, { kind: 'note' }>>({ kind: word('note'), terminal: address, note: text }),
   record<Extract<Deed, { kind: 'dismiss' }>>({ kind: word('dismiss'), terminal: address }),
-  record<Extract<Deed, { kind: 'look' }>>({ kind: word('look'), terminal: address }),
   record<Extract<Deed, { kind: 'drop-owed' }>>({ kind: word('drop-owed'), terminal: address, from: count }),
   record<Extract<Deed, { kind: 'move' }>>({ kind: word('move'), terminal: address, before: orNull(address) }),
   record<Extract<Deed, { kind: 'add-folder' | 'drop-folder' }>>({ kind: word('add-folder', 'drop-folder'), terminal: address, folder: text }),
@@ -206,6 +207,7 @@ const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'unbrowse' }>>({ kind: word('unbrowse') }),
   record<Extract<PageLetter, { kind: 'question' }>>({ kind: word('question'), id: text, question: isQuestion }),
   record<Watching>({ kind: word('watch', 'unwatch'), terminal: address }),
+  record<Extract<PageLetter, { kind: 'view' }>>({ kind: word('view'), terminal: orNull(address) }),
   record<Extract<PageLetter, { kind: 'seen' }>>({ kind: word('seen'), terminal: address, chars: count }),
 );
 

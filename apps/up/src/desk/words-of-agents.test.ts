@@ -5,28 +5,28 @@ import { DeskKeeper, type PlaceHears } from './desk-keeper';
 
 const HERE: Author = { kind: 'person', at: 'here' };
 const terminal = { machine: 'home', number: 1 };
-/** Whether the end of its last answer is to be seen. */
-let isInSight = true;
-const AGENT: Agent = { kind: 'first', title: 'First', command: 'first', launch: async () => await Promise.resolve({ refused: 'not used here' }), ...SILENT, said: () => (isInSight ? { kind: 'nothing' } : null) };
+const AGENT: Agent = { kind: 'first', title: 'First', command: 'first', launch: async () => await Promise.resolve({ refused: 'not used here' }), ...SILENT };
 const EMPTY: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 1, terminals: [] };
 
 let saved: Desk[] = [];
 /** The last words that went to the page. */
 let told: (readonly string[])[] = [];
+/** Why the person should come, each time the desk was shown to the page. */
+let reasons: (string | undefined)[] = [];
 let place: PlaceHears;
 let keeper: DeskKeeper;
 const nothing = (): void => undefined;
 const words = (): readonly string[] => keeper.words.map((one) => one.words);
 
 beforeEach(async () => {
-  [saved, told, isInSight] = [[], [], true];
+  [saved, told, reasons] = [[], [], []];
   keeper = new DeskKeeper(EMPTY, {
     agents: [AGENT],
     prepare: async () => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, hasDoor: false, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
     cannotStart: async () => await Promise.resolve(null),
     place: (_size, hears) => { place = hears; return { isInUse: false, run: nothing, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), type: nothing, paste: nothing, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing }; },
     save: (desk) => { saved.push(desk); },
-    changed: (_desk, all) => { told.push(all.map((one) => one.words)); },
+    changed: (desk, all) => { reasons.push(desk.terminals[0]?.reason?.kind); told.push(all.map((one) => one.words)); },
   });
   await keeper.command(HERE, { kind: 'open', name: 'shop', agent: 'first', folder: '/' });
   for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
@@ -62,11 +62,19 @@ it('what it has asked is gone with its program, also when the next one asks some
   expect([keeper.desk.terminals[0]?.state.kind, words()]).toStrictEqual(['waiting', []]);
 });
 
-it('the person has looked when they have seen how it ends, and not when the screen is scrolled up', async () => {
-  place.learn({ kind: 'turn-over', how: 'words', at: 7 }, 'It is done.');
-  const reasonAfterALook = async (): Promise<string | undefined> => { await keeper.command(HERE, { kind: 'look', terminal }); return keeper.desk.terminals[0]?.reason?.kind; };
-  isInSight = false;
-  expect(await reasonAfterALook()).toBe('unseen');
-  isInSight = true;
-  expect(await reasonAfterALook()).toBeUndefined();
+it('what the person has before them they have seen, also when it is scrolled up: from the moment they come until they go, on whichever page', () => {
+  const ends = (at: number): string | undefined => { place.learn({ kind: 'turn-over', how: 'words', at }, 'It is done.'); return keeper.desk.terminals[0]?.reason?.kind; };
+  expect(ends(7)).toBe('unseen');
+  reasons = [];
+  keeper.view('page', terminal);
+  expect([ends(8), words()]).toStrictEqual([undefined, []]);
+  // Not even for a moment the page hears that it was not seen: its row would jump.
+  expect(reasons).not.toContain('unseen');
+  keeper.view('other', null);
+  expect(ends(9)).toBeUndefined();
+  keeper.view('page', null);
+  expect(ends(10)).toBe('unseen');
+  keeper.view('page', terminal);
+  keeper.leave('page');
+  expect(ends(11)).toBe('unseen');
 });
