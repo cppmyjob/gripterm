@@ -3,10 +3,9 @@
 One window for many coding agents. `gripterm up` opens a window of its own on your
 computer. The agents in it, Claude Code and Codex, work in real terminals with full
 access to that computer, as if you had started them by hand. The list on the left says
-which one works, which one is free, which one still has a command running and which one
-waits for you.
+who works, who is free, who needs you and why.
 
-![Four agents work in one window. One of them asks for permission, and the list says so at once.](https://raw.githubusercontent.com/cppmyjob/gripterm/main/docs/pictures/gripterm.gif)
+![Four agents work in one window. The list says who needs you and why, and Alt+J leads from one to the next.](https://raw.githubusercontent.com/cppmyjob/gripterm/main/docs/pictures/gripterm.gif)
 
 This is an early version, made to be tried.
 
@@ -36,6 +35,30 @@ with another ending:
 
 `gripterm --version` says which version this is and what it was built from. The settings in
 the window say it too.
+
+## Who needs you
+
+The list says for each agent what you would come for:
+
+- **waits for you**: it cannot go on without your answer. The command it wants to run, or its
+  question, stands below the name.
+- **asks you**: its turn is over, and its last words are a question. That stands below the name
+  until you have answered.
+- **not seen yet**: its turn is over, and you have not looked. Below stands how its answer begins.
+
+`Alt+J` leads round: to everybody who waits or asks, back to where you were, then to those you have
+not seen, and back again. The number above and on the icon of the window says how many wait or ask.
+
+A question you will not answer goes away with `Dismiss` above the terminal, or `Alt+S`. A press on
+`note` beside the name, or `Alt+E` and then `Tab`, writes your own words about a terminal, "waits
+for Ben" for example. They stand in the list too, until you take them away.
+
+The next time you open the window the list says who had asked you something, who was cut off at
+work and whom you had not looked at, and the terminal you were at is in front. What an agent has
+asked or answered is written down nowhere.
+
+Gripterm finds a question by its question mark. An agent that asks for something in another way
+only says "not seen yet".
 
 ## Terminals
 

@@ -6,7 +6,7 @@ Claude Code and Codex run in it together, each in a real terminal, as if you had
 hand. The list on the left says who works, who is free and who waits for your answer. One key
 takes you there.
 
-![Four agents work in one window. One of them asks for permission, and the list says so at once. Alt+J goes there and the question is answered. Alt+F shows what was changed, a commit is pushed, and Alt+N goes on with an old conversation.](docs/pictures/gripterm.gif)
+![Four agents work in one window. The list says who needs you and why: one waits for a permission, one has asked something, one has ended and nobody has looked. Alt+J leads from one to the next. Alt+F shows what was changed, a commit is pushed, and Alt+N goes on with an old conversation.](docs/pictures/gripterm.gif)
 
 ## Try it
 
@@ -18,8 +18,9 @@ agents you work with: Claude Code, Codex or both. This is an early version, made
 
 ## What it does
 
-- **Says who needs you.** Working, free, waiting for you, or a command still running: it is on the
-  screen without a click. `Alt+J` goes to the one that waits.
+- **Says who needs you, and why.** One that waits for a permission shows the command, one that has
+  ended its turn with a question shows the question, and one you have not looked at says so.
+  `Alt+J` leads round them and back to where you were.
 - **Real terminals.** An agent has your computer, your settings and your account, as always.
   Gripterm never answers for you.
 - **Shows what was changed.** `Alt+F` opens the files beside the agent: what is not committed yet,
@@ -28,11 +29,13 @@ agents you work with: Claude Code, Codex or both. This is an early version, made
 - **Git at hand.** See what is not committed and what is not sent, then `Pull` or `Push` with one
   press. Nothing is forced.
 - **Forgets nothing.** Close the window and the agents stop. The next time the list and the
-  conversations are there again. A terminal closed by mistake comes back with `Alt+Z`, and
-  `Alt+N` finds the older conversations of a folder by their names.
+  conversations are there again, and it says who had asked you something and who was cut off at
+  work. A terminal closed by mistake comes back with `Alt+Z`, and `Alt+N` finds the older
+  conversations of a folder by their names.
 - **Keeps to itself.** No account and no service. Gripterm does not write down what is on the
   screens, does not count it and sends it to nobody. It remembers what a terminal is called, and
-  that may be the first words you have written there.
+  that may be the first words you have written there. That an agent had a question it remembers
+  too, but not the question.
 
 [Everything it can do, key by key](apps/up/README.md)
 
