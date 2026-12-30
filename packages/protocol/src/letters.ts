@@ -79,7 +79,7 @@ export interface TerminalView {
   readonly owed: readonly Owed[];
 }
 
-export interface ReasonView extends Pick<Reason, 'kind'> {
+export interface ReasonView extends Pick<Reason, 'isAnswer' | 'kind'> {
   /** It was so before the program was started. */
   readonly isEarlier: boolean;
   readonly forMs: number;
@@ -223,7 +223,7 @@ const part: Check<ScreenPart> = oneOf<ScreenPart>(
   record<Extract<ScreenPart, { kind: 'size' }>>({ kind: word('size'), size }),
 );
 
-const reason: Check<ReasonView> = record<ReasonView>({ kind: word('asks', 'command-cut-off', 'cut-off', 'unseen'), isEarlier: yesOrNo, forMs: count });
+const reason: Check<ReasonView> = record<ReasonView>({ kind: word('asks', 'command-cut-off', 'cut-off', 'unseen'), isAnswer: orMissing(yesOrNo), isEarlier: yesOrNo, forMs: count });
 
 const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<DeskLetter>({
@@ -271,7 +271,7 @@ function read<Letter extends object>(written: string, check: Check<Letter>): Rea
 export const readPageLetter = (written: string): Reading<PageLetter> => read(written, pageLetter);
 export const readProgramLetter = (written: string): Reading<ProgramLetter> => read(written, programLetter);
 
-const reasonView = ({ kind, since, isEarlier = false }: Reason, now: number): ReasonView => ({ kind, isEarlier, forMs: Math.max(0, now - since) });
+const reasonView = ({ kind, since, isEarlier = false, isAnswer }: Reason, now: number): ReasonView => ({ kind, ...(isAnswer === undefined ? {} : { isAnswer }), isEarlier, forMs: Math.max(0, now - since) });
 
 /** Where it stands among the others, why, and what it is to hear of them. */
 function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'canGo' | 'group' | 'openedBy' | 'owed'> {

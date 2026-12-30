@@ -131,11 +131,11 @@ describe('its turn is over and a command it has started is not', () => {
     expect(await list.when('one', 'idle', SOON_MS)).not.toBeNull();
   });
 
-  it('a server runs on and on, and the list goes on saying so', async () => {
+  it('a server runs on and on, and as long as it does the list says that the agent works', async () => {
     await start('leave a server running');
     expect(await list.when('one', 'background', SOON_MS)).not.toBeNull();
     await pause(SIDE_WORK_MS);
-    expect(await window.kind('one')).toBe('background');
+    expect([await window.kind('one'), (await window.says('one')).word]).toStrictEqual(['background', 'working']);
   });
 });
 

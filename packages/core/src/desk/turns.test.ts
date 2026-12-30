@@ -18,8 +18,14 @@ describe('a turn that is over', () => {
     ['nothing', { kind: 'unseen', since: AT }],
     ['stopped', null],
     ['shortened', null],
-  ])('with "%s" gives the person a reason to come, or none', (how, reason) => {
-    expect([after(null, over(how)), after(null, { kind: 'answered' }, over(how))]).toStrictEqual([reason, reason]);
+  ])('with "%s" gives the person a reason to come, or none. When they had said something, what they have not seen is an answer', (how, reason) => {
+    expect([after(null, over(how)), after(null, { kind: 'answered' }, over(how))]).toStrictEqual([reason, reason?.kind === 'unseen' ? { ...reason, isAnswer: true } : reason]);
+  });
+
+  it('and was an answer that nobody has seen: it stays one, whatever the agent says unasked after it', () => {
+    const later: NewsOfTurns = { kind: 'turn-over', how: 'words', at: AT + 1 };
+    const answered = [{ kind: 'answered' }, over('words')] as const;
+    expect([after(null, ...answered, later), after(null, ...answered, { kind: 'looked' }, later)]).toStrictEqual([{ kind: 'unseen', since: AT + 1, isAnswer: true }, { kind: 'unseen', since: AT + 1 }]);
   });
 
   it.each<Reason['kind']>(['asks', 'cut-off', 'command-cut-off'])('and was begun by nobody here leaves "%s" as it is, unless there is a new question', (kind) => {
@@ -40,7 +46,7 @@ describe('a turn that is over', () => {
 
 describe('what was asked', () => {
   it('is answered when the person has said something, whatever comes of that', () => {
-    expect((['words', 'stopped'] as const).map((how) => after(old('asks'), { kind: 'answered' }, over(how)))).toStrictEqual([{ kind: 'unseen', since: AT }, null]);
+    expect((['words', 'stopped'] as const).map((how) => after(old('asks'), { kind: 'answered' }, over(how)))).toStrictEqual([{ kind: 'unseen', since: AT, isAnswer: true }, null]);
     expect(after(old('asks'), { kind: 'answered' })).toBeNull();
   });
 

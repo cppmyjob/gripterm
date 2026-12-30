@@ -41,7 +41,7 @@ it('the last words of an agent go to the page with the reason they have given, a
   expect(words()).toStrictEqual(['Shall I move it?']);
   place.learn({ kind: 'answered' });
   place.learn({ kind: 'turn-over', how: 'nothing', at: 9 });
-  expect([words(), keeper.desk.terminals[0]?.reason]).toStrictEqual([[], { kind: 'unseen', since: 9 }]);
+  expect([words(), keeper.desk.terminals[0]?.reason]).toStrictEqual([[], { kind: 'unseen', since: 9, isAnswer: true }]);
 });
 
 it('while it waits its question stands there, and with the terminal all of it is forgotten', async () => {

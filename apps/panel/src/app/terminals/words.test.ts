@@ -45,6 +45,11 @@ describe('what stands beside a name', () => {
     expect([read(why('asks'), { kind: 'working' }), read(why('asks'), { kind: 'starting' })]).toStrictEqual(['working · 5 h', 'asks you · 2 min']);
   });
 
+  it('is that it works as long as a command of it runs, also when nobody has seen yet what it has said unasked. A question comes before that, and an answer to the person', () => {
+    const RUNS = { kind: 'background' } as const;
+    expect([read(null, RUNS), read(why('unseen'), RUNS), read(why('asks'), RUNS), read({ ...why('unseen'), isAnswer: true }, RUNS)]).toStrictEqual(['working · 5 h', 'working · 5 h', 'asks you · 2 min', 'not seen yet · 2 min']);
+  });
+
   it('what was asked before the program was started says on which day, by the calendar', () => {
     const asked = (hoursAgo: number, now = NOW): string => read(why('asks', hoursAgo * HOUR, true), IDLE, now);
     expect([asked(8), asked(10), asked(32), asked(34)]).toStrictEqual(['asked you earlier · 8 h', 'asked you yesterday · 10 h', 'asked you yesterday · 1 d', 'asked you earlier · 1 d']);

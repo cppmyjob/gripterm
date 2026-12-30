@@ -11,10 +11,14 @@ export interface Reason {
   readonly since: number;
   /** It was so before this program was started. Left out when it was not. */
   readonly isEarlier?: boolean | undefined;
+  /** The person had said something in that turn, and has not seen what came of it. Left out for what the agent has said unasked. */
+  readonly isAnswer?: boolean | undefined;
 }
 
+type Shown = Pick<Reason, 'isAnswer' | 'kind'>;
+
 /** One in the list, and why the person should come there. */
-export interface Listed<Why extends Pick<Reason, 'kind'> = Pick<Reason, 'kind'>> {
+export interface Listed<Why extends Shown = Shown> {
   readonly state: TerminalState;
   readonly reason?: Why | null;
 }
@@ -30,8 +34,11 @@ const GIVES_WAY: Readonly<Record<TerminalState['kind'], boolean>> = {
   stopped: false,
 };
 
+/** As long as a command of the agent runs there is more to come, and all that it says unasked can be seen at once. Neither a question nor an answer waits for that. */
+const isTooEarly = ({ state, reason }: Listed): boolean => state.kind === 'background' && reason?.kind === 'unseen' && reason.isAnswer !== true;
+
 /** The one that stands in the list now. */
-export const reasonShown = <Why extends Pick<Reason, 'kind'>>({ state, reason = null }: Listed<Why>): Why | null => (GIVES_WAY[state.kind] ? reason : null);
+export const reasonShown = <Why extends Shown>({ state, reason = null }: Listed<Why>): Why | null => (GIVES_WAY[state.kind] && !isTooEarly({ state, reason }) ? reason : null);
 
 /** The agent says that it waits, or it has asked in plain words. So many are counted above the list. */
 export const needsThePerson = (terminal: Listed): boolean => terminal.state.kind === 'waiting' || reasonShown(terminal)?.kind === 'asks';

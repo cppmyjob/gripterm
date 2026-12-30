@@ -23,6 +23,9 @@ type Turned = Pick<Terminal, 'answered' | 'ended' | 'reason'>;
 /** A question holds until it is answered, and so does what was cut off. Whoever has only not looked yet has something newer to look at now. */
 const holds = ({ answered, reason }: Pick<Terminal, 'answered' | 'reason'>): boolean => !answered && !!reason && reason.kind !== 'unseen';
 
+/** Whatever the agent says unasked after an answer, there is still one until it is seen. */
+const unseen = ({ answered, reason }: Pick<Terminal, 'answered' | 'reason'>, at: number): Reason => ({ kind: 'unseen', since: at, ...(answered || reason?.isAnswer === true ? { isAnswer: true } : {}) });
+
 function reasonAfter(terminal: Pick<Terminal, 'answered' | 'reason'>, { how, at }: Extract<NewsOfTurns, { kind: 'turn-over' }>): Reason | null {
   const { answered, reason = null } = terminal;
   switch (how) {
@@ -31,7 +34,7 @@ function reasonAfter(terminal: Pick<Terminal, 'answered' | 'reason'>, { how, at 
     case 'stopped': return reason;
     case 'words':
     case 'silent':
-    case 'nothing': return holds(terminal) ? reason : { kind: 'unseen', since: at };
+    case 'nothing': return holds(terminal) ? reason : unseen(terminal, at);
   }
 }
 

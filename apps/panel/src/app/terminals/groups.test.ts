@@ -27,7 +27,7 @@ describe('a group in the list', () => {
     await lay([MAIN, REVIEW, TEST, OTHER]);
     program.say({ kind: 'words', words: [{ terminal: at(7), words: 'Is the old list still used?' }] });
     await page.whenStable();
-    expect(rowsIn(root())).toStrictEqual(['1 task 1 First Agent working now', 'review First Agent asks you now Is the old list still used?', 'test First Agent still running now', '2 task 2 First Agent free now']);
+    expect(rowsIn(root())).toStrictEqual(['1 task 1 First Agent working now', 'review First Agent asks you now Is the old list still used?', 'test First Agent working now', '2 task 2 First Agent free now']);
     expect([...root().querySelectorAll('g-terminal-list li')].map((row) => row.classList.contains('under'))).toStrictEqual([false, true, true, false]);
     expect(find('g-terminal-list li button', 'review').title).toBe('review (t7)');
   });

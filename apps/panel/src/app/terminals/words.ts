@@ -51,17 +51,23 @@ function isYesterday(at: number, now: number): boolean {
 
 /** The long ones as they stand in a row they share with a name. */
 const IN_ONE_ROW: Readonly<Record<string, string>> = {
-  'command still running': 'still running', 'unclear, have a look': 'unclear', 'was cut off at work': 'was cut off', 'its command was cut off': 'command cut off',
+  'unclear, have a look': 'unclear', 'was cut off at work': 'was cut off', 'its command was cut off': 'command cut off',
   'asked you yesterday': 'asked yesterday', 'asked you earlier': 'asked earlier',
 };
 export const inOneRow = (word: string): string => IN_ONE_ROW[word] ?? word;
+
+/** What the agent says of itself, in one word. Whether it works or a command it has left behind makes no difference to somebody who waits for the end. */
+function wordOf(state: TerminalState, isAskedBelow: boolean): string {
+  if (state.kind === 'background') return 'working';
+  return wordsFor(state.kind === 'waiting' && isAskedBelow ? { ...state, about: null } : state);
+}
 
 /** What stands beside a name: why the person should come, or what the agent says of itself; and for how long that has been so. What it asks may stand below that, and then it is not said twice. */
 export function inWords({ state, reason, forMs }: Pick<TerminalView, 'forMs' | 'reason' | 'state'>, { now, passed }: { readonly now: number; readonly passed: number }, isAskedBelow = false): { readonly word: string; readonly time: string } {
   const why = reasonShown({ state, reason });
   const ms = (why?.forMs ?? forMs) + passed;
   const time = howLong(ms);
-  if (why === null) return { word: wordsFor(state.kind === 'waiting' && isAskedBelow ? { ...state, about: null } : state), time };
+  if (why === null) return { word: wordOf(state, isAskedBelow), time };
   if (why.kind !== 'asks' || !why.isEarlier) return { word: WHY[why.kind], time };
   return { word: isYesterday(now - ms, now) ? 'asked you yesterday' : 'asked you earlier', time };
 }
