@@ -17,7 +17,7 @@ async function leftAfter(hasWords: boolean, ...states: readonly TerminalState['k
     agents: [AGENT], prepare: async () => await Promise.resolve(ready), cannotStart: async () => await Promise.resolve(null), save: nothing, changed: nothing,
     place: (_size, { learn }) => {
       hears.push((news) => { learn(news, null); });
-      return { isInUse: false, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), paste: nothing, resize: nothing, run: nothing, seen: nothing, type: nothing, unwatch: nothing, watch: nothing };
+      return { isInUse: false, quietMs: Infinity, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), paste: nothing, resize: nothing, run: nothing, seen: nothing, type: nothing, unwatch: nothing, watch: nothing };
     },
   });
   await keeper.command({ kind: 'person', at: 'here' }, { kind: 'open', name: '', agent: 'first-agent', folder: '/', words: 'go' });

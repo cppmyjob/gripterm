@@ -13,7 +13,7 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 interface World {
-  readonly screen: { line: string | null; isEndSeen: boolean; isInUse: boolean; shows: (pasted: string) => string };
+  readonly screen: { line: string | null; isEndSeen: boolean; isInUse: boolean; isInView: boolean; quietMs: number; shows: (pasted: string) => string };
   readonly did: string[];
   readonly teller: Teller;
   readonly hear: (news: News) => void;
@@ -27,17 +27,19 @@ interface World {
 /** One terminal whose line is drawn by the test. `takes` tells what stands in it after Enter. */
 function world(over: Partial<Terminal> = {}, { agent = {}, takes = (): string | null => '' }: { readonly agent?: Partial<Agent>; readonly takes?: (line: string) => string | null } = {}): World {
   let desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 20, terminals: [{ ...SHOP, ...over }] };
-  const screen: World['screen'] = { line: '', isEndSeen: true, isInUse: false, shows: (pasted) => pasted };
+  const screen: World['screen'] = { line: '', isEndSeen: true, isInUse: false, isInView: false, quietMs: Infinity, shows: (pasted) => pasted };
   const did: string[] = [];
   const teller = new Teller({
     desk: () => desk,
     agent: () => ({ kind: 'first-agent', title: 'First Agent', command: 'first', launch: async () => await Promise.reject(new Error('no')), ...SILENT, line: () => screen.line, said: () => (screen.isEndSeen ? { kind: 'nothing' } : null), ...agent }),
     stage: () => ({
       get isInUse() { return screen.isInUse; },
+      get quietMs() { return screen.quietMs; },
       look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }),
       paste: (text, by) => { did.push(`${by}: ${text}`); screen.line = screen.shows(text); },
       type: (text, by) => { did.push(`${by}: ${JSON.stringify(text)}`); screen.line = takes(screen.line ?? ''); },
     }),
+    isInView: () => screen.isInView,
     learn: (address, news) => { hear(news, address); },
   });
   function hear(news: News, address = HOME): void { desk = learn(desk, address, news, 5); teller.look(); }
@@ -68,9 +70,10 @@ describe('whoever has opened a terminal is told what came of it', () => {
 
   it.each<[string, (screen: World['screen'], seen: boolean) => void]>([
     ['the person is writing there, or has sent something that the agent has not taken up yet', (screen, seen) => { screen.isInUse = !seen; }],
-    ['its line is not to be seen', (screen, seen) => { screen.line = seen ? '' : null; }], ['something stands there that nobody has heard of yet', (screen, seen) => { screen.line = seen ? '' : 'half a'; }], ['the end of its last answer is not to be seen', (screen, seen) => { screen.isEndSeen = seen; }],
-  ])('not while %s, and as soon as that is over', async (_while, turn) => {
+    ['its line is not to be seen', (screen, seen) => { screen.line = seen ? '' : null; }], ['something stands there that nobody has heard of yet', (screen, seen) => { screen.line = seen ? '' : 'half a'; }],
+  ])('not while %s, and as soon as that is over, wherever the screen is scrolled to', async (_while, turn) => {
     const { teller, screen, did, wait } = world();
+    screen.isEndSeen = false;
     turn(screen, false);
     teller.look();
     await wait();
@@ -78,6 +81,20 @@ describe('whoever has opened a terminal is told what came of it', () => {
     turn(screen, true);
     await wait();
     expect(did).toHaveLength(2);
+  });
+
+  it('not while the person reads further up, for the agent would go to the end of its screen: only when nothing has moved for a minute. Nobody waits for one who looks at the end, or at another terminal, and above first words there is nothing to read', async () => {
+    const after = async (over: Partial<World['screen']>, what: Partial<Terminal> = {}): Promise<readonly number[]> => {
+      const { teller, screen, did, wait } = world(what);
+      Object.assign(screen, { quietMs: 59_000, ...over });
+      teller.look();
+      await wait();
+      const before = did.length;
+      screen.quietMs = 60_000;
+      await wait();
+      return [before, did.length];
+    };
+    expect([await after({ isInView: true, isEndSeen: false }), await after({ isInView: true }), await after({ isEndSeen: false }), await after({ isInView: true, isEndSeen: false }, { firstWords: 'look at the plan', owed: [], isDone: null })]).toStrictEqual([[0, 2], [2, 2], [2, 2], [2, 2]]);
   });
 
   it('and never when the desk says that it has to wait', async () => {

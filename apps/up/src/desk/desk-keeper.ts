@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, keyOf, learn, obey } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, keyOf, learn, obey, sameAddress } from '@gripterm/core';
 import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Place } from '../terminals/place';
@@ -15,7 +15,7 @@ export interface Answer {
 
 /** What a place tells about its terminal. */
 export type PlaceHears = Pick<ConstructorParameters<typeof Place>[0], 'asks' | 'learn'>;
-type Stage = Pick<Place, 'close' | 'isInUse' | 'look' | 'paste' | 'resize' | 'run' | 'seen' | 'type' | 'unwatch' | 'watch'>;
+type Stage = Pick<Place, 'close' | 'isInUse' | 'look' | 'paste' | 'quietMs' | 'resize' | 'run' | 'seen' | 'type' | 'unwatch' | 'watch'>;
 
 interface World {
   readonly agents: readonly Agent[];
@@ -74,7 +74,7 @@ export class DeskKeeper {
   constructor(desk: Desk, world: World) {
     this._desk = desk;
     this._world = world;
-    this._teller = new Teller({ desk: () => this._desk, agent: (kind) => this._agent(kind), stage: (address) => this._placeOf(address), learn: (address, news) => { this.learn(address, news); } });
+    this._teller = new Teller({ desk: () => this._desk, agent: (kind) => this._agent(kind), stage: (address) => this._placeOf(address), isInView: (address) => [...this._inView.values()].some((one) => sameAddress(one, address)), learn: (address, news) => { this.learn(address, news); } });
   }
 
   public get desk(): Desk {

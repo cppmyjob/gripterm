@@ -57,7 +57,12 @@ export class Place {
 
   /** The person writes here, or has sent something a moment ago: the agent may still look as if it had nothing to do. */
   public get isInUse(): boolean {
-    return Date.now() - this._keyAt < TAKEN_UP_WITHIN_MS;
+    return this.quietMs < TAKEN_UP_WITHIN_MS;
+  }
+
+  /** So long ago they have pressed a key here, or have moved the mouse and the agent has heard of it. */
+  public get quietMs(): number {
+    return Date.now() - this._keyAt;
   }
 
   /** Starts a program here, on a clean screen. Whoever is looking sees the new one from its first word. */

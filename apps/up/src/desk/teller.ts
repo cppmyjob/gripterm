@@ -5,6 +5,8 @@ import { shows } from '../terminals/put-in';
 const EVERY_MS = 100;
 /** Enter may have been lost. An agent that only takes its time has done with it by then, and the next one can answer no question. */
 const ONCE_MORE_AFTER_MS = 3000;
+/** Whoever has moved nothing for so long does not read any more. */
+const READS_FOR_MS = 60_000;
 const LONG_AGO = -Infinity;
 const TWICE = 2;
 /** Far more than any of these texts takes. */
@@ -14,7 +16,9 @@ const ENTER = '\r';
 interface World {
   readonly desk: () => Desk;
   readonly agent: (kind: string) => Agent | undefined;
-  readonly stage: (terminal: Address) => Pick<Place, 'isInUse' | 'look' | 'paste' | 'type'>;
+  readonly stage: (terminal: Address) => Pick<Place, 'isInUse' | 'look' | 'paste' | 'quietMs' | 'type'>;
+  /** The person has it before them. */
+  readonly isInView: (terminal: Address) => boolean;
   readonly learn: (terminal: Address, news: News) => void;
 }
 
@@ -105,7 +109,7 @@ export class Teller {
     return found === null ? null : sayingFor(found.terminal, found.agent);
   }
 
-  /** Waits until there is room for it, and that may take as long as the person looks at something further up. */
+  /** Waits until there is room for it, and that may take as long as the person writes there, or reads further up. */
   private async _tell(address: Address): Promise<void> {
     const key = keyOf(address);
     if (this._busy.has(key)) return;
@@ -117,13 +121,16 @@ export class Teller {
     this._busy.delete(key);
   }
 
-  /** Also where it stands already: the terminal was closed and has come back. */
+  /** Also where it stands already: the terminal was closed and has come back. How the last turn has ended is known, wherever the screen is scrolled to. */
   private async _hasRoom(address: Address, { said, text }: Saying): Promise<boolean> {
+    const line = await this._lineOf(address);
+    return !this._world.stage(address).isInUse && (line === '' || shows(line, text)) && (said.kind === 'words-taken' || !await this._isRead(address));
+  }
+
+  /** The person has scrolled up there and reads. What is sent now would take them to the end. */
+  private async _isRead(address: Address): Promise<boolean> {
     const stage = this._world.stage(address);
-    const seen = await stage.look();
-    const agent = this._find(address)?.agent;
-    const line = agent?.line(seen) ?? null;
-    return !stage.isInUse && (line === '' || shows(line, text)) && (said.kind === 'words-taken' || agent?.said(seen) !== null);
+    return this._world.isInView(address) && stage.quietMs < READS_FOR_MS && this._find(address)?.agent.said(await stage.look()) === null;
   }
 
   /** Puts it there once, and presses Enter when it is seen. */

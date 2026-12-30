@@ -16,6 +16,7 @@ class PretendPlace {
   public readonly asks: PlaceHears['asks'];
   public readonly whose: number;
   public readonly isInUse = false;
+  public readonly quietMs = Infinity;
 
   constructor(size: Size, { learn, asks }: PlaceHears, { number }: Address) {
     this.did.push(`born ${size.cols}x${size.rows}`);
