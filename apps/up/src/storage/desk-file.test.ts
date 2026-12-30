@@ -134,6 +134,13 @@ describe('the morning after', () => {
     expect(reasonIn({ state: STOPPED, reason: { kind: 'cut-off', since: 7 } })).toStrictEqual({ kind: 'cut-off', since: 7, isEarlier: true });
   });
 
+  it('in which group a terminal stands, how it has come there and that it has done its work is there. Of one that stands alone nothing is written about that', () => {
+    const kept = (over: Partial<Terminal>): unknown => { const { group, origin, isDone } = morning(over); return { group, origin, isDone }; };
+    const byAgent = { by: 'agent', number: 3, name: 'SHOP-101' } as const;
+    expect([kept({ state: IDLE, group: 3, origin: byAgent, isDone: true, wasDone: false }), kept({ state: IDLE, group: 3, origin: { by: 'person' }, isDone: false }), kept({ state: IDLE, isDone: null })]).toStrictEqual([{ group: 3, origin: byAgent, isDone: true }, { group: 3, origin: { by: 'person' }, isDone: undefined }, { group: undefined, origin: undefined, isDone: undefined }]);
+    expect(readFileSync(file(), 'utf8')).not.toMatch(/group|origin|done/u);
+  });
+
   it('since when an agent is at rest is known, and since when one has ended', () => {
     const times = (over: Partial<Terminal>): readonly unknown[] => { const { since, restedSince } = morning(over); return [since, restedSince]; };
     expect([times({ state: IDLE, since: 8 }), times({ state: { kind: 'background' }, since: 8 }), times({ state: { kind: 'starting' }, since: 9, restedSince: 8 }), times({ state: WORKS, since: 8 })]).toStrictEqual([[NOW, 8], [NOW, 8], [NOW, 8], [NOW, undefined]]);

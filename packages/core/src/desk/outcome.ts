@@ -1,0 +1,29 @@
+import type { Address } from '../terminal/address';
+import type { Desk } from './desk';
+
+/** What has to be done in the world. The program does it and decides nothing. */
+export type Effect =
+  | { readonly kind: 'start'; readonly terminal: Address }
+  | { readonly kind: 'stop'; readonly terminal: Address }
+  /** Is the end of the last answer to be seen on its screen? */
+  | { readonly kind: 'look'; readonly terminal: Address }
+  /** Closes it when so much time is over, unless it stays after all. */
+  | { readonly kind: 'close-later'; readonly terminal: Address; readonly afterMs: number }
+  | { readonly kind: 'stay'; readonly terminal: Address }
+  | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }
+  | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean };
+
+export type Outcome =
+  | { readonly kind: 'done'; readonly desk: Desk; readonly effects: readonly Effect[]; readonly opened: Address | null }
+  /** Written for the person who wanted it. */
+  | { readonly kind: 'refused'; readonly why: string };
+
+export interface Now {
+  readonly now: number;
+  /** The agents this program knows, by their short words. */
+  readonly agents: readonly string[];
+}
+
+export const NOT_HERE = 'This terminal is not here any more.';
+export const refused = (why: string): Outcome => ({ kind: 'refused', why });
+export const done = (desk: Desk, ...effects: readonly Effect[]): Extract<Outcome, { kind: 'done' }> => ({ kind: 'done', desk, effects, opened: null });

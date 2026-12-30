@@ -51,7 +51,9 @@ export class Turns {
   /** Until then the last words of the turn that is over are looked for. Whoever has scrolled up may come down much later. */
   private _dueUntil = 0;
   /** What was told so far, while there are none. */
-  private _told: 'nothing' | 'stopped' | null = null;
+  private _told: 'nothing' | 'silent' | 'stopped' | null = null;
+  /** Looks once more when words would have been drawn long ago. */
+  private _silence: ReturnType<typeof setTimeout> | null = null;
   private _enteredAt = LONG_AGO;
   /** At a question, or in a list of its program. That says nothing to the agent itself. */
   private _chosenAt = LONG_AGO;
@@ -100,6 +102,7 @@ export class Turns {
   public stop(): void {
     this._isGone = true;
     clearTimeout(this._timer ?? undefined);
+    clearTimeout(this._silence ?? undefined);
   }
 
   /** Another conversation has an old answer of its own. Whoever has gone there waits for no words of the one before. */
@@ -157,6 +160,8 @@ export class Turns {
     this._overAt = Date.now();
     this._dueUntil = Infinity;
     this._told = null;
+    clearTimeout(this._silence ?? undefined);
+    this._silence = setTimeout(() => { this.moved(); }, WORDS_WITHIN_MS);
   }
 
   private _takeAnswer(): void {
@@ -227,12 +232,17 @@ export class Turns {
 
   /** There may be some later: the drawing takes a while, or somebody has scrolled up. It is told all the same, once. */
   private _judgeNothing(isHidden: boolean): void {
-    const how = !isHidden && (this._isStopped || this._overAt - this._chosenAt < REFUSED_WITHIN_MS) ? 'stopped' : 'nothing';
+    const how = isHidden ? 'nothing' : this._howWithoutWords();
     // What was stopped has left an old answer on the screen, and that may be drawn anew at any time.
     if (how === 'stopped') this._dueUntil = this._overAt + WORDS_WITHIN_MS;
     if (this._told === 'stopped' || this._told === how) return;
     this._told = how;
     this._around.tell({ kind: 'turn-over', how, at: this._overAt }, null);
+  }
+
+  private _howWithoutWords(): 'nothing' | 'silent' | 'stopped' {
+    if (this._isStopped || this._overAt - this._chosenAt < REFUSED_WITHIN_MS) return 'stopped';
+    return Date.now() - this._overAt < WORDS_WITHIN_MS ? 'nothing' : 'silent';
   }
 
   private _tellOver(how: Over['how'], words: string | null = null): void {

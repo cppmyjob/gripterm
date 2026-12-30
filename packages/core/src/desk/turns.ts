@@ -9,11 +9,12 @@ export type NewsOfTurns =
   /** A question with answers to choose from has left the screen of an agent at rest. */
   | { readonly kind: 'question-gone' }
   /**
-   * A turn is over, and this is how: with a question, with other words or with none. The person
-   * may have stopped it. Or there was no turn at all, and the conversation was only made shorter.
-   * It is told once more, with the same time, when more of its words are drawn than there were before.
+   * A turn is over, and this is how: with a question, with other words or with nothing so far. The
+   * person may have stopped it. Or there was no turn at all, and the conversation was only made
+   * shorter. It is told once more, with the same time, when more of its words are drawn than there
+   * were before, or when it is certain that there are none.
    */
-  | { readonly kind: 'turn-over'; readonly how: 'nothing' | 'question' | 'shortened' | 'stopped' | 'words'; readonly at: number }
+  | { readonly kind: 'turn-over'; readonly how: 'nothing' | 'question' | 'shortened' | 'silent' | 'stopped' | 'words'; readonly at: number }
   /** The person has seen the end of the last answer. */
   | { readonly kind: 'looked' };
 
@@ -29,6 +30,7 @@ function reasonAfter(terminal: Pick<Terminal, 'answered' | 'reason'>, { how, at 
     case 'shortened': return answered ? answered.before : reason;
     case 'stopped': return reason;
     case 'words':
+    case 'silent':
     case 'nothing': return holds(terminal) ? reason : { kind: 'unseen', since: at };
   }
 }

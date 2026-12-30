@@ -19,12 +19,19 @@ export interface Written {
   readonly isKnown: boolean;
 }
 
+/** How a terminal has come below another one: the person has put it there, or an agent has opened it, in the terminal with this number. The name is what that was called then. */
+export type Origin = { readonly by: 'agent'; readonly number: number; readonly name: string } | { readonly by: 'person' };
+
 export interface Terminal {
   readonly address: Address;
   /** What stands in the list, and nobody else has it there. */
   readonly name: string;
   /** Null, or left out, when nobody has written a name. Then the terminal is called as its agent calls the conversation. */
   readonly written?: Written | null;
+  /** Those with the same number stand in one group, below the first of them. Left out by whoever has never been in one. */
+  readonly group?: number;
+  /** Left out for one that was opened by itself. It stays so when it becomes the first of its group. */
+  readonly origin?: Origin;
   /** Which agent runs here, by its short word. */
   readonly agent: string;
   readonly folder: string;
@@ -46,6 +53,10 @@ export interface Terminal {
   readonly ended?: { readonly at: number; readonly answered: { readonly before: Reason | null } | null; readonly reason: Reason | null } | null;
   /** The agent has begun to work and has not come to rest since. */
   readonly isInTurn?: boolean;
+  /** Its last turn has come to an end by itself, and that end was read. Null, or left out, as long as nobody has set it to work. */
+  readonly isDone?: boolean | null;
+  /** How that was before the turn that is under way. */
+  readonly wasDone?: boolean | null;
   /** Since when it has been at rest, when that was before this program was started. */
   readonly restedSince?: number | null;
   /** What the person has noted down about it. */

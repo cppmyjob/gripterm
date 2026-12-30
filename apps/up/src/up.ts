@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { type Address, type Agent, type Arrangement, type DIALS, type Desk, type Settings, type Terminal, USUAL_SETTINGS, type Way, keyOf, sameAddress, turned } from '@gripterm/core';
 import { type AgentView, type DeskLetter, type ProgramLetter, type Version, type WordsView, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
+import { startOrder } from './desk/start-order';
 import { committed } from './files/committed';
 import { deeds } from './files/deeds';
 import { Folders as Listing } from './files/folders';
@@ -285,9 +286,7 @@ export async function up(options: UpOptions): Promise<number> {
   journal.write(`${inWords(options.version)} started, ${keeper.desk.terminals.length} terminals on the list`);
   window.start();
   void forgetTheAccount(data).then((gone) => { for (const name of gone) journal.write(`an old folder of the window was thrown away, the browser had signed in there: ${name}`); });
-  // The person goes on with the one they have had in front, so that one is started first.
-  const isInFront = (address: Address): boolean => { const inFront = settings.inFront(); return inFront !== undefined && sameAddress(address, inFront); };
-  keeper.raise([...running.filter(isInFront), ...running.filter((address) => !isInFront(address))]);
+  keeper.raise(startOrder(running, keeper.desk.terminals, settings.inFront()));
 
   const code = await ended;
   one.goes();

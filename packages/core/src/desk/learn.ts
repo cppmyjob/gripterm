@@ -5,6 +5,7 @@ import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
+import { doneAfter } from './finished';
 import { findLeaving } from './leaving';
 import { nameFor } from './names';
 import { type NewsOfTurns, learnTurn, withoutTurn } from './turns';
@@ -34,8 +35,8 @@ const sameState = (one: TerminalState, other: TerminalState): boolean => one.kin
 const restSince = ({ restedSince }: Terminal, { kind }: TerminalState, now: number): number => (kind === 'idle' ? restedSince ?? now : now);
 
 /** What a turn is made of: it begins with work and ends with the next rest. */
-function turnWith({ isInTurn = false }: Terminal, { kind }: TerminalState): Partial<Terminal> {
-  if (kind === 'working') return { isInTurn: true, restedSince: null };
+function turnWith({ isInTurn = false, isDone = null }: Terminal, { kind }: TerminalState): Partial<Terminal> {
+  if (kind === 'working') return { isInTurn: true, restedSince: null, ...(isInTurn ? {} : { isDone: false, wasDone: isDone }) };
   return isInTurn && (kind === 'idle' || kind === 'background') ? { isInTurn: false } : {};
 }
 
@@ -70,8 +71,11 @@ function isMeantFor(written: Written, before: string | null, continues: boolean)
 /** An agent may have told only the beginning of the number, and the whole one later. */
 const isTheSame = (one: string, other: string): boolean => one.startsWith(other) || other.startsWith(one);
 
+/** Of a conversation the person has only just come to nobody knows anything. */
+export const NOTHING_SAID = { reason: null, ended: null, isDone: null, wasDone: null } as const;
+
 /** The person has gone to this conversation. What the one before has asked is no matter of this one. */
-const withoutReason = (terminal: Terminal, id: string): Partial<Terminal> => (terminal.conversation === null || isTheSame(terminal.conversation.id, id) ? {} : { ...withoutTurn(terminal), reason: null, ended: null });
+const withoutReason = (terminal: Terminal, id: string): Partial<Terminal> => (terminal.conversation === null || isTheSame(terminal.conversation.id, id) ? {} : { ...withoutTurn(terminal), ...NOTHING_SAID });
 
 function learnConversation(desk: Desk, terminal: Terminal, { id, continues = false, byThePerson = false }: { readonly id: string; readonly continues?: boolean; readonly byThePerson?: boolean }): Desk {
   const { address, conversation, written } = terminal;
@@ -89,8 +93,8 @@ function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
 const isAboutTurns = (news: News): news is NewsOfTurns => news.kind === 'answered' || news.kind === 'question-gone' || news.kind === 'looked' || news.kind === 'turn-over';
 
 function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns): Desk {
-  const difference = learnTurn(terminal, news);
-  return difference === null ? desk : change(desk, terminal.address, difference);
+  const difference = { ...learnTurn(terminal, news), ...doneAfter(terminal, news) };
+  return Object.keys(difference).length === 0 ? desk : change(desk, terminal.address, difference);
 }
 
 const learnLine = (desk: Desk, { address, begun = false }: Terminal, isBegun: boolean): Desk => (begun === isBegun ? desk : change(desk, address, { begun: isBegun }));
