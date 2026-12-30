@@ -188,6 +188,30 @@ Seen at 200, 160, 120 and 90 columns, in both looks, with a scripted model.
 - `/plan` writes the plan into the conversation. The panel for it, which the documentation has since
   2.1.346, did not open at 160 columns, and the list of the built-in plugins does not name it.
 
+### Tools of a server (MCP) that is named at the start, 2026-12-29
+
+Seen with `--mcp-config=<json>`: `type: http` on 127.0.0.1, a key in a header that names a variable
+(`${NAME}`), `alwaysLoad: true`, `discoveryCache: false`.
+
+- It asks `server/discover` and `tools/list` about 0.15 s before its first question to the model,
+  and does not wait for the answer. Started with first words, that question had the tools in none
+  of 20 starts: it says that the server is still connecting. The next one, in the same turn, has
+  the tools and the instructions, also with 9 of 16 processors busy. After going on with a
+  conversation the first question had them 5 times in 7. No switch for a window makes it wait
+  (documentation).
+- The tools that come later are marked `defer_loading`, and those it had stay as they were.
+- After `/tui`, in both directions, the tools are there.
+- **It asks the person also about a tool that is declared harmless** (`destructiveHint: false`,
+  `openWorldHint: false`). `--allowedTools=<tool>` stops that, but not in the plan mode, and a rule
+  of the person for this tool, `ask` or `deny`, holds all the same. The question shows every field
+  of the call.
+- A call that took 45 s was waited for.
+- With `HTTP_PROXY` and `HTTPS_PROXY` it goes through the proxy to 127.0.0.1 too, and the server is
+  never asked. With `NO_PROXY=127.0.0.1` it is.
+- Its start is not slower: 0.5 to 1.7 s to the first question with the server, 0.5 to 2.1 s without
+  one, six starts each.
+- Tabs in the first words arrive.
+
 ## Codex 0.129.0 and 0.180.0, Windows 11, 2026-12-27
 
 Where no version is named it was seen with 0.129.0. Both pass the exam. 0.129.0 offers the
@@ -214,8 +238,8 @@ newer one on its first screen, and "Update now" is chosen already.
   begins a new line.
 - Since 0.157.0 it works through a server in the background that outlives its window. Any
   `-c` but a few keeps it in its own terminal (sources of 0.180.0, `config_exclusion`), and
-  we always give it one. No process was left after the window. `--no-daemon` says the
-  same, but 0.129.0 does not start with it.
+  we always give it one. No process was left after the window. Started without one it left two that
+  went on (2026-12-29). `--no-daemon` says the same, but 0.129.0 does not start with it.
 - A command shares the console with it and can name it: `cmd /c title x` and PowerShell
   came through for about 80 ms. Not seen with 0.180.0.
 - 0.180.0 asks after `/new` in a git repository where the conversation is to work, and the
@@ -293,13 +317,44 @@ Seen in both versions at 120 and 90 columns, with a scripted model.
   0.180.0 says `Ready` for 38 to 72 ms before it goes on with them, 0.129.0 does not. Those sent with
   Enter go into the turn that is under way.
 
+### Tools of a server (MCP) that is named at the start, 2026-12-29
+
+Seen in both versions with `-c mcp_servers.<name>.url="…"` and
+`-c mcp_servers.<name>.bearer_token_env_var="…"`.
+
+- It asks `initialize` and `tools/list` and waits for the answer: the first question to the model
+  has the tools and the instructions, in 6 of 6 starts, after going on with a conversation, and in
+  0.129.0 with every processor busy. The start is not slower, but the first one was, by 0.5 s.
+- A model of the newest kind (`gpt-6-sol` in 0.180.0) finds them inside of a tool that runs a
+  script, `exec`: `tools.mcp__gripterm__open_terminal(…)`. Until it looks there it knows the name
+  of the server and **the first 247 signs of its instructions**. `gpt-5` gets the tools themselves
+  and all 1400 signs, in both versions.
+- When a call takes longer than 30 s such a script goes on by itself, and the model hears
+  `Script running with cell ID 1` and has to ask again. Without scripts 45 s were waited for.
+- It asks the person about a tool with `destructiveHint: true` and not about one with
+  `destructiveHint: false` and `openWorldHint: false`, also out of a script. **The question shows
+  three fields, the first ones by the alphabet**, and 60 signs of each. The whole call stands above
+  it in 0.129.0 only.
+- `approval_policy = "never"`: in a sandbox 0.129.0 asks about such a tool all the same, and
+  0.180.0 refuses by itself (`MCP tool call requires approval, but approval policy is never`). With
+  `sandbox_mode = "danger-full-access"` both call it.
+- `[mcp_servers.<name>]` with `enabled = false` and any `url` in `config.toml` switches the server
+  off, although we name it. Without a `url` it does not start outside of our window:
+  `invalid transport`. Its `app-server` answers in both cases.
+- Two at once, with one home and a key each: every call came with the key of its own window.
+- With a proxy in the environment it is as in Claude Code: the server is asked only with
+  `NO_PROXY=127.0.0.1`.
+- Tabs in the first words arrive.
+- 0.180.0 offers a newer model before it begins (`Try new model`, `Use existing model`), without a
+  title of its own. The first words wait behind that and arrive after the answer.
+
 ## Keys the agents use with Alt, 2026-12-27
 
 Claude Code: B, D, F, M, O, P, T, V, W, Y, Up, Down, Enter. Codex: B, D, F, R, comma,
 point, Up, Left, Right, Enter, Backspace, Delete, and L and H from 0.181 on (sources). The
 window takes F, which goes a word forward in the line of both, and none of the others: Ctrl with
 the right arrow does the same there, in Claude Code 2.1.358 and in Codex 0.129.0 and 0.180.0
-(2026-12-29).
+(2026-12-29). With Shift as well none of the three does anything at S, D, J and X (2026-12-29).
 
 ## Terminals: node-pty 1.1.0, Windows 11 build 26300, 2026-12-27
 
