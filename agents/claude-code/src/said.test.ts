@@ -115,7 +115,7 @@ describe('a question of Claude Code with answers to choose from', () => {
   const YES = ['   Do you want to proceed?', ' \u276F 1. Yes', '   2. No', '', ' esc to cancel'];
 
   it('a command is told by its own words, in one line', () => {
-    expect(said('\u25CF Shall I build it?', '', EDGE, ' Bash command', ' Build the shop', '', DOTS, ' \u2502 cd shop &&', ' \u2502   npm run build', DOTS, '', ' \u2502 This command changes directory.', '', ...YES)).toStrictEqual({ kind: 'choice', words: 'cd shop && npm run build' });
+    expect(said('\u25CF Shall I build it?', '', EDGE, ' Bash command'.padEnd(120), ' Build the shop', '', DOTS, ' \u2502 cd shop &&', ' \u2502   npm run build', DOTS, '', ' \u2502 This command changes directory.', '', ...YES)).toStrictEqual({ kind: 'choice', words: 'npm run build' });
   });
 
   it.each([

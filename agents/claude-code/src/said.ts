@@ -1,4 +1,4 @@
-import { type Said, type Seen, paragraphsOf } from '@gripterm/core';
+import { type Said, type Seen, paragraphsOf, whatRuns } from '@gripterm/core';
 
 /** From one edge to the other: above the line where one writes, above a question, and the thick one above a window of the program itself. */
 const EDGE = /^[\u2500\u2594]{3}/u;
@@ -55,9 +55,10 @@ function choiceOn(rows: readonly string[]): Said | null {
   if (top === -1) return null;
   const [title = '', ...asked] = rows.slice(top + 1, answers);
   const from = asked.findIndex((row) => DASHES.test(row));
-  if (title.endsWith(COMMAND) && from !== -1) {
+  // Where the screen was drawn anew there may be blanks behind the words of a row.
+  if (title.trimEnd().endsWith(COMMAND) && from !== -1) {
     const command = asked.slice(from + 1, asked.findIndex((row, place) => place > from && DASHES.test(row)));
-    return { kind: 'choice', words: command.map((row) => row.replace(BEFORE_A_COMMAND, '').trim()).join(' ') };
+    return { kind: 'choice', words: whatRuns(command.map((row) => row.replace(BEFORE_A_COMMAND, '').trim()).join(' ')) };
   }
   const paragraphs = paragraphsOf([title, ...asked]);
   return { kind: 'choice', words: paragraphs.findLast((paragraph) => paragraph.endsWith('?')) ?? paragraphs.at(-1) ?? '' };

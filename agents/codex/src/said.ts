@@ -1,4 +1,4 @@
-import { type Said, type Seen, paragraphsOf } from '@gripterm/core';
+import { type Said, type Seen, paragraphsOf, whatRuns } from '@gripterm/core';
 
 const SIGN = /^\S/u;
 const PERSON = /^[\u203A\u00BB] /u;
@@ -33,7 +33,7 @@ function choiceOn(rows: readonly string[]): Said | null {
   const command = asked.findIndex((row) => COMMAND.test(row));
   if (command !== -1) {
     const end = asked.findIndex((row, place) => place > command && isEmpty(row));
-    return { kind: 'choice', words: asked.slice(command, end === -1 ? undefined : end).map((row) => row.replace(COMMAND, '').trim()).join(' ') };
+    return { kind: 'choice', words: whatRuns(asked.slice(command, end === -1 ? undefined : end).map((row) => row.replace(COMMAND, '').trim()).join(' ')) };
   }
   const paragraphs = paragraphsOf(asked.filter((row) => !WHICH_QUESTION.test(row)));
   return { kind: 'choice', words: paragraphs.findLast((paragraph) => paragraph.endsWith('?')) ?? paragraphs.at(-1) ?? '' };

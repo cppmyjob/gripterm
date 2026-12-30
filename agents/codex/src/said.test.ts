@@ -66,7 +66,7 @@ describe('the screen of Codex', () => {
 
   const YES = ['', '', '\u203A 1. Yes, proceed (y)', '  2. No (esc)', '', '  Press enter to confirm or esc to cancel'];
   it.each([
-    ['a command is told by its own words, in one line', ['  Would you like to run the following command?', '', '  Environment: local', '', '  $ git init made;', '   git add -A', ...YES], 'git init made; git add -A'],
+    ['a command is told by its own words, in one line', ['  Would you like to run the following command?', '', '  Environment: local', '', '  $ cd "C:/work/shop api" && git init made;', '   git add -A', ...YES], 'git init made; git add -A'],
     ['files', ['\u2022 Edited 2 files (+3 -1)', '  \u2514 cart.ts (+1 -1)', '    2 +  is it free?', '', '  Would you like to make the following edits?', '', '  Description: Apply proposed file edits', '  Destination: C:\\work\\cart.ts', ...YES], 'Would you like to make the following edits?'],
     ['choices', ['  Question 1/1 (1 unanswered)', '  Where shall the price', '  be counted?', '', '    1. On the server   One place for all', '  \u203A 2. In the cart     As it is now'], 'Where shall the price be counted?'],
     ['choices without a question', ['  Question 1/1 (1 unanswered)', '  Say where the price is counted.', '', '  \u203A 1. On the server   One place for all'], 'Say where the price is counted.'],

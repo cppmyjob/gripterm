@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beginningOf, questionIn } from './last-words';
+import { beginningOf, questionIn, whatRuns } from './last-words';
 
 describe('the beginning of an answer', () => {
   it('is all of a short one, and of a long one as many words as there is room for', () => {
@@ -17,6 +17,25 @@ describe('the beginning of an answer', () => {
   it('a picture among the letters is not cut in two', () => {
     const family = '\u{1F469}\u200D\u{1F467}';
     expect(beginningOf([`${'x'.repeat(65)}${family.repeat(3)}`])).toBe(`${'x'.repeat(65)}${family}\u2026`);
+  });
+});
+
+describe('a command that goes to a folder first', () => {
+  it.each([
+    ['cd shop && npm run build', 'npm run build'],
+    ['cd "C:/work/shop api" && dotnet ef database update && git push', 'dotnet ef database update && git push'],
+    ['cd /d C:\\work\\shop && cd \'my api\' ; npm test', 'npm test'],
+    ['Set-Location -LiteralPath "C:\\work\\shop"; dotnet build', 'dotnet build'],
+    ['cd shop', 'cd shop'],
+    ['cd shop &&', 'cd shop &&'],
+    ['cdk deploy && cd shop && npm test', 'cdk deploy && cd shop && npm test'],
+    // Another command finds the folder, and that one runs too.
+    ['cd "$(rm -rf ../build)" && npm test', 'cd "$(rm -rf ../build)" && npm test'],
+    ['cd `./deploy.sh` && ls', 'cd `./deploy.sh` && ls'],
+    // The way there was broken at a hyphen.
+    ['cd C:/work/shop- front && npm test', 'npm test'],
+  ])('%s is told by what it runs there', (command, words) => {
+    expect(whatRuns(command)).toBe(words);
   });
 });
 

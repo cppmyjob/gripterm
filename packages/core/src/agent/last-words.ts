@@ -30,6 +30,12 @@ function fitted(signs: readonly string[]): readonly string[] {
 /** The end of a text, as much of it as there is room for: what is asked stands there. */
 const endOf = (text: string): string => fitted(signsOf(text).toReversed()).toReversed().join('');
 
+/** Agents go to a folder first when their work lies in another one. That way is long, and says nothing of what they are about to do there. Not when another command finds the folder: that one runs too. A long way may be broken at a hyphen. */
+const GOES_THERE = /^(?:(?:cd|pushd|Set-Location)(?: (?:\/d|-\w+))? (?:"[^"$`]*"|'[^']*'|[^\s"'&;$`()|<>]+(?:(?<=-) [^\s"'&;$`()|<>]+)*)\s*(?:&&|;)\s*)+(?=\S)/iu;
+
+/** What a command does, without the way to where it does it. */
+export const whatRuns = (command: string): string => command.replace(GOES_THERE, '');
+
 /** How an answer begins, as much of it as there is room for. That is where agents say what has come of it. */
 export const beginningOf = (paragraphs: readonly string[]): string => fitted(signsOf(paragraphs.join(' '))).join('');
 
