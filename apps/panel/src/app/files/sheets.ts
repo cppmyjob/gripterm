@@ -89,6 +89,7 @@ export class Sheets {
       globalThis.removeEventListener('pagehide', leaving);
     });
     effect(() => { if (this._connection.open()) untracked(() => { void this._findDrafts(); }); });
+    effect(() => { if (this._desk.chosen() !== null) untracked(() => { this._fronts.leave(''); }); });
     effect(() => {
       if (this._comparison() !== null) untracked(() => { void this._compare(this.path() ?? ''); });
     });

@@ -39,7 +39,7 @@
 
 <g-leaving-ones [class.below]="doing.now() === 'close'" (back)="bringBack($event)" />
 
-@if (files().open && desk.chosen() !== null) {
+@if (hasFiles()) {
   <g-files [wide]="doing.wide()" (focusin)="attention.entered($event)" (pointerdown)="doing.adjusting.set(false)" (done)="showFiles(false)" />
 }
 

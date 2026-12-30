@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, ElementRef, inject, input, output, signal } from '@angular/core';
 import { FILES_WIDTH } from '@gripterm/core';
+import { Desk } from '../desk/desk';
 import { GitView } from '../git/git-view';
 import { Attention } from '../look/attention';
 import { Sizes } from '../settings/sizes';
@@ -24,21 +25,23 @@ const WAYS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
   template: `
     <div class="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="How wide the files are" [attr.aria-valuenow]="sizes.files().width" [attr.aria-valuemin]="limits.least" [attr.aria-valuemax]="limits.most"
       (pointerdown)="drag($event)" (keydown.arrowLeft)="widen(step)" (keydown.arrowRight)="widen(-step)"></div>
-    <g-works-in />
-    <nav>
-      <div role="tablist" aria-label="Files">
-        @for (one of tabs; track one.name) { <button type="button" role="tab" [attr.aria-selected]="one.name === tab()" (click)="turn(one.name)">{{ one.words }}</button> }
+    @if (desk.chosen() !== null) {
+      <g-works-in />
+      <nav>
+        <div role="tablist" aria-label="Files">
+          @for (one of tabs; track one.name) { <button type="button" role="tab" [attr.aria-selected]="one.name === tab()" (click)="turn(one.name)">{{ one.words }}</button> }
+        </div>
+        @if (wide() && listed()) { <button type="button" class="quiet" (click)="listed.set(false)">Hide the list</button> }
+        <button type="button" class="quiet" (click)="done.emit()">Close <kbd>Alt+F</kbd></button>
+      </nav>
+      <div class="pile">
+        @switch (tab()) {
+          @case ('recent') { <g-recent-files /> }
+          @case ('all') { <g-all-files /> }
+          @case ('git') { <g-git /> }
+        }
       </div>
-      @if (wide() && listed()) { <button type="button" class="quiet" (click)="listed.set(false)">Hide the list</button> }
-      <button type="button" class="quiet" (click)="done.emit()">Close <kbd>Alt+F</kbd></button>
-    </nav>
-    <div class="pile">
-      @switch (tab()) {
-        @case ('recent') { <g-recent-files /> }
-        @case ('all') { <g-all-files /> }
-        @case ('git') { <g-git /> }
-      }
-    </div>
+    }
     @if (sheets.front() !== null) { <g-file-view /> }
     @if (wide()) { <g-reply (back)="sheets.widen(false)" /> }
   `,
@@ -53,6 +56,8 @@ const WAYS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
     [role=tab][aria-selected=true] { border-bottom-color: var(--ink); color: var(--ink); }
     .pile { min-height: 0; overflow-y: auto; }
     :host(.reads) .pile { border-bottom: 1px solid var(--field); }
+    /* Its place is the same when the lists are not there. */
+    :host(.reads:not(.wide)) g-file-view { grid-row: 4; }
 
     :host(.wide) { grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr); border-left: 0; }
     :host(.wide) :is(.grip, g-works-in) { display: none; }
@@ -68,6 +73,7 @@ export class FilesPanel {
   public readonly wide = input.required<boolean>();
   public readonly done = output();
 
+  protected readonly desk = inject(Desk);
   protected readonly sheets = inject(Sheets);
   protected readonly tabs = TABS;
   protected readonly tab = signal<Tab>('recent');

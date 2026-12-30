@@ -62,7 +62,7 @@ const hasStrayed = ({ key, target }: KeyboardEvent, began: EventTarget | null): 
   providers: [Attention, Desk, Doing, Draft, Errands, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
-  host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'files().open && desk.chosen() !== null ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
+  host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
 })
 export class App {
   protected readonly desk = inject(Desk);
@@ -95,6 +95,8 @@ export class App {
   /** Whose they are. */
   protected readonly unsentOf = computed(() => this.unsent().map(({ terminal }) => terminal?.name ?? 'New terminal').join(', '));
   protected readonly files = computed(() => this.sizes.files());
+  /** Without a terminal there is only the one somebody has come back for. */
+  protected readonly hasFiles = computed(() => this.files().open && (this.desk.chosen() !== null || this.sheets.front() !== null));
   /** How large everything is but the terminals. */
   protected readonly rest = computed(() => (this.sizes.now() ?? USUAL_SETTINGS).rest / 100);
 
@@ -281,8 +283,8 @@ export class App {
   }
 
   private _do(action: Action): void {
-    // The others are about the terminal in front.
-    if (this.desk.chosen() === null && !['bring-back', 'new', 'settings'].includes(action.kind)) return;
+    // The others are about the terminal in front, or about the files beside it. Without a terminal there may be one of them.
+    if (this.desk.chosen() === null && ![...(this.hasFiles() ? ['files', 'give-path', 'next-part'] : []), 'bring-back', 'new', 'settings'].includes(action.kind)) return;
     (this._deeds[action.kind] as (action: Action) => void)(action);
   }
 

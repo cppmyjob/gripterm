@@ -3,8 +3,8 @@ import type { Lines } from '../files/lines';
 
 /** The file that is open, by what takes the keyboard in it. */
 const THE_FILE = 'g-files .cm-content, g-files .sheet[tabindex]';
-/** The parts of the window from the left to the right. A line to write to the agent has the place of a terminal that is covered. */
-const PARTS = ['g-reply input, g-screen-view textarea', 'g-files .pile button, g-files .pile input', THE_FILE];
+/** The parts of the window from the left to the right. A line to write to the agent has the place of a terminal that is covered, and so has the form for a new one. */
+const PARTS = ['g-new-terminal input[name=name], g-reply input, g-screen-view textarea', 'g-files .pile button, g-files .pile input', THE_FILE];
 
 /** Which part of the window the person is in. The terminal takes the keyboard only when nobody is among the files. */
 @Injectable()
@@ -28,7 +28,7 @@ export class Attention {
   /** The keyboard goes from the terminal to the list of files, to the file, and back. */
   public goOn(): void {
     const parts = PARTS.map((part) => this._reachable(part)).filter((part) => part !== undefined);
-    const here = parts.findIndex((part) => (part.closest('.pile') ?? part).contains(this._document.activeElement));
+    const here = parts.findIndex((part) => (part.closest('.pile, g-new-terminal') ?? part).contains(this._document.activeElement));
     const next = parts[(here + 1) % parts.length];
     this.amongFiles.set(next?.closest('g-files') instanceof Element && next.closest('g-reply') === null);
     next?.focus();

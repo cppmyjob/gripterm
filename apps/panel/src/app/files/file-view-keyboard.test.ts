@@ -2,7 +2,7 @@ import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { at, recent, textFile } from '../testing/files';
 import { click, isText, opened, shown, tell, withFiles, work } from '../testing/files-page';
-import { find, lay, openPage, page } from '../testing/open-page';
+import { ALT, find, key, lay, openPage, page, program, root } from '../testing/open-page';
 import { PATIENTLY } from '../testing/patience';
 import { terminal } from '../testing/pretend-connection';
 
@@ -42,6 +42,43 @@ describe('a button below a text goes when it is pressed, and the keyboard is in 
     await isText(textFile(at('a.ts'), 'one\n'));
     await tell('before', { text: null });
     await vi.waitFor(() => { expect(document.activeElement?.className).toContain('cm-content'); }, PATIENTLY);
+  });
+
+  /** No terminal is there, and they come for it. */
+  async function alone(): Promise<void> {
+    await lay([]);
+    await tell('drafts', { drafts: [DRAFT] });
+    await shown();
+    await click('header .unsaved');
+    await isText(textFile(at('a.ts'), 'one\n'));
+    await tell('before', { text: null });
+    await vi.waitFor(() => { expect(document.activeElement?.className).toContain('cm-content'); }, PATIENTLY);
+  }
+  const field = (): string => (document.activeElement as HTMLInputElement).name;
+
+  it('beside the form for a new terminal the keys lead from one to the other, and Escape leads back to the form', async () => {
+    await alone();
+    for (const [code, held] of [['F6', {}], ['KeyN', ALT], ['Escape', {}]] as const) {
+      find('.cm-content').focus();
+      await key(code, held);
+      expect([code, field()]).toStrictEqual([code, 'name']);
+    }
+  });
+
+  it('there the key for the files puts it away, and a new terminal does not bring it back when that is closed again', async () => {
+    await alone();
+    await key('KeyF', ALT);
+    expect(program.sent.at(-1)).toMatchObject({ kind: 'arrange', files: { open: false } });
+    await lay([terminal(1)]);
+    await lay([]);
+    expect(root().querySelector('g-files')).toBeNull();
+  });
+
+  it('so they can when no terminal is there any more. The file is alone then, and goes when it is closed', async () => {
+    await alone();
+    expect([root().style.getPropertyValue('--files') !== '0px', root().querySelector('g-files nav')]).toStrictEqual([true, null]);
+    await click('g-file-view [aria-label="Close the file"]');
+    expect(root().querySelector('g-files')).toBeNull();
   });
 
   it('one of two versions counts', async () => {

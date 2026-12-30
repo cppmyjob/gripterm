@@ -73,6 +73,11 @@ export class Fronts {
     this._all.update((before) => new Map([...before].filter(([key]) => key !== this._key())));
   }
 
+  /** What stood there without a terminal is not to come back when all are closed again. */
+  public leave(key: string): void {
+    this._all.update((before) => (before.has(key) ? new Map([...before].filter(([other]) => other !== key)) : before));
+  }
+
   /** Somebody sees this file as it is now, beside one of the terminals. */
   public has(path: string): boolean {
     return [...this._all().values()].some((front) => front.past === null && front.path === path);
