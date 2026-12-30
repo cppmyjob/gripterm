@@ -1,6 +1,6 @@
 import type { AgentNews, Launch, Running } from '@gripterm/core';
 import { Called, type Start } from './called';
-import { LISTING, type Listed, WITH_THE_VIEW, readListing, stateOf } from './listing';
+import { DIALOG, LISTING, type Listed, WITH_THE_VIEW, readListing, stateOf } from './listing';
 import { isOwnCopy } from './own-copy';
 
 type State = Extract<AgentNews, { kind: 'state' }>['state'];
@@ -16,6 +16,8 @@ function markOf(title: string): Mark | null {
 const AGREE = { afterMs: 250, times: 4 };
 /** Nothing but the listing tells of a refusal. It does so at once, and the second look is for a busy computer. Both are counted from the key. */
 const TYPED = { firstMs: 300, secondMs: 700 };
+/** On a busy computer it takes that long from a key until the listing tells of the menu it has opened. */
+const OPENED_WITHIN_MS = 5000;
 /** The mark tells more than a screen that moves: a status line alone may move it every two seconds. */
 const MOVED = { withMarkMs: 30_000, withoutMs: 2000 };
 const FAILED = { afterMs: 500, times: 3, thenMs: 5000 };
@@ -59,6 +61,9 @@ class Follower {
   private _typedAt: number | null = null;
   /** The person has typed, and the screen has not come to rest since. */
   private _hasTyped = false;
+  private _keyAt = -Infinity;
+  /** The person has opened a menu of the program, and it is still there. */
+  private _hasMenu = false;
 
   constructor(running: Running, tell: (news: AgentNews) => void, start: Start) {
     this._running = running;
@@ -98,6 +103,7 @@ class Follower {
 
   private _typed(): void {
     this._hasTyped = true;
+    this._keyAt = Date.now();
     if (this._state?.kind !== 'waiting') return;
     this._typedAt = Date.now();
     this._askIn(TYPED.firstMs);
@@ -174,10 +180,18 @@ class Follower {
   }
 
   private _accept(state: State): void {
+    this._hasMenu = this._isTheirMenu(state);
+    if (this._hasMenu) return;
     this._become(state);
     if (state.kind !== 'waiting' || this._typedAt === null) return;
     this._askIn(this._typedAt + TYPED.secondMs - Date.now());
     this._typedAt = null;
+  }
+
+  /** They know that it waits for them, so it goes on resting. When it was at work nobody would see behind the menu that its turn is over. */
+  private _isTheirMenu(state: State): boolean {
+    const isAtRest = this._state?.kind === 'idle' || this._state?.kind === 'background';
+    return state.kind === 'waiting' && state.about === DIALOG && (this._hasMenu || (isAtRest && Date.now() - this._keyAt < OPENED_WITHIN_MS));
   }
 
   private _failed(): void {

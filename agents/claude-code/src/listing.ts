@@ -7,6 +7,9 @@ export const LISTING = ['agents', '--json'];
 /** The terminal runs without the background view, and the listing is a part of that view. */
 export const WITH_THE_VIEW = { CLAUDE_CODE_DISABLE_AGENT_VIEW: null };
 
+/** What it waits for while a window of its own is open: a list to choose from, or its settings. */
+export const DIALOG = 'dialog open';
+
 export interface Listed {
   readonly pid: number | null;
   readonly sessionId: string | null;
