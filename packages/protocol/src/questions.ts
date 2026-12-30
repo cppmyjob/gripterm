@@ -188,6 +188,8 @@ interface Subjects {
   readonly tool: { readonly ask: { readonly folder: string }; readonly told: object };
   /** One that a document shows, by the address that is written there. */
   readonly picture: { readonly ask: { readonly document: string; readonly address: string }; readonly told: { readonly picture: Picture } };
+  /** Keeps a copy of a picture that somebody has dragged here from another program, and tells where. The page does not hear where the picture itself lies. */
+  readonly copy: { readonly ask: { readonly name: string; readonly data: string }; readonly told: { readonly path: string } };
   /** Opens something in another program on that machine: a file in the editor of the person or in its folder, a page of the web in their browser. */
   readonly elsewhere: { readonly ask: { readonly what: 'browser' | 'editor' | 'folder'; readonly path: string; readonly line: number | null }; readonly told: object };
   /**
@@ -245,6 +247,7 @@ export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'server'>>({ kind: word('server'), folder: text, branch: text, way: word('pull', 'push'), server: text }),
   record<Question<'tool'>>({ kind: word('tool'), folder: text }),
   record<Question<'picture'>>({ kind: word('picture'), document: text, address: text }),
+  record<Question<'copy'>>({ kind: word('copy'), name: text, data: text }),
   record<Question<'elsewhere'>>({ kind: word('elsewhere'), what: word('browser', 'editor', 'folder'), path: text, line: orNull(count) }),
   record<Question<'save'>>({ kind: word('save'), ...draftFields }),
   record<Question<'draft'>>({ kind: word('draft'), path: text, draft: orNull(isDraft) }),
@@ -266,6 +269,7 @@ export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'find'>>({ kind: word('find'), files: listOf(listOf(text)) }),
   record<{ readonly kind: 'cancel' | 'errand' | 'server' | 'sure' | 'tool' }>({ kind: word('cancel', 'errand', 'server', 'sure', 'tool') }),
   record<Told<'picture'>>({ kind: word('picture'), picture }),
+  record<Told<'copy'>>({ kind: word('copy'), path: text }),
   record<Told<'elsewhere'>>({ kind: word('elsewhere') }),
   record<Told<'save'>>({ kind: word('save'), stamp: orNull(text), now: orNull(textFile) }),
   record<Told<'draft'>>({ kind: word('draft') }),

@@ -4,7 +4,7 @@ import type { TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from './connection/connection';
 import { Questions } from './connection/questions';
 import { Desk } from './desk/desk';
-import { carried, carries } from './files/carried';
+import { bringsFiles, carried, carries } from './files/carried';
 import { FileMenu, FileMenuList } from './files/file-menu';
 import { FilesPanel } from './files/files-panel';
 import { Sheets } from './files/sheets';
@@ -226,12 +226,13 @@ export class App {
   }
 
   protected over(event: DragEvent): void {
-    if (carries(event) && this.desk.chosen() !== null) event.preventDefault();
+    if ((carries(event) || bringsFiles(event)) && this.desk.chosen() !== null) event.preventDefault();
   }
 
-  /** A file from one of the lists. */
+  /** A file from one of the lists, or from another program. */
   protected take(event: DragEvent): void {
     if (carries(event)) void this._handOver.give(carried(event));
+    else if (bringsFiles(event)) void this._handOver.bring([...event.dataTransfer?.files ?? []]);
   }
 
   /** Whoever closes a busy one wants it to stop now. It may have become free while they were asked. */

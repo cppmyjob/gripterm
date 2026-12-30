@@ -11,5 +11,8 @@ export function carry({ dataTransfer }: DragEvent, path: string): void {
 
 export const carries = ({ dataTransfer }: DragEvent): boolean => dataTransfer?.types.includes(A_FILE) ?? false;
 
+/** Files of another program. What they are is told only when they are let go. */
+export const bringsFiles = ({ dataTransfer }: DragEvent): boolean => dataTransfer?.types.includes('Files') ?? false;
+
 /** The words for an agent. */
 export const carried = ({ dataTransfer }: DragEvent): string => asWords(dataTransfer?.getData(A_FILE) ?? '');

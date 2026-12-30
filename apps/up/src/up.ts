@@ -7,6 +7,7 @@ import { DeskKeeper } from './desk/desk-keeper';
 import { startOrder } from './desk/start-order';
 import { Door } from './door/door';
 import { committed } from './files/committed';
+import { copies, tidyCopies } from './files/copies';
 import { deeds } from './files/deeds';
 import { Folders as Listing } from './files/folders';
 import { Keepers } from './files/keepers';
@@ -131,7 +132,7 @@ function longName(folder: string): string {
 }
 
 /** The files of this computer, as they are seen from the terminals. */
-function filesAround({ keeper, conversations, drafts }: { readonly keeper: DeskKeeper; readonly conversations: Conversations; readonly drafts: Drafts }, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
+function filesAround({ keeper, conversations, drafts, data }: { readonly keeper: DeskKeeper; readonly conversations: Conversations; readonly drafts: Drafts; readonly data: string }, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
   const env = ownEnvironment(given);
   const { locale } = Intl.DateTimeFormat().resolvedOptions();
   const reach = new Reach(() => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? [])]));
@@ -154,7 +155,7 @@ function filesAround({ keeper, conversations, drafts }: { readonly keeper: DeskK
   const elsewhere: Knows['elsewhere'] = async (wanted) => (wanted.what === 'browser' ? await programs.open(wanted) : await reach.to(wanted.path, async () => await programs.open(wanted)));
   const roots = (): readonly string[] => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? []), ...(places?.found ?? [])]);
   return { works, reach, errands, answer: answersFrom({
-    ...texts({ reach, home, locale, drafts }), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, notesOf: (kind) => conversations.notesOf(kind), around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
+    ...texts({ reach, home, locale, drafts }), ...copies(data), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, notesOf: (kind) => conversations.notesOf(kind), around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
     folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
     names: async ({ folders }) => ({ folders: await allNames(folders, { git, reach, keepers: new Keepers(home) }) }),
   }) };
@@ -191,7 +192,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
       door.changed();
     },
   });
-  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain) }, options, { journal, complain, tell });
+  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), data }, options, { journal, complain, tell });
   const door: Door = new Door({
     keeper, url: doorAt, version: version.number, agents: () => views.filter(({ found }) => found).map(({ kind }) => kind),
     looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },
@@ -303,6 +304,7 @@ export async function up(options: UpOptions): Promise<number> {
   });
   journal.write(`${inWords(options.version)} started, ${keeper.desk.terminals.length} terminals on the list`);
   window.start();
+  void tidyCopies(data);
   void forgetTheAccount(data).then((gone) => { for (const name of gone) journal.write(`an old folder of the window was thrown away, the browser had signed in there: ${name}`); });
   keeper.raise(startOrder(running, keeper.desk.terminals, settings.inFront()));
 
