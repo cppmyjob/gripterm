@@ -206,6 +206,23 @@ describe('what the person has written', () => {
     expect([sheets.sheet()?.theirs?.file?.text, sheets.modes()]).toStrictEqual(['new\n', ['changes']]);
   });
 
+  it('is found again in the letters it was written in, and the file is read in them too, unless it says others itself: the page would only guess', async () => {
+    program.tell('drafts', { drafts: [{ path: CODE, text: 'mine\n', stamp: 'stamp of a\n', letters: { name: 'windows-1251', marked: false } }] });
+    await settled();
+    sheets.open(CODE);
+    await settled();
+    expect([program.questions('file').at(-1), program.questions('before').at(-1)?.letters]).toMatchObject([{ letters: 'windows-1251', ofEarlier: true }, 'windows-1251']);
+  });
+
+  it('what the person says of the letters holds for the text they see. Another one that is there later may say it itself', async () => {
+    await opened(CODE, 'a\n');
+    program.forget();
+    sheets.readIn(CODE, 'windows-1251');
+    await isFile(textFile(CODE, 'b\n', { letters: { name: 'windows-1251', marked: false } }));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(program.questions('file').map(({ letters, ofEarlier = false }) => [letters, ofEarlier])).toStrictEqual([['windows-1251', false], ['windows-1251', true]]);
+  });
+
   it('is saved over the text it was made from, and what was written meanwhile is not lost', async () => {
     await opened(CODE, 'a\n');
     sheets.write(CODE, 'b\n');

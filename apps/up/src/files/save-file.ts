@@ -87,8 +87,7 @@ async function writeExisting(draft: Draft, locale: string): Promise<NotNow | str
 
 /** What is there now, for somebody who has not seen it yet. When the file does not say in which letters it is written, they are still the ones the person knows. */
 async function readAgain({ path: file, letters }: Draft, bytes: Buffer, locale: string): Promise<NotNow | { readonly stamp: null; readonly now: TextFile }> {
-  const read = await textFileOf(file, bytes, { locale, letters: null });
-  const now = read?.guessed === true ? await textFileOf(file, bytes, { locale, letters: letters.name }) : read;
+  const now = await textFileOf(file, bytes, { locale, letters: letters.name, ofEarlier: true });
   return now === null ? { refused: 'This file is no text any more. Nothing was saved.' } : { stamp: null, now };
 }
 

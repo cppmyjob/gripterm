@@ -25,6 +25,15 @@ function lineOf(text: string, words: string, line: number): number | null {
   return place !== -1 && place === lines.lastIndexOf(words) ? place : null;
 }
 
+/** What the page has of a file already, for whoever is asked what is in it now. */
+function whichIsKnown({ file, theirs, picture, letters, draft }: Sheet): { readonly known: string | null; readonly ofEarlier?: boolean } {
+  // When it was gone, it is a new one for the person even if it is the old one again.
+  const seen = theirs === null ? file ?? picture : theirs.file;
+  // They say its letters of the text they see. Whatever has come since may be written in others, and so may the one below what they have not saved.
+  const ofEarlier = letters !== null && (seen !== null || draft !== null);
+  return { known: seen?.stamp ?? null, ...(ofEarlier ? { ofEarlier } : {}) };
+}
+
 /**
  * The files that are open. Each terminal has one in front.
  *
@@ -239,7 +248,7 @@ export class Sheets {
   private async _findDrafts(): Promise<void> {
     const { told } = await this._questions.ask({ kind: 'drafts' });
     const isNew = ({ path }: Draft): boolean => (this._sheets().get(path)?.draft ?? null) === null;
-    for (const { path, ...draft } of told?.drafts.filter(isNew) ?? []) this._sheets.update((before) => new Map(before).set(path, { ...before.get(path) ?? newSheet(path), draft }));
+    for (const { path, ...draft } of told?.drafts.filter(isNew) ?? []) this._sheets.update((before) => new Map(before).set(path, { ...before.get(path) ?? newSheet(path), draft, letters: draft.letters.name }));
   }
 
   private _bring(front: Omit<Parameters<Fronts['bring']>[0], 'mode'>): void {
@@ -263,10 +272,9 @@ export class Sheets {
   private async _look(path: string): Promise<void> {
     if (this._looking.has(path)) return;
     this._looking.add(path);
-    const { file, theirs, picture, letters } = this._sheets().get(path) ?? newSheet(path);
-    // When it was gone, it is a new one for the person even if it is the old one again.
-    const seen = theirs === null ? file ?? picture : theirs.file;
-    const { told, refused } = await this._questions.ask({ kind: 'file', path, letters, known: seen?.stamp ?? null });
+    const before = this._sheets().get(path) ?? newSheet(path);
+    const { letters } = before;
+    const { told, refused } = await this._questions.ask({ kind: 'file', path, letters, ...whichIsKnown(before) });
     this._looking.delete(path);
     this._change(path, (sheet) => {
       // The person has chosen other letters meanwhile, and that question is on its way.

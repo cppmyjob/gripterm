@@ -49,7 +49,7 @@ async function pictureFor(document: string, address: string, world: World): Prom
 export function texts(world: World): Knows<'draft' | 'drafts' | 'file' | 'picture' | 'save'> {
   const { reach, locale, drafts } = world;
   return {
-    file: async ({ path: file, known, letters }) => await reach.to(file, async () => await readSomething(file, { known, letters, locale })),
+    file: async ({ path: file, known, letters, ofEarlier }) => await reach.to(file, async () => await readSomething(file, { known, letters, ofEarlier, locale })),
     picture: async ({ document, address }) => await reach.to(document, async () => await pictureFor(document, address, world)),
     save: async (draft) => await reach.to(draft.path, async () => {
       const saved = await saveFile(draft, locale);

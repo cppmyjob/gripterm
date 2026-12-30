@@ -39,6 +39,18 @@ describe('a text from the disk', () => {
     expect(await read(file, null, 'koi8-r', 'ru-RU')).toMatchObject({ file: { text: '\u043E\u041F', letters: { name: 'koi8-r' }, guessed: false } });
   });
 
+  it('is another one than that whose letters the person has said: when it says them itself that counts for more, and plain signs say nothing', async () => {
+    const [WEST, RUSSIAN] = ['windows-1251', '\u0426\u0435\u043D\u0430'] as const;
+    const texts = { mark: Buffer.from('\uFEFFx'), today: Buffer.from(RUSSIAN), plain: Buffer.from('x'), old: Buffer.from([0xD6, 0xE5, 0xED, 0xE0]) };
+    const lettersOf = async (ofEarlier: boolean): Promise<readonly unknown[]> => await Promise.all(Object.entries(texts).map(async ([name, content]) => {
+      const seen = await readSomething(put(`${name}.vb`, content), { known: null, letters: WEST, ofEarlier, locale: 'en-US' });
+      return 'file' in seen ? [seen.file?.letters.name, seen.file?.text] : seen;
+    }));
+    expect(await lettersOf(true)).toStrictEqual([['utf-8', 'x'], ['utf-8', RUSSIAN], [WEST, 'x'], [WEST, RUSSIAN]]);
+    // What they say of the text before them holds.
+    expect((await lettersOf(false)).map((one) => (one as readonly string[])[0])).toStrictEqual([WEST, WEST, WEST, WEST]);
+  });
+
   it('says when nobody may write it, and when nobody could write it back as it was', async () => {
     const file = put('a.ts', 'a');
     await chmod(file, 0o444);

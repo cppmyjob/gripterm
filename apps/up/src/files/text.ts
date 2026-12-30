@@ -100,6 +100,16 @@ export function decode(bytes: Buffer, locale: string, chosen: LettersName | null
   return text === null ? readAs(bytes, likelyLetters(locale), true) : { text, letters: withItsEnds(text, { name: 'utf-8', marked: false }), guessed: false, exact: true };
 }
 
+/** From there on the letters of today and all others differ. */
+const FIRST_SPECIAL = 0x80;
+/** The person has said the letters of an earlier text of this file. This one counts for more when it says them itself: by a mark, or by signs that make sense only in the letters of today. */
+export function decodeAnother(bytes: Buffer, locale: string, said: LettersName | null): Decoded | null {
+  const read = decode(bytes, locale);
+  if (read === null || said === null) return read;
+  const saysItself = !read.guessed && bytes.some((byte) => byte >= FIRST_SPECIAL);
+  return saysItself ? read : decode(bytes, locale, said);
+}
+
 const END = /\r\n?|\n/gu;
 
 export const plainEnds = (text: string): string => text.replace(END, '\n');

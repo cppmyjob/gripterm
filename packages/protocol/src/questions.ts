@@ -144,9 +144,9 @@ interface Subjects {
   };
   /** Which conversations this agent has had in a folder, the last one first and not all of them. None when it cannot say. */
   readonly earlier: { readonly ask: { readonly agent: string; readonly folder: string }; readonly told: { readonly conversations: readonly EarlierView[] } };
-  /** `known` is the stamp of what the page has. When the file is still that, neither a text nor a picture comes back. The person may say in which letters to read it. */
+  /** `known` is the stamp of what the page has. When the file is still that, neither a text nor a picture comes back. The person may say in which letters to read it. They may have said it of an earlier text, and then one that says it itself counts for more. */
   readonly file: {
-    readonly ask: { readonly path: string; readonly known: string | null; readonly letters: LettersName | null };
+    readonly ask: { readonly path: string; readonly known: string | null; readonly letters: LettersName | null; readonly ofEarlier?: boolean | undefined };
     readonly told: { readonly isThere: boolean; readonly file: TextFile | null; readonly picture: Picture | null };
   };
   readonly folders: { readonly ask: { readonly paths: readonly string[] }; readonly told: { readonly folders: readonly Listed[] } };
@@ -236,7 +236,7 @@ export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'make'>>({ kind: word('make'), folder: text, name: text, what: word('file', 'folder') }),
   record<Question<'rename'>>({ kind: word('rename'), path: text, name: text }),
   record<Question<'recycle'>>({ kind: word('recycle'), path: text }),
-  record<Question<'file'>>({ kind: word('file'), path: text, known: orNull(text), letters: orNull(lettersName) }),
+  record<Question<'file'>>({ kind: word('file'), path: text, known: orNull(text), letters: orNull(lettersName), ofEarlier: orMissing(yesOrNo) }),
   record<Question<'before'>>({ kind: word('before'), path: text, letters: orNull(lettersName) }),
   record<Question<'commit'>>({ kind: word('commit'), folder: text, id: text }),
   record<Question<'change'>>({ kind: word('change'), folder: text, id: text, path: text, was: orNull(text) }),

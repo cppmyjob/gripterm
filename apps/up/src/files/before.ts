@@ -4,7 +4,7 @@ import type { Git } from '../git/git';
 import type { Repositories } from '../git/repositories';
 import { Keepers } from './keepers';
 import { MOST_OF_A_TEXT } from './read-file';
-import { decode, plainEnds } from './text';
+import { decodeAnother, plainEnds } from './text';
 
 interface World {
   readonly git: Git;
@@ -31,6 +31,6 @@ export async function textBefore({ path: file, letters }: { readonly path: strin
   const bytes = kept?.keeper === 'git' ? await committed(world.git, kept.path, file) ?? await underItsOldName(kept.path, file, world) : null;
   if (bytes === null) return { text: null };
   if (bytes.length > MOST_OF_A_TEXT) return { refused: 'The last commit has a file here that is too large to be compared.' };
-  const read = decode(bytes, world.locale, letters);
+  const read = decodeAnother(bytes, world.locale, letters);
   return { text: read === null ? null : plainEnds(read.text) };
 }

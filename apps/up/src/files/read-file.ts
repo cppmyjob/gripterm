@@ -4,7 +4,7 @@ import { access, readFile, stat } from 'node:fs/promises';
 import type { LettersName, NotNow } from '@gripterm/core';
 import type { Picture, TextFile } from '@gripterm/protocol';
 import { pictureIn } from './picture';
-import { type Decoded, decode, plainEnds } from './text';
+import { type Decoded, decode, decodeAnother, plainEnds } from './text';
 
 /** Beyond that it is a log or something a program has made, and nobody reads it whole. */
 export const MOST_OF_A_TEXT = 5_242_880;
@@ -48,8 +48,8 @@ async function whyLocked(file: string, { exact }: Decoded): Promise<string | nul
 }
 
 /** A text as somebody reads it, or null when there is none in these bytes. */
-export async function textFileOf(file: string, bytes: Buffer, { locale, letters }: InWhich): Promise<TextFile | null> {
-  const read = decode(bytes, locale, letters);
+export async function textFileOf(file: string, bytes: Buffer, { locale, letters, ofEarlier = false }: InWhich): Promise<TextFile | null> {
+  const read = ofEarlier ? decodeAnother(bytes, locale, letters) : decode(bytes, locale, letters);
   if (read === null) return null;
   return { path: file, text: plainEnds(read.text), stamp: stampOf(bytes), letters: read.letters, guessed: read.guessed, locked: await whyLocked(file, read) };
 }
@@ -57,6 +57,8 @@ export async function textFileOf(file: string, bytes: Buffer, { locale, letters 
 /** The person may have said in which letters it is written, and their language is for old files that do not say it. */
 interface InWhich {
   readonly letters: LettersName | null;
+  /** They have said it of an earlier text of this file. */
+  readonly ofEarlier?: boolean | undefined;
   readonly locale: string;
 }
 interface How extends InWhich {
