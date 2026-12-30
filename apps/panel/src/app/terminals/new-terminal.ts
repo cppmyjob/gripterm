@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
-import { samePath } from '@gripterm/core';
+import { type Address, sameAddress, samePath } from '@gripterm/core';
 import type { EarlierView, VisitedView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { FocusFirst } from '../look/focus-first';
@@ -41,7 +41,10 @@ const REST_MS = 150;
           </label>
         }
       </fieldset>
-      <label for="name">Name</label>
+      <p class="above">
+        <label for="name">Name</label>
+        @if (above(); as first) { <label class="under"><input type="checkbox" name="under" [checked]="draft.isUnder()" (change)="draft.isUnder.set(!draft.isUnder())"> Under {{ first.name }}</label> }
+      </p>
       <input id="name" name="name" #name [gFocusFirst]="!isBegun" autocomplete="off" maxlength="60" placeholder="Empty: the agent names it, or the folder" [value]="draft.name()" (input)="call(name.value)" (focus)="at.set('name')">
       @if (earlier.all().length > 0) { <g-conversations [conversations]="fitting()" [picked]="taken()" [folder]="where()" [sought]="typed()" [active]="at() === 'name'" (choose)="draft.conversation.set($event?.id ?? null)" (begin)="start()" /> }
       <p class="above"><label for="words">First words</label><span><kbd>Enter</kbd> start <kbd>Shift+Enter</kbd> new line</span></p>
@@ -68,6 +71,8 @@ export class NewTerminal {
   protected readonly isBegun = this.draft.isBegun();
   /** The field where the keyboard is. The arrows go through its list. */
   protected readonly at = signal<'folder' | 'name' | 'words'>('name');
+  /** The one it can stand below, as long as that is there. */
+  protected readonly above = computed(() => { const under = this.draft.under(); return this.desk.terminals().find(({ address }) => under !== null && sameAddress(address, under)) ?? null; });
   protected readonly refused = signal<string | null>(null);
   /** Asked for, and not answered yet. A folder far away may take its time. */
   protected readonly pending = signal(false);
@@ -98,7 +103,8 @@ export class NewTerminal {
 
   constructor() {
     // Taken once: the agent in front may move to another folder, and the person is writing here.
-    this.draft.open(this.desk.chosen()?.agent ?? null, this.desk.chosen()?.folder ?? this.desk.letter()?.folder ?? '');
+    const inFront = this.desk.chosen();
+    this.draft.open({ agent: inFront?.agent ?? null, folder: inFront?.folder ?? this.desk.letter()?.folder ?? '', under: this.desk.group()[0]?.address ?? null });
     inject(DestroyRef).onDestroy(() => {
       this._gone = true;
       this.desk.stopBrowsing();
@@ -167,7 +173,7 @@ export class NewTerminal {
     this.pending.set(true);
     // What is written there has found that conversation, and is not to be its new name.
     const talk = taken === null ? { name: this.typed() } : { name: '', conversation: { id: taken.id, called: taken.called } };
-    const { refused, opened } = await this.desk.ask({ kind: 'open', agent, folder: this.where(), ...talk, ...(words.trim() === '' ? {} : { words }) });
+    const { refused, opened } = await this.desk.ask({ kind: 'open', agent, folder: this.where(), ...talk, ...this._more(words) });
     if (refused === null) this.draft.started(words);
     // The person has gone on to something else, or the first terminal has taken the place of this form.
     if (this._gone) return;
@@ -176,6 +182,12 @@ export class NewTerminal {
     if (refused !== null) return;
     if (opened !== null) this.desk.choose(opened);
     this.done.emit();
+  }
+
+  /** What most of them do without. */
+  private _more(words: string): { readonly words?: string; readonly under?: Address } {
+    const above = this.draft.isUnder() ? this.above() : null;
+    return { ...(words.trim() === '' ? {} : { words }), ...(above === null ? {} : { under: above.address }) };
   }
 
   private _walkFolders(step: number): void {

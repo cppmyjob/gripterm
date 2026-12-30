@@ -6,12 +6,12 @@ import { Desk } from '../desk/desk';
 /** More of them would lie over what somebody reads. */
 const MOST = 3;
 
-/** One that was closed a moment ago. The line below it runs as long as it can be brought back. */
+/** One that was closed a moment ago, or several with one press. The line below it runs as long as it can be brought back. */
 @Component({
   selector: 'g-leaving-one',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <span><strong>{{ one().name }}</strong> is closed</span>
+    <span>@if (count() > 1) {{{ count() }} terminals are closed} @else {<strong>{{ one().name }}</strong> is closed}</span>
     <button type="button" (mousedown)="$event.preventDefault()" (click)="back.emit()">Undo @if (isNext()) { <kbd>Alt+Z</kbd> }</button>
     <i aria-hidden="true" [style.animation-duration.ms]="lasts()"></i>
   `,
@@ -26,6 +26,8 @@ const MOST = 3;
 })
 class LeavingOne {
   public readonly one = input.required<LeavingView>();
+  /** So many were closed with one press. */
+  public readonly count = input.required<number>();
   /** The key brings this one back. */
   public readonly isNext = input.required<boolean>();
   public readonly back = output();
@@ -39,7 +41,7 @@ class LeavingOne {
   selector: 'g-leaving-ones',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LeavingOne],
-  template: `@for (one of shown(); track keyOf(one.address)) { <g-leaving-one [one]="one" [isNext]="$first" (back)="back.emit(one.address)" /> }`,
+  template: `@for (press of shown(); track keyOf(press.one.address)) { <g-leaving-one [one]="press.one" [count]="press.count" [isNext]="$first" (back)="back.emit(press.one.address)" /> }`,
   styles: `:host { display: grid; gap: 6px; max-width: 420px; }`,
 })
 export class LeavingOnes {
@@ -47,7 +49,11 @@ export class LeavingOnes {
 
   protected readonly keyOf = keyOf;
   /** The last one is nearest to the button that has closed it. */
-  protected readonly shown = computed(() => this._desk.leaving().toReversed().slice(0, MOST));
+  protected readonly shown = computed(() => {
+    const all = this._desk.leaving().toReversed();
+    const isWith = (one: LeavingView, other: LeavingView): boolean => one === other || (one.together !== undefined && one.together === other.together);
+    return all.filter((one, place) => all.findIndex((other) => isWith(one, other)) === place).slice(0, MOST).map((one) => ({ one, count: all.filter((other) => isWith(one, other)).length }));
+  });
 
   private readonly _desk = inject(Desk);
 }

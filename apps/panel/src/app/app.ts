@@ -111,6 +111,7 @@ export class App {
     new: () => { this.doing.begin('new'); },
     rename: () => { this.doing.begin('name'); },
     close: () => { this.askToClose(); },
+    'close-finished': () => { this.closeFinished(); },
     'bring-back': () => { const last = this.desk.leaving().at(-1); if (last !== undefined) void this.bringBack(last.address); },
     move: ({ way }) => { this.desk.step(way); },
     files: () => { this.showFiles(!this.files().open); },
@@ -126,6 +127,7 @@ export class App {
   /** A key that has nothing to do now is for the agent. */
   private readonly _isIdle: Readonly<Partial<Record<Action['kind'], () => boolean>>> = {
     'bring-back': () => this.desk.leaving().length === 0,
+    'close-finished': () => this.desk.finished().length === 0,
     dismiss: () => !this.desk.canDismiss() || this.doing.creating(),
   };
 
@@ -181,6 +183,15 @@ export class App {
     const isBusy = inTheMiddle(terminal.state);
     this.doing.begin(isBusy ? 'close' : null);
     if (!isBusy) this._end(terminal);
+  }
+
+  /** All of its group who have done their work. When the one in front goes too, the first of the group comes there. */
+  protected closeFinished(): void {
+    const terminal = this.desk.chosen();
+    if (terminal === null || this.doing.creating()) return;
+    const [first] = this.desk.group();
+    if (terminal.canGo && first?.canGo === false) this.choose(first.address);
+    void this.desk.ask({ kind: 'close-finished', terminal: terminal.address });
   }
 
   protected dismiss(): void {

@@ -1,7 +1,7 @@
 import type { TerminalView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rowsIn } from '../testing/look';
-import { ALT, find, inFront, key, lay, openPage, page, program, root } from '../testing/open-page';
+import { ALT, find, inFront, key, lay, openPage, page, press, program, root, send } from '../testing/open-page';
 import { marked, terminal } from '../testing/pretend-connection';
 
 const at = (number: number): { readonly machine: string; readonly number: number } => ({ machine: 'home', number });
@@ -9,6 +9,9 @@ const MAIN = terminal(1, { kind: 'working' }, { group: 1 });
 const REVIEW = marked(7, 'asks', { name: 'review', group: 1, openedBy: 'task 1' });
 const TEST = terminal(8, { kind: 'background' }, { name: 'test', group: 1 });
 const OTHER = terminal(2);
+
+/** The keyboard stays where it is, in the terminal mostly, when the person presses this with the mouse. */
+const keepsTheKeyboard = (selector: string): boolean => !find(selector).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
@@ -66,5 +69,98 @@ describe('Alt with a number', () => {
     expect(inFront()).toBe('task 2');
     await key('Digit2', ALT);
     expect(inFront()).toBe('task 1');
+  });
+});
+
+it('the heading says which agent has opened a terminal, and the number that agent knows it by', async () => {
+  await lay([MAIN, REVIEW, OTHER]);
+  expect(root().querySelector('g-terminal-head .opened')).toBeNull();
+  await press('review');
+  expect(find('g-terminal-head .opened').textContent).toBe('t7, opened by task 1');
+});
+
+describe('those who have finished in a group', () => {
+  const SHIFT_ALT = { ...ALT, shiftKey: true };
+  const DONE = [{ ...REVIEW, reason: null, canGo: true }, marked(8, 'unseen', { name: 'test', group: 1, canGo: true })] as const;
+  const button = (): string | null => root().querySelector('g-terminal-head .finished')?.textContent.trim().replaceAll('\u00A0', ' ') ?? null;
+
+  it('are closed with one press at any of them, and it is said how many nobody has looked at. Elsewhere there are none, and the key is for the agent', async () => {
+    await lay([MAIN, ...DONE, OTHER]);
+    expect(button()).toBe('Close 2 finished, 1 not seen Alt+Shift+X');
+    expect(keepsTheKeyboard('.finished')).toBe(true);
+    find('.finished').click();
+    await key('KeyX', SHIFT_ALT);
+    await press('New terminal');
+    await key('KeyX', SHIFT_ALT);
+    // Behind the form nobody sees who that would be.
+    expect(program.deeds).toStrictEqual([1, 2].map(() => ({ kind: 'close-finished', terminal: at(1) })));
+    await press('Cancel');
+    await lay([MAIN, DONE[0], OTHER]);
+    expect(button()).toBe('Close 1 finished Alt+Shift+X');
+    await press('task 2');
+    program.forget();
+    expect(button()).toBeNull();
+    await key('KeyX', SHIFT_ALT);
+    expect(program.deeds).toMatchObject([{ kind: 'type', terminal: at(2) }]);
+    await press('New terminal');
+    program.forget();
+    await key('KeyX', SHIFT_ALT);
+    expect(program.deeds).toStrictEqual([]);
+  });
+
+  it('the first of the group comes to the front when the one there goes too', async () => {
+    await lay([MAIN, ...DONE, OTHER]);
+    await press('test');
+    await key('KeyX', SHIFT_ALT);
+    expect([inFront(), program.deeds.at(-1)]).toStrictEqual(['task 1', { kind: 'close-finished', terminal: at(8) }]);
+    await lay([{ ...DONE[0], name: 'first' }, DONE[1], OTHER]);
+    await press('test');
+    await key('KeyX', SHIFT_ALT);
+    expect(inFront()).toBe('test');
+  });
+
+  it('come back together', async () => {
+    const leaving = [7, 8, 9].map((number) => ({ address: at(number), name: `task ${number}`, leftMs: 9000, ...(number === 9 ? {} : { together: 7 }) }));
+    await lay([MAIN, OTHER], { leaving });
+    expect([...root().querySelectorAll('g-leaving-one')].map((one) => one.querySelector('span')?.textContent)).toStrictEqual(['task 9 is closed', '2 terminals are closed']);
+    find('g-leaving-one:last-child button').click();
+    expect(program.deeds).toStrictEqual([{ kind: 'bring-back', terminal: at(8) }]);
+  });
+});
+
+describe('a new terminal below another one', () => {
+  const box = (): HTMLInputElement | null => root().querySelector('g-new-terminal input[name=under]');
+  const says = (): string | null => box()?.closest('label')?.textContent.trim() ?? null;
+  const words = async (text: string): Promise<void> => { const field = find('textarea[name=words]') as HTMLTextAreaElement; field.value = text; field.dispatchEvent(new Event('input', { bubbles: true })); await page.whenStable(); };
+  const OPEN = { kind: 'open', name: '', agent: 'first' };
+
+  it('stands there when the person says so, and by itself when they do not. It is the group of the one in front', async () => {
+    await lay([OTHER, MAIN, REVIEW]);
+    await press('review');
+    await press('New terminal');
+    expect([says(), box()?.checked]).toStrictEqual(['Under task 1', false]);
+    await send();
+    box()?.click();
+    await send();
+    expect(program.deeds).toMatchObject([OPEN]);
+    program.answer('no');
+    await vi.waitFor(() => { expect((find('button', 'Start') as HTMLButtonElement).disabled).toBe(false); });
+    await send();
+    expect([program.deeds[0], program.deeds[1]]).toStrictEqual([{ ...OPEN, folder: 'C:\\work\\7' }, { ...OPEN, folder: 'C:\\work\\7', under: at(1) }]);
+  });
+
+  it('is meant for the same one when the person comes back to the form, and there is no such place when that has gone', async () => {
+    await lay([MAIN, OTHER]);
+    await press('New terminal');
+    box()?.click();
+    await words('go on');
+    await press('Cancel');
+    await press('task 2');
+    await press('New terminal');
+    expect([says(), box()?.checked]).toStrictEqual(['Under task 1', true]);
+    await lay([OTHER]);
+    expect(box()).toBeNull();
+    await send();
+    expect(program.deeds.at(-1)).toStrictEqual({ ...OPEN, folder: 'C:\\work\\1', words: 'go on' });
   });
 });

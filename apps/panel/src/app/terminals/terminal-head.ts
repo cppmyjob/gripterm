@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { reasonShown } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { isFirst } from './presses';
@@ -16,13 +17,17 @@ import { type Field, type WrittenDown, WritingDown } from './writing-down';
       <h1><button type="button" [title]="terminal().name + '\n\nPress it to write another name (Alt+E)'" (click)="write.emit('name')">{{ terminal().name }}</button></h1>
       <button type="button" class="note" [class.none]="terminal().note === null" title="Your own words about it. They stand in the list too, until you take them away (Alt+E, then Tab)" (click)="write.emit('note')">{{ terminal().note ?? 'note' }}</button>
     }
-    <p>{{ desk.agentOf(terminal().agent).title }}</p>
+    @if (terminal().openedBy; as opener) { <p class="opened" title="An agent there has opened this terminal, and knows it by this number">t{{ terminal().address.number }}, opened by {{ opener }}</p> }
+    <p class="agent">{{ desk.agentOf(terminal().agent).title }}</p>
     <p class="folder" [title]="terminal().folder"><bdi>{{ terminal().folder }}</bdi></p>
     @if (desk.canDismiss()) { <button type="button" title="Take this off the list without an answer" (mousedown)="$event.preventDefault()" (click)="dismiss.emit()">Dismiss <kbd>Alt+S</kbd></button> }
+    @if (gathers(); as words) {
+      <button type="button" class="finished" title="Close everybody below the first of this group whose work is done" (mousedown)="$event.preventDefault()" (click)="isFirst($event) && gathering.emit()">{{ words }} <kbd>Alt+Shift+X</kbd></button>
+    }
     <button type="button" class="quiet" (click)="isFirst($event) && closing.emit()">Close</button>
   `,
   styles: `
-    :host { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 12px 0 16px; border-bottom: 1px solid var(--field); }
+    :host { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 12px 0 16px; border-bottom: 1px solid var(--field); container-type: inline-size; }
     g-writing-down { flex: 0 1 auto; }
     button { flex: none; }
     h1 { display: flex; flex: 0 1 auto; min-width: 0; margin: 0 -9px; }
@@ -35,6 +40,15 @@ import { type Field, type WrittenDown, WritingDown } from './writing-down';
     p { flex: none; margin: 0; overflow: hidden; color: var(--dim); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
     /* The end of a path says more than its beginning, so the beginning is what is cut. */
     .folder { flex: 1 1 0; direction: rtl; text-align: left; }
+    .opened { flex: 0 1 auto; min-width: 60px; }
+    .finished { background: none; }
+    /* Beside the files there is little room. What the list says too gives way, and the longest words take two rows. */
+    @container (max-width: 760px) {
+      h1 { min-width: 96px; }
+      kbd, .opened, .agent, .folder, .none { display: none; }
+      .finished { max-width: 128px; padding-block: 0; font-size: 12px; line-height: 1.2; text-align: left; }
+      .quiet { margin-left: auto; }
+    }
   `,
 })
 export class TerminalHead {
@@ -44,8 +58,17 @@ export class TerminalHead {
   public readonly write = output<Field>();
   public readonly written = output<WrittenDown>();
   public readonly dismiss = output();
+  /** Those who have finished in its group shall go. */
+  public readonly gathering = output();
   public readonly closing = output();
 
   protected readonly desk = inject(Desk);
   protected readonly isFirst = isFirst;
+  /** How many have finished, and at how many of them nobody has looked; nothing when there are none. With little room it breaks after the comma. */
+  protected readonly gathers = computed(() => {
+    const finished = this.desk.finished();
+    const unseen = finished.filter((one) => reasonShown(one)?.kind === 'unseen').length;
+    const parts = [...(finished.length === 0 ? [] : [`Close ${finished.length} finished`]), ...(unseen === 0 ? [] : [`${unseen} not seen`])];
+    return parts.map((part) => part.replaceAll(' ', '\u00A0')).join(', ');
+  });
 }

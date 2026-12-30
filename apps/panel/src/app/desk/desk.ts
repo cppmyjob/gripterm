@@ -32,6 +32,11 @@ export class Desk {
     return this.terminals().find(({ address }) => wanted !== null && sameAddress(address, wanted)) ?? null;
   });
 
+  /** Everybody in the group of the one in front, from the top. */
+  public readonly group = computed(() => { const terminal = this.chosen(); return terminal === null ? [] : groupOf(this.terminals(), terminal); });
+  /** Those of them who have done their work and can be closed. */
+  public readonly finished = computed(() => this.group().filter(({ canGo }) => canGo));
+
   /** The person can say of the terminal in front that nobody has to come for what the window has concluded. What they have only not seen goes by itself. */
   public readonly canDismiss = computed(() => { const terminal = this.chosen(); const why = terminal === null ? null : reasonShown(terminal); return why !== null && why.kind !== 'unseen'; });
   /** By the clock of this page, once a second: what time it is, and how long ago the program has said all this. */

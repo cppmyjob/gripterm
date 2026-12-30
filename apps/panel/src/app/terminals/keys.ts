@@ -1,6 +1,6 @@
 /** What a person can ask the window for without a mouse. */
 export type Action =
-  | { readonly kind: 'bring-back' | 'close' | 'dismiss' | 'files' | 'full-width' | 'give-path' | 'new' | 'next-part' | 'next-waiting' | 'rename' | 'settings' | 'shut-file' }
+  | { readonly kind: 'bring-back' | 'close' | 'close-finished' | 'dismiss' | 'files' | 'full-width' | 'give-path' | 'new' | 'next-part' | 'next-waiting' | 'rename' | 'settings' | 'shut-file' }
   | { readonly kind: 'go'; readonly place: number }
   /** The terminal in front changes its place in the list. */
   | { readonly kind: 'move'; readonly way: 'down' | 'up' };
@@ -49,7 +49,8 @@ function withAlt(code: string): Action | null {
 /** Null when the key is not ours and goes to the agent. */
 export function actionOf(event: KeyboardEvent): Action | null {
   const { code, altKey, ctrlKey } = event;
-  if (event.shiftKey || event.metaKey) return null;
+  if (event.metaKey) return null;
+  if (event.shiftKey) return code === 'KeyX' && altKey && !ctrlKey ? { kind: 'close-finished' } : null;
   // Ctrl with Alt is AltGr, and that types letters on many keyboards. F6 goes round as in many programs.
   if (altKey === ctrlKey) return code === 'F6' && !altKey ? { kind: 'next-part' } : null;
   return ctrlKey ? withCtrl(event) : withAlt(code);
