@@ -45,8 +45,8 @@ describe('the conversations an agent has had in a folder', () => {
 
   it('are none when the agent cannot say, is not known, or the folder is only half written', async () => {
     const { agent, asked } = agentWith(null);
-    const { kind, title, command, line, launch } = agent;
-    const silent: Agent = { kind, title, command, line, launch };
+    const silent = { ...agent };
+    Reflect.deleteProperty(silent, 'earlier');
     expect([await tell(agent), await tell(silent), await tell(agent, { kind: 'second' }), await tell(agent, { folder: '/no/such/fol' })]).toStrictEqual(Array.from({ length: 4 }, () => ({ conversations: [] })));
     expect(asked).toHaveLength(4);
   });

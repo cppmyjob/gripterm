@@ -201,6 +201,21 @@ describe('a name', () => {
     expect([...root().querySelectorAll('g-terminal-head button')].map((button) => button.textContent.trim())).toStrictEqual(['Close']);
   });
 
+  it('begins with the one it has now, also when another one was written before', async () => {
+    const field = (): string => (document.activeElement as HTMLInputElement).value;
+    await lay([terminal(1, { kind: 'idle' }, { name: 'first' }), terminal(2, { kind: 'idle' }, { name: 'second' })]);
+    await key('KeyE', ALT);
+    const names = [field()];
+    await send();
+    await key('Digit2', ALT);
+    await key('KeyE', ALT);
+    names.push(field());
+    await key('Escape');
+    await lay([terminal(1), terminal(2, { kind: 'idle' }, { name: 'third' })]);
+    await key('KeyE', ALT);
+    expect([...names, field()]).toStrictEqual(['first', 'second', 'third']);
+  });
+
   it.each([['Escape', 'other', 0], ['nothing at all', '  ', 0], ['Enter on the one that stands there: that is their word now', 'old', 1]])('is the word of the person or stays as it was, after %s', async (how, text, deeds) => {
     await lay([terminal(1, { kind: 'idle' }, { name: 'old' })]);
     await pressTheName();

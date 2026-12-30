@@ -68,6 +68,19 @@ it.each([['hidden', null], ['taken for older words', 'fix']])('a line that is %s
   expect(looks).toBeLessThan(120);
 });
 
+it('Enter at a question that lies over the line sends nothing of what is begun there', async () => {
+  line = 'fix';
+  reader.typed();
+  await pass(500);
+  line = null;
+  reader.sent();
+  await pass(1000);
+  line = 'fix';
+  reader.moved();
+  await pass(60_000);
+  expect(told.filter((isBegun) => !isBegun)).toStrictEqual([]);
+});
+
 it('when the program ends while somebody looks, nothing is told and nobody looks again', async () => {
   const last: LineReader = new LineReader(async () => { looks += 1; last.stop(); return await Promise.resolve('fix'); }, (isBegun) => { told.push(isBegun); });
   last.sent();
