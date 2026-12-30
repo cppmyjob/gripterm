@@ -48,6 +48,11 @@ describe.each([['0.129.0', older], ['0.180.0', newer]])('the last answer of Code
     expect(above(...rows)).toStrictEqual({ kind: 'nothing' });
   });
 
+  it('is what the program says about it when its service has refused', () => {
+    expect(above('\u203A go on', '', '\u26A0 Model metadata not found.', '', '\u25A0 stream disconnected before completion: the server', '  is overloaded')).toStrictEqual({ kind: 'nothing', refusal: 'stream disconnected before completion: the server is overloaded' });
+    expect(above('\u25A0 {"error":{"message":"The model \\"x\\" is not there.","type":"invalid_request_error"}}')).toStrictEqual({ kind: 'nothing', refusal: 'The model "x" is not there.' });
+  });
+
   it('there was no turn when the conversation was made shorter', () => {
     expect(above(`${POINT}Shall I move it?`, '', `${POINT}Context compacted \u00B7 0s`, '', '\u26A0 Heads up: Long threads can be less accurate.')).toStrictEqual({ kind: 'shortened' });
   });

@@ -41,7 +41,7 @@ const goTo = async (name: string): Promise<void> => { await window.page.keyboard
 const says = async (name: string, word: string, words: string | null): Promise<void> => { await expect.poll(async () => await window.says(name), SOON).toStrictEqual({ word, words }); };
 const title = async (): Promise<string> => await window.page.title();
 /** Writes to one of them and goes back to the one in front. */
-async function orders(agent: RealAgent, name: string, order: 'answer' | 'ask' | 'wonder'): Promise<void> {
+async function orders(agent: RealAgent, name: string, order: 'answer' | 'ask' | 'fail' | 'wonder'): Promise<void> {
   await goTo(name);
   await handsOf(window, agent, name).write(`order:${order} for:${name} please`);
   await goTo(FRONT);
@@ -81,6 +81,14 @@ describe.each(BOTH)('%s', (_title, agent, name) => {
     await handsOf(window, agent, name).refuse();
     await goTo(FRONT);
     await says(name, 'free', null);
+  });
+
+  it('has got nowhere because its service has refused, and the list says so in its words. It may have tried for half a minute', async () => {
+    await orders(agent, name, 'fail');
+    await expect.poll(async () => await window.says(name), { timeout: 60_000 }).toStrictEqual({ word: 'not seen yet', words: expect.stringContaining('The service does not like this.') as string });
+    await goTo(name);
+    await says(name, 'free', null);
+    await goTo(FRONT);
   });
 
   it('was stopped by the person, who was there', async () => {

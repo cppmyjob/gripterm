@@ -70,15 +70,20 @@ describe('the last answer of Claude Code', () => {
     expect(said(...['  \u2502 Place \u2502 Price \u2502', '\u25CF Shall I move it?', '', '  \u2502 5? \u2502', '', DONE, ''].map(beside), ...LINE.slice(1))).toStrictEqual(answer('Shall I move it?'));
   });
 
-  it.each([
+  it.each<[string, readonly string[], object?]>([
     ['somebody has written more than one row, and nothing came back', ['\u25CF It is done.', '', '\u276F go on', '  with the cart?', '', DONE]],
     ['somebody has stopped it', ['\u25CF I have looked at half of it. Shall I', '', '\u2237 Interrupted \u00B7 What should Claude do instead?']],
-    ['its service has refused', ['\u276F go on', '', '\u2237 API Error: 400 Why?']],
+    ['its service has refused', ['\u276F go on', '', '\u2237 API Error: 400 Why?'], { refusal: 'API Error: 400 Why?' }],
     ['it had nothing to say', ['\u25CF It is done.', '', DONE, '', '\u276F go on', '', DONE]],
     ['the last thing is what it has done', ['\u25CF Shall I build it?', '', '\u25CF Bash(npm run build)', '  \u23BF  Interrupted \u00B7 What should Claude do instead?']],
     ['the screen is empty', []],
-  ])('is not there when %s', (_when, rows) => {
-    expect(above(...rows)).toStrictEqual({ kind: 'nothing' });
+  ])('is not there when %s', (_when, rows, more = {}) => {
+    expect(above(...rows)).toStrictEqual({ kind: 'nothing', ...more });
+  });
+
+  it('is what the program says about it when its service has refused, however many models it has tried before', () => {
+    const refused = (...rows: readonly string[]): unknown => above('\u25CF It is half done.', '', '\u276F go on', '', '\u2237 Switched to Opus 5.5 because Opus 5.6 returned an error', '', ...rows, '', DONE);
+    expect(refused('\u2237 API Error: the server is', '  overloaded', '', '  Try again later.')).toStrictEqual({ kind: 'nothing', refusal: 'API Error: the server is overloaded' });
   });
 
   it('there was no turn when the conversation was made shorter by itself: the last answer is only drawn again', () => {

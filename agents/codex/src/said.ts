@@ -9,6 +9,12 @@ const SHORTENED = `${POINT}Context compacted`;
 const ASIDE = /^[\u26A0\u256D\u2502\u2570\u2500]/u;
 const TIP = /^\s+\u2514 Tip: /u;
 const SCROLLED = '\u2193 Back to bottom';
+/** The person has stopped it, or it says what has gone wrong. */
+const MISHAP = '\u25A0 ';
+const STOPPED = /^Conversation interrupted\b/u;
+/** Some of that it only hands on as it has come. */
+const HANDED_ON = /"message":\s*"((?:[^"\\]|\\.)*)"/u;
+const ESCAPED = /\\(["\\/])/gu;
 
 const FIRST_ANSWER = /^\s*(?:\u203A )?1\. \S/u;
 const MARKED_ANSWER = /^\s*\u203A \d+\. \S/u;
@@ -46,16 +52,28 @@ function answerOf(rows: readonly string[], isWhole: boolean): Said {
   return paragraphs.length === 0 ? { kind: 'nothing' } : { kind: 'answer', paragraphs, isWhole };
 }
 
+function mishapOf(rows: readonly string[]): Said {
+  const [what = ''] = paragraphsOf(rows.map((row) => (row.startsWith(MISHAP) ? row.slice(MISHAP.length) : row)));
+  if (STOPPED.test(what)) return { kind: 'nothing' };
+  return { kind: 'nothing', refusal: HANDED_ON.exec(what)?.[1]?.replaceAll(ESCAPED, '$1') ?? what };
+}
+
+/** The sign it begins with says what it is. What the agent has done has the point of an answer too, and a bright one. */
+function begunBy([first = '', ...rest]: readonly string[], isDone: boolean): Said {
+  if (first.startsWith(SHORTENED)) return { kind: 'shortened' };
+  if (first.startsWith(MISHAP)) return mishapOf([first, ...rest]);
+  return first.startsWith(POINT) && !isDone ? answerOf([first, ...rest], true) : { kind: 'nothing' };
+}
+
 /** What begins with the last sign at the left edge, from the bottom up, until it is something that was said or done. */
 function lastOf(rows: readonly string[], written: readonly string[]): Said {
   const at = rows.findLastIndex((row) => SIGN.test(row));
   if (at === -1) return answerOf(rows, false);
   const [first = '', ...rest] = rows.slice(at);
   if (ASIDE.test(first)) return lastOf(rows.slice(0, at), written);
-  if (first.startsWith(SHORTENED)) return { kind: 'shortened' };
   // In the first row the words of the person stay while a long answer moves up behind them.
   if (PERSON.test(first)) return at === 0 ? answerOf(rest, false) : { kind: 'nothing' };
-  return first.startsWith(POINT) && written[at]?.startsWith(POINT) !== true ? answerOf([first, ...rest], true) : { kind: 'nothing' };
+  return begunBy([first, ...rest], written[at]?.startsWith(POINT) === true);
 }
 
 /** What Codex has said last, or what it asks. What is pale from one end of a row to the other the program has written itself. */

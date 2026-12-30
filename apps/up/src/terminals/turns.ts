@@ -52,6 +52,8 @@ export class Turns {
   private _dueUntil = 0;
   /** What was told so far, while there are none. */
   private _told: 'nothing' | 'silent' | 'stopped' | null = null;
+  /** What the program has said of a service that refused, as far as that was told. */
+  private _refusal: string | null = null;
   /** Looks once more when words would have been drawn long ago. */
   private _silence: ReturnType<typeof setTimeout> | null = null;
   private _enteredAt = LONG_AGO;
@@ -160,6 +162,7 @@ export class Turns {
     this._overAt = Date.now();
     this._dueUntil = Infinity;
     this._told = null;
+    this._refusal = null;
     clearTimeout(this._silence ?? undefined);
     this._silence = setTimeout(() => { this.moved(); }, WORDS_WITHIN_MS);
   }
@@ -214,8 +217,8 @@ export class Turns {
       case 'answer': this._judgeAnswer(said); break;
       case 'choice': this._hasChoice = true; this._tellOver('question', beginningOf([said.words])); break;
       case 'shortened': this._tellOver('shortened'); break;
-      case 'nothing':
-      case undefined: this._judgeNothing(said === null); break;
+      case 'nothing': this._judgeNothing(false, said.refusal); break;
+      case undefined: this._judgeNothing(true); break;
     }
   }
 
@@ -231,18 +234,19 @@ export class Turns {
   }
 
   /** There may be some later: the drawing takes a while, or somebody has scrolled up. It is told all the same, once. */
-  private _judgeNothing(isHidden: boolean): void {
-    const how = isHidden ? 'nothing' : this._howWithoutWords();
+  private _judgeNothing(isHidden: boolean, refusal = this._refusal): void {
+    const how = isHidden ? 'nothing' : this._howWithoutWords(refusal !== null);
     // What was stopped has left an old answer on the screen, and that may be drawn anew at any time.
     if (how === 'stopped') this._dueUntil = this._overAt + WORDS_WITHIN_MS;
-    // It is certain once, also when somebody has scrolled up since.
-    if (this._told === 'stopped' || this._told === 'silent' || this._told === how) return;
+    // It is certain once, also when somebody has scrolled up since. Only what the program says of a refusal is more certain than that.
+    if (refusal === this._refusal && (this._told === 'stopped' || this._told === 'silent' || this._told === how)) return;
     this._told = how;
-    this._around.tell({ kind: 'turn-over', how, at: this._overAt }, null);
+    this._refusal = refusal;
+    this._around.tell({ kind: 'turn-over', how, at: this._overAt }, refusal === null ? null : beginningOf([refusal]));
   }
 
-  private _howWithoutWords(): 'nothing' | 'silent' | 'stopped' {
-    if (this._isStopped || this._overAt - this._chosenAt < REFUSED_WITHIN_MS) return 'stopped';
+  private _howWithoutWords(isRefused: boolean): 'nothing' | 'silent' | 'stopped' {
+    if (!isRefused && (this._isStopped || this._overAt - this._chosenAt < REFUSED_WITHIN_MS)) return 'stopped';
     return Date.now() - this._overAt < WORDS_WITHIN_MS ? 'nothing' : 'silent';
   }
 

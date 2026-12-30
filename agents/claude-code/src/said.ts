@@ -11,7 +11,8 @@ const POINT = '\u25CF ';
 const ANGLE = /^\s+\u23BF/u;
 /** These have the point of an answer or the sign of a mishap, and what stands above them holds. */
 const OWN = /^[\u2237\u25CF] (?:Background command "|How is Claude doing this session\?|Ran \d+ stop hook|Task ")/u;
-const MISHAP = '\u2237';
+const MISHAP = /^\u2237 ?/u;
+const STOPPED = /^Interrupted\b/u;
 const SHORTENED = /^\s+\u23BF\s+Compacted/u;
 /** After an hour of rest. Nobody has seen how that is drawn, only what it says. */
 const SHORTENED_AT_REST = /^\W*Compacted while idle\b/u;
@@ -74,6 +75,12 @@ const answerOf = (rows: readonly string[], isWhole: boolean): Said => {
   return paragraphs.length === 0 ? { kind: 'nothing' } : { kind: 'answer', paragraphs, isWhole };
 };
 
+/** Either the person has stopped it, or the program says what has gone wrong. */
+function mishapOf(rows: readonly string[]): Said {
+  const [what = ''] = paragraphsOf(rows.map((row) => row.replace(MISHAP, '')));
+  return STOPPED.test(what) ? { kind: 'nothing' } : { kind: 'nothing', refusal: what };
+}
+
 /** By a command of the person, which stands above that, or by itself. */
 const isShortened = (first: string, rest: readonly string[]): boolean => [first, ...rest].some((row) => SHORTENED_AT_REST.test(row)) || (first.startsWith(PERSON) && rest.some((row) => SHORTENED.test(row)));
 
@@ -86,7 +93,7 @@ function lastOf(rows: readonly string[]): Said {
   // In the first row the words of the person stay while a long answer moves up behind them.
   if (first.startsWith(PERSON)) return at === 0 ? answerOf(rest, false) : { kind: 'nothing' };
   if (OWN.test(first)) return lastOf(rows.slice(0, at));
-  if (first.startsWith(MISHAP)) return { kind: 'nothing' };
+  if (MISHAP.test(first)) return mishapOf([first, ...rest]);
   if (!first.startsWith(POINT)) return lastOf(rows.slice(0, at));
   return withoutHook(rest).some((row) => ANGLE.test(row)) ? { kind: 'nothing' } : answerOf([first, ...rest], true);
 }
