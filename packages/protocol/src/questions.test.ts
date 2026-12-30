@@ -59,7 +59,7 @@ const ANSWERS: readonly Told[] = [
     recent: [{ path: 'C:\\shop\\a.ts', agoMs: 10, mark: 'added', lines: { more: 1, fewer: 0 }, boxes: null }, { path: 'C:\\plan.md', agoMs: 0, mark: null, lines: null, boxes: { ticked: 1, all: 2 } }],
   },
   { kind: 'work', folders: [], recent: [], again: null },
-  { kind: 'earlier', conversations: [{ id: 'c1', called: 'main talk', isNamed: true, agoMs: 60_000, isOpen: true }, { id: 'c2', called: 'look at the prices', isNamed: false, agoMs: 0, isOpen: false }] },
+  { kind: 'earlier', conversations: [{ id: 'c1', called: 'main talk', note: 'waits for Ben', isNamed: true, agoMs: 60_000, isOpen: true }, { id: 'c2', called: 'look at the prices', note: null, isNamed: false, agoMs: 0, isOpen: false }] },
   { kind: 'folders', folders: [{ path: 'C:\\shop', entries: [{ name: 'src', isFolder: true, isIgnored: false, isRepository: false }], inAll: 1, trouble: null }] },
   { kind: 'names', folders: [{ path: 'C:\\shop', files: ['src/a.ts'] }] },
   { kind: 'make', path: 'C:\\shop\\docs\\a.md' },

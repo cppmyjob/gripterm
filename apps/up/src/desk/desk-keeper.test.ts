@@ -2,7 +2,7 @@ import type { Address, Agent, Author, Desk, Seen, TerminalState } from '@gripter
 import type { ScreenPart, Size } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ready } from '../programs/prepare';
-import { SILENT } from '../testing/silent';
+import { FORGETS, SILENT } from '../testing/silent';
 import { DeskKeeper, type PlaceHears } from './desk-keeper';
 
 const HERE: Author = { kind: 'person', at: 'here' };
@@ -60,6 +60,7 @@ const keep = (desk = emptyDesk()): DeskKeeper => new DeskKeeper(desk, {
   prepare: async (_agent, { name }) => { await looking; return ready(name); },
   cannotStart: async () => await Promise.resolve(cannot),
   place: (size, hears, whose) => { const place = new PretendPlace(size, hears, whose); places.push(place); return place; },
+  conversations: FORGETS,
   save: (one) => { saved.push(one); },
   changed: (one) => { desks.push(one); },
 });

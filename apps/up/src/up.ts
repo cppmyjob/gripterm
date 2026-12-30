@@ -28,6 +28,7 @@ import { type FullEnv, ownEnvironment } from './programs/environment';
 import { type Found, findProgram } from './programs/find-program';
 import { earlier } from './programs/earlier';
 import { cannotStart, prepare } from './programs/prepare';
+import { Conversations } from './storage/conversations';
 import { dataFolder } from './storage/data-folder';
 import { DeskFile } from './storage/desk-file';
 import { Memo } from './storage/memo';
@@ -129,7 +130,7 @@ function longName(folder: string): string {
 }
 
 /** The files of this computer, as they are seen from the terminals. */
-function filesAround(keeper: DeskKeeper, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
+function filesAround({ keeper, conversations }: { readonly keeper: DeskKeeper; readonly conversations: Conversations }, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
   const env = ownEnvironment(given);
   const { locale } = Intl.DateTimeFormat().resolvedOptions();
   const reach = new Reach(() => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? [])]));
@@ -152,7 +153,7 @@ function filesAround(keeper: DeskKeeper, { env: given, home, agents, programs, t
   const elsewhere: Knows['elsewhere'] = async (wanted) => (wanted.what === 'browser' ? await programs.open(wanted) : await reach.to(wanted.path, async () => await programs.open(wanted)));
   const roots = (): readonly string[] => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? []), ...(places?.found ?? [])]);
   return { works, reach, errands, answer: answersFrom({
-    ...texts({ reach, home, locale }), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
+    ...texts({ reach, home, locale }), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, notesOf: (kind) => conversations.notesOf(kind), around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
     folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
     names: async ({ folders }) => ({ folders: await allNames(folders, { git, reach, keepers: new Keepers(home) }) }),
   }) };
@@ -170,6 +171,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
 
   const memo = new Memo('The list of terminals', file, complain);
   const settled = new Settled(desk, (now) => { memo.write(now); });
+  const conversations = new Conversations(data, complain);
   const linesFor = changes();
   const tellWords = whenOthers<readonly WordsView[]>((words) => { tell({ kind: 'words', words }); });
   const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), version, windowsBuild, folder, agents: views });
@@ -178,6 +180,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     prepare: async (agent, terminal, hasDoor) => await prepare(agent, terminal, around, door.wayFor(terminal.address, hasDoor)),
     cannotStart: async (agent, wanted) => await cannotStart(agent, wanted, around),
     place: (size, tells, whose) => new Place({ size, windowsBuild, ...tells, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
+    conversations,
     save: (now) => { settled.write(now); },
     changed: (now, words) => {
       for (const line of linesFor(now)) journal.write(line);
@@ -187,7 +190,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
       door.changed();
     },
   });
-  const { works, reach, answer, errands } = filesAround(keeper, options, { journal, complain, tell });
+  const { works, reach, answer, errands } = filesAround({ keeper, conversations }, options, { journal, complain, tell });
   const door: Door = new Door({
     keeper, url: doorAt, version: version.number, agents: () => views.filter(({ found }) => found).map(({ kind }) => kind),
     looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },

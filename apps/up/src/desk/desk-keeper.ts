@@ -1,6 +1,7 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, keyOf, learn, obey, sameAddress } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, keyOf, learn, leftOn, obey, sameAddress, withNotesOf } from '@gripterm/core';
 import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
+import type { Conversations } from '../storage/conversations';
 import type { Place } from '../terminals/place';
 import { putIn } from '../terminals/put-in';
 import { LastWords } from './last-words';
@@ -23,6 +24,8 @@ interface World {
   readonly prepare: (agent: Agent, terminal: Terminal, hasDoor: boolean) => Promise<NotNow | Ready>;
   readonly cannotStart: (agent: Agent, wanted: { readonly folder: string; readonly words: string }) => Promise<string | null>;
   readonly place: (size: Size, hears: PlaceHears, whose: Address) => Stage;
+  /** Remembers what was noted about a conversation when no terminal is in it any more. */
+  readonly conversations: Pick<Conversations, 'keep' | 'notesOf'>;
   readonly save: (desk: Desk) => void;
   /** `words` are the last ones of its agents, as far as they stand in the list. They go nowhere but to a page. */
   readonly changed: (desk: Desk, words: readonly WordsView[]) => void;
@@ -304,8 +307,11 @@ export class DeskKeeper {
     await this._start(terminal);
   }
 
-  private _become(desk: Desk): void {
-    if (desk === this._desk) return;
+  private _become(next: Desk): void {
+    if (next === this._desk) return;
+    const { conversations } = this._world;
+    for (const left of leftOn(this._desk, next)) conversations.keep(left);
+    const desk = withNotesOf(this._desk, next, (agent, id) => conversations.notesOf(agent)(id));
     this._desk = desk;
     this._world.save(desk);
     this._world.changed(desk, this.words);

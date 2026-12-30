@@ -6,7 +6,7 @@ import { PATIENTLY } from '../testing/patience';
 import { terminal } from '../testing/pretend-connection';
 
 const HOUR = 3_600_000;
-const talk = (id: string, called: string, over: Partial<EarlierView> = {}): EarlierView => ({ id, called, isNamed: true, agoMs: 5 * HOUR, isOpen: false, ...over });
+const talk = (id: string, called: string, over: Partial<EarlierView> = {}): EarlierView => ({ id, called, note: null, isNamed: true, agoMs: 5 * HOUR, isOpen: false, ...over });
 const TALKS = [talk('c1', 'SHOP-101 delivery', { isOpen: true }), talk('c2', 'look at the prices', { isNamed: false }), talk('c3', 'main talk', { agoMs: 72 * HOUR })];
 const VISITED = [{ folder: 'C:\\work\\1', agoMs: 60_000 }, { folder: 'C:\\shop\\api', agoMs: 7_200_000 }];
 
@@ -61,6 +61,14 @@ describe('the conversations the agent has had in this folder', () => {
     expect(rows()).toStrictEqual(['> New conversation called “talk b”']);
     await send();
     expect(program.deeds).toStrictEqual([{ ...OPEN, name: 'talk b' }]);
+  });
+
+  it('what the person has noted stands beside it, and finds it too', async () => {
+    await answers(1, [talk('c4', 'delivery', { note: 'waits for Ben' }), ...TALKS]);
+    expect(rows().slice(1, 3)).toStrictEqual(['delivery waits for Ben 5 h', 'SHOP-101 delivery open now']);
+    await write('name', 'for ben');
+    expect(rows()).toStrictEqual(['> New conversation called “for ben”', 'delivery waits for Ben 5 h']);
+    expect([...root().querySelectorAll('g-conversations mark')].map((mark) => mark.textContent)).toStrictEqual(['', 'for Ben']);
   });
 
   it('the letters that have found one are not its new name', async () => {

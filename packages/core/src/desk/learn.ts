@@ -4,7 +4,7 @@ import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
 import type { Terminal } from '../terminal/terminal';
-import { type Desk, change, find } from './desk';
+import { type Desk, change, find, sameConversation } from './desk';
 import { doneAfter } from './finished';
 import { findLeaving } from './leaving';
 import { nameFor, withoutWays } from './names';
@@ -73,14 +73,11 @@ function isMeantFor(written: Written, before: string | null, continues: boolean)
   return written.conversation === null || (continues && written.conversation === before);
 }
 
-/** An agent may have told only the beginning of the number, and the whole one later. */
-const isTheSame = (one: string, other: string): boolean => one.startsWith(other) || other.startsWith(one);
-
 /** Of a conversation the person has only just come to nobody knows anything. */
 export const NOTHING_SAID = { reason: null, ended: null, isDone: null, wasDone: null, expects: null, owed: [] } as const;
 
 /** The person has gone to this conversation from another one. What was asked there, or is waited for, is no matter of this one. */
-const leavesFor = ({ conversation }: Terminal, id: string): boolean => conversation !== null && !isTheSame(conversation.id, id);
+const leavesFor = ({ conversation }: Terminal, id: string): boolean => conversation !== null && !sameConversation(conversation.id, id);
 
 /** Their name for the conversation before may be meant for this one too. */
 const writtenFor = ({ conversation, written }: Terminal, id: string, continues: boolean): Partial<Terminal> => (written && isMeantFor(written, conversation?.id ?? null, continues) ? { written: { ...written, conversation: id } } : {});

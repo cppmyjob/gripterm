@@ -69,7 +69,7 @@ describe('from the start to the end', () => {
     expect([...readFileSync(path.join(home, 'data/log.txt'), 'utf8').matchAll(/terminal (?<number>\d+): starting/gu)].map((line) => Number(line.groups?.number))).toStrictEqual([two.number, one.number]);
   });
 
-  it('a page asks which conversations an agent has had in a folder, and a terminal goes on with one of them', async () => {
+  it('a page asks which conversations an agent has had in a folder, and a terminal goes on with one of them. What is noted there is remembered when it is closed', async () => {
     void start();
     const page = await openPage();
     page.write(ROOM);
@@ -79,7 +79,12 @@ describe('from the start to the end', () => {
     page.write({ kind: 'watch', terminal: terminal ?? { machine: '', number: 0 } });
     await expect.poll(() => page.screen(), SOON).toContain('hello again true');
     expect(page.desk()?.terminals.map(({ name }) => name)).toStrictEqual(['said before']);
-    expect((await page.question({ kind: 'earlier', agent: 'stand-in', folder: home })).told).toMatchObject({ conversations: [{ isOpen: true }] });
+    expect((await page.question({ kind: 'earlier', agent: 'stand-in', folder: home })).told).toMatchObject({ conversations: [{ isOpen: true, note: null }] });
+    if (terminal === null) throw new Error('nothing was opened');
+    await page.ask({ kind: 'note', terminal, note: 'waits for Ben' });
+    await page.ask({ kind: 'let-go', terminal });
+    expect((await page.question({ kind: 'earlier', agent: 'stand-in', folder: home })).told).toMatchObject({ conversations: [{ isOpen: false, note: 'waits for Ben' }] });
+    expect(JSON.parse(readFileSync(path.join(home, 'data/conversations/stand-in/c1.json'), 'utf8'))).toMatchObject({ name: 'said before', folder: home, note: 'waits for Ben' });
   });
 
   it('a program that ends by itself is told with its code', async () => {

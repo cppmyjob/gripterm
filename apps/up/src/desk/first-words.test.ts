@@ -1,7 +1,7 @@
 import type { Agent, Desk, News, TerminalState } from '@gripterm/core';
 import { expect, it } from 'vitest';
 import type { Ready } from '../programs/prepare';
-import { SILENT } from '../testing/silent';
+import { FORGETS, SILENT } from '../testing/silent';
 import { DeskKeeper } from './desk-keeper';
 
 const FIRST = { machine: 'home', number: 1 };
@@ -14,6 +14,7 @@ async function leftAfter(hasWords: boolean, ...states: readonly TerminalState['k
   const hears: ((news: News) => void)[] = [];
   const desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 1, terminals: [] };
   const keeper = new DeskKeeper(desk, {
+    conversations: FORGETS,
     agents: [AGENT], prepare: async () => await Promise.resolve(ready), cannotStart: async () => await Promise.resolve(null), save: nothing, changed: nothing,
     place: (_size, { learn }) => {
       hears.push((news) => { learn(news, null); });

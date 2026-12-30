@@ -63,7 +63,7 @@ describe('words that are begun in the form', () => {
   it('and so is the conversation they are meant for', async () => {
     const answers = async (times: number): Promise<void> => {
       await vi.waitFor(() => { expect(program.questions('earlier')).toHaveLength(times); }, PATIENTLY);
-      await tell('earlier', { conversations: [{ id: 'c3', called: 'main talk', isNamed: true, agoMs: 1, isOpen: false }] });
+      await tell('earlier', { conversations: [{ id: 'c3', called: 'main talk', note: null, isNamed: true, agoMs: 1, isOpen: false }] });
     };
     await answers(1);
     find('g-conversations [role=option]', 'main talk').click();
@@ -77,7 +77,7 @@ describe('words that are begun in the form', () => {
 
   it('also when they press Enter before the conversations of that folder are there again', async () => {
     await vi.waitFor(() => { expect(program.questions('earlier')).toHaveLength(1); }, PATIENTLY);
-    await tell('earlier', { conversations: [{ id: 'c3', called: 'main talk', isNamed: true, agoMs: 1, isOpen: false }] });
+    await tell('earlier', { conversations: [{ id: 'c3', called: 'main talk', note: null, isNamed: true, agoMs: 1, isOpen: false }] });
     find('g-conversations [role=option]', 'main talk').click();
     await say('go on');
     await press('Cancel');

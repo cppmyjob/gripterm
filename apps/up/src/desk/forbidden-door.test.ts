@@ -1,7 +1,7 @@
 import type { Agent, Author, Desk, News } from '@gripterm/core';
 import { expect, it } from 'vitest';
 import type { Ready } from '../programs/prepare';
-import { SILENT } from '../testing/silent';
+import { FORGETS, SILENT } from '../testing/silent';
 import { DeskKeeper } from './desk-keeper';
 
 const HERE: Author = { kind: 'person', at: 'here' };
@@ -24,6 +24,7 @@ function around(shows: string): Around {
   const places: ((news: News) => void)[] = [];
   const desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 1, terminals: [] };
   const keeper = new DeskKeeper(desk, {
+    conversations: FORGETS,
     agents: [agent('first-agent'), agent('second-agent')], cannotStart: async () => await Promise.resolve(null), save: nothing, changed: nothing,
     prepare: async ({ kind }, _terminal, hasDoor): Promise<Ready> => {
       starts.push(`${kind} ${hasDoor}`);

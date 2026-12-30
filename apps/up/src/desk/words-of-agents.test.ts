@@ -1,6 +1,6 @@
 import type { Agent, Author, Desk } from '@gripterm/core';
 import { beforeEach, expect, it } from 'vitest';
-import { SILENT } from '../testing/silent';
+import { FORGETS, SILENT } from '../testing/silent';
 import { DeskKeeper, type PlaceHears } from './desk-keeper';
 
 const HERE: Author = { kind: 'person', at: 'here' };
@@ -25,6 +25,7 @@ beforeEach(async () => {
     prepare: async () => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, hasDoor: false, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
     cannotStart: async () => await Promise.resolve(null),
     place: (_size, hears) => { place = hears; return { isInUse: false, quietMs: Infinity, run: nothing, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), type: nothing, paste: nothing, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing }; },
+    conversations: FORGETS,
     save: (desk) => { saved.push(desk); },
     changed: (desk, all) => { reasons.push(desk.terminals[0]?.reason?.kind); told.push(all.map((one) => one.words)); },
   });

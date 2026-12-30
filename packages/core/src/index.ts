@@ -2,12 +2,13 @@ export type { Agent, AgentNews, Ask, Door, Earlier, EnvChange, Launch, LaunchPla
 export { paragraphsOf } from './agent/paragraphs';
 export { beginningOf, questionIn } from './agent/last-words';
 export type { Author, Command, Deed } from './command/command';
-export { type Desk, type Machine, find, holderOf } from './desk/desk';
+export { type Desk, type Machine, find, holderOf, sameConversation } from './desk/desk';
 export { type News, learn } from './desk/learn';
 export { type NewsOfTurns, reasonForTomorrow } from './desk/turns';
 export { finishedIn } from './desk/finished';
 export { type Grouped, groupOf, isUnder, mainsOf, movedTo, stepFrom } from './desk/groups';
 export { LEAVES_AFTER_MS, type Leaving, findLeaving } from './desk/leaving';
+export { type Left, leftOn, withNotesOf } from './desk/left-behind';
 export { asName, isOfTheFolder, nameToTell } from './desk/names';
 export { type Effect, type Outcome, obey } from './desk/obey';
 export { type Round, goRound } from './desk/round';

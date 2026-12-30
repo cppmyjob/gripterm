@@ -100,6 +100,8 @@ export interface EarlierView {
   readonly id: string;
   /** Its name, or its first words when it has none: as a terminal with it would be called. */
   readonly called: string;
+  /** What the person has noted on the terminal that has it, or when that was left. */
+  readonly note: string | null;
   readonly isNamed: boolean;
   readonly agoMs: number;
   /** A terminal has it, and its program runs. */
@@ -250,7 +252,7 @@ export const isQuestion: Check<Question> = oneOf<Question>(
 
 export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'work'>>({ kind: word('work'), folders: listOf(workFolder), recent: listOf(recentFile), again: orNull(count) }),
-  record<Told<'earlier'>>({ kind: word('earlier'), conversations: listOf(record<EarlierView>({ id: text, called: text, isNamed: yesOrNo, agoMs: count, isOpen: yesOrNo })) }),
+  record<Told<'earlier'>>({ kind: word('earlier'), conversations: listOf(record<EarlierView>({ id: text, called: text, note: orNull(text), isNamed: yesOrNo, agoMs: count, isOpen: yesOrNo })) }),
   record<Told<'file'>>({ kind: word('file'), isThere: yesOrNo, file: orNull(textFile), picture: orNull(picture) }),
   record<Told<'folders'>>({ kind: word('folders'), folders: listOf(record<Listed>({ path: text, entries: listOf(entry), inAll: count, trouble: orNull(text) })) }),
   record<Told<'names'>>({ kind: word('names'), folders: listOf(record<Named>({ path: text, files: listOf(text) })) }),

@@ -24,6 +24,9 @@ export interface Desk {
 
 export const find = (desk: Desk, address: Address): Terminal | undefined => desk.terminals.find((terminal) => sameAddress(terminal.address, address));
 
+/** An agent may have told only the beginning of the number of a conversation, and the whole one later. */
+export const sameConversation = (one: string, other: string): boolean => one.startsWith(other) || other.startsWith(one);
+
 /** Who has this conversation already, also when it was closed a moment ago. Its agent may have told no more than the beginning of the number. */
 export function holderOf({ terminals, leaving = [] }: Pick<Desk, 'leaving' | 'terminals'>, agent: string, id: string): Terminal | undefined {
   return [...terminals, ...leaving.map(({ terminal }) => terminal)].find((terminal) => terminal.agent === agent && terminal.conversation !== null && id.startsWith(terminal.conversation.id));

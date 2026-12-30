@@ -24,6 +24,7 @@ import { howLong } from './words';
         <li role="none">
           <button type="button" role="option" tabindex="-1" [class.named]="one.isNamed" [attr.aria-selected]="one === picked()" [gIntoSight]="one === picked()" [title]="one.called" (click)="choose.emit(one)" (dblclick)="begin.emit()">
             <span class="called">{{ called[0] }}<mark>{{ called[1] }}</mark>{{ called[2] }}</span>
+            @if (one.note !== null) { @let note = cut(one.note); <span class="noted">{{ note[0] }}<mark>{{ note[1] }}</mark>{{ note[2] }}</span> }
             <time [class.open]="one.isOpen">{{ one.isOpen ? 'open now' : ago(one.agoMs) }}</time>
           </button>
         </li>

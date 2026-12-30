@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Agent, Desk, Earlier, Terminal } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
-import { SILENT } from '../testing/silent';
+import { FORGETS, SILENT } from '../testing/silent';
 import { earlier } from './earlier';
 
 const FOLDER = tmpdir();
@@ -22,7 +22,7 @@ function agentWith(all: readonly Earlier[] | null): { readonly agent: Agent; rea
   };
 }
 const found = async (): Promise<{ file: string; before: string[] }> => await Promise.resolve({ file: process.execPath, before: ['-e', 'process.stdout.write(process.env.NEW + process.argv.at(-1))'] });
-const tell = async (agent: Agent, over: { readonly kind?: string; readonly folder?: string; readonly on?: Desk } = {}): Promise<unknown> => await earlier({ agents: [agent], around: { env: { HOME: '/me' }, find: found }, desk: () => over.on ?? desk() }).earlier({ agent: over.kind ?? 'first', folder: over.folder ?? FOLDER });
+const tell = async (agent: Agent, over: { readonly kind?: string; readonly folder?: string; readonly on?: Desk; readonly notesOf?: typeof FORGETS.notesOf } = {}): Promise<unknown> => await earlier({ agents: [agent], notesOf: over.notesOf ?? FORGETS.notesOf, around: { env: { HOME: '/me' }, find: found }, desk: () => over.on ?? desk() }).earlier({ agent: over.kind ?? 'first', folder: over.folder ?? FOLDER });
 
 describe('the conversations an agent has had in a folder', () => {
   it('are told as they would stand in the list, with how long ago, and which of them runs in a terminal now', async () => {
@@ -36,6 +36,12 @@ describe('the conversations an agent has had in a folder', () => {
     const [, second] = (told as { readonly conversations: readonly { readonly agoMs: number }[] }).conversations;
     expect((second?.agoMs ?? 0) - MINUTE).toBeLessThan(30_000);
     expect(asked).toStrictEqual([FOLDER, { HOME: '/me' }, 200, 'twox']);
+  });
+
+  it('are told with what the person has noted: on the terminal that has one, or when that was left', async () => {
+    const { agent } = agentWith(['a', 'b', 'c', 'd'].map((id) => ({ id, called: `talk ${id}`, isNamed: true, at: 0 })));
+    const told = await tell(agent, { on: desk(terminal(1, 'b', { note: 'new' }), terminal(2, 'c')), notesOf: (kind) => (id) => (id === 'd' ? null : `${kind} ${id}`) });
+    expect((told as { readonly conversations: readonly { readonly note: string | null }[] }).conversations.map(({ note }) => note)).toStrictEqual(['first a', 'new', null, null]);
   });
 
   it('are asked for by the folder itself: a slash at its end is no other one', async () => {

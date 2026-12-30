@@ -43,7 +43,7 @@ describe.each([[CLAUDE.title, CLAUDE], [CODEX.title, CODEX]] as const)('the form
     await window.page.locator('g-new-terminal').waitFor({ state: 'detached', ...SOON });
   }
 
-  it('by its name, and it goes on where it was, under that name', async () => {
+  it('by its name and with the note of the person, and it goes on where it was, with both', async () => {
     await window.newTerminal({ name: '', agent: agent.title });
     await rests();
     const { write } = handsOf(window, agent, 'one');
@@ -52,14 +52,19 @@ describe.each([[CLAUDE.title, CLAUDE], [CODEX.title, CODEX]] as const)('the form
     await rests();
     await write('/rename main talk');
     await expect.poll(names, SOON).toStrictEqual(['main talk']);
+    await window.page.locator('g-terminal-head .note').click();
+    await window.page.keyboard.type('waits for Ben');
+    await window.page.keyboard.press('Enter');
     // Closed for good: the next one begins it anew.
     await window.page.keyboard.press('Alt+x');
     await expect.poll(names, SOON).toStrictEqual([]);
     await window.page.locator('g-leaving-ones button').waitFor({ state: 'detached', timeout: 30_000 });
     await window.page.locator('g-new-terminal').getByLabel(agent.title).check();
     await window.page.locator('[name=name]').focus();
+    await expect.poll(async () => await window.page.locator('g-conversations .noted').allInnerTexts(), SOON).toStrictEqual(['waits for Ben']);
     await goOnWith('main talk');
     await expect.poll(names, SOON).toStrictEqual(['main talk']);
+    expect(await window.page.locator('g-terminal-list .note').allInnerTexts()).toStrictEqual(['waits for Ben']);
     await expect.poll(async () => await window.screen(), SOON).toContain(answerFor('one'));
     await rests();
   });

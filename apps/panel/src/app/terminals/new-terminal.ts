@@ -97,7 +97,7 @@ export class NewTerminal {
   protected readonly where = computed(() => this.visited()?.folder ?? asCopied(this.place()));
   /** The name, as far as it is written. */
   protected readonly typed = computed(() => this.draft.name().trim());
-  protected readonly fitting = computed(() => this.earlier.all().filter(({ called }) => called.toLowerCase().includes(this.typed().toLowerCase())));
+  protected readonly fitting = computed(() => this.earlier.all().filter(({ called, note }) => [called, note ?? ''].some((words) => words.toLowerCase().includes(this.typed().toLowerCase()))));
   /** The conversation to go on with; null for a new one, and any change above it brings that back. When the form has come back it is known before the list is. */
   protected readonly taken = computed<EarlierView | null>(() => { const chosen = this.draft.conversation(); return this.fitting().find(({ id }) => id === chosen?.id) ?? chosen; });
 
