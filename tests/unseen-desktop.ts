@@ -32,6 +32,7 @@ public static class Unseen {
   [StructLayout(LayoutKind.Sequential)] struct Input { public int size, flags; public IntPtr active, focus, capture, menu, move, caret; public int a, b, c, d; }
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
   [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref Input input);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
 
   static IntPtr Open(string name) {
     IntPtr desktop = CreateDesktop(name, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);
@@ -52,7 +53,7 @@ public static class Unseen {
   }
 
   // Nothing is in front on a desktop without a screen. But each thread knows which window is the active one, and that is the one that would be.
-  public static string Active(string name, string of) {
+  public static string Active(string name, string of, bool first) {
     var active = new StringBuilder(99);
     var looks = new Thread(() => {
       SetThreadDesktop(Open(name));
@@ -60,6 +61,8 @@ public static class Unseen {
         var title = new StringBuilder(99);
         GetWindowText(window, title, 99);
         if (!IsWindowVisible(window) || title.ToString() != of) return true;
+        // It hears of that a moment later.
+        if (first) { SetForegroundWindow(window); Thread.Sleep(500); }
         uint process;
         var input = new Input();
         input.size = Marshal.SizeOf(input);
@@ -111,4 +114,11 @@ export async function see(name: string, press: 'cancel' | 'nothing' | 'ok' = 'no
 }
 
 /** The window that has the keyboard, as the one with this title sees it; empty when it is none of its own. */
-export const activeFor = async (name: string, title: string): Promise<string> => await told(`[Unseen]::Active('${name}', '${title}')`);
+export const activeFor = async (name: string, title: string): Promise<string> => await told(`[Unseen]::Active('${name}', '${title}', $false)`);
+
+/**
+ * Whether Windows lets a program bring this window to the front just now. Now and then it lets
+ * nobody, for minutes. That was seen on a computer the person looked at from another one, and
+ * most likely they had put that window aside.
+ */
+export const mayComeToTheFront = async (name: string, title: string): Promise<boolean> => await told(`[Unseen]::Active('${name}', '${title}', $true)`) === title;

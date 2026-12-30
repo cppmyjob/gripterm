@@ -7,8 +7,8 @@ interface Line {
 }
 
 const EVERY_MS = 50;
-/** Ten times what the slowest agent took. */
-const WITHIN_MS = 3000;
+/** One that has the computer for itself takes a third of a second. Beside ten others at work it took more than three. */
+const WITHIN_MS = 10_000;
 /** Of a long text a small terminal may show no more than the end. */
 const ENOUGH = 40;
 

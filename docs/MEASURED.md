@@ -248,6 +248,9 @@ newer one on its first screen, and "Update now" is chosen already.
   nobody is signed in a moving picture is drawn above it: 410 pieces in 8.5 s and never a
   pause of 0.1 s. Whoever is signed in sees the question alone, and nothing moves. After a
   No it clears the screen within 0.1 s and ends a second later, with the code 0 (2026-12-30).
+- Beside ten other agents, with every processor busy, 500 pasted signs may not be drawn after
+  3 s. They are not lost: an agent that was held still for 5 s had drawn them after 5.5 s,
+  and Claude Code just so (2026-12-30).
 - It takes the path of a picture for the picture only when nothing else comes with it. Two
   pastes one after the other are one text for it. When the next one waits until the first is
   seen in the line, after 0.12 s, each becomes a picture. In the first seconds after the start

@@ -33,6 +33,18 @@ describe('words that are to be sent', () => {
     expect(await line('', { paste: (text) => text.slice(-10) }).put(LONG)).toContain('were not sent');
   });
 
+  it('are waited for when the agent is slow to draw them: many of them at once can keep a computer that busy. Nobody waits for ever', async () => {
+    const after = async (seconds: number): Promise<readonly [string | null, readonly string[]]> => {
+      const did: string[] = [];
+      const now = { line: '' };
+      const takes = { look: async () => await Promise.resolve(now.line), paste: (text: string) => { setTimeout(() => { now.line = text; }, seconds * 1000); }, enter: () => { did.push('enter'); now.line = ''; } };
+      const answer = new Lines().put('one', takes, 'look and fix it', true);
+      await vi.advanceTimersByTimeAsync(20_000);
+      return [await answer, did];
+    };
+    expect([await after(8), await after(12)]).toStrictEqual([[null, ['enter']], ['Your words are not seen in the line of the agent, so they were not sent. Have a look at its terminal.', []]]);
+  });
+
   it('do not go where something is begun, and not where there is no line', async () => {
     const [begun, none] = [line('half a'), line(null)];
     expect([await begun.put('x'), begun.did]).toStrictEqual(['Something is begun in the line of the agent already. Send it or take it away in its terminal.', []]);
@@ -68,7 +80,9 @@ describe('a path', () => {
     now.line = 'look at [Image #1]';
     await vi.advanceTimersByTimeAsync(1000);
     expect(did.slice(2)).toStrictEqual([' b.png']);
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(did.slice(3)).toStrictEqual([]);
+    await vi.advanceTimersByTimeAsync(5000);
     expect([await Promise.all(all), did.slice(3)]).toStrictEqual([[null, null, null], [' c.png']]);
   });
 

@@ -12,7 +12,7 @@ const THINKS_MS = 2000;
 const BETWEEN_KEYS_MS = 45;
 const BEFORE_ENTER_MS = 400;
 /** Enough for the slowest screen. */
-const LOOKS = 300;
+const LOOKS = 1300;
 /** The newest Codex throws away what is written while it begins a new conversation. A person looks first whether it is there. */
 const NEW_CONVERSATION_MS = 1500;
 
