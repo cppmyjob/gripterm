@@ -44,14 +44,19 @@ The list says for each agent what you would come for:
   question, stands below the name.
 - **asks you**: its turn is over, and its last words are a question. That stands below the name
   until you have answered.
-- **not seen yet**: its turn is over, and you have not looked. Below stands how its answer begins.
+- **not seen yet**: its turn is over, and you have not looked. Below stands how its answer begins,
+  or what went wrong when its service has refused. It goes as soon as you choose the terminal.
+
+While a command of it still runs it is **working**, also when its turn is over. Only a question
+comes before that, and an answer to you that you have not seen.
 
 `Alt+J` leads round: to everybody who waits or asks, back to where you were, then to those you have
 not seen, and back again. The number above and on the icon of the window says how many wait or ask.
 
 A question you will not answer goes away with `Dismiss` above the terminal, or `Alt+S`. A press on
 `note` beside the name, or `Alt+E` and then `Tab`, writes your own words about a terminal, "waits
-for Ben" for example. They stand in the list too, until you take them away.
+for Ben" for example. They stand in the list too, until you take them away. A note belongs to the
+conversation: when you have closed the terminal and go on with that later, it is there again.
 
 The next time you open the window the list says who had asked you something, who was cut off at
 work and whom you had not looked at, and the terminal you were at is in front. What an agent has
@@ -66,6 +71,7 @@ only says "not seen yet".
 name the conversations the agent has had there. `Enter` begins a new one. The arrows go to an old
 one, and `Enter` goes on with it: one that is open already is shown where it is. The arrows go
 through the list of the field you are in, and a part of a name finds a folder or a conversation.
+The words of a note find it too.
 
 What stands in **First words** the agent does as soon as it is there: a task, or a command of your
 own like `/run-tests`. `Shift+Enter` begins a new line. Words you have begun wait for you when you
@@ -149,12 +155,14 @@ project away, and then it does not come back by itself.
 A file opens below the list. It shows what has changed since the last commit, and every such
 place can be put back. `Read` shows Markdown as it is meant to be read, and its boxes can be
 ticked: the next Markdown file opens so too, until you press `Edit` or `Changes`. `Ctrl+S` saves.
+What you have not saved is counted above and kept, also when the computer fails in between.
 When the agent has written into the same file meanwhile, nothing is written over: you see both
 texts and say which one counts.
 
 `Alt+K` gives a file the whole width, with a line below it to write to the agent. `Alt+I` or the
 mouse puts the path of a file into the line of the agent. While you are in its text `Alt+I` adds
-the line you are at, or those you have marked: `src/cart.ts:11-14`. `Ctrl` and a click on a path in the
+the line you are at, or those you have marked: `src/cart.ts:11-14`. A picture that you drag there from
+another program goes to the agent as a copy, which is thrown away after a month. `Ctrl` and a click on a path in the
 terminal opens that file beside it, and you go on writing to the agent. `Esc` closes the file as
 long as you have written nothing: after that it is for the agent again. `F6` goes from the
 terminal to the list, to the file and back. In a file `Ctrl` and a click follow a path too, and

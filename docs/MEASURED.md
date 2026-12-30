@@ -47,7 +47,7 @@ the code that rests on them, and write down what you find.
 - A question is in the list up to 0.5 s before it is drawn. A key sent in that gap
   is lost.
 - A folder nobody trusted: it asks before it starts, is not in the list at all, and
-  the screen stands still.
+  the screen stands still. After a No it ends, with the code 0 (2026-12-30).
 - One press of the left arrow on an empty line sends the conversation to the
   background: another `pid`, another id, and alive after the terminal is closed.
   `CLAUDE_CODE_DISABLE_AGENT_VIEW=1` prevents it. The same variable switches off
@@ -183,7 +183,13 @@ Seen at 200, 160, 120 and 90 columns, in both looks, with a scripted model.
 - With up to ten agents at once `working` was known 0.2 to 1.2 s after Enter, and `idle` 0.2 to 1.9 s
   after Esc, with a command in the background 1.6 to 1.9 s in five tries.
 - Esc before the first word of an answer puts the words of the person back into the line and takes
-  them off the screen: the last answer there is an old one then.
+  them off the screen: the last answer there is an old one then, and so is a row with `∷`. Not every
+  one of these is an error of the service: a hook that fails at the start leaves
+  `∷ SessionStart:startup hook failed` (2026-12-30).
+- With neither `TERM` nor `WT_SESSION` in its environment, as after a start from a shortcut, it draws
+  `>` in the place of `❯`, before the words of the person and before an answer to choose
+  (2026-12-30).
+- Where the screen was drawn anew there may be blanks behind the words of a row (2026-12-30).
 - With a command in the background a question about a permission is `waiting` like any other.
 - `/plan` writes the plan into the conversation. The panel for it, which the documentation has since
   2.1.346, did not open at 160 columns, and the list of the built-in plugins does not name it.
@@ -240,7 +246,7 @@ newer one on its first screen, and "Update now" is chosen already.
   conversation back.
 - A folder nobody trusted: a question on the screen, and no title of its own. While
   nobody is signed in a moving picture is drawn above it, so the screen is not still
-  (sources).
+  (sources). After a No it clears the screen and ends, with the code 0 (2026-12-30).
 - Hooks work, but on Windows each of them starts PowerShell. We do not use them.
 - Keys that come faster than a person types are taken for a paste, and in a paste Enter
   begins a new line.
@@ -305,7 +311,9 @@ Seen in both versions at 120 and 90 columns, with a scripted model.
 - Below an answer 0.180.0 writes `Worked for <1s • 4:44 PM`, all of it pale, and at times
   `└ Tip: …`, of which only the sign is. Both stand two signs further in, like the answer itself.
   0.129.0 writes nothing there.
-- A mishap begins with `■` at the left edge, a warning with `⚠`, a refusal with `✗`.
+- A mishap begins with `■` at the left edge, a warning with `⚠`, a refusal with `✗`. A mishap that
+  is longer than a row goes on at the left edge, without a sign, and what the service has said in
+  JSON stands there as it came (2026-12-30).
 - 0.180.0 fills the screen: the words of the person stay in the first row, scrolled up the last row
   says `↓ Back to bottom · esc`, and `/status` lies over the end of the answer until Esc, while the
   title goes on saying `Ready`.
@@ -421,6 +429,10 @@ the right arrow does the same there, in Claude Code 2.1.358 and in Codex 0.129.0
   (`?25l`), the way the mouse is reported (`?1006h`), the scroll region and an open
   synchronized update (`?2026h`). The parser can be asked to show these on the way
   in, so they can be remembered and added.
+- The cursor of such a picture is led to its place from the end of the last row. When that row is
+  full to its edge the cursor waits behind the last cell there, and comes out one cell too far to the
+  left (2026-12-30).
+- `ESC c` does not bring back a cursor that was hidden, `ESC [ ! p` does (2026-12-30).
 - An empty `write` calls back exactly between two pieces of output. If the first
   piece ends inside an escape sequence, a picture taken there is wrong all the same:
   the rest of the sequence is then printed as text.

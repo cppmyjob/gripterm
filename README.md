@@ -35,11 +35,11 @@ agents you work with: Claude Code, Codex or both. This is an early version, made
 - **Forgets nothing.** Close the window and the agents stop. The next time the list and the
   conversations are there again, and it says who had asked you something and who was cut off at
   work. A terminal closed by mistake comes back with `Alt+Z`, and `Alt+N` finds the older
-  conversations of a folder by their names.
+  conversations of a folder by their names and by what you have noted about them.
 - **Keeps to itself.** No account and no service. Gripterm does not write down what is on the
-  screens, does not count it and sends it to nobody. It remembers what a terminal is called, and
-  that may be the first words you have written there. That an agent had a question it remembers
-  too, but not the question.
+  screens, does not count it and sends it to nobody. It remembers what you note about a terminal
+  and what that is called, and a name may be the first words you have written there. That an agent
+  had a question it remembers too, but not the question.
 
 [Everything it can do, key by key](apps/up/README.md)
 
