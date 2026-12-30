@@ -18,6 +18,8 @@ export type Deed =
   | { readonly kind: 'close'; readonly terminal: Address }
   /** Takes it off the list. Its program ends a moment later, and until then it can be brought back. */
   | { readonly kind: 'let-go'; readonly terminal: Address }
+  /** The same with all those in its group who have done their work. They come back together too. */
+  | { readonly kind: 'close-finished'; readonly terminal: Address }
   | { readonly kind: 'bring-back'; readonly terminal: Address }
   | { readonly kind: 'rename'; readonly terminal: Address; readonly name: string }
   /** Any words of their own about it; none take the note away. */

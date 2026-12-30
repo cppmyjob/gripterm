@@ -1,4 +1,5 @@
 import type { Terminal } from '../terminal/terminal';
+import { groupOf } from './groups';
 import type { NewsOfTurns } from './turns';
 
 /** The end of a turn that was read. Of one without words it is certain that there are none. */
@@ -18,3 +19,11 @@ const callsNobody = ({ reason, note }: Terminal): boolean => (reason?.kind ?? 'u
 
 /** Its work is done, and nobody has to come for anything it has left. */
 export const isFinished = (terminal: Terminal): boolean => terminal.isDone === true && rests(terminal) && callsNobody(terminal);
+
+/** Everybody it has opened itself has done their work too. */
+function hasGathered(terminals: readonly Terminal[], { address }: Terminal): boolean {
+  return terminals.every((one) => one.origin?.by !== 'agent' || one.origin.number !== address.number || (isFinished(one) && hasGathered(terminals, one)));
+}
+
+/** Those in the group of this one who can go. Never one that was opened by itself: the person has a use of their own for that. */
+export const finishedIn = (terminals: readonly Terminal[], terminal: Terminal): readonly Terminal[] => groupOf(terminals, terminal).filter((one) => one.origin !== undefined && isFinished(one) && hasGathered(terminals, one));

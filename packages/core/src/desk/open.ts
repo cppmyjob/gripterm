@@ -4,7 +4,7 @@ import type { Address } from '../terminal/address';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, find, holderOf } from './desk';
 import { backIn, withUnder } from './groups';
-import { findLeaving, withoutLeaving } from './leaving';
+import { type Leaving, findLeaving, withoutLeaving } from './leaving';
 import { nameFor } from './names';
 import { NOT_HERE, type Now, type Outcome, done, refused } from './outcome';
 import { withVisited } from './visited';
@@ -32,12 +32,19 @@ function newTerminal({ machine, nextNumber, terminals }: Desk, { name, agent, fo
 }
 
 /** To where it stood. Meanwhile somebody else may have got its name. */
-export function bringBack(desk: Desk, wanted: Address): Outcome {
-  const left = findLeaving(desk, wanted);
-  if (left === undefined) return refused(NOT_HERE);
+function withBack(desk: Desk, left: Leaving): Desk {
   const { terminal, below } = left;
   const back = { ...terminal, name: nameFor(terminal.name, terminal.folder, desk.terminals.map(({ name }) => name)) };
-  return { kind: 'done', desk: { ...desk, terminals: backIn(desk.terminals, back, below), leaving: withoutLeaving(desk, left) }, effects: [{ kind: 'stay', terminal: wanted }], opened: wanted };
+  return { ...desk, terminals: backIn(desk.terminals, back, below), leaving: withoutLeaving(desk, left) };
+}
+
+/** With all those who were closed by the same press. The last one first: it knows who stood below it. */
+export function bringBack(desk: Desk, wanted: Address): Outcome {
+  const left = findLeaving(desk, wanted);
+  const all = (desk.leaving ?? []).filter((one) => one === left || (one.together !== undefined && one.together === left?.together)).toReversed();
+  const opened = all.at(-1)?.terminal.address;
+  if (opened === undefined) return refused(NOT_HERE);
+  return { kind: 'done', desk: all.reduce(withBack, desk), effects: all.map(({ terminal }) => ({ kind: 'stay', terminal: terminal.address })), opened };
 }
 
 /** Whoever goes on with a conversation that is there already is led to it. What they wanted to say first is not lost on the way: they hear where it belongs. */

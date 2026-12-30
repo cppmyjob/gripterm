@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Reason, type Settings, type Terminal, type TerminalState, type Way, callsSince, visitedOn } from '@gripterm/core';
+import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Reason, type Settings, type Terminal, type TerminalState, type Way, callsSince, finishedIn, visitedOn } from '@gripterm/core';
 import { address } from './address';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
@@ -67,6 +67,12 @@ export interface TerminalView {
   readonly call: number | null;
   /** What the person has noted down about it. */
   readonly note: string | null;
+  /** Those with the same number stand in one group, below the first of them; null for one that has never been in one. */
+  readonly group: number | null;
+  /** What the terminal was called whose agent has opened this one; null when the person has opened it. */
+  readonly openedBy: string | null;
+  /** Its work is done, and it goes when those who have finished in its group are closed. */
+  readonly canGo: boolean;
 }
 
 export interface ReasonView extends Pick<Reason, 'kind'> {
@@ -104,6 +110,8 @@ export interface LeavingView {
   readonly address: Address;
   readonly name: string;
   readonly leftMs: number;
+  /** The same number in those who were closed with one press and come back with one. Left out for one that was closed alone. */
+  readonly together?: number | undefined;
 }
 
 export interface VisitedView {
@@ -171,6 +179,7 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'forget-folder' }>>({ kind: word('forget-folder'), folder: text }),
   record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
   record<Extract<Deed, { kind: 'let-go' }>>({ kind: word('let-go'), terminal: address }),
+  record<Extract<Deed, { kind: 'close-finished' }>>({ kind: word('close-finished'), terminal: address }),
   record<Extract<Deed, { kind: 'bring-back' }>>({ kind: word('bring-back'), terminal: address }),
   record<Extract<Deed, { kind: 'rename' }>>({ kind: word('rename'), terminal: address, name: text }),
   record<Extract<Deed, { kind: 'note' }>>({ kind: word('note'), terminal: address, note: text }),
@@ -219,9 +228,9 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), canGo: yesOrNo })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
-    leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count })),
+    leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count) })),
   }),
   record<Extract<ProgramLetter, { kind: 'settings' }>>({ kind: word('settings'), settings: isSettings }),
   record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address) }),
@@ -259,9 +268,15 @@ export const readProgramLetter = (written: string): Reading<ProgramLetter> => re
 
 const reasonView = ({ kind, since, isEarlier = false }: Reason, now: number): ReasonView => ({ kind, isEarlier, forMs: Math.max(0, now - since) });
 
-function terminalView(terminal: Terminal, now: number): TerminalView {
+/** Where it stands among the others, and why. */
+function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'canGo' | 'group' | 'openedBy'> {
+  const { group = null, origin } = terminal;
+  return { group, openedBy: origin?.by === 'agent' ? origin.name : null, canGo: finishedIn(terminals, terminal).includes(terminal) };
+}
+
+function terminalView(terminals: readonly Terminal[], terminal: Terminal, now: number): TerminalView {
   const { address: where, name, agent, folder, state: what, since, begun = false, firstWords = null, reason: why = null, note = null } = terminal;
-  return { address: where, name, agent, folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), call: callsSince(terminal), note };
+  return { address: where, name, agent, folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), call: callsSince(terminal), note, ...placeIn(terminals, terminal) };
 }
 
 /** The desk as a page may see it. The conversation stays at home: nobody else can use its number. Whoever wants to know about folders asks. */
@@ -271,7 +286,7 @@ export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'age
     machine: desk.machine,
     ...around,
     visited: visitedOn(desk).map(({ folder, at }) => ({ folder, agoMs: at === null ? null : Math.max(0, now - at) })),
-    leaving: (desk.leaving ?? []).map(({ terminal, since }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now) })),
-    terminals: desk.terminals.map((terminal) => terminalView(terminal, now)),
+    leaving: (desk.leaving ?? []).map(({ terminal, since, together }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now), ...(together === undefined ? {} : { together }) })),
+    terminals: desk.terminals.map((terminal) => terminalView(desk.terminals, terminal, now)),
   };
 }

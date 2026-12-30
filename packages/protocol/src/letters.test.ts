@@ -6,7 +6,8 @@ const HOME = { machine: 'home', number: 1 };
 const SIZE = { cols: 120, rows: 40 };
 const VERSION = { number: '0.1.0', commit: 'abc1234' };
 /** A terminal in the list, whatever it does. */
-const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0, begun: false, reason: null, call: null, note: null };
+const ALONE = { group: null, openedBy: null, canGo: false };
+const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0, begun: false, reason: null, call: null, note: null, ...ALONE };
 const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 
 const FROM_A_PAGE: readonly PageLetter[] = [
@@ -41,9 +42,9 @@ const FROM_A_PAGE: readonly PageLetter[] = [
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
     kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', mark: { letters: 'FA', ground: '#102030', ink: '#c0d0e0' }, found: true }, { kind: 'second-agent', title: 'Second Agent', found: false }],
-    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben' }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', canGo: true }],
     visited: [{ folder: '/work', agoMs: 20 }, { folder: '/old', agoMs: null }],
-    leaving: [{ address: HOME, name: 'x', leftMs: 7000 }],
+    leaving: [{ address: HOME, name: 'x', leftMs: 7000, together: 1 }],
   },
   EMPTY,
   { kind: 'answer', id: 'a1', refused: null, opened: HOME },
@@ -160,7 +161,7 @@ describe('the desk in a letter', () => {
   const around = { now: 9000, version: VERSION, windowsBuild: null, folder: '/work', agents: [] };
 
   it('says how long a state has lasted, because two machines may disagree about the time, and keeps the rest at home', () => {
-    expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null, note: null }]);
+    expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null, note: null, ...ALONE }]);
   });
 
   it('says why the person should come and since when, and what they have noted', () => {
@@ -168,12 +169,19 @@ describe('the desk in a letter', () => {
     if (terminal === undefined) throw new Error('nobody is there');
     const reasonOf = (over: Partial<typeof terminal>): unknown => deskLetter({ ...desk, terminals: [{ ...terminal, ...over }] }, around).terminals[0]?.reason;
     expect([reasonOf({ reason: { kind: 'asks', since: 8000 } }), reasonOf({ reason: { kind: 'cut-off', since: 9500, isEarlier: true } })]).toStrictEqual([{ kind: 'asks', isEarlier: false, forMs: 1000 }, { kind: 'cut-off', isEarlier: true, forMs: 0 }]);
-    expect(deskLetter({ ...desk, terminals: [{ ...terminal, note: 'waits for Ben', answered: { before: null }, isInTurn: true, restedSince: 7 }] }, around).terminals[0]).toStrictEqual({ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null, note: 'waits for Ben' });
+    expect(deskLetter({ ...desk, terminals: [{ ...terminal, note: 'waits for Ben', answered: { before: null }, isInTurn: true, restedSince: 7 }] }, around).terminals[0]).toStrictEqual({ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null, note: 'waits for Ben', ...ALONE });
   });
 
   it('words that the agent has not taken yet count as a message somebody has begun, and which ones they are stays at home', () => {
     const begunWith = (firstWords: string | null): unknown => { const letter = deskLetter({ ...desk, terminals: desk.terminals.map((one) => ({ ...one, firstWords })) }, around); return [letter.terminals[0]?.begun, JSON.stringify(letter).includes('the price')]; };
     expect([begunWith('look at the price'), begunWith(null)]).toStrictEqual([[true, false], [false, false]]);
+  });
+
+  it('says who stands together, which agent has opened a terminal by the name its own had then, and who can go because the work is done', () => {
+    const [one] = desk.terminals;
+    if (one === undefined) throw new Error('nobody is there');
+    const terminals = [{ ...one, group: 1 }, { ...one, address: { ...HOME, number: 7 }, state: { kind: 'idle' } as const, group: 1, isDone: true, origin: { by: 'agent', number: 1, name: 'the shop' } as const }, { ...one, address: { ...HOME, number: 8 }, group: 1, origin: { by: 'person' } as const }];
+    expect(deskLetter({ ...desk, terminals }, around).terminals.map(({ group, openedBy, canGo }) => ({ group, openedBy, canGo }))).toStrictEqual([{ group: 1, openedBy: null, canGo: false }, { group: 1, openedBy: 'the shop', canGo: true }, { group: 1, openedBy: null, canGo: false }]);
   });
 
   it('tells one call from the next: by the time it has begun, on whichever clock', () => {
@@ -198,6 +206,7 @@ describe('the desk in a letter', () => {
     if (terminal === undefined) throw new Error('nobody is there');
     const leaving = [{ terminal, below: [], since: 2000 }];
     expect(deskLetter({ ...desk, terminals: [], leaving }, around).leaving).toStrictEqual([{ address: HOME, name: 'x', leftMs: 3000 }]);
+    expect(deskLetter({ ...desk, terminals: [], leaving: [{ terminal, below: [], since: 2000, together: 1 }] }, around).leaving[0]?.together).toBe(1);
     expect(deskLetter({ ...desk, terminals: [], leaving }, { ...around, now: 99_000 }).leaving[0]?.leftMs).toBe(0);
   });
 

@@ -7,6 +7,8 @@ export interface Leaving {
   /** Who stood below it in the list, the nearest one first. Some of them may leave too. */
   readonly below: readonly Address[];
   readonly since: number;
+  /** The number of the first of those who were closed with one press. They come back with one press too. Left out when there was only this one. */
+  readonly together?: number;
 }
 
 /** Long enough to see that it was the wrong one. */
@@ -19,4 +21,4 @@ interface Around {
 
 export const findLeaving = ({ leaving = [] }: Around, address: Address): Leaving | undefined => leaving.find(({ terminal }) => sameAddress(terminal.address, address));
 export const withoutLeaving = ({ leaving = [] }: Around, one: Leaving): readonly Leaving[] => leaving.filter((other) => other !== one);
-export const withLeaving = ({ terminals, leaving = [] }: Around, terminal: Terminal, since: number): readonly Leaving[] => [...leaving, { terminal, below: terminals.slice(terminals.indexOf(terminal) + 1).map(({ address }) => address), since }];
+export const withLeaving = ({ terminals, leaving = [] }: Around, terminal: Terminal, press: Pick<Leaving, 'since' | 'together'>): readonly Leaving[] => [...leaving, { terminal, below: terminals.slice(terminals.indexOf(terminal) + 1).map(({ address }) => address), ...press }];

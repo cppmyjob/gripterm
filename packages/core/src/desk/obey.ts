@@ -6,6 +6,7 @@ import { reasonShown } from '../terminal/reason';
 import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
+import { finishedIn } from './finished';
 import { groupOf, movedTo } from './groups';
 import { NOTHING_SAID } from './learn';
 import { LEAVES_AFTER_MS, findLeaving, withLeaving, withoutLeaving } from './leaving';
@@ -39,9 +40,13 @@ function rename(desk: Desk, terminal: Terminal, wanted: string, now: number): Ou
   return done(change(desk, address, { name: nameFor(name, folder, namesBeside(desk, terminal)), written: { name, at: now, conversation: conversation?.id ?? null, isKnown: false } }));
 }
 
-function letGo(desk: Desk, terminal: Terminal, now: number): Outcome {
-  const { address } = terminal;
-  return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal), leaving: withLeaving(desk, terminal, now) }, { kind: 'close-later', terminal: address, afterMs: LEAVES_AFTER_MS });
+/** One after the other, so that each knows who stood below it. */
+function letGo(desk: Desk, all: readonly Terminal[], now: number): Outcome {
+  const [first] = all;
+  if (first === undefined) return done(desk);
+  const press = { since: now, ...(all.length === 1 ? {} : { together: first.address.number }) };
+  const after = all.reduce<Desk>((before, terminal) => ({ ...before, terminals: before.terminals.filter((other) => other !== terminal), leaving: withLeaving(before, terminal, press) }), desk);
+  return done(after, ...all.map(({ address }) => ({ kind: 'close-later', terminal: address, afterMs: LEAVES_AFTER_MS }) as const));
 }
 
 /** The place is named by the neighbour and not by a number: while the person was dragging, somebody else may have come or gone. */
@@ -109,7 +114,8 @@ function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number
 function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutTheList | { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
   switch (deed.kind) {
     case 'close': return done({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, { kind: 'stop', terminal: terminal.address });
-    case 'let-go': return letGo(desk, terminal, now.now);
+    case 'let-go': return letGo(desk, [terminal], now.now);
+    case 'close-finished': return letGo(desk, finishedIn(desk.terminals, terminal), now.now);
     case 'add-folder': return addFolder(desk, terminal, deed.folder);
     case 'drop-folder': return dropFolder(desk, terminal, deed.folder);
     case 'restart': return restart(desk, by, terminal, { fresh: deed.fresh, now: now.now });
