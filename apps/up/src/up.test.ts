@@ -50,6 +50,25 @@ describe('from the start to the end', () => {
     await expect.poll(() => page.screen(), SOON).toContain('hello again true');
   });
 
+  it('the next time it is known where the person was, and that one is started first. Whoever was at work then was cut off', async () => {
+    const first = start();
+    const { page, terminal: one } = await withOneTerminal();
+    const two = (await page.ask({ kind: 'open', name: 'second', agent: 'stand-in', folder: home })).opened ?? one;
+    page.write({ kind: 'watch', terminal: two });
+    await expect.poll(() => states(page), SOON).toStrictEqual(['idle', 'idle']);
+    await page.ask({ kind: 'type', terminal: one, text: 'x' });
+    await expect.poll(() => states(page), SOON).toStrictEqual(['working', 'idle']);
+    windows[0]?.end(0);
+    await first;
+    writeFileSync(path.join(home, 'data/log.txt'), '');
+    void start();
+    await expect.poll(() => windows.length, SOON).toBe(2);
+    const next = await openPage();
+    await expect.poll(() => next.desk()?.terminals.map(({ reason }) => [reason?.kind, reason?.isEarlier]), SOON).toStrictEqual([['cut-off', true], [undefined, undefined]]);
+    expect(next.heard[0]).toStrictEqual({ kind: 'settings', settings: { ...USUAL_SETTINGS, inFront: two } });
+    expect([...readFileSync(path.join(home, 'data/log.txt'), 'utf8').matchAll(/terminal (?<number>\d+): starting/gu)].map((line) => Number(line.groups?.number))).toStrictEqual([two.number, one.number]);
+  });
+
   it('a page asks which conversations an agent has had in a folder, and a terminal goes on with one of them', async () => {
     void start();
     const page = await openPage();
@@ -105,16 +124,17 @@ describe('what may go wrong', () => {
     expect(said.join()).toMatch(/could not be read.*desk\.unreadable-\d+\.json/u);
   });
 
-  it('the list cannot be written: it is said once, and the agents go on and end as always', async () => {
+  it('the list cannot be written: the agents go on and end as always, and the person hears of it when nobody can try again', async () => {
     const run = start();
     await expect.poll(() => windows.length, SOON).toBe(1);
     mkdirSync(path.join(home, 'data/desk.json'));
     const { page, terminal, pid } = await withOneTerminal();
     await page.ask({ kind: 'rename', terminal, name: 'other' });
     await expect.poll(() => page.desk()?.terminals[0]?.name, SOON).toBe('other');
-    expect(said.filter((line) => line.includes('could not be written'))).toHaveLength(1);
+    const refusals = (): number => said.filter((line) => line.includes('The list of terminals could not be written')).length;
+    expect(refusals()).toBe(0);
     windows[0]?.end(0);
-    expect(await run).toBe(0);
+    expect([await run, refusals()]).toStrictEqual([0, 1]);
     await expect.poll(() => alive(pid), SOON).toBe(false);
   });
 
@@ -196,14 +216,17 @@ describe('how big things are in the window', () => {
     expect(said).toStrictEqual([expect.stringMatching(/^The settings could not be read, so everything has its usual size\. What is changed now holds until the window is closed\. .*EISDIR/u)]);
   });
 
-  it('holds until the end when it cannot be written, and that is said once', async () => {
-    void start();
+  it('holds until the end when it cannot be written, and that is said then', async () => {
+    const run = start();
     await expect.poll(() => windows.length, SOON).toBe(1);
     mkdirSync(path.join(home, 'data/settings.json'));
     const page = await openPage();
     for (const letter of [LARGER, LARGER]) page.write(letter);
     await expect.poll(() => page.heard.at(-1), SOON).toStrictEqual(now(16));
-    expect(said.filter((line) => line.includes('The settings could not be written'))).toHaveLength(1);
+    const refusals = (): number => said.filter((line) => line.includes('The settings could not be written')).length;
+    expect(refusals()).toBe(0);
+    windows[0]?.end(0);
+    expect([await run, refusals()]).toStrictEqual([0, 1]);
   });
 });
 

@@ -26,7 +26,7 @@ it('letters become commands of the person here, and what happens becomes letters
     leave: (page: string) => { did.push(['leave', page]); },
   };
   const folders = { ask: async (near: string) => { did.push(['browse', near]); return await Promise.resolve({ folder: '/other', refused: null }); }, close: () => { did.push(['nobody chooses']); } };
-  const settings = { letter: (): ProgramLetter => USUAL, turn: (...all: readonly unknown[]) => { did.push(['turn', ...all]); }, arrange: (files: unknown) => { did.push(['arrange', files]); }, openMarkdown: (how: unknown) => { did.push(['markdown', how]); } };
+  const settings = { letter: (): ProgramLetter => USUAL, turn: (...all: readonly unknown[]) => { did.push(['turn', ...all]); }, arrange: (files: unknown) => { did.push(['arrange', files]); }, openMarkdown: (how: unknown) => { did.push(['markdown', how]); }, bringToFront: (terminal: unknown) => { did.push(['in front', terminal]); } };
   const answer = async (question: Question): Promise<Answered> => { did.push(['asks', question]); return await Promise.resolve({ refused: 'not now', told: null }); };
   serve({ id: 'page', send: (letter) => { sent.push(letter); }, onLetter: (listener) => { write = listener; }, onLeave: (listener) => { leave = listener; } }, { keeper: keeper as unknown as DeskKeeper, letter: () => DESK }, { settings, folders, answer, errands: () => ERRANDS });
   // How big things are comes first: the page measures its room for a terminal by it.
@@ -47,7 +47,7 @@ it('letters become commands of the person here, and what happens becomes letters
   leave();
   await vi.waitFor(() => { expect(sent.slice(-3)).toStrictEqual([{ kind: 'answer', id: 'a', refused: 'no', opened: null }, { kind: 'browsed', id: 'b', folder: '/other', refused: null }, { kind: 'told', id: 'c', refused: 'not now', told: null }]); }, 40_000);
   expect(did).toStrictEqual([
-    ['command', { kind: 'person', at: 'here' }, deed], ['room', SIZE], ['watch', 'page', TERMINAL], ['seen', 'page', TERMINAL, 5], ['unwatch', 'page', TERMINAL], ['turn', 'rest', 'up'], ['arrange', USUAL_SETTINGS.files], ['markdown', 'read'],
+    ['command', { kind: 'person', at: 'here' }, deed], ['room', SIZE], ['in front', TERMINAL], ['watch', 'page', TERMINAL], ['seen', 'page', TERMINAL, 5], ['unwatch', 'page', TERMINAL], ['turn', 'rest', 'up'], ['arrange', USUAL_SETTINGS.files], ['markdown', 'read'],
     ['browse', '/work'], ['nobody chooses'], ['asks', { kind: 'drafts' }], ['leave', 'page'], ['nobody chooses'],
   ]);
   expect(sent).toContainEqual({ kind: 'screen', terminal: TERMINAL, part: { kind: 'more', text: 'x' } });

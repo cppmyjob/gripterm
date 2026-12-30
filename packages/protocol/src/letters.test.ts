@@ -50,7 +50,7 @@ const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   { kind: 'screen', terminal: HOME, part: { kind: 'whole', text: 'x', size: SIZE, links: [{ words: 'the plan', address: 'docs/plan.md' }] } },
   { kind: 'screen', terminal: HOME, part: { kind: 'more', text: 'x' } },
   { kind: 'screen', terminal: HOME, part: { kind: 'size', size: SIZE } },
-  { kind: 'settings', settings: { terminalText: 10, rest: 200, files: { open: true, width: 320 }, markdown: 'text' } },
+  { kind: 'settings', settings: { terminalText: 10, rest: 200, files: { open: true, width: 320 }, markdown: 'text', inFront: HOME } },
   { kind: 'browsed', id: 'a6', folder: '/other', refused: null },
   { kind: 'browsed', id: 'a7', folder: null, refused: 'no' },
   { kind: 'stirred', terminal: HOME },
@@ -127,6 +127,7 @@ describe('a letter nobody can trust is not read', () => {
     ['one of them alone', { terminalText: 14 }, false],
     ['Markdown that opens to be read', { terminalText: 14, rest: 100, markdown: 'read' }, true],
     ['Markdown that opens in a way nobody knows', { terminalText: 14, rest: 100, markdown: 'pretty' }, false],
+    ['a terminal in front that is none', { terminalText: 14, rest: 100, inFront: 7 }, false],
   ])('settings are taken when a person can choose them: %s', (_what, settings, taken) => {
     expect(readProgramLetter(JSON.stringify({ v: 1, kind: 'settings', settings: { markdown: 'text', ...settings, files: { open: false, width: 620 } } })).ok).toBe(taken);
   });

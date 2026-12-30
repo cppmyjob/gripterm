@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { type Address, type Agent, type Arrangement, type DIALS, type Desk, type Settings, type Terminal, USUAL_SETTINGS, type Way, keyOf, turned } from '@gripterm/core';
+import { type Address, type Agent, type Arrangement, type DIALS, type Desk, type Settings, type Terminal, USUAL_SETTINGS, type Way, keyOf, sameAddress, turned } from '@gripterm/core';
 import { type AgentView, type DeskLetter, type ProgramLetter, type Version, type WordsView, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
 import { committed } from './files/committed';
@@ -28,8 +28,10 @@ import { earlier } from './programs/earlier';
 import { cannotStart, prepare } from './programs/prepare';
 import { dataFolder } from './storage/data-folder';
 import { DeskFile } from './storage/desk-file';
+import { Memo } from './storage/memo';
 import { onlyOne } from './storage/only-one';
 import { SettingsFile } from './storage/settings-file';
+import { Settled } from './storage/settled';
 import type { Elsewhere } from './system/elsewhere';
 import type { Tortoises } from './system/tortoise';
 import { KeptProgram } from './terminals/kept-program';
@@ -76,20 +78,6 @@ function changes(): (desk: Desk) => readonly string[] {
   };
 }
 
-/** A disk that refuses costs what was to be remembered, not the agents: it is said once, and every next change tries again. */
-function remember<Thing>(what: string, file: { readonly write: (thing: Thing) => void }, complain: (words: string) => void): (thing: Thing) => void {
-  let refused = false;
-  return (thing) => {
-    try {
-      file.write(thing);
-      refused = false;
-    } catch (error) {
-      if (!refused) complain(`${what} could not be written: ${String(error)}`);
-      refused = true;
-    }
-  };
-}
-
 /** Tells only what is not the same as the last time. */
 function whenOthers<Thing>(tell: (thing: Thing) => void): (thing: Thing) => void {
   let last = '';
@@ -123,6 +111,8 @@ interface OpenDesk {
   readonly letter: () => DeskLetter;
   /** Those who were running when it was left. */
   readonly running: readonly Address[];
+  /** Nothing is written down any more. */
+  readonly end: () => void;
 }
 
 /** Windows may give a folder with a short name, and an agent writes the long one. It may also name one that is not there. */
@@ -174,6 +164,8 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const { desk, running, putAside } = file.read(Date.now());
   if (putAside !== null) complain(`The list of terminals could not be read. It was put aside: ${putAside}`);
 
+  const memo = new Memo('The list of terminals', file, complain);
+  const settled = new Settled(desk, (now) => { memo.write(now); });
   const linesFor = changes();
   const tellWords = whenOthers<readonly WordsView[]>((words) => { tell({ kind: 'words', words }); });
   const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), version, windowsBuild, folder, agents: views });
@@ -182,7 +174,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     prepare: async (agent, terminal) => await prepare(agent, terminal, around),
     cannotStart: async (agent, where) => await cannotStart(agent, where, around),
     place: (size, tells, whose) => new Place({ size, windowsBuild, ...tells, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
-    save: remember('The list of terminals', file, complain),
+    save: (now) => { settled.write(now); },
     changed: (now, words) => {
       for (const line of linesFor(now)) journal.write(line);
       works.changed(now);
@@ -191,7 +183,11 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     },
   });
   const { works, answer, errands } = filesAround(keeper, options, { journal, complain, tell });
-  return { keeper, letter, running, answer, errands };
+  const end = (): void => {
+    settled.end();
+    memo.end();
+  };
+  return { keeper, letter, running, answer, errands, end };
 }
 
 /** What was chosen the last time; null when somebody else holds the file. That costs the sizes, and nobody has to go without the agents for it. */
@@ -209,6 +205,10 @@ function chosenBefore(file: SettingsFile, complain: (words: string) => void): Se
 
 interface OpenSettings {
   readonly letter: () => ProgramLetter;
+  readonly inFront: () => Address | undefined;
+  readonly bringToFront: (terminal: Address) => void;
+  /** Nothing is written down any more. */
+  readonly end: () => void;
   readonly turn: (setting: keyof typeof DIALS, way: Way) => void;
   readonly arrange: (files: Arrangement) => void;
   readonly openMarkdown: (how: Settings['markdown']) => void;
@@ -219,16 +219,24 @@ function openSettings(data: string, { complain, tell }: Told): OpenSettings {
   const file = new SettingsFile(data);
   const before = chosenBefore(file, complain);
   // What could not be read is still there, and nobody writes over it.
-  const save = before === null ? (): void => undefined : remember('The settings', file, complain);
+  const memo = new Memo('The settings', before === null ? { write: (): void => undefined } : file, complain);
   let settings = before ?? USUAL_SETTINGS;
   const letter = (): ProgramLetter => ({ kind: 'settings', settings });
   const become = (next: Settings): void => {
     settings = next;
-    save(settings);
+    memo.write(settings);
     tell(letter());
   };
+  // The page knows where it is, so nobody is told.
+  const bringToFront = (inFront: Address): void => {
+    if (settings.inFront !== undefined && sameAddress(settings.inFront, inFront)) return;
+    settings = { ...settings, inFront };
+    memo.write(settings);
+  };
   return {
-    letter,
+    letter, bringToFront,
+    inFront: () => settings.inFront,
+    end: () => { memo.end(); },
     turn: (setting, way) => { become(turned(settings, setting, way)); },
     arrange: (files) => { become({ ...settings, files }); },
     openMarkdown: (markdown) => { become({ ...settings, markdown }); },
@@ -250,7 +258,7 @@ export async function up(options: UpOptions): Promise<number> {
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
   const settings = openSettings(data, told);
-  const { keeper, letter, running, answer, errands } = await openDesk(options, data, told);
+  const { keeper, letter, running, answer, errands, end: endOfDesk } = await openDesk(options, data, told);
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
@@ -277,11 +285,15 @@ export async function up(options: UpOptions): Promise<number> {
   journal.write(`${inWords(options.version)} started, ${keeper.desk.terminals.length} terminals on the list`);
   window.start();
   void forgetTheAccount(data).then((gone) => { for (const name of gone) journal.write(`an old folder of the window was thrown away, the browser had signed in there: ${name}`); });
-  keeper.raise(running);
+  // The person goes on with the one they have had in front, so that one is started first.
+  const isInFront = (address: Address): boolean => { const inFront = settings.inFront(); return inFront !== undefined && sameAddress(address, inFront); };
+  keeper.raise([...running.filter(isInFront), ...running.filter((address) => !isInFront(address))]);
 
   const code = await ended;
   one.goes();
   keeper.close();
+  endOfDesk();
+  settings.end();
   const isOver = errands.close();
   options.folders.close();
   window.close();

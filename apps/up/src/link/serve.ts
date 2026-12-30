@@ -1,4 +1,4 @@
-import type { Arrangement, Author, DIALS, Settings, Way } from '@gripterm/core';
+import type { Address, Arrangement, Author, DIALS, Settings, Way } from '@gripterm/core';
 import type { DeskLetter, FolderChoice, PageLetter, ProgramLetter, Question } from '@gripterm/protocol';
 import type { DeskKeeper } from '../desk/desk-keeper';
 import type { Answered } from './answers';
@@ -19,6 +19,8 @@ interface Around {
     readonly turn: (setting: keyof typeof DIALS, way: Way) => void;
     readonly arrange: (files: Arrangement) => void;
     readonly openMarkdown: (how: Settings['markdown']) => void;
+    /** The person has gone to this terminal. */
+    readonly bringToFront: (terminal: Address) => void;
   };
   readonly folders: Folders;
   /** About the files of this computer. Only this door hears such questions: a relay has none for them. */
@@ -44,7 +46,10 @@ export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, { settin
     unbrowse: () => { folders.close(); },
     question: ({ id, question }) => { void answer(question).then((answered) => { visitor.send({ kind: 'told', id, ...answered }); }); },
     room: ({ size }) => { keeper.room(size); },
-    watch: ({ terminal }) => { keeper.watch(visitor.id, terminal, (part) => { visitor.send({ kind: 'screen', terminal, part }); }); },
+    watch: ({ terminal }) => {
+      settings.bringToFront(terminal);
+      keeper.watch(visitor.id, terminal, (part) => { visitor.send({ kind: 'screen', terminal, part }); });
+    },
     unwatch: ({ terminal }) => { keeper.unwatch(visitor.id, terminal); },
     seen: ({ terminal, chars }) => { keeper.seen(visitor.id, terminal, chars); },
   };

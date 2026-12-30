@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { Deed } from '@gripterm/core';
+import { type Deed, USUAL_SETTINGS } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONNECTION } from '../connection/connection';
 import { PretendConnection, deskWith, marked, terminal } from '../testing/pretend-connection';
@@ -21,6 +21,22 @@ const at = (number: number): { readonly machine: string; readonly number: number
 describe('the terminal in front', () => {
   it('is nobody until the program has said a word, and then the first one', () => {
     expect([desk.letter(), desk.chosen(), desk.terminals()]).toStrictEqual([null, null, []]);
+    program.say(deskWith([terminal(3), terminal(4)]));
+    expect(chosen()).toBe(3);
+  });
+
+  it('is the one the person has had in front the last time, unless it is gone. Later that says nothing any more', () => {
+    program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, inFront: at(4) } });
+    program.say(deskWith([terminal(3), terminal(4)]));
+    expect(chosen()).toBe(4);
+    program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, inFront: at(3) } });
+    expect(chosen()).toBe(4);
+    program.say(deskWith([terminal(3)]));
+    expect(chosen()).toBe(3);
+  });
+
+  it('is the first one when the one of the last time is gone', () => {
+    program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, inFront: at(9) } });
     program.say(deskWith([terminal(3), terminal(4)]));
     expect(chosen()).toBe(3);
   });

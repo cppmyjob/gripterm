@@ -1,3 +1,5 @@
+import type { Address } from '../terminal/address';
+
 /** How far a setting can be turned, in what steps, and where it stands until somebody touches it. */
 interface Dial {
   readonly least: number;
@@ -29,6 +31,8 @@ export interface Settings extends Sizes {
   readonly files: Arrangement;
   /** Markdown opens as it is meant to be read, or as its text like any other file: the way the person has wanted it the last time. */
   readonly markdown: 'read' | 'text';
+  /** The terminal the person has had in front the last time. Left out while there was none, and by every program before 0.1.5. */
+  readonly inFront?: Address | undefined;
 }
 
 export type Way = 'down' | 'up';

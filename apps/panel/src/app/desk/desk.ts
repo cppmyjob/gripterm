@@ -122,6 +122,8 @@ export class Desk {
   }
 
   private _hear(letter: ProgramLetter): void {
+    // It comes before the first desk, and then the person goes on where they have been the last time.
+    if (letter.kind === 'settings') this._wanted.update((wanted) => wanted ?? letter.settings.inFront ?? null);
     if (letter.kind === 'desk') this._lay(letter);
     if (letter.kind === 'words') this._words.set(new Map(letter.words.map(({ terminal, words }) => [keyOf(terminal), words])));
     if (letter.kind === 'answer') {

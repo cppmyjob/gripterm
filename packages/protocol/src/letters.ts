@@ -161,7 +161,7 @@ const within = ({ least, most }: { readonly least: number; readonly most: number
 const files = record<Arrangement>({ open: yesOrNo, width: within(FILES_WIDTH) });
 const markdown = word('read', 'text');
 /** Every setting is there and stands where a person can turn it. */
-export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown });
+export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown, inFront: orMissing(address) });
 const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
 const deed: Check<Deed> = oneOf<Deed>(

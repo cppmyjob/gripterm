@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Desk, TerminalState } from '@gripterm/core';
+import type { Desk, Terminal, TerminalState } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DeskFile } from './desk-file';
 
@@ -37,7 +37,8 @@ describe('the next time', () => {
     const saved = deskOf(machine, { kind: 'working' }, { kind: 'stopped', code: 1, why: 'x' }, { kind: 'starting' });
     open().write(saved);
     const { desk, running } = open().read(NOW);
-    expect(desk).toStrictEqual({ ...saved, terminals: saved.terminals.map((terminal) => ({ ...terminal, state: STOPPED, since: NOW })) });
+    // The first has worked, and nobody has cut it off in the middle of a turn. The second had ended by then.
+    expect(desk).toStrictEqual({ ...saved, terminals: saved.terminals.map((terminal, place) => ({ ...terminal, state: STOPPED, since: place === 1 ? 1 : NOW })) });
     expect(running).toStrictEqual([{ machine, number: 1 }, { machine, number: 3 }]);
   });
 
@@ -100,15 +101,59 @@ describe('the next time', () => {
     expect(open().read(NOW).desk.visited).toStrictEqual(visited);
   });
 
-  it('a change that is nothing to remember is not written', () => {
+  it('a change that is nothing to remember is not written, and that an agent has gone to work is something', () => {
     const keeper = open();
     const machine = keeper.read(NOW).desk.machine.id;
-    keeper.write(deskOf(machine, { kind: 'working' }));
+    const begins = (begun: boolean): Desk => { const desk = deskOf(machine, { kind: 'idle' }); return { ...desk, terminals: desk.terminals.map((terminal) => ({ ...terminal, begun })) }; };
+    keeper.write(begins(false));
     writeFileSync(file(), 'touched');
-    keeper.write(deskOf(machine, { kind: 'idle' }));
+    keeper.write(begins(true));
     expect(readFileSync(file(), 'utf8')).toBe('touched');
-    keeper.write(deskOf(machine, STOPPED));
+    keeper.write(deskOf(machine, { kind: 'working' }));
     expect(readFileSync(file(), 'utf8')).not.toBe('touched');
+  });
+});
+
+describe('the morning after', () => {
+  /** How a terminal is there the next time. */
+  function morning(over: Partial<Terminal>): Terminal {
+    const machine = open().read(NOW).desk.machine.id;
+    const [first] = deskOf(machine, STOPPED).terminals;
+    if (first === undefined) throw new Error('nobody is there');
+    open().write({ ...deskOf(machine), terminals: [{ ...first, ...over }] });
+    const [terminal] = open().read(NOW).desk.terminals;
+    if (terminal === undefined) throw new Error('nobody is there any more');
+    return terminal;
+  }
+  const [IDLE, WORKS, WAITS] = [{ kind: 'idle' }, { kind: 'working' }, { kind: 'waiting', about: null }] as const;
+
+  it('why the person should come is there with its time, and that it was so before. It stays for the morning after that', () => {
+    const reasonIn = (over: Partial<Terminal>): unknown => morning(over).reason;
+    expect([reasonIn({ state: IDLE, reason: { kind: 'asks', since: 7 } }), reasonIn({ state: IDLE, reason: { kind: 'unseen', since: 7, isEarlier: true } }), reasonIn({ state: IDLE, reason: null })]).toStrictEqual([{ kind: 'asks', since: 7, isEarlier: true }, { kind: 'unseen', since: 7, isEarlier: true }, undefined]);
+    expect([reasonIn({ state: WORKS, since: 8, isInTurn: true }), reasonIn({ state: { kind: 'background' }, since: 8 }), reasonIn({ state: WAITS, since: 8, isInTurn: true }), reasonIn({ state: WAITS, since: 8 })]).toStrictEqual([{ kind: 'cut-off', since: 8, isEarlier: true }, { kind: 'command-cut-off', since: 8, isEarlier: true }, { kind: 'asks', since: 8, isEarlier: true }, undefined]);
+    expect(reasonIn({ state: STOPPED, reason: { kind: 'cut-off', since: 7 } })).toStrictEqual({ kind: 'cut-off', since: 7, isEarlier: true });
+  });
+
+  it('since when an agent is at rest is known, and since when one has ended', () => {
+    const times = (over: Partial<Terminal>): readonly unknown[] => { const { since, restedSince } = morning(over); return [since, restedSince]; };
+    expect([times({ state: IDLE, since: 8 }), times({ state: { kind: 'background' }, since: 8 }), times({ state: { kind: 'starting' }, since: 9, restedSince: 8 }), times({ state: WORKS, since: 8 })]).toStrictEqual([[NOW, 8], [NOW, 8], [NOW, 8], [NOW, undefined]]);
+    expect(times({ state: { kind: 'stopped', code: 1, why: null }, since: 8 })).toStrictEqual([8, undefined]);
+  });
+
+  it('a list of 0.1.4 says nothing of all that, and everything else in it is there', () => {
+    const { name, conversation, reason } = morning({ state: IDLE, since: 8, reason: { kind: 'asks', since: 7 } });
+    expect(reason?.isEarlier).toBe(true);
+    const kept = JSON.parse(readFileSync(file(), 'utf8')) as { readonly terminals: readonly Record<string, unknown>[] };
+    writeFileSync(file(), JSON.stringify({ ...kept, terminals: kept.terminals.map(({ since: _since, reason: _reason, ...rest }) => rest) }));
+    const { desk, putAside, running } = open().read(NOW);
+    expect([putAside, running.length, desk.terminals]).toMatchObject([null, 1, [{ name, conversation, since: NOW }]]);
+    expect(Object.keys(desk.terminals[0] ?? {})).not.toEqual(expect.arrayContaining(['reason']));
+  });
+
+  it('a reason nobody knows makes a list that cannot be read', () => {
+    morning({ state: IDLE, reason: { kind: 'asks', since: 7 } });
+    writeFileSync(file(), readFileSync(file(), 'utf8').replace('"asks"', '"sings"'));
+    expect(open().read(NOW).putAside).not.toBeNull();
   });
 });
 

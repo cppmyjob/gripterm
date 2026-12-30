@@ -4,7 +4,7 @@ export { beginningOf, questionIn } from './agent/last-words';
 export type { Author, Command, Deed } from './command/command';
 export { type Desk, type Machine, find, holderOf } from './desk/desk';
 export { type News, learn } from './desk/learn';
-export type { NewsOfTurns } from './desk/turns';
+export { type NewsOfTurns, reasonForTomorrow } from './desk/turns';
 export { LEAVES_AFTER_MS, type Leaving, findLeaving } from './desk/leaving';
 export { asName, isOfTheFolder, nameToTell } from './desk/names';
 export { type Effect, type Outcome, obey } from './desk/obey';
