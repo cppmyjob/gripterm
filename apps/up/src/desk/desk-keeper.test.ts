@@ -15,6 +15,7 @@ class PretendPlace {
   public readonly learn: PlaceHears['learn'];
   public readonly asks: PlaceHears['asks'];
   public readonly whose: number;
+  public readonly isInUse = false;
 
   constructor(size: Size, { learn, asks }: PlaceHears, { number }: Address) {
     this.did.push(`born ${size.cols}x${size.rows}`);
@@ -42,7 +43,7 @@ let places: PretendPlace[] = [];
 let desks: Desk[] = [];
 let saved: Desk[] = [];
 let ready: (name: string) => Ready | { refused: string } = (name) => ({
-  program: { file: 'x', args: [name], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, launch: { args: [], env: {}, conversation: `of ${name}`, follow: () => () => undefined },
+  program: { file: 'x', args: [name], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, hasDoor: false, launch: { args: [], env: {}, conversation: `of ${name}`, follow: () => () => undefined },
 });
 const usual = ready;
 let cannot: string | null = null;

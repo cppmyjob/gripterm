@@ -201,3 +201,12 @@ describe('what the screen says for itself', () => {
     expect(behind).toStrictEqual([3, 0]);
   });
 });
+
+it('whoever looks at a screen that is thrown away sees nothing, and does not wait for ever', async () => {
+  const screen = new Screen({ cols: 20, rows: 3 }, null);
+  screen.feed('there');
+  const looking = look(screen);
+  screen.dispose();
+  const nothing = { rows: [], written: [], cursor: null };
+  expect([await looking, await look(screen)]).toStrictEqual([nothing, nothing]);
+});

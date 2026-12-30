@@ -1,0 +1,120 @@
+import { request } from 'node:http';
+import type { Address } from '@gripterm/core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { LocalLink } from '../link/local-link';
+import { AgentsDoor, type Wish } from './agents-door';
+import { Keys } from './keys';
+
+const at = (number: number): Address => ({ machine: 'home', number });
+const PAGE = { policy: '', files: new Map() };
+const PAGE_KEY = 'the-key-of-the-page';
+
+let link: LocalLink;
+let keys: Keys;
+let port = 0;
+let asked: unknown[] = [];
+let key = '';
+/** What nobody has caught: it would end the whole program. */
+let fallen: unknown[] = [];
+beforeEach(async () => {
+  keys = new Keys();
+  [asked, fallen] = [[], []];
+  const door = new AgentsDoor((one) => keys.whose(one), {
+    version: '9.9.9', agents: () => ['first-agent'], expects: ({ number }) => (number === 1 ? ['passed'] : null),
+    open: async (by: Address, wish: Wish, isGone: () => boolean) => { asked.push([by.number, wish, isGone()]); return await Promise.resolve({ text: 'It is open.', isError: false }); },
+    answer: async (by: Address, word: string) => { asked.push([by.number, word]); if (word === 'broken') throw new Error('nobody thought of this'); return await Promise.resolve({ text: 'Nobody waits for that.', isError: true }); },
+  });
+  link = new LocalLink(PAGE, PAGE_KEY, () => undefined, (come, response) => { door.hear(come, response).catch((error: unknown) => { fallen.push(error); }); });
+  port = await link.open();
+  key = keys.give(at(1));
+});
+afterEach(async () => { await link.close(); });
+
+interface Knock { readonly headers?: Readonly<Record<string, string>>; readonly method?: string; readonly path?: string; readonly body?: string }
+interface Heard { readonly status: number; readonly allow: string | undefined; readonly said: Readonly<Record<string, unknown>> | null }
+async function knock({ headers = {}, method = 'POST', path = '/agents', body = '' }: Knock): Promise<Heard> {
+  return await new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port, path, method, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', ...headers } }, (response) => {
+      let text = '';
+      response.on('data', (piece: Buffer) => { text += piece.toString(); });
+      response.on('end', () => { resolve({ status: response.statusCode ?? 0, allow: response.headers.allow, said: text === '' ? null : JSON.parse(text) as Record<string, unknown> }); });
+    }).on('error', reject).end(body);
+  });
+}
+const letter = (method: string, params?: unknown, id: number | null = 7): string => JSON.stringify({ jsonrpc: '2.0', ...(id === null ? {} : { id }), method, ...(params === undefined ? {} : { params }) });
+const ask = async (method: string, params?: unknown): Promise<unknown> => (await knock({ body: letter(method, params) })).said;
+const call = async (name: string, args: unknown): Promise<unknown> => await ask('tools/call', { name, arguments: args });
+
+describe('the door for agents', () => {
+  it.each<[string, () => Knock, number]>([
+    ['a wrong key', () => ({ headers: { authorization: 'Bearer guessed' } }), 401],
+    ['the key of the page', () => ({ headers: { authorization: `Bearer ${PAGE_KEY}` } }), 401],
+    ['no key', () => ({ headers: { authorization: '' } }), 401],
+    ['a page of a browser, whatever it knows', () => ({ headers: { origin: `http://127.0.0.1:${port}` } }), 403],
+    ['a name that somebody has pointed at this computer', () => ({ headers: { host: 'evil.example' } }), 403],
+    ['somebody who only wants to listen', () => ({ method: 'GET', body: '' }), 405],
+    ['something that is no letter', () => ({ body: '{' }), 400],
+    ['a letter without a wish', () => ({ body: '{"id":1}' }), 400],
+    ['more than anybody has to say', () => ({ body: `{"method":"${'x'.repeat(1_100_000)}"}` }), 413],
+  ])('does not open to %s', async (_who, comes, status) => {
+    const heard = await knock({ body: letter('tools/list'), ...comes() });
+    expect([heard.status, heard.said, asked]).toStrictEqual([status, null, []]);
+  });
+
+  it('does not open with a key that another one has replaced, and the key of an agent does not open the one of the page', async () => {
+    keys.give(at(1));
+    expect((await knock({ body: letter('tools/list') })).status).toBe(401);
+    expect((await knock({ method: 'GET', path: '/letters', headers: { 'sec-websocket-protocol': `gripterm, ${key}` } })).status).toBe(404);
+  });
+});
+
+describe('whatever happens at the door, the program goes on', () => {
+  it('when a caller hangs up in the middle of a letter', async () => {
+    await new Promise<void>((resolve) => {
+      const caller = request({ host: '127.0.0.1', port, path: '/agents', method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-length': '500' } }).on('error', () => { resolve(); });
+      caller.write('{');
+      setTimeout(() => { caller.destroy(new Error('gone')); }, 50);
+    });
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect([fallen, (await knock({ body: letter('ping') })).status]).toStrictEqual([[], 200]);
+  });
+
+  it('when something falls behind it. The caller hears that', async () => {
+    const heard = await knock({ body: letter('tools/call', { name: 'answer', arguments: { word: 'broken' } }) });
+    expect([heard.status, heard.said, fallen]).toStrictEqual([500, null, []]);
+  });
+});
+
+describe('what an agent hears there', () => {
+  const WAITED_FOR = /^Whoever opened this terminal waits for one word/u;
+
+  it('is the same in the older and in the newer version of the protocol: who this is and what is expected', async () => {
+    expect(await ask('initialize', { protocolVersion: '2025-06-18' })).toStrictEqual({ jsonrpc: '2.0', id: 7, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'gripterm', version: '9.9.9' }, instructions: expect.stringMatching(WAITED_FOR) as unknown } });
+    expect(await ask('initialize')).toMatchObject({ result: { protocolVersion: '2025-06-18' } });
+    expect(await ask('server/discover')).toMatchObject({ id: 7, result: { resultType: 'complete', supportedVersions: ['2026-07-28'], capabilities: { tools: {} }, instructions: expect.stringMatching(WAITED_FOR) as unknown } });
+    expect(await knock({ body: letter('notifications/initialized', undefined, null) })).toStrictEqual({ status: 202, allow: undefined, said: null });
+    expect(await ask('ping')).toStrictEqual({ jsonrpc: '2.0', id: 7, result: {} });
+    expect(await knock({ body: letter('prompts/list') })).toStrictEqual({ status: 404, allow: undefined, said: { jsonrpc: '2.0', id: 7, error: { code: -32_601, message: 'There is no "prompts/list" here.' } } });
+  });
+
+  it('are the tools it may use: the one to answer only where somebody waits for that', async () => {
+    const names = async (): Promise<unknown> => ((await ask('tools/list')) as { readonly result: { readonly tools: readonly { readonly name: string }[] } }).result.tools.map(({ name }) => name);
+    const first = await names();
+    key = keys.give(at(2));
+    expect([first, await names()]).toStrictEqual([['open_terminal', 'answer'], ['open_terminal']]);
+  });
+
+  it('is what came of its wish', async () => {
+    expect(await call('open_terminal', { agent: 'first-agent', folder: 'C:\\shop', name: 'test', first_words: 'go', wait_for: ['passed'] })).toStrictEqual({ jsonrpc: '2.0', id: 7, result: { resultType: 'complete', content: [{ type: 'text', text: 'It is open.' }], isError: false } });
+    expect(await call('open_terminal', { agent: 'first-agent', folder: 'C:\\shop', name: 'test' })).toMatchObject({ result: { isError: false } });
+    expect(await call('answer', { word: 'failed' })).toMatchObject({ result: { content: [{ text: 'Nobody waits for that.' }], isError: true } });
+    expect(asked).toStrictEqual([[1, { agent: 'first-agent', folder: 'C:\\shop', name: 'test', words: 'go', answers: ['passed'] }, false], [1, { agent: 'first-agent', folder: 'C:\\shop', name: 'test', words: '', answers: [] }, false], [1, 'failed']]);
+  });
+
+  it('is what a call has to look like when it is another one', async () => {
+    expect(await call('open_terminal', { agent: 'first-agent' })).toMatchObject({ result: { isError: true, content: [{ text: 'Name agent, folder and name, each as a text. first_words is a text too, and wait_for a list of texts.' }] } });
+    expect(await call('answer', {})).toMatchObject({ result: { isError: true, content: [{ text: 'Name the word.' }] } });
+    expect(await call('close_terminal', {})).toMatchObject({ error: { code: -32_602, message: 'There is no tool "close_terminal".' } });
+    expect([await ask('tools/call'), asked]).toMatchObject([{ error: { code: -32_602 } }, []]);
+  });
+});

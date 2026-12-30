@@ -6,9 +6,12 @@ import { LineReader } from './line-reader';
 import { NameReader } from './name-reader';
 import { type Following, Run, type Start } from './run';
 import { Screen } from './screen';
-import { Turns } from './turns';
+import { TAKEN_UP_WITHIN_MS, Turns } from './turns';
 
 type Send = (part: ScreenPart) => void;
+
+/** Who writes there. What Gripterm says itself begins no turn of the person, and is no message of theirs. */
+type By = 'gripterm' | 'person';
 
 /** What a terminal puts around a text that is pasted. */
 const PASTE = { begins: '\u001B[200~', ends: '\u001B[201~' };
@@ -42,12 +45,19 @@ export class Place {
   private _line: LineReader | null = null;
   private _turns: Turns | null = null;
   private readonly _names: NameReader;
+  /** When the person has pressed a key here. */
+  private _keyAt = -TAKEN_UP_WITHIN_MS;
 
   constructor(options: Options) {
     this._options = options;
     this._size = options.size;
     this._screen = this._newScreen();
     this._names = new NameReader((most) => this._screen.lines(most), options.named);
+  }
+
+  /** The person writes here, or has sent something a moment ago: the agent may still look as if it had nothing to do. */
+  public get isInUse(): boolean {
+    return Date.now() - this._keyAt < TAKEN_UP_WITHIN_MS;
   }
 
   /** Starts a program here, on a clean screen. Whoever is looking sees the new one from its first word. */
@@ -83,17 +93,16 @@ export class Place {
     });
   }
 
-  public type(text: string): void {
-    const isAKey = !IS_LOOKED_AT.has(text);
+  public type(text: string, by: By = 'person'): void {
+    const isAKey = by === 'person' && !IS_LOOKED_AT.has(text);
     // Before the program hears of it: it may answer at once.
     if (isAKey) this._turns?.typed(text);
     this._run?.type(text);
-    if (text === ENTER) this._line?.sent();
-    else if (isAKey) this._line?.typed();
+    if (isAKey) this._follow(text);
   }
 
-  public paste(text: string): void {
-    this.type(this._screen.knowsPastes ? `${PASTE.begins}${text}${PASTE.ends}` : text);
+  public paste(text: string, by: By = 'person'): void {
+    this.type(this._screen.knowsPastes ? `${PASTE.begins}${text}${PASTE.ends}` : text, by);
   }
 
   /** What stands on the screen now. */
@@ -130,6 +139,12 @@ export class Place {
     this._run?.stop();
     for (const page of [...this._viewers.keys()]) this.unwatch(page);
     this._screen.dispose();
+  }
+
+  private _follow(key: string): void {
+    this._keyAt = Date.now();
+    if (key === ENTER) this._line?.sent();
+    else this._line?.typed();
   }
 
   private _look(page: string, send: Send): void {

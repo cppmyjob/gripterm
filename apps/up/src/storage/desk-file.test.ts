@@ -141,6 +141,18 @@ describe('the morning after', () => {
     expect(readFileSync(file(), 'utf8')).not.toMatch(/group|origin|done/u);
   });
 
+  it('which answers somebody waits for is there. What was answered and what a terminal was to begin with are not', () => {
+    const byAgent = { group: 3, origin: { by: 'agent', number: 3, name: 'SHOP-101' } } as const;
+    const waited = (over: Partial<Terminal>): unknown => morning({ ...byAgent, expects: ['passed'], ...over }).saidStop;
+    // Who had stopped by then has done so the evening before, and that is no news in the morning.
+    expect([waited({ state: WORKS }), waited({ state: IDLE, isDone: true }), waited({ state: STOPPED }), waited({ state: WORKS, saidStop: true })]).toStrictEqual([undefined, true, true, true]);
+    // Whoever has asked the person had not.
+    expect(waited({ state: IDLE, isDone: true, reason: { kind: 'asks', since: 7 } })).toBeUndefined();
+    expect([morning({ state: WORKS, ...byAgent, expects: ['passed', 'failed'] }).expects, morning({ state: WORKS, ...byAgent, expects: null }).expects]).toStrictEqual([['passed', 'failed'], undefined]);
+    const { owed, firstWords } = morning({ state: IDLE, owed: [{ from: 9, answer: 'failed' }], firstWords: 'look at the plan' });
+    expect([owed, firstWords, /failed|plan/u.test(readFileSync(file(), 'utf8'))]).toStrictEqual([undefined, undefined, false]);
+  });
+
   it('since when an agent is at rest is known, and since when one has ended', () => {
     const times = (over: Partial<Terminal>): readonly unknown[] => { const { since, restedSince } = morning(over); return [since, restedSince]; };
     expect([times({ state: IDLE, since: 8 }), times({ state: { kind: 'background' }, since: 8 }), times({ state: { kind: 'starting' }, since: 9, restedSince: 8 }), times({ state: WORKS, since: 8 })]).toStrictEqual([[NOW, 8], [NOW, 8], [NOW, 8], [NOW, undefined]]);

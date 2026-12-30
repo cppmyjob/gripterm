@@ -47,6 +47,8 @@ describe('a new conversation', () => {
 
 it('takes what it is to begin with as its last words, whatever they look like', () => {
   expect(claudeCode.beginsWith?.('--resume it')).toStrictEqual(['--', '--resume it']);
+  // Otherwise these words alone would update the program, or show what it is good for.
+  expect(['update', 'setup-token', '/init', 'update it', '42'].map((words) => claudeCode.beginsWith?.(words)[1])).toStrictEqual(['update ', 'setup-token ', '/init', 'update it', '42']);
 });
 
 describe('an old conversation', () => {

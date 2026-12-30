@@ -2,6 +2,7 @@ import path from 'node:path';
 import { type Agent, type Ask, type EnvChange, type LaunchPlan, wayTo } from '@gripterm/core';
 import { fileOf } from './conversation-file';
 import { followWith } from './follow';
+import { GUARDED, door } from './door';
 import { homeOf } from './home';
 import { lineOnScreen } from './line';
 import { saidOnScreen } from './said';
@@ -47,6 +48,9 @@ const nameFor = (name: LaunchPlan['name'], isNew: boolean): readonly string[] =>
 /** What it has noted down for the next time. It lies beside the conversations of a project, and is there to be read. */
 const NOTES = 'memory';
 
+/** One word like `update` is a command of the program itself, also behind `--`. With a space behind it it is what somebody wants to say. */
+const A_COMMAND = /^[a-z][a-z-]*$/iu;
+
 /** Everything Gripterm knows about Claude Code. How it asks for permission is the person's own setting. */
 export const claudeCode: Agent = {
   kind: 'claude-code',
@@ -64,10 +68,13 @@ export const claudeCode: Agent = {
       follow: followWith({ env, folder, conversation: goOnWith ?? freshId, isNamed: named.length > 0 }),
     };
   },
-  beginsWith: (words) => ['--', words],
+  beginsWith: (words) => ['--', A_COMMAND.test(words) ? `${words} ` : words],
+  guarded: GUARDED,
+  door,
   line: lineOnScreen,
   said: saidOnScreen,
   sends: ['\r'],
+  clears: '\u0015',
   earlier: async ({ folder, env }, most) => await ownList(folder, env, most),
   papers: plansFolder,
   isItsOwn: (file, env) => {

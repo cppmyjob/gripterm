@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changed, ownEnvironment } from './environment';
+import { changed, ownEnvironment, pastTheProxy } from './environment';
 
 describe('the environment a terminal starts from', () => {
   const PNPM = {
@@ -35,5 +35,18 @@ describe('what an agent changes in it', () => {
   it('finds a name in any case, as Windows does, and does not leave two of it', () => {
     expect(changed({ Path: 'x', SomeAgent: '1' }, { PATH: 'y', SOMEAGENT: null }, true)).toStrictEqual({ Path: 'y' });
     expect(changed({ Path: 'x' }, { PATH: 'y' }, false)).toStrictEqual({ Path: 'x', PATH: 'y' });
+  });
+});
+
+describe('this computer itself', () => {
+  it('is reached past a proxy, and whatever goes past it already still does', () => {
+    expect([
+      pastTheProxy({ HTTP_PROXY: 'http://p' }), pastTheProxy({ https_proxy: 'http://p', no_proxy: 'localhost, .corp,' }), pastTheProxy({ ALL_PROXY: 'socks5://p', NO_PROXY: 'a', no_proxy: 'b' }),
+      pastTheProxy({ HTTP_PROXY: 'http://p', NO_PROXY: '*' }), pastTheProxy({ HTTP_PROXY: 'http://p', NO_PROXY: '127.0.0.1,x' }),
+    ]).toStrictEqual([{ NO_PROXY: '127.0.0.1' }, { no_proxy: 'localhost,.corp,127.0.0.1' }, { NO_PROXY: 'a,127.0.0.1', no_proxy: 'b,127.0.0.1' }, { NO_PROXY: '*' }, { NO_PROXY: '127.0.0.1,x' }]);
+  });
+
+  it('needs nothing where no proxy is named: that alone would make some programs forget the one of Windows', () => {
+    expect([pastTheProxy({ PATH: 'x', MY_HTTP_PROXY: 'x' }), pastTheProxy({ NO_PROXY: 'x' })]).toStrictEqual([{}, {}]);
   });
 });

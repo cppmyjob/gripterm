@@ -7,7 +7,7 @@ const LONGEST_DRAWING_MS = 3000;
 /** An agent may say that it rests before it has drawn its last words. By then they are there, also on a busy computer. */
 const WORDS_WITHIN_MS = 5000;
 /** The slowest agent has shown after 1.2 s that it works on what was sent. */
-const TAKEN_UP_WITHIN_MS = 5000;
+export const TAKEN_UP_WITHIN_MS = 5000;
 /** What has waited for the end of a turn begins the next one at once. */
 const GOES_ON_WITHIN_MS = 1000;
 /** A turn that ends so soon after a question was answered, and without a word, has ended with a No. */

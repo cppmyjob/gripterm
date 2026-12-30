@@ -18,6 +18,8 @@ const OPENS_THE_FULL_SCREEN = `${ESC}[?${FULL_SCREEN.third}h`;
 const NO_REGIONS = { normal: null, alternate: null };
 const LEFT_OUT = [UPDATE, ...Object.values(MOUSE_REPORTS)];
 
+const NOTHING: Seen = { rows: [], written: [], cursor: null };
+
 export interface Picture {
   readonly text: string;
   readonly size: Size;
@@ -50,6 +52,8 @@ export class Screen {
   private _unread = 0;
   private _over = false;
   private readonly _readers: ((left: number) => void)[] = [];
+  /** Those who look and have not seen anything yet. */
+  private readonly _looking = new Set<(seen: Seen) => void>();
 
   constructor({ cols, rows }: Size, windowsBuild: number | null) {
     this._terminal = new headless.Terminal({
@@ -134,9 +138,12 @@ export class Screen {
     });
   }
 
-  /** What somebody sees who looks at it now, when all that has been fed so far has been read. */
+  /** What somebody sees who looks at it now, when all that has been fed so far has been read. Nothing, when it is thrown away before that: nobody waits for ever. */
   public look(then: (seen: Seen) => void): void {
+    if (this._over) { then(NOTHING); return; }
+    this._looking.add(then);
     this._write('', () => {
+      this._looking.delete(then);
       const { active } = this._shown.buffer;
       const lines = Array.from({ length: this._terminal.rows }, (_, row) => active.getLine(active.baseY + row)).filter((line) => line !== undefined);
       then({ rows: lines.map((line) => line.translateToString(true)), written: lines.map(withoutHints), cursor: this._cursorHidden ? null : active.cursorY });
@@ -159,6 +166,8 @@ export class Screen {
   public dispose(): void {
     this._over = true;
     this._terminal.dispose();
+    for (const then of this._looking) then(NOTHING);
+    this._looking.clear();
   }
 
   /** The library goes on with what it was given even after it was thrown away, and complains about it. */

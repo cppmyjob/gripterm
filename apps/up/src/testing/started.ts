@@ -15,10 +15,10 @@ const LOOK_EVERY_MS = 10;
 
 /** A small program in the place of an agent: it writes its state into its title and answers every key. */
 const SCRIPT = `const say = (state) => process.stdout.write('\\x1b]0;' + state + '\\x07');
-process.stdin.setRawMode(true); process.stdout.write('hello ' + process.argv[1] + ' pid ' + process.pid + '.'); say('idle');
+process.stdin.setRawMode(true); process.stdout.write('hello ' + process.argv[1] + ' pid ' + process.pid + '. door ' + process.argv[2] + ' key ' + process.env[process.argv[3]] + '.'); say('idle');
 process.stdin.on('data', (key) => { if (String(key) === 'q') process.exit(7); say('working'); process.stdout.write('got ' + key + '.'); });`;
 
-const STAND_IN: Agent = {
+export const STAND_IN: Agent = {
   kind: 'stand-in', title: 'Stand-in', mark: { letters: 'SI', ground: '#102030', ink: '#c0d0e0' }, command: 'node',
   launch: async ({ conversation, freshId }) => await Promise.resolve({
     args: ['-e', SCRIPT, conversation === null ? 'new' : `again ${conversation.id === 'c1'}`], env: {}, conversation: conversation?.id ?? (freshId === '' ? '' : 'c1'),
@@ -29,6 +29,8 @@ const STAND_IN: Agent = {
   }),
   ...SILENT,
   line: ({ rows }) => (rows.join('').includes('hello') ? '' : null),
+  guarded: new Set(['model']),
+  door: { args: ({ url, keyIn }) => [url, keyIn] },
   earlier: async ({ folder }) => await Promise.resolve([{ id: 'c1', called: `said in ${path.basename(folder)}`, isNamed: false, at: 0 }]),
 };
 
@@ -101,7 +103,7 @@ export async function start(over: Partial<UpOptions> = {}): Promise<number> {
   return await run;
 }
 
-async function until<Thing>(look: () => Thing | undefined, what: string): Promise<Thing> {
+export async function until<Thing>(look: () => Thing | undefined, what: string): Promise<Thing> {
   for (const since = Date.now(); Date.now() - since < LONGEST_MS;) {
     const found = look();
     if (found !== undefined) return found;

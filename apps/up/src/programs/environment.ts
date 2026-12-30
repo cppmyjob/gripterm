@@ -30,6 +30,25 @@ export function ownEnvironment(env: Env, separator = path.delimiter): FullEnv {
   return { ...Object.fromEntries(own) as FullEnv, TERM_PROGRAM: 'gripterm', COLORTERM: 'truecolor' };
 }
 
+const PROXY = /^(?:all|https?)_proxy$/iu;
+const PAST_IT = /^no_proxy$/iu;
+const THIS_COMPUTER = '127.0.0.1';
+
+/**
+ * What lets the programs there reach this computer itself although the environment names a
+ * proxy. Without one nothing is added: this name alone makes some of them forget the proxy
+ * that Windows has.
+ */
+export function pastTheProxy(env: FullEnv): EnvChange {
+  const names = Object.keys(env);
+  if (!names.some((name) => PROXY.test(name))) return {};
+  const known = names.filter((name) => PAST_IT.test(name));
+  return Object.fromEntries((known.length === 0 ? ['NO_PROXY'] : known).map((name) => {
+    const others = (env[name] ?? '').split(',').map((one) => one.trim()).filter((one) => one !== '');
+    return [name, [...others, ...(others.includes('*') || others.includes(THIS_COMPUTER) ? [] : [THIS_COMPUTER])].join(',')];
+  }));
+}
+
 /** Windows does not tell `Path` from `PATH`. Two of them in one environment and nobody knows which one counts. */
 export function changed(env: FullEnv, change: EnvChange, anyCase = process.platform === 'win32'): FullEnv {
   const result = { ...env };

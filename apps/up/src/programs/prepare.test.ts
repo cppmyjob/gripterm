@@ -1,10 +1,12 @@
 import { tmpdir } from 'node:os';
-import type { Agent, LaunchPlan } from '@gripterm/core';
+import path from 'node:path';
+import type { Agent, Door, LaunchPlan } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
 import { SILENT } from '../testing/silent';
 import { cannotStart, prepare } from './prepare';
 
 const ENV = { HOME: '/me', OLD: 'x' };
+const GONE = path.join(tmpdir(), 'no such folder');
 const WANTED = { written: { name: 'the shop', at: 7, conversation: 'c1', isKnown: true }, folder: tmpdir(), conversation: { id: 'c1' } };
 
 let plans: LaunchPlan[] = [];
@@ -42,6 +44,19 @@ describe('before a program is started', () => {
     expect(await Promise.all([started(takes, { firstWords: '--all' }), started(takes, { firstWords: null }), started(takes, {}), started({}, { firstWords: '--all' })])).toStrictEqual([[['--go', '--', '--all'], true], [['--go'], false], [['--go'], false], [['--go'], false]]);
   });
 
+  it('the agent hears where Gripterm is, in its own way, before what it is to begin with. The key stands in no command line, and a proxy does not stand between them', async () => {
+    const hears = { door: { args: ({ url, keyIn }: Door): readonly string[] => [`--at=${url}`, `--key-in=${keyIn}`] }, beginsWith: (words: string): readonly string[] => [words] };
+    const started = async (over: Partial<Agent>, way: { readonly url: string; readonly key: string } | null, env = {}): Promise<unknown> => {
+      const ready = await prepare(agent(over), { ...WANTED, firstWords: 'go' }, { env: { ...ENV, ...env }, find: found }, way);
+      return 'refused' in ready ? ready : [ready.program.args.slice(2), ready.program.env, ready.hasDoor];
+    };
+    const [way, proxy, plain] = [{ url: 'http://here/agents', key: 'k1' }, { HTTPS_PROXY: 'http://p' }, { HOME: '/me', NEW: '1' }];
+    const args = ['--at=http://here/agents', '--key-in=GRIPTERM_KEY', 'go'];
+    expect(await started(hears, way)).toStrictEqual([args, { ...plain, GRIPTERM_KEY: 'k1' }, true]);
+    expect(await started(hears, way, proxy)).toStrictEqual([args, { ...plain, ...proxy, GRIPTERM_KEY: 'k1', NO_PROXY: '127.0.0.1' }, true]);
+    expect([await started(hears, null, proxy), await started({}, way)]).toStrictEqual([[['go'], { ...plain, ...proxy }, false], [[], plain, false]]);
+  });
+
   it('the agent can ask its own program, in the same folder, with a change of its own', async () => {
     const ready = await prepare(agent(), WANTED, { env: ENV, find: async () => await Promise.resolve({ file: process.execPath, before: ['-e', 'process.stdout.write([process.env.HOME, process.env.OLD, process.env.NEW, process.argv.at(-1)].join(" "))'] }) });
     if ('refused' in ready) throw new Error(ready.refused);
@@ -52,11 +67,11 @@ describe('before a program is started', () => {
 
   it.each([
     ['the program is not on this computer', WANTED, nowhere, 'First Agent is not on this computer. Install it, then try again: Gripterm looks for "first".'],
-    ['the folder is gone', { ...WANTED, folder: '/no/such/folder' }, found, 'There is no folder "/no/such/folder".'],
+    ['the folder is gone', { ...WANTED, folder: GONE }, found, `There is no folder "${GONE}".`],
     ['the folder could be anywhere', { ...WANTED, folder: 'shop' }, found, 'Write the whole path of the folder: "shop" could be anywhere.'],
   ])('a person is told why it cannot be, when %s', async (_why, wanted, find, refused) => {
     expect(await prepare(agent(), wanted, { env: ENV, find })).toStrictEqual({ refused });
-    expect(await cannotStart(agent(), wanted.folder, { env: ENV, find })).toBe(refused);
+    expect(await cannotStart(agent(), { folder: wanted.folder, words: '' }, { env: ENV, find })).toBe(refused);
   });
 
   it('the agent may say that it is better not to', async () => {
@@ -65,6 +80,16 @@ describe('before a program is started', () => {
   });
 
   it('nothing stands in the way', async () => {
-    expect(await cannotStart(agent(), tmpdir(), { env: ENV, find: found })).toBeNull();
+    expect(await cannotStart(agent(), { folder: tmpdir(), words: 'go on' }, { env: ENV, find: found })).toBeNull();
+  });
+
+  it.runIf(process.platform === 'win32')('a path in the way of another shell could be anywhere too', async () => {
+    expect(await cannotStart(agent(), { folder: '/c/Users', words: '' }, { env: ENV, find: found })).toBe('Write the whole path of the folder: "/c/Users" could be anywhere.');
+  });
+
+  it('words that have to be typed are one line and not a whole text. Whoever takes them at its start takes any', async () => {
+    const why = async (words: string, over: Partial<Agent> = {}): Promise<string | null> => await cannotStart(agent(over), { folder: tmpdir(), words }, { env: ENV, find: found });
+    const refused = 'First Agent takes one line of at most 500 signs to begin with. Write the task into a file and name that file here.';
+    expect([await why('a'.repeat(500)), await why('a'.repeat(501)), await why('a\nb'), await why('a\tb'), await why('a\nb', { beginsWith: (words) => [words] })]).toStrictEqual([null, refused, refused, refused, null]);
   });
 });

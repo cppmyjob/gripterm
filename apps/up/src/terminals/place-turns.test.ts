@@ -45,6 +45,22 @@ it('a turn begins with what the person has sent and ends with the last words on 
   expect(news.map((one) => (one.kind === 'turn-over' ? one.how : one.kind)).filter((kind) => kind !== 'line')).toStrictEqual(['state', 'answered', 'state', 'state', 'question', 'state']);
 });
 
+it('what Gripterm writes there itself begins no turn of the person and is no message of theirs. It knows when they are writing', async () => {
+  becomes('idle');
+  place.paste('Gripterm, not the person: go on', 'gripterm');
+  place.type('\r', 'gripterm');
+  becomes('working');
+  hears.text('Done.');
+  becomes('idle');
+  await expect.poll(() => words, { timeout: 40_000 }).toStrictEqual(['Done.']);
+  expect([news.map(({ kind }) => kind), place.isInUse]).toStrictEqual([['state', 'state', 'state', 'turn-over'], false]);
+  // The window comes to the front, and that is no key.
+  place.type('\u001B[I');
+  expect(place.isInUse).toBe(false);
+  place.type('x');
+  expect(place.isInUse).toBe(true);
+});
+
 it('nothing is told of a turn when another program has come, or the place is closed', async () => {
   becomes('working');
   becomes('idle');

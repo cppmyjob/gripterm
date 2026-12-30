@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Address, type Desk, NO_PLACES, type Origin, type Places, type Reason, type Terminal, type TerminalState, type Visited, type Written, isOfTheFolder, reasonForTomorrow } from '@gripterm/core';
+import { type Address, type Desk, NO_PLACES, type Origin, type Places, type Reason, type Terminal, type TerminalState, type Visited, type Written, inVain, isOfTheFolder, keyOf, reasonForTomorrow } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
 import { readKept, writeWhole } from './whole-file';
 
@@ -32,6 +32,10 @@ interface KeptTerminal {
   readonly origin?: Origin | undefined;
   /** Its agent has done its work. Left out when it has not, and by every program before 0.1.6. */
   readonly done?: boolean | undefined;
+  /** The answers that somebody waits for who has opened it. Left out when nobody does, and by every program before 0.1.6. What it has answered is written down nowhere. */
+  readonly expects?: readonly string[] | undefined;
+  /** It had stopped without one of them. Then that is no news any more the next time. */
+  readonly inVain?: boolean | undefined;
 }
 type KeptReason = Pick<Reason, 'kind' | 'since'>;
 interface Kept {
@@ -49,7 +53,7 @@ const isReason = record<KeptReason>({ kind: word('asks', 'command-cut-off', 'cut
 const isOrigin = oneOf<Origin>(record<Extract<Origin, { by: 'agent' }>>({ by: word('agent'), number: count, name: text }), record<Extract<Origin, { by: 'person' }>>({ by: word('person') }));
 const isTerminal = record<KeptTerminal>({
   number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo, places: orMissing(isPlaces), written: orMissing(orNull(isWritten)),
-  since: orMissing(count), reason: orMissing(isReason), note: orMissing(text), group: orMissing(count), origin: orMissing(isOrigin), done: orMissing(yesOrNo),
+  since: orMissing(count), reason: orMissing(isReason), note: orMissing(text), group: orMissing(count), origin: orMissing(isOrigin), done: orMissing(yesOrNo), expects: orMissing(listOf(text)), inVain: orMissing(yesOrNo),
 });
 const isList = record<Kept>({
   version: whole,
@@ -70,22 +74,29 @@ const RESTS: ReadonlySet<TerminalState['kind']> = new Set(['background', 'idle',
 const restOf = ({ state, since, restedSince = null }: Terminal): number | null => (RESTS.has(state.kind) ? since : restedSince);
 
 /** What the person has noted, and where it stands among the others. */
-const ownPlace = ({ note = null, group, origin, isDone }: Terminal): Partial<KeptTerminal> => ({ ...(note === null ? {} : { note }), ...(group === undefined ? {} : { group }), ...(origin === undefined ? {} : { origin }), ...(isDone === true ? { done: true } : {}) });
+const ownPlace = ({ note = null, group, origin, isDone }: Terminal): Partial<KeptTerminal> => ({
+  ...(note === null ? {} : { note }), ...(group === undefined ? {} : { group }), ...(origin === undefined ? {} : { origin }), ...(isDone === true ? { done: true } : {}),
+});
 
-function terminalAsKept(terminal: Terminal): KeptTerminal {
+/** What somebody waits for who has opened it. */
+const waitedFor = ({ expects = null, saidStop = false }: Terminal, isInVain: boolean): Partial<KeptTerminal> => (expects === null ? {} : { expects, ...(saidStop || isInVain ? { inVain: true } : {}) });
+
+function terminalAsKept(terminal: Terminal, isInVain: boolean): KeptTerminal {
   const { address, name, agent, folder, places, conversation, state, written = null } = terminal;
   const [since, reason] = [restOf(terminal), reasonForTomorrow(terminal)];
   return {
     number: address.number, name, agent, folder, conversation: conversation?.id ?? null, running: state.kind !== 'stopped', ...(isEmpty(places) ? {} : { places }), written,
-    ...(since === null ? {} : { since }), ...(reason === null ? {} : { reason: { kind: reason.kind, since: reason.since } }), ...ownPlace(terminal),
+    ...(since === null ? {} : { since }), ...(reason === null ? {} : { reason: { kind: reason.kind, since: reason.since } }), ...ownPlace(terminal), ...waitedFor(terminal, isInVain),
   };
 }
 
-const asKept = ({ nextNumber, terminals, visited }: Desk): string => {
+const asKept = (desk: Desk): string => {
+  const { nextNumber, terminals, visited } = desk;
+  const lost = new Set(inVain(desk).map(keyOf));
   const kept: Kept = {
     version: VERSION,
     nextNumber,
-    terminals: terminals.map(terminalAsKept),
+    terminals: terminals.map((terminal) => terminalAsKept(terminal, lost.has(keyOf(terminal.address)))),
     ...(visited === undefined ? {} : { visited }),
   };
   return `${JSON.stringify(kept, null, 2)}\n`;
@@ -96,6 +107,7 @@ const left = ({ running, since, reason, note, group, origin, done = false }: Kep
   ...(running && since !== undefined ? { restedSince: since } : {}), ...(reason === undefined ? {} : { reason: { ...reason, isEarlier: true } }), ...(note === undefined ? {} : { note }),
   ...(group === undefined ? {} : { group }), ...(origin === undefined ? {} : { origin }), ...(done ? { isDone: true } : {}),
 });
+const stillWaitedFor = ({ expects, inVain: isInVain = false }: KeptTerminal): Partial<Terminal> => (expects === undefined ? {} : { expects, ...(isInVain ? { saidStop: true } : {}) });
 
 /** A terminal as it was, without its program. */
 function again(kept: KeptTerminal, address: Address, now: number): Terminal {
@@ -103,7 +115,7 @@ function again(kept: KeptTerminal, address: Address, now: number): Terminal {
   const written = kept.written === undefined ? guessed(kept, now) : kept.written;
   return {
     address, name, agent, folder, state: { kind: 'stopped', code: null, why: null }, since: running ? now : since, conversation: conversation === null ? null : { id: conversation },
-    ...(places === undefined ? {} : { places }), ...(written === null ? {} : { written }), ...left(kept),
+    ...(places === undefined ? {} : { places }), ...(written === null ? {} : { written }), ...left(kept), ...stillWaitedFor(kept),
   };
 }
 

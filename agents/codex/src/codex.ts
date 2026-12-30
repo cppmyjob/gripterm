@@ -2,6 +2,7 @@ import path from 'node:path';
 import { type Agent, wayTo } from '@gripterm/core';
 import { Called } from './called';
 import { homeOf, wholeId } from './conversation-file';
+import { GUARDED, door } from './door';
 import { lineOnScreen } from './line';
 import { saidOnScreen } from './said';
 import { threads } from './threads';
@@ -36,10 +37,13 @@ export const codex: Agent = {
     };
   }),
   beginsWith: (words) => ['--', words],
+  guarded: GUARDED,
+  door,
   line: lineOnScreen,
   said: saidOnScreen,
   // With Tab it waits until the turn that is under way is over.
   sends: ['\r', '\t'],
+  clears: '\u0015',
   earlier: async ({ folder, ask }, most) => await threads(ask, { folder, most }).then((all) => all?.flatMap(({ id, name, words, saidAt }) => {
     const called = name ?? words;
     return called === null ? [] : [{ id, called, isNamed: name !== null, at: saidAt }];

@@ -4,6 +4,8 @@ import type { Ready } from '../programs/prepare';
 import type { Place } from '../terminals/place';
 import { putIn } from '../terminals/put-in';
 import { LastWords } from './last-words';
+import { Stops } from './stops';
+import { Teller } from './teller';
 
 /** What a page is told about its command. */
 export interface Answer {
@@ -13,12 +15,13 @@ export interface Answer {
 
 /** What a place tells about its terminal. */
 export type PlaceHears = Pick<ConstructorParameters<typeof Place>[0], 'asks' | 'learn'>;
-type Stage = Pick<Place, 'close' | 'look' | 'paste' | 'resize' | 'run' | 'seen' | 'type' | 'unwatch' | 'watch'>;
+type Stage = Pick<Place, 'close' | 'isInUse' | 'look' | 'paste' | 'resize' | 'run' | 'seen' | 'type' | 'unwatch' | 'watch'>;
 
 interface World {
   readonly agents: readonly Agent[];
-  readonly prepare: (agent: Agent, terminal: Terminal) => Promise<NotNow | Ready>;
-  readonly cannotStart: (agent: Agent, folder: string) => Promise<string | null>;
+  /** `hasDoor` says that the agent may hear where Gripterm is. */
+  readonly prepare: (agent: Agent, terminal: Terminal, hasDoor: boolean) => Promise<NotNow | Ready>;
+  readonly cannotStart: (agent: Agent, wanted: { readonly folder: string; readonly words: string }) => Promise<string | null>;
   readonly place: (size: Size, hears: PlaceHears, whose: Address) => Stage;
   readonly save: (desk: Desk) => void;
   /** `words` are the last ones of its agents, as far as they stand in the list. They go nowhere but to a page. */
@@ -34,8 +37,8 @@ const AT_ONCE = 2;
 /** One that has not said a word by then may be asking something, and the others should not wait for the answer. */
 const LONGEST_START_MS = 10_000;
 const THE_PERSON_HERE: Author = { kind: 'person', at: 'here' };
-/** Before it is there an agent may ask something, whether it may work in this folder for example. */
-const NOT_THERE_YET: ReadonlySet<TerminalState['kind']> = new Set(['starting', 'waiting']);
+/** Before it is there an agent may ask something, whether it may work in this folder for example. What nobody can read is no proof either. */
+const NOT_THERE_YET: ReadonlySet<TerminalState['kind']> = new Set(['starting', 'unclear', 'waiting']);
 
 /**
  * Holds the desk. The core decides, this does what was decided: starts and stops
@@ -47,12 +50,17 @@ export class DeskKeeper {
   /** Which pages look at which terminals, by the page. */
   private readonly _looking = new Map<string, Set<string>>();
   private readonly _words = new LastWords();
+  private readonly _teller: Teller;
+  private readonly _stops = new Stops((terminal) => { this.learn(terminal, { kind: 'in-vain' }); });
   private _desk: Desk;
   private _size: Size | null = null;
   /** What was typed into those whose program is not there yet. It gets it with its first breath, as in any terminal. */
   private readonly _early = new Map<string, readonly string[]>();
   /** Whose programs were started with the words they are to begin with. They have them when they are there. */
   private readonly _given = new Set<string>();
+  /** Whose programs were told where Gripterm is and have not come up yet, and which kinds of agents may not hear of it on this computer. */
+  private readonly _hasDoor = new Set<string>();
+  private readonly _forbidden = new Set<string>();
   /** Those that are closed when their time is over. */
   private readonly _leaving = new Map<string, ReturnType<typeof setTimeout>>();
   /** Already "starting" on the desk, and waiting for their turn. */
@@ -64,6 +72,7 @@ export class DeskKeeper {
   constructor(desk: Desk, world: World) {
     this._desk = desk;
     this._world = world;
+    this._teller = new Teller({ desk: () => this._desk, agent: (kind) => this._agent(kind), stage: (address) => this._placeOf(address), learn: (address, news) => { this.learn(address, news); } });
   }
 
   public get desk(): Desk {
@@ -133,7 +142,7 @@ export class DeskKeeper {
     this._words.hear(address, news, { words, reason: terminalOn(desk, address)?.reason ?? null });
     this._become(desk);
     if (this._find(address)?.state.kind !== 'starting') this._started(keyOf(address));
-    if (news.kind === 'state' && !NOT_THERE_YET.has(news.state.kind) && this._given.delete(keyOf(address))) this.learn(address, { kind: 'words-taken' });
+    if (news.kind === 'state' && !NOT_THERE_YET.has(news.state.kind)) this._arrives(address);
   }
 
   /** The page is gone. */
@@ -147,12 +156,15 @@ export class DeskKeeper {
     if (this._over) return;
     this._world.save(this._desk);
     this._over = true;
+    this._teller.stop();
+    this._stops.stop();
     for (const timer of this._leaving.values()) clearTimeout(timer);
     for (const place of this._places.values()) place.close();
   }
 
   private _obey(by: Author, deed: Deed): ReturnType<typeof obey> {
-    return obey(this._desk, { by, deed }, { now: Date.now(), agents: this._world.agents.map(({ kind }) => kind) });
+    const { agents } = this._world;
+    return obey(this._desk, { by, deed }, { now: Date.now(), agents: agents.map(({ kind }) => kind), guarded: Object.fromEntries(agents.flatMap(({ kind, guarded }) => (guarded === undefined ? [] : [[kind, guarded]]))) });
   }
 
   /** The rules first and the disk after them: a stranger does not learn which folders there are. */
@@ -161,7 +173,9 @@ export class DeskKeeper {
     const outcome = this._obey(by, deed);
     if (outcome.kind === 'refused') return outcome.why;
     const agent = deed.kind === 'open' ? this._agent(deed.agent) : undefined;
-    return agent === undefined || deed.kind !== 'open' ? null : await this._world.cannotStart(agent, deed.folder);
+    if (agent === undefined || deed.kind !== 'open') return null;
+    const words = outcome.opened === null ? null : find(outcome.desk, outcome.opened)?.firstWords;
+    return await this._world.cannotStart(agent, { folder: deed.folder, words: words ?? '' });
   }
 
   private _find(address: Address): Terminal | undefined {
@@ -245,6 +259,8 @@ export class DeskKeeper {
     if (ready.launch.conversation !== null) this.learn(address, { kind: 'conversation', id: ready.launch.conversation });
     const place = this._placeOf(address);
     if (ready.hasWords) this._given.add(key);
+    if (ready.hasDoor) this._hasDoor.add(key);
+    else this._hasDoor.delete(key);
     place.run(ready.program, { follow: ready.launch.follow, ask: ready.ask, reads: ready.reads });
     for (const text of early) place.type(text);
   }
@@ -252,17 +268,33 @@ export class DeskKeeper {
   private async _prepare(terminal: Terminal): Promise<NotNow | Ready> {
     const agent = this._agent(terminal.agent);
     // The list may come from a newer program.
-    return agent === undefined ? { refused: `This program does not know the agent "${terminal.agent}".` } : await this._world.prepare(agent, terminal);
+    return agent === undefined ? { refused: `This program does not know the agent "${terminal.agent}".` } : await this._world.prepare(agent, terminal, !this._forbidden.has(agent.kind));
   }
 
   private _placeOf(address: Address): Stage {
     const key = keyOf(address);
     const place = this._places.get(key) ?? this._world.place(this._size ?? USUAL_SIZE, {
-      learn: (news, words) => { this.learn(address, news, words); },
+      learn: (news, words) => { if (news.kind === 'ended') void this._end(address, news); else this.learn(address, news, words); },
       asks: (words) => { this._words.ask(address, words); this._world.changed(this._desk, this.words); },
     }, address);
     this._places.set(key, place);
     return place;
+  }
+
+  /** The agent is there: it has what it was started with, and nobody has forbidden it anything. */
+  private _arrives(address: Address): void {
+    this._hasDoor.delete(keyOf(address));
+    if (this._given.delete(keyOf(address))) this.learn(address, { kind: 'words-taken' });
+  }
+
+  /** An administrator may let no agent hear of another door. Then its program ends at once and says so, and it is started without that, as long as this window is open. */
+  private async _end(address: Address, news: News): Promise<void> {
+    const terminal = this._find(address);
+    const agent = terminal !== undefined && this._hasDoor.has(keyOf(address)) ? this._agent(terminal.agent) : undefined;
+    const isForbidden = agent?.door?.isForbidden?.(await this._placeOf(address).look()) ?? false;
+    if (terminal === undefined || !isForbidden) { this.learn(address, news); return; }
+    this._forbidden.add(terminal.agent);
+    await this._start(terminal);
   }
 
   private _become(desk: Desk): void {
@@ -270,6 +302,8 @@ export class DeskKeeper {
     this._desk = desk;
     this._world.save(desk);
     this._world.changed(desk, this.words);
+    this._teller.look();
+    this._stops.look(desk);
   }
 
   private _startNext(): void {

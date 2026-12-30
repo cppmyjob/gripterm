@@ -8,6 +8,8 @@ import type { Page } from './page-files';
 
 const THIS_COMPUTER = '127.0.0.1';
 const LETTERS = '/letters';
+/** Another door, on the same address: for the agents that run here. */
+const AGENTS = '/agents';
 /** The first word of the page, before its key. */
 const GREETING = 'gripterm';
 /** The largest text that is opened fits, also in letters that take more room here than on the disk. */
@@ -25,6 +27,9 @@ export interface Visitor {
   readonly onLetter: (listener: (letter: PageLetter) => void) => void;
   readonly onLeave: (listener: () => void) => void;
 }
+
+/** Whoever answers at the door of the agents. The name this computer is called by has been looked at. */
+type ForAgents = (request: IncomingMessage, response: ServerResponse) => void;
 
 const hash = (text: string): Buffer => createHash('sha256').update(text).digest();
 
@@ -53,18 +58,25 @@ function visitorBehind(socket: WebSocket): Visitor {
 export class LocalLink {
   private readonly _page: Page;
   private readonly _key: Buffer;
-  private readonly _server = createServer((request, response) => { this._give(request, response); });
+  private readonly _agents: ForAgents | null;
+  private readonly _server = createServer((request, response) => { this._hear(request, response); });
   private readonly _sockets = new WebSocketServer({ noServer: true, maxPayload: LONGEST_LETTER, handleProtocols: () => GREETING });
 
-  constructor(page: Page, key: string, come: (visitor: Visitor) => void) {
+  constructor(page: Page, key: string, come: (visitor: Visitor) => void, agents: ForAgents | null = null) {
     this._page = page;
     this._key = hash(key);
+    this._agents = agents;
     this._sockets.on('connection', (socket) => { come(visitorBehind(socket)); });
     this._server.on('upgrade', (request, socket, head) => { this._letIn(request, socket, head); });
   }
 
   public get address(): string {
     return `http://${this._host}`;
+  }
+
+  /** Where the agents of this computer knock. */
+  public get agents(): string {
+    return `${this.address}${AGENTS}`;
   }
 
   private get _port(): number {
@@ -88,6 +100,11 @@ export class LocalLink {
     for (const socket of this._sockets.clients) socket.terminate();
     this._server.closeAllConnections();
     await new Promise<void>((resolve) => { this._server.close(() => { resolve(); }); });
+  }
+
+  private _hear(request: IncomingMessage, response: ServerResponse): void {
+    if (request.url === AGENTS && request.headers.host === this._host && this._agents !== null) this._agents(request, response);
+    else this._give(request, response);
   }
 
   private _give({ method, url = '', headers }: IncomingMessage, response: ServerResponse): void {

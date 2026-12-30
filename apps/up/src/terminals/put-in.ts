@@ -15,7 +15,7 @@ const ENOUGH = 40;
 const plain = (words: string): string => words.replaceAll(/\s/gu, '');
 
 /** An agent breaks a text into rows as it likes, so only the signs are compared. */
-function shows(line: string | null, text: string): boolean {
+export function shows(line: string | null, text: string): boolean {
   const [seen, wanted] = [plain(line ?? ''), plain(text)];
   return wanted.endsWith(seen) && seen.length >= Math.min(ENOUGH, wanted.length);
 }

@@ -5,6 +5,7 @@ import { type Address, type Agent, type Arrangement, type DIALS, type Desk, type
 import { type AgentView, type DeskLetter, type ProgramLetter, type Version, type WordsView, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
 import { startOrder } from './desk/start-order';
+import { Door } from './door/door';
 import { committed } from './files/committed';
 import { deeds } from './files/deeds';
 import { Folders as Listing } from './files/folders';
@@ -109,6 +110,8 @@ interface OpenDesk {
   /** Answers what a page asks about the files of this computer. */
   readonly answer: ReturnType<typeof answersFrom>;
   readonly errands: Errands;
+  /** For the agents that run here. */
+  readonly door: Door;
   readonly letter: () => DeskLetter;
   /** Those who were running when it was left. */
   readonly running: readonly Address[];
@@ -126,7 +129,7 @@ function longName(folder: string): string {
 }
 
 /** The files of this computer, as they are seen from the terminals. */
-function filesAround(keeper: DeskKeeper, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works } {
+function filesAround(keeper: DeskKeeper, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
   const env = ownEnvironment(given);
   const { locale } = Intl.DateTimeFormat().resolvedOptions();
   const reach = new Reach(() => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? [])]));
@@ -148,15 +151,15 @@ function filesAround(keeper: DeskKeeper, { env: given, home, agents, programs, t
   });
   const elsewhere: Knows['elsewhere'] = async (wanted) => (wanted.what === 'browser' ? await programs.open(wanted) : await reach.to(wanted.path, async () => await programs.open(wanted)));
   const roots = (): readonly string[] => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? []), ...(places?.found ?? [])]);
-  return { works, errands, answer: answersFrom({
+  return { works, reach, errands, answer: answersFrom({
     ...texts({ reach, home, locale }), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
     folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
     names: async ({ folders }) => ({ folders: await allNames(folders, { git, reach, keepers: new Keepers(home) }) }),
   }) };
 }
 
-/** The desk as it was left, and everything it needs to start its terminals. */
-async function openDesk(options: UpOptions, data: string, { journal, complain, tell }: Told): Promise<OpenDesk> {
+/** The desk as it was left, and everything it needs to start its terminals. `doorAt` tells where their agents find its door. */
+async function openDesk(options: UpOptions, data: string, { journal, complain, tell }: Told, doorAt: () => string): Promise<OpenDesk> {
   const { env: given, agents, version, windowsBuild, folder, machineName, keeperFile } = options;
   const env = ownEnvironment(given);
   const around = { env, find: lookIn(env) };
@@ -172,8 +175,8 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), version, windowsBuild, folder, agents: views });
   const keeper = new DeskKeeper(desk, {
     agents,
-    prepare: async (agent, terminal) => await prepare(agent, terminal, around),
-    cannotStart: async (agent, where) => await cannotStart(agent, where, around),
+    prepare: async (agent, terminal, hasDoor) => await prepare(agent, terminal, around, door.wayFor(terminal.address, hasDoor)),
+    cannotStart: async (agent, wanted) => await cannotStart(agent, wanted, around),
     place: (size, tells, whose) => new Place({ size, windowsBuild, ...tells, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
     save: (now) => { settled.write(now); },
     changed: (now, words) => {
@@ -181,14 +184,19 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
       works.changed(now);
       tell(letter());
       tellWords(words);
+      door.changed();
     },
   });
-  const { works, answer, errands } = filesAround(keeper, options, { journal, complain, tell });
+  const { works, reach, answer, errands } = filesAround(keeper, options, { journal, complain, tell });
+  const door: Door = new Door({
+    keeper, url: doorAt, version: version.number, agents: () => views.filter(({ found }) => found).map(({ kind }) => kind),
+    looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },
+  });
   const end = (): void => {
     settled.end();
     memo.end();
   };
-  return { keeper, letter, running, answer, errands, end };
+  return { keeper, letter, running, answer, errands, door, end };
 }
 
 /** What was chosen the last time; null when somebody else holds the file. That costs the sizes, and nobody has to go without the agents for it. */
@@ -259,14 +267,14 @@ export async function up(options: UpOptions): Promise<number> {
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
   const settings = openSettings(data, told);
-  const { keeper, letter, running, answer, errands, end: endOfDesk } = await openDesk(options, data, told);
+  const { keeper, letter, running, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, () => link.agents);
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
     visitor.onLeave(() => { visitors.delete(visitor.id); });
     serve(visitor, { keeper, letter }, { settings, folders: options.folders, answer, errands: () => ({ kind: 'errands', errands: errands.now }) });
     window.connected();
-  });
+  }, (request, response) => { door.hear(request, response); });
   await link.open();
 
   const { promise: ended, resolve: end } = Promise.withResolvers<number>();

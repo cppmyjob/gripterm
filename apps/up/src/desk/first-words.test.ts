@@ -10,14 +10,14 @@ const AGENT: Agent = { kind: 'first-agent', title: 'First Agent', command: 'firs
 
 /** A terminal that was opened with words, and what is left of them after each of these states. */
 async function leftAfter(hasWords: boolean, ...states: readonly TerminalState['kind'][]): Promise<readonly unknown[]> {
-  const ready: Ready = { program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords, launch: { args: [], env: {}, conversation: null, follow: () => nothing } };
+  const ready: Ready = { program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords, hasDoor: false, launch: { args: [], env: {}, conversation: null, follow: () => nothing } };
   const hears: ((news: News) => void)[] = [];
   const desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 1, terminals: [] };
   const keeper = new DeskKeeper(desk, {
     agents: [AGENT], prepare: async () => await Promise.resolve(ready), cannotStart: async () => await Promise.resolve(null), save: nothing, changed: nothing,
     place: (_size, { learn }) => {
       hears.push((news) => { learn(news, null); });
-      return { close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), paste: nothing, resize: nothing, run: nothing, seen: nothing, type: nothing, unwatch: nothing, watch: nothing };
+      return { isInUse: false, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), paste: nothing, resize: nothing, run: nothing, seen: nothing, type: nothing, unwatch: nothing, watch: nothing };
     },
   });
   await keeper.command({ kind: 'person', at: 'here' }, { kind: 'open', name: '', agent: 'first-agent', folder: '/', words: 'go' });
@@ -28,9 +28,9 @@ async function leftAfter(hasWords: boolean, ...states: readonly TerminalState['k
   });
 }
 
-it('an agent that was started with its first words has them when it is there. A question before that stands in their way', async () => {
-  expect(await leftAfter(true, 'starting', 'waiting', 'idle')).toStrictEqual(['go', 'go', null]);
-  for (const kind of ['background', 'unclear', 'working'] as const) expect(await leftAfter(true, kind)).toStrictEqual([null]);
+it('an agent that was started with its first words has them when it is there. A question before that stands in their way, and as long as nobody can read what it does nobody knows', async () => {
+  expect(await leftAfter(true, 'starting', 'waiting', 'unclear', 'idle')).toStrictEqual(['go', 'go', 'go', null]);
+  for (const kind of ['background', 'working'] as const) expect(await leftAfter(true, kind)).toStrictEqual([null]);
 });
 
 it('one that was started without them has not got them by being there', async () => {
