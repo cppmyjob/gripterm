@@ -42,6 +42,7 @@ import { FolderWork } from './work';
               <form (submit)="$event.preventDefault(); tree.name(title.value)">
                 <input name="name" #title gFocusFirst autocomplete="off" spellcheck="false" aria-label="Name" [value]="branch.name" (keydown.escape)="$event.stopPropagation(); tree.name(null)" (blur)="tree.writing()?.refused === null && tree.name(null)">
                 @if (tree.writing()?.refused; as why) { <span role="alert">{{ why }}</span> }
+                @if (tree.writing()?.isAsked && branch.name !== '') { <span role="status">Renaming…</span> }
               </form>
             } @else {
               <button type="button" [attr.data-path]="branch.path" [title]="branch.path" [attr.aria-expanded]="branch.isFolder ? branch.isOpen : null" [attr.aria-current]="branch.path === sheets.path()"

@@ -77,10 +77,12 @@ describe('nothing is written', () => {
   });
 
   it('when a sign has no place in the letters of the file', async () => {
-    const refused = { refused: 'One of the signs is not among the letters this file is written in (windows-1252). Nothing was saved.' };
+    const refused = { refused: '\u201C\u0444\u201D is not among the letters this file is written in (windows-1252). Nothing was saved.' };
     const letters: Letters = { name: 'windows-1252', marked: false };
     const stamp = put(Buffer.from([0xE9]));
     expect(await save('\u0444', stamp, letters)).toStrictEqual(refused);
+    // One that nobody can see has a number.
+    expect(await save('one\u200Btwo', stamp, letters)).toStrictEqual({ refused: 'U+200B is not among the letters this file is written in (windows-1252). Nothing was saved.' });
     expect(readFileSync(file)).toStrictEqual(Buffer.from([0xE9]));
     rmSync(file);
     expect(await save('\u0444', null, letters)).toStrictEqual(refused);

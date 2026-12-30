@@ -40,7 +40,16 @@ async function writeOver(handle: FileHandle, before: Buffer, after: Buffer): Pro
   }
 }
 
-const notInTheseLetters = ({ name }: Letters): NotNow => ({ refused: `One of the signs is not among the letters this file is written in (${name}). Nothing was saved.` });
+const CAN_BE_SEEN = /^[\p{L}\p{N}\p{P}\p{S}]/u;
+const HEX = 16;
+const SIGNS_OF_A_NUMBER = 4;
+const numberOf = (sign: string): string => `U+${(sign.codePointAt(0) ?? 0).toString(HEX).toUpperCase().padStart(SIGNS_OF_A_NUMBER, '0')}`;
+
+/** The first sign that has no place there: the person has to find it among thousands. */
+function notInTheseLetters(text: string, letters: Letters): NotNow {
+  const sign = [...new Set(text)].find((one) => encode(one, letters) === null) ?? '';
+  return { refused: `${CAN_BE_SEEN.test(sign) ? `“${sign}”` : numberOf(sign)} is not among the letters this file is written in (${letters.name}). Nothing was saved.` };
+}
 
 /** The new stamp; null when somebody has written into the file since the person has seen it. */
 async function writeInto(handle: FileHandle, { text, stamp, letters, insists }: Draft, locale: string): Promise<NotNow | string | null> {
@@ -49,7 +58,7 @@ async function writeInto(handle: FileHandle, { text, stamp, letters, insists }: 
   if (read === null) return null;
   if (!read.exact && insists === undefined) return { refused: WOULD_BE_LOST };
   const after = encode(withEnds(read.text, text), letters);
-  if (after === null) return notInTheseLetters(letters);
+  if (after === null) return notInTheseLetters(text, letters);
   await writeOver(handle, before, after);
   return stampOf(after);
 }
@@ -57,7 +66,7 @@ async function writeInto(handle: FileHandle, { text, stamp, letters, insists }: 
 /** Only where there is no file: one that has appeared meanwhile is not written over. */
 async function writeNew({ path: file, text, letters }: Draft): Promise<NotNow | string | null> {
   const bytes = encode(text.replaceAll('\n', letters.ends ?? '\n'), letters);
-  if (bytes === null) return notInTheseLetters(letters);
+  if (bytes === null) return notInTheseLetters(text, letters);
   const handle = await open(file, 'wx').catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') return null;
     throw error;

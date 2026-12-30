@@ -63,7 +63,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
             <p [attr.role]="sheet.note === null ? null : 'status'">{{ says(sheet) }}</p>
             @if (sheet.file !== null && sheets.past() === null) {
               <label>{{ sheet.file.guessed ? 'Letters, a guess:' : 'Letters:' }}
-                <select name="letters" #letters [disabled]="sheet.draft !== null" (change)="sheets.readIn(sheet.path, asLetters(letters.value))">
+                <select name="letters" #letters [disabled]="sheet.draft !== null" [title]="sheet.draft === null ? '' : 'Save what you have written first, or give it up'" (change)="sheets.readIn(sheet.path, asLetters(letters.value))">
                   @for (one of all; track one) { <option [value]="one" [selected]="one === sheet.file.letters.name">{{ one }}</option> }
                 </select>
               </label>

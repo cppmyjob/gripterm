@@ -30,6 +30,8 @@ interface Writing {
   /** The folder it is made in, or what gets the name. */
   readonly path: string;
   readonly refused: string | null;
+  /** It is written, and Windows may take a second and more to give another name. Left out until then. */
+  readonly isAsked?: boolean;
 }
 
 const slashOf = (path: string): string => (path.includes('/') && !path.includes('\\') ? '/' : '\\');
@@ -126,11 +128,11 @@ export class Tree {
 
   /** The name is written, or the person has thought better of it. */
   public async name(name: string | null): Promise<void> {
-    const { what, path } = this.writing() ?? { what: 'name', path: name ?? '' };
-    if (name === null || (what === 'name' && name.trim() === lastPart(path))) { this.writing.set(null); return; }
-    const { told, refused } = await this._questions.ask(what === 'name' ? { kind: 'rename', path, name } : { kind: 'make', folder: path, name, what });
-    this.writing.set(told === null ? { what, path, refused } : null);
-    if (told !== null) await this._show(what, path, told.path);
+    const writing = this.writing();
+    const isLeft = name === null || (writing?.what === 'name' && name.trim() === lastPart(writing.path));
+    if (writing === null || isLeft) { this.writing.set(null); return; }
+    if (writing.isAsked === true) return;
+    await this._name(writing, name);
   }
 
   /** Moves it to the Recycle Bin, or tells why not. */
@@ -138,6 +140,13 @@ export class Tree {
     const { refused } = await this._questions.ask({ kind: 'recycle', path });
     await this.look(folderOf(path));
     return refused;
+  }
+
+  private async _name({ what, path }: Writing, name: string): Promise<void> {
+    this.writing.set({ what, path, refused: null, isAsked: true });
+    const { told, refused } = await this._questions.ask(what === 'name' ? { kind: 'rename', path, name } : { kind: 'make', folder: path, name, what });
+    this.writing.set(told === null ? { what, path, refused } : null);
+    if (told !== null) await this._show(what, path, told.path);
   }
 
   /** What came of a name: a new file is there to be written in, and what was open under the old one goes along. */

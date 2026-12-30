@@ -154,6 +154,17 @@ describe('from the keyboard', () => {
     expect(program.questions('draft').slice(-2).map(({ path, draft }) => [path, draft?.path])).toStrictEqual([[at('src/a.ts'), undefined], [at('lib/a.ts'), at('lib/a.ts')]]);
   });
 
+  it('that takes Windows a while: it says so, and asks once however often Enter is pressed', async () => {
+    await tree({}, 'a.ts');
+    await pressAt('a.ts', 'F2');
+    const field = find('g-all-files form input') as HTMLInputElement;
+    field.value = 'b.ts';
+    for (let times = 0; times < 2; times += 1) { field.form?.dispatchEvent(new SubmitEvent('submit', { cancelable: true })); await page.whenStable(); }
+    expect([program.questions('rename').length, text('g-all-files form [role=status]')]).toStrictEqual([1, 'Renaming…']);
+    await tell('rename', 'This name is taken.');
+    expect(root().querySelector('g-all-files form [role=status]')).toBeNull();
+  });
+
   it('Escape or going away leaves the name as it was, and so does the same name', async () => {
     await tree({}, 'a.ts');
     for (const leave of [async () => await key('Escape'), async () => { find('g-all-files form input').blur(); await page.whenStable(); }, async () => { find('g-all-files form').dispatchEvent(new SubmitEvent('submit', { cancelable: true })); await page.whenStable(); }]) {
