@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { samePath } from '@gripterm/core';
 import type { EarlierView, VisitedView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { FocusFirst } from '../look/focus-first';
 import { Conversations } from './conversations';
+import { Draft } from './draft';
 import { Earlier } from './earlier';
 import { VisitedFolders } from './visited-folders';
 
@@ -15,7 +16,7 @@ const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 /** So long somebody rests who has written a path or has gone through the folders. */
 const REST_MS = 150;
 
-/** Asks for the three things a terminal needs, and offers what the agent has talked about there before. */
+/** Asks for the three things a terminal needs, offers what the agent has talked about there before, and takes what it is to begin with. */
 @Component({
   selector: 'g-new-terminal',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,20 +30,22 @@ const REST_MS = 150;
         <input id="folder" name="folder" #folder autocomplete="off" spellcheck="false" [value]="place()" (input)="write(folder.value)" (focus)="at.set('folder')">
         <button type="button" (click)="browse(folder)">Browse…</button>
       </div>
-      @if (found().length > 0) { <g-visited-folders [folders]="found()" [picked]="visited()" [sought]="sought()" [active]="at() === 'folder'" (choose)="place.set($event)" (begin)="start()" /> }
+      @if (found().length > 0) { <g-visited-folders [folders]="found()" [picked]="visited()" [sought]="sought()" [active]="at() === 'folder'" (choose)="go($event)" (begin)="start()" /> }
       <fieldset>
         <legend>Agent</legend>
         @for (agent of agents(); track agent.kind) {
           <label>
-            <input type="radio" name="agent" [checked]="agent.kind === picked()" [disabled]="!agent.found" (change)="wanted.set(agent.kind)">
+            <input type="radio" name="agent" [checked]="agent.kind === picked()" [disabled]="!agent.found" (change)="take(agent.kind)">
             {{ agent.title }}
             @if (!agent.found) { <small>not on this computer</small> }
           </label>
         }
       </fieldset>
       <label for="name">Name</label>
-      <input id="name" name="name" #name gFocusFirst autocomplete="off" maxlength="60" placeholder="Empty: the agent names it, or the folder" (input)="typed.set(name.value.trim())" (focus)="at.set('name')">
-      @if (earlier.all().length > 0) { <g-conversations [conversations]="fitting()" [picked]="taken()" [folder]="where()" [sought]="typed()" [active]="at() === 'name'" (choose)="taken.set($event)" (begin)="start()" /> }
+      <input id="name" name="name" #name [gFocusFirst]="!isBegun" autocomplete="off" maxlength="60" placeholder="Empty: the agent names it, or the folder" [value]="draft.name()" (input)="call(name.value)" (focus)="at.set('name')">
+      @if (earlier.all().length > 0) { <g-conversations [conversations]="fitting()" [picked]="taken()" [folder]="where()" [sought]="typed()" [active]="at() === 'name'" (choose)="draft.conversation.set($event?.id ?? null)" (begin)="start()" /> }
+      <p class="above"><label for="words">First words</label><span><kbd>Enter</kbd> start <kbd>Shift+Enter</kbd> new line</span></p>
+      <textarea id="words" name="words" #words [gFocusFirst]="isBegun" rows="1" placeholder="What the agent does first. Empty: it waits for you" [value]="draft.words()" (input)="draft.words.set(words.value)" (focus)="at.set('words')" (keydown.enter)="enter($event)"></textarea>
       @if (picked() === null) { <p role="alert">None of these agents is on this computer. Install one and start Gripterm again.</p> }
       @if (refused() !== null) { <p role="alert">{{ refused() }}</p> }
       <footer>
@@ -59,20 +62,21 @@ export class NewTerminal {
   public readonly done = output();
 
   protected readonly desk = inject(Desk);
+  protected readonly draft = inject(Draft);
   protected readonly earlier = inject(Earlier);
+  /** The person comes back to words they have begun, and goes on there. */
+  protected readonly isBegun = this.draft.isBegun();
   /** The field where the keyboard is. The arrows go through its list. */
-  protected readonly at = signal<'folder' | 'name'>('name');
+  protected readonly at = signal<'folder' | 'name' | 'words'>('name');
   protected readonly refused = signal<string | null>(null);
   /** Asked for, and not answered yet. A folder far away may take its time. */
   protected readonly pending = signal(false);
   protected readonly agents = computed(() => this.desk.letter()?.agents ?? []);
   protected readonly picked = computed(() => {
     const here = this.agents().filter(({ found }) => found);
-    return (here.find(({ kind }) => kind === this.wanted()) ?? here[0])?.kind ?? null;
+    return (here.find(({ kind }) => kind === this.draft.agent()) ?? here[0])?.kind ?? null;
   });
-  /** Whoever wants another terminal mostly wants it beside the one in front and with the same agent. Taken once: the agent there may move, and the person is writing here. */
-  protected readonly wanted = signal(this.desk.chosen()?.agent ?? null);
-  protected readonly place = signal(this.desk.chosen()?.folder ?? this.desk.letter()?.folder ?? '');
+  protected readonly place = computed(() => this.draft.folder());
   /** What the person has written there to find a folder by. */
   protected readonly sought = signal('');
   protected readonly found = computed(() => (this.desk.letter()?.visited ?? []).filter(({ folder }) => folder.toLowerCase().includes(this.sought().toLowerCase())));
@@ -85,14 +89,16 @@ export class NewTerminal {
   /** The folder in which it will start. */
   protected readonly where = computed(() => this.visited()?.folder ?? asCopied(this.place()));
   /** The name, as far as it is written. */
-  protected readonly typed = signal('');
+  protected readonly typed = computed(() => this.draft.name().trim());
   protected readonly fitting = computed(() => this.earlier.all().filter(({ called }) => called.toLowerCase().includes(this.typed().toLowerCase())));
   /** The conversation to go on with; null for a new one, and any change above it brings that back. */
-  protected readonly taken = linkedSignal<readonly EarlierView[], EarlierView | null>({ source: this.fitting, computation: () => null });
+  protected readonly taken = computed<EarlierView | null>(() => this.fitting().find(({ id }) => id === this.draft.conversation()) ?? null);
 
   private _gone = false;
 
   constructor() {
+    // Taken once: the agent in front may move to another folder, and the person is writing here.
+    this.draft.open(this.desk.chosen()?.agent ?? null, this.desk.chosen()?.folder ?? this.desk.letter()?.folder ?? '');
     inject(DestroyRef).onDestroy(() => {
       this._gone = true;
       this.desk.stopBrowsing();
@@ -107,8 +113,30 @@ export class NewTerminal {
   }
 
   protected write(text: string): void {
-    this.place.set(text);
+    this.go(text);
     this.sought.set(asCopied(text));
+  }
+
+  protected go(folder: string): void {
+    this.draft.folder.set(folder);
+    this.draft.conversation.set(null);
+  }
+
+  protected take(agent: string): void {
+    this.draft.agent.set(agent);
+    this.draft.conversation.set(null);
+  }
+
+  protected call(name: string): void {
+    this.draft.name.set(name);
+    this.draft.conversation.set(null);
+  }
+
+  /** With this key somebody may also choose a letter of another alphabet, and then it does only that. */
+  protected enter(event: Event): void {
+    if ((event as KeyboardEvent).isComposing) return;
+    event.preventDefault();
+    void this.start();
   }
 
   /** The arrows go through the list below the field while somebody writes there. The choice of the agent has arrows of its own. */
@@ -128,18 +156,19 @@ export class NewTerminal {
     this.refused.set(refused);
     if (folder === null) return;
     this.sought.set('');
-    this.place.set(folder);
+    this.go(folder);
     field.focus();
   }
 
   protected async start(): Promise<void> {
-    const [agent, taken] = [this.picked(), this.taken()];
+    const [agent, taken, words] = [this.picked(), this.taken(), this.draft.words()];
     if (agent === null || this.pending()) return;
     this.refused.set(null);
     this.pending.set(true);
     // What is written there has found that conversation, and is not to be its new name.
     const talk = taken === null ? { name: this.typed() } : { name: '', conversation: { id: taken.id, called: taken.called } };
-    const { refused, opened } = await this.desk.ask({ kind: 'open', agent, folder: this.where(), ...talk });
+    const { refused, opened } = await this.desk.ask({ kind: 'open', agent, folder: this.where(), ...talk, ...(words.trim() === '' ? {} : { words }) });
+    if (refused === null) this.draft.started(words);
     // The person has gone on to something else, or the first terminal has taken the place of this form.
     if (this._gone) return;
     this.pending.set(false);
@@ -152,12 +181,12 @@ export class NewTerminal {
   private _walkFolders(step: number): void {
     const [all, visited] = [this.found(), this.visited()];
     const next = visited === null ? all.at(step > 0 ? 0 : -1) : all[all.indexOf(visited) + step];
-    if (next !== undefined) this.place.set(next.folder);
+    if (next !== undefined) this.go(next.folder);
   }
 
   private _walkConversations(step: number): void {
     const all = [null, ...this.fitting()];
     const next = all[all.indexOf(this.taken()) + step];
-    if (next !== undefined) this.taken.set(next);
+    if (next !== undefined) this.draft.conversation.set(next?.id ?? null);
   }
 }

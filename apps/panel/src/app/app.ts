@@ -21,6 +21,7 @@ import { WindowSign } from './look/window-sign';
 import { SettingsPanel } from './settings/settings-panel';
 import { Sizes } from './settings/sizes';
 import { CloseQuestion } from './terminals/close-question';
+import { Draft } from './terminals/draft';
 import { HandOver } from './terminals/hand-over';
 import { type Action, actionOf, belongsToTheBrowser } from './terminals/keys';
 import { Leads } from './terminals/leads';
@@ -37,7 +38,8 @@ import type { WrittenDown } from './terminals/writing-down';
 
 /** A message somebody has begun to write, and nobody sees it now. */
 interface Unsent {
-  readonly terminal: TerminalView;
+  /** Null for one that is not there yet: its form is. */
+  readonly terminal: TerminalView | null;
   /** Not in the line of the agent itself, but in the one below a file. */
   readonly isBeside: boolean;
 }
@@ -58,7 +60,7 @@ const hasStrayed = ({ key, target }: KeyboardEvent, began: EventTarget | null): 
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CloseQuestion, FileMenuList, FilesPanel, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList],
-  providers: [Attention, Desk, Doing, Errands, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile, WindowSign],
+  providers: [Attention, Desk, Doing, Draft, Errands, FileMenu, FolderWork, HandOver, Leads, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'files().open && desk.chosen() !== null ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
@@ -84,16 +86,19 @@ export class App {
   /** A line of an agent is seen in its terminal, when that is in front and nothing covers it; the words below a file as long as that has the whole width. */
   protected readonly unsent = computed<readonly Unsent[]>(() => {
     const isHidden = (terminal: TerminalView, covers: boolean): boolean => terminal !== this.desk.chosen() || covers;
-    const lines = this.desk.terminals().filter((terminal) => terminal.begun && isHidden(terminal, this.doing.covered()));
+    // One that only starts takes its first words in a moment.
+    const lines = this.desk.terminals().filter((terminal) => terminal.begun && terminal.state.kind !== 'starting' && isHidden(terminal, this.doing.covered()));
     const below = this._replies.begun().filter((terminal) => isHidden(terminal, !this.doing.wide()));
-    return [...lines.map((terminal) => ({ terminal, isBeside: false })), ...below.map((terminal) => ({ terminal, isBeside: true }))];
+    const form = this._draft.isBegun() && !this.doing.creating() ? [{ terminal: null, isBeside: false }] : [];
+    return [...form, ...lines.map((terminal) => ({ terminal, isBeside: false })), ...below.map((terminal) => ({ terminal, isBeside: true }))];
   });
   /** Whose they are. */
-  protected readonly unsentOf = computed(() => this.unsent().map(({ terminal }) => terminal.name).join(', '));
+  protected readonly unsentOf = computed(() => this.unsent().map(({ terminal }) => terminal?.name ?? 'New terminal').join(', '));
   protected readonly files = computed(() => this.sizes.files());
   /** How large everything is but the terminals. */
   protected readonly rest = computed(() => (this.sizes.now() ?? USUAL_SETTINGS).rest / 100);
 
+  private readonly _draft = inject(Draft);
   private readonly _handOver = inject(HandOver);
   private readonly _replies = inject(Replies);
   private readonly _rounds = inject(Rounds);
@@ -154,6 +159,7 @@ export class App {
 
   /** The first message nobody sees is there again. A file that was closed meanwhile is opened for that. */
   protected showUnsent({ terminal, isBeside }: Unsent): void {
+    if (terminal === null) { this.doing.begin('new'); return; }
     this.choose(terminal.address);
     const { beside } = this._replies.reply();
     if (isBeside && this.sheets.front() === null && beside !== null) this.sheets.open(beside);
@@ -278,7 +284,7 @@ export class App {
     // Alt that is let go would take the keys to the menu of the browser.
     const released = (event: KeyboardEvent): void => { if (event.key === 'Alt') event.preventDefault(); };
     const leaving = (event: Event): void => {
-      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this.desk.terminals().some(({ begun, state }) => begun || inTheMiddle(state));
+      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._draft.isBegun() || this.desk.terminals().some(({ begun, state }) => begun || inTheMiddle(state));
       if (this.connection.open() && isLost) event.preventDefault();
     };
     // What the editor has not taken for itself.

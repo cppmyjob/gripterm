@@ -33,6 +33,8 @@ export interface Agents {
   readonly env: Readonly<Record<string, string>>;
   /** When a model spoke last. */
   readonly spokeAt: () => number;
+  /** What the models were asked, word for word. */
+  readonly heard: () => readonly string[];
   readonly close: () => void;
 }
 
@@ -46,8 +48,10 @@ interface Words {
 export async function realAgents(home: string, folders: readonly string[], claudeSettings: Readonly<Record<string, unknown>> = {}, { told = '', title }: Words = {}): Promise<Agents> {
   let spokeAt = 0;
   let asked = 0;
+  const heard: string[] = [];
   const think = async (text: string, hasResult: boolean): Promise<{ readonly order: string; readonly name: string }> => {
     // After a No the next order comes together with the news of it.
+    heard.push(text);
     const said = hasResult && !text.includes('order:') ? { order: 'answer', name: 'the one who was allowed' } : orderIn(text);
     await pause(THINKS_MS);
     spokeAt = Date.now();
@@ -78,6 +82,7 @@ export async function realAgents(home: string, folders: readonly string[], claud
       ...codexEnvironment({ home: path.join(home, 'codex'), model: openAi.address, trusted: folders }),
     },
     spokeAt: () => spokeAt,
+    heard: () => heard,
     close: (): void => { anthropic.close(); openAi.close(); },
   };
 }

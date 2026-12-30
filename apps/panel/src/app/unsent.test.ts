@@ -41,6 +41,13 @@ describe('a message that is begun in the line of an agent', () => {
     expect(said()).toBeNull();
   });
 
+  it('what an agent is to begin with is not counted while it only starts. The window asks all the same', async () => {
+    await lay([idle(1), terminal(2, { kind: 'starting' }, BEGUN)]);
+    expect([said(), asks()]).toStrictEqual([null, true]);
+    await lay([idle(1), terminal(2, { kind: 'waiting', about: null }, BEGUN)]);
+    expect(said()).toBe('1 message not sent');
+  });
+
   it('is not seen under a form, under the settings and under a file in the whole width. What covers it steps aside', async () => {
     await lay([idle(1, BEGUN)]);
     await withFiles(recent('a.ts'));

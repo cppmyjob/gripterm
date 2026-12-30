@@ -52,4 +52,8 @@ it('beside the files the form for a new terminal has everything in sight, and it
   // The lists have given way, and the button has not. Of each at least three rows are wholly in sight.
   const inSight = async (list: string): Promise<number> => await page.evaluate(`(() => { const { top, bottom } = document.querySelector('${list} ul').getBoundingClientRect(); return [...document.querySelectorAll('${list} li')].filter((row) => { const at = row.getBoundingClientRect(); return at.top >= top - 1 && at.bottom <= bottom + 1; }).length; })()`);
   expect([await inSight('g-visited-folders') >= 3, await inSight('g-conversations') >= 3, (await edges('g-new-terminal footer .main')).bottom < room.bottom]).toStrictEqual([true, true, true]);
+  // Whoever writes a long text there sees six rows of it, and the button.
+  await form.locator('[name=words]').fill(Array.from({ length: 9 }, (_, row) => `row ${row}`).join('\n'));
+  const field = await page.evaluate<number>("document.querySelector('[name=words]').clientHeight");
+  expect([field >= 120, (await edges('g-new-terminal footer .main')).bottom < room.bottom]).toStrictEqual([true, true]);
 });
