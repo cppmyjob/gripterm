@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { EnvChange } from '@gripterm/core';
+import { here } from '../system/here';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export type FullEnv = Readonly<Record<string, string>>;
@@ -53,7 +54,7 @@ export function pastTheProxy(env: FullEnv): EnvChange {
 }
 
 /** Windows does not tell `Path` from `PATH`. Two of them in one environment and nobody knows which one counts. */
-export function changed(env: FullEnv, change: EnvChange, anyCase = process.platform === 'win32'): FullEnv {
+export function changed(env: FullEnv, change: EnvChange, anyCase = here.anyCase): FullEnv {
   const result = { ...env };
   for (const [name, value] of Object.entries(change)) {
     const known = anyCase ? Object.keys(result).find((other) => other.toUpperCase() === name.toUpperCase()) ?? name : name;

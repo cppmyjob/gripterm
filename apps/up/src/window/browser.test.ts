@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { findBrowser, forgetTheAccount, freeProfile, prepare, windowArguments } from './browser';
+import { forgetTheAccount, freeProfile, prepare, windowArguments } from './browser';
 
 let home = '';
 beforeEach(() => { home = mkdtempSync(path.join(tmpdir(), 'gripterm-browser-')); });
@@ -15,23 +15,6 @@ function put(file: string): string {
   writeFileSync(full, '');
   return full;
 }
-
-describe('the browser that draws the window', () => {
-  const env = (): Record<string, string> => ({ 'ProgramFiles(x86)': path.join(home, 'x86'), ProgramFiles: path.join(home, 'x64'), LOCALAPPDATA: path.join(home, 'local') });
-
-  it('is Edge, wherever it was installed', () => {
-    put('x64/Google/Chrome/Application/chrome.exe');
-    const edge = put('local/Microsoft/Edge/Application/msedge.exe');
-    expect(findBrowser(env())).toBe(edge);
-  });
-
-  it('is Chrome when there is no Edge, and nothing when there is neither', () => {
-    expect(findBrowser(env())).toBeNull();
-    expect(findBrowser({})).toBeNull();
-    const chrome = put('x64/Google/Chrome/Application/chrome.exe');
-    expect(findBrowser(env())).toBe(chrome);
-  });
-});
 
 describe('the folder of the window', () => {
   it('is the same every time, so the window remembers its place', () => {

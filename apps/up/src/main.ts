@@ -1,19 +1,14 @@
 import { existsSync } from 'node:fs';
-import { homedir, hostname, release } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import path from 'node:path';
 import { AGENTS } from './agents';
 import { ownEnvironment } from './programs/environment';
 import { dataFolder } from './storage/data-folder';
-import { Elsewhere } from './system/windows/elsewhere';
-import { Tortoises } from './system/windows/tortoise';
-import { FolderWindow } from './system/windows/folder-window';
-import { showMessage } from './system/windows/message';
-import { shortcut } from './system/windows/shortcut';
+import { here } from './system/here';
 import { type UpOptions, up } from './up';
 import { Npm } from './update/npm';
 import { update } from './update/update';
 import { VERSION, inWords } from './version';
-import { findBrowser } from './window/browser';
 import { openWindow } from './window/open-window';
 
 const HOW_TO = `gripterm up                  opens a window with your coding agents
@@ -53,11 +48,8 @@ function letNpmFinish(say: World['say']): void {
 /** pnpm starts a script from its own folder and says here where the person was. */
 const whereThePersonWas = (env: World['env']): string => env.INIT_CWD ?? process.cwd();
 
-/** The third number of the version of Windows; null on anything else. */
-const windowsBuild = (): number | null => (process.platform === 'win32' ? Number(release().split('.')[2]) : null);
-
 async function openTheWindow({ env, say, exists }: World, hello: () => void): Promise<number> {
-  const browser = findBrowser(env, exists);
+  const browser = here.findBrowser(env, exists);
   if (browser === null) {
     say('Gripterm needs Microsoft Edge or Google Chrome to draw its window.');
     return 1;
@@ -70,14 +62,14 @@ async function openTheWindow({ env, say, exists }: World, hello: () => void): Pr
     machineName: hostname(),
     version: VERSION,
     folder: whereThePersonWas(env),
-    windowsBuild: windowsBuild(),
+    windowsBuild: here.consoleBuild(),
     agents: AGENTS,
     keeperFile: path.join(import.meta.dirname, 'keeper.mjs'),
     pageFolder: path.join(import.meta.dirname, 'page'),
     openWindow: (address, data) => openWindow({ browser, extra, env: ownEnvironment(env) }, address, data),
-    programs: new Elsewhere(ownEnvironment(env)),
-    tortoises: new Tortoises(ownEnvironment(env)),
-    folders: new FolderWindow(ownEnvironment(env), path.join(import.meta.dirname, 'gripterm.ico')),
+    programs: here.elsewhere(ownEnvironment(env)),
+    tortoises: here.tortoises(ownEnvironment(env)),
+    folders: here.folders(ownEnvironment(env), path.join(import.meta.dirname, 'gripterm.ico')),
     say,
     onStop: whenItEnds,
   });
@@ -86,7 +78,7 @@ async function openTheWindow({ env, say, exists }: World, hello: () => void): Pr
 /** For somebody who has clicked and sees no console: every word is a message, and the last one has to be read before the program goes. */
 async function withoutConsole(world: World): Promise<number> {
   const shown: Promise<void>[] = [];
-  const say = (line: string): void => { shown.push(showMessage(line, ownEnvironment(world.env))); };
+  const say = (line: string): void => { shown.push(here.showMessage(line, ownEnvironment(world.env))); };
   const code = await openTheWindow({ ...world, say }, () => undefined).catch((error: unknown) => {
     say(wordsOf(error));
     return 1;
@@ -101,7 +93,7 @@ const COMMANDS: Readonly<Record<string, (world: World, word: string | undefined)
     if (how === UNSEEN) return await withoutConsole(world);
     return how === undefined ? await openTheWindow(world, () => { world.say(HELLO); }) : null;
   },
-  shortcut: async ({ env, say }, more) => (more === undefined ? await shortcut({ env: ownEnvironment(env), folder: whereThePersonWas(env), program: import.meta.dirname, say }) : null),
+  shortcut: async ({ env, say }, more) => (more === undefined ? await here.shortcut({ env: ownEnvironment(env), folder: whereThePersonWas(env), program: import.meta.dirname, say }) : null),
   update: async ({ env, say }, wanted) => await update({ wanted: wanted ?? null, version: VERSION.number, folder: import.meta.dirname, data: dataFolder(env, homedir()), npm: new Npm(ownEnvironment(env)), say, halfway: () => { letNpmFinish(say); } }),
   '--version': async ({ say }, more) => {
     if (more !== undefined) return null;

@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { NotNow } from '@gripterm/core';
-import type { Question } from '@gripterm/protocol';
 import type { FullEnv } from '../../programs/environment';
+import type { Elsewhere as Contract } from '../system';
 
 /** Editors that go to a line, by the command a person would type and by the program that is behind it. */
 const EDITORS = [['code.cmd', 'Code.exe'], ['cursor.cmd', 'Cursor.exe'], ['windsurf.cmd', 'Windsurf.exe'], ['codium.cmd', 'VSCodium.exe']] as const;
@@ -34,7 +34,7 @@ async function above(folder: string, program: string, left = MOST_ABOVE): Promis
 }
 
 /** Opens what belongs to another program: a file in the editor of the person or in its folder, a page of the web in their browser. The file itself is never started. */
-export class Elsewhere {
+export class Elsewhere implements Contract {
   private readonly _env: FullEnv;
   private readonly _start: Start;
 
@@ -43,7 +43,7 @@ export class Elsewhere {
     this._start = start;
   }
 
-  public async open({ what, path: file, line }: Omit<Question<'elsewhere'>, 'kind'>): Promise<NotNow | object> {
+  public async open({ what, path: file, line }: Parameters<Contract['open']>[0]): Promise<NotNow | object> {
     switch (what) {
       case 'browser': return WEB_PAGE.test(file) ? await this._begin(this._windows('System32/rundll32.exe'), ['url.dll,FileProtocolHandler', file]) : { refused: 'This is no address of a web page.' };
       case 'folder': return await this._begin(this._windows('explorer.exe'), [`/select,"${path.normalize(file)}"`], true);

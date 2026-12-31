@@ -24,7 +24,7 @@ import { Journal } from './journal';
 import { answersFrom } from './link/answers';
 import { LocalLink, type Visitor } from './link/local-link';
 import { readPage } from './link/page-files';
-import { type Folders, serve } from './link/serve';
+import { serve } from './link/serve';
 import { type FullEnv, ownEnvironment } from './programs/environment';
 import { type Found, findProgram } from './programs/find-program';
 import { earlier } from './programs/earlier';
@@ -37,8 +37,8 @@ import { Memo } from './storage/memo';
 import { onlyOne } from './storage/only-one';
 import { SettingsFile } from './storage/settings-file';
 import { Settled } from './storage/settled';
-import type { Elsewhere } from './system/windows/elsewhere';
-import type { Tortoises } from './system/windows/tortoise';
+import { here } from './system/here';
+import type { Elsewhere, Folders, Tortoises } from './system/system';
 import { KeptProgram } from './terminals/kept-program';
 import { Place } from './terminals/place';
 import { inWords } from './version';
@@ -60,9 +60,8 @@ export interface UpOptions {
   readonly pageFolder: string;
   readonly openWindow: (address: string, dataFolder: string) => AppWindow;
   readonly folders: Folders;
-  /** Whoever opens a file or a page of the web in another program of the person. */
-  readonly programs: Pick<Elsewhere, 'open'>;
-  readonly tortoises: Pick<Tortoises, 'login' | 'nameFor' | 'open'>;
+  readonly programs: Elsewhere;
+  readonly tortoises: Tortoises;
   /** For the person who started the program in a console. */
   readonly say: (line: string) => void;
   /** Gives away how to stop the program from outside. */
@@ -101,8 +100,8 @@ async function viewsOf(agents: readonly Agent[], find: (command: string) => Prom
 }
 
 const lookIn = (env: FullEnv) => async (command: string): Promise<Found | null> => {
-  const value = (name: string): string | undefined => Object.entries(env).find(([other]) => other.toUpperCase() === name)?.[1];
-  return await findProgram(command, { path: value('PATH'), pathExt: value('PATHEXT'), windows: process.platform === 'win32' });
+  const folders = Object.entries(env).find(([name]) => name.toUpperCase() === 'PATH')?.[1];
+  return await findProgram(command, { path: folders, endings: here.endings(env) });
 };
 
 interface Told {

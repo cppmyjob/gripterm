@@ -1,6 +1,7 @@
 import type { Address, Arrangement, Author, DIALS, Settings, Way } from '@gripterm/core';
-import type { DeskLetter, FolderChoice, PageLetter, ProgramLetter, Question } from '@gripterm/protocol';
+import type { DeskLetter, PageLetter, ProgramLetter, Question } from '@gripterm/protocol';
 import type { DeskKeeper } from '../desk/desk-keeper';
+import type { Folders } from '../system/system';
 import type { Answered } from './answers';
 import type { Visitor } from './local-link';
 
@@ -27,12 +28,6 @@ interface Around {
   readonly answer: (question: Question) => Promise<Answered>;
   /** What is under way with the servers of the repositories. */
   readonly errands: () => ProgramLetter;
-}
-
-/** Where a person chooses a folder of this computer. */
-export interface Folders {
-  readonly ask: (near: string) => Promise<FolderChoice>;
-  readonly close: () => void;
 }
 
 /** One page and the program behind it: its letters become commands, and what happens becomes letters. */

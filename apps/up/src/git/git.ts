@@ -1,7 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import type { NotNow } from '@gripterm/core';
 import type { FullEnv } from '../programs/environment';
-import { endTree } from '../system/windows/end-tree';
+import { here } from '../system/here';
 import { Turns } from './turns';
 import { inWords } from './words';
 
@@ -108,7 +108,7 @@ class Call {
 
   /** Ends it with everything it has started. */
   public async end(env: FullEnv): Promise<void> {
-    await endTree({ pid: this._program.pid ?? 0, since: this._since, endedAt: this._endedAt }, env);
+    await here.endTree({ pid: this._program.pid ?? 0, since: this._since, endedAt: this._endedAt }, env);
     // Not everywhere may somebody look who has started whom. Then at least git itself goes.
     this._program.kill();
   }

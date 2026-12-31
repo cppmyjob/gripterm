@@ -3,6 +3,7 @@ import { constants } from 'node:fs';
 import { access, readFile, stat } from 'node:fs/promises';
 import type { LettersName, NotNow } from '@gripterm/core';
 import type { Picture, TextFile } from '@gripterm/protocol';
+import { here } from '../system/here';
 import { pictureIn } from './picture';
 import { type Decoded, decode, decodeAnother, plainEnds } from './text';
 
@@ -21,7 +22,7 @@ export const NOT_THERE = 'This file is not there any more.';
 export function whyNotFile(error: unknown): string {
   const { code, message } = error as NodeJS.ErrnoException;
   if (code === 'ENOENT' || code === 'ENOTDIR') return NOT_THERE;
-  if (code === 'EPERM' || code === 'EACCES') return 'Windows does not let anybody here open this file. It may be locked against writing.';
+  if (code === 'EPERM' || code === 'EACCES') return here.says.mayNotOpen;
   return code === 'EBUSY' ? 'Another program holds this file. Try again in a moment.' : message;
 }
 

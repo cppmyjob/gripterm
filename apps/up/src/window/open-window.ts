@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
-import { freeProfile, inUse, prepare, windowArguments } from './browser';
+import { here } from '../system/here';
+import { freeProfile, prepare, windowArguments } from './browser';
 import type { AppWindow } from './window-keeper';
 
 /** A browser that hands its window over does it at its very start. */
@@ -23,7 +24,7 @@ export interface Browser {
  */
 function whenNobodyHasIt(folder: string, bornAt: number, then: () => void): void {
   const mayStillBeTaken = Date.now() - bornAt < HANDS_OVER_WITHIN_MS;
-  if (inUse(folder)) setTimeout(() => { whenNobodyHasIt(folder, 0, then); }, LOOK_EVERY_MS);
+  if (here.holdsProfile(folder)) setTimeout(() => { whenNobodyHasIt(folder, 0, then); }, LOOK_EVERY_MS);
   else if (mayStillBeTaken) setTimeout(() => { whenNobodyHasIt(folder, bornAt, then); }, LOOK_EVERY_MS);
   else then();
 }

@@ -1,12 +1,11 @@
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { eachOnce, wayTo } from '@gripterm/core';
+import { here } from '../system/here';
 import type { Reach } from './reach';
 
 /** What `git diff` puts before a path. */
 const SIDE = /^[ab]\//u;
-/** The drive as the shell of git writes it. */
-const DRIVE = /^\/([a-z])\//iu;
 /** An agent has left something out there. */
 export const SHORTENED = '\u2026';
 
@@ -47,7 +46,7 @@ async function amongPapers(shortened: string, { papers, reach }: Around): Promis
 /** The whole path, when somebody has written one; null when it begins somewhere they do not say. */
 function wholePath(words: string, home: string): string | null {
   if (/^~[\\/]/u.test(words)) return path.join(home, words.slice(1));
-  const written = process.platform === 'win32' ? words.replace(DRIVE, '$1:/') : words;
+  const written = here.asWritten(words);
   return path.isAbsolute(written) ? path.normalize(written) : null;
 }
 

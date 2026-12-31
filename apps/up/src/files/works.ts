@@ -8,7 +8,7 @@ import { tellHistory } from '../git/history';
 import { type Seen, lookAt } from '../git/look';
 import { type Known, Repositories } from '../git/repositories';
 import type { FullEnv } from '../programs/environment';
-import type { Tortoises } from '../system/windows/tortoise';
+import type { Tortoises } from '../system/system';
 import { textBefore } from './before';
 import { find as findFiles } from './find';
 import { Keepers } from './keepers';

@@ -1,6 +1,6 @@
 import type { NotNow } from '@gripterm/core';
+import { here } from '../system/here';
 import { Drives } from './drives';
-import { mayLookAt } from './local-path';
 
 const NOT_THERE: NotNow = { refused: 'Gripterm does not look there.' };
 
@@ -16,7 +16,7 @@ export class Reach {
   }
 
   public async allows(file: string): Promise<boolean> {
-    return mayLookAt(file, this.chosen()) && await this._drives.answers(file);
+    return here.mayLookAt(file, this.chosen()) && await this._drives.answers(file);
   }
 
   /** The answer about this file, or a refusal before anybody has looked at it. */

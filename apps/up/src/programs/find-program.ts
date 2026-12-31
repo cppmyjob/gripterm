@@ -10,11 +10,10 @@ export interface Found {
 
 export interface Where {
   readonly path: string | undefined;
-  readonly pathExt: string | undefined;
-  readonly windows: boolean;
+  /** What may stand behind the name of one that can be started. On Windows that is what makes a file a program. */
+  readonly endings: readonly string[];
 }
 
-const USUAL_ENDINGS = '.COM;.EXE;.BAT;.CMD';
 /** npm puts a small command file beside its packages. This is the line that says what it runs. */
 const WHAT_NPM_RUNS = /"%(?:~dp0|dp0%)\\([^"%]+\.(?:c?js|mjs|exe))"\s+%\*/iu;
 
@@ -38,10 +37,8 @@ async function behindCommandFile(file: string): Promise<Found | null> {
 
 /** Looks for a program the way a shell would. Null is an ordinary answer: the person may not have it. */
 export async function findProgram(name: string, where: Where): Promise<Found | null> {
-  // On Windows the ending is what makes a file a program.
-  const endings = where.windows ? (where.pathExt ?? USUAL_ENDINGS).split(';').filter((ending) => ending !== '') : [''];
   const folders = (where.path ?? '').split(path.delimiter).filter((folder) => path.isAbsolute(folder));
-  for (const file of folders.flatMap((folder) => endings.map((ending) => path.join(folder, `${name}${ending.toLowerCase()}`)))) {
+  for (const file of folders.flatMap((folder) => where.endings.map((ending) => path.join(folder, `${name}${ending.toLowerCase()}`)))) {
     if (!await canRun(file)) continue;
     const found = /\.(?:cmd|bat)$/iu.test(file) ? await behindCommandFile(file) : { file, before: [] };
     if (found !== null) return found;

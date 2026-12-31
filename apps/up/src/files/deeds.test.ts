@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import * as bin from '../system/windows/recycle';
+import { here } from '../system/here';
 import { deeds } from './deeds';
 import { Reach } from './reach';
 
@@ -58,7 +58,7 @@ describe.runIf(process.platform === 'win32')('another name', () => {
 });
 
 it('to the Recycle Bin goes what may go, and why not is said', async () => {
-  const takes = vi.spyOn(bin, 'recycle').mockResolvedValueOnce(null).mockResolvedValueOnce({ refused: 'It is too large for the Recycle Bin. It stays where it is.' });
+  const takes = vi.spyOn(here, 'recycle').mockResolvedValueOnce(null).mockResolvedValueOnce({ refused: 'It is too large for the Recycle Bin. It stays where it is.' });
   const recycle = async (file: string): Promise<unknown> => await knows.recycle({ path: at(file) });
   expect([await recycle('shop/a.txt'), await recycle('shop/src'), await recycle('shop/.git/config'), await recycle('shop')]).toStrictEqual([{}, { refused: 'It is too large for the Recycle Bin. It stays where it is.' }, KEPT, WORKS]);
   expect(takes.mock.calls.map(([file]) => file)).toStrictEqual([at('shop/a.txt'), at('shop/src')]);

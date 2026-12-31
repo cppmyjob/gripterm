@@ -13,7 +13,7 @@ const ENDINGS: Readonly<Record<string, string>> = { 'image/png': 'png', 'image/j
 
 const placeIn = (folder: string): string => path.join(folder, 'pictures');
 /** One word, so that no agent takes it for two. */
-const wordOf = (name: string): string => path.win32.parse(name).name.replaceAll(/[^\p{L}\p{N}]+/gu, '-').replace(/^-/u, '').slice(0, LONGEST_NAME);
+const wordOf = (name: string): string => path.parse(name.split(/[\\/]/u).at(-1) ?? '').name.replaceAll(/[^\p{L}\p{N}]+/gu, '-').replace(/^-/u, '').slice(0, LONGEST_NAME);
 
 /** Pictures that somebody has dragged here from another program. A browser does not say where they lie, so an agent gets a copy. */
 export function copies(folder: string): Knows<'copy'> {

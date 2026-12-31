@@ -2,12 +2,10 @@ import { constants } from 'node:fs';
 import { type FileHandle, open } from 'node:fs/promises';
 import type { Letters, NotNow } from '@gripterm/core';
 import type { Draft, TextFile } from '@gripterm/protocol';
+import { here } from '../system/here';
 import { NOT_THERE, WOULD_BE_LOST, bytesOf, stampOf, textFileOf, whyNotFile } from './read-file';
 import { decode, encode, withEnds } from './text';
 
-/** Nobody else can open the file meanwhile. Node knows the way and has no name for it (libuv, UV_FS_O_EXLOCK). */
-const EXCLUSIVE_BIT = 28;
-const ALONE = process.platform === 'win32' ? 2 ** EXCLUSIVE_BIT : 0;
 const TRIES = 5;
 const FIRST_PAUSE_MS = 10;
 const LONGER = 3;
@@ -16,7 +14,7 @@ const LONGER = 3;
 async function openAlone(file: string): Promise<FileHandle> {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await open(file, constants.O_RDWR | ALONE);
+      return await open(file, constants.O_RDWR | here.openAlone);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EBUSY' || attempt === TRIES) throw error;
       await new Promise((resolve) => { setTimeout(resolve, FIRST_PAUSE_MS * LONGER ** (attempt - 1)); });

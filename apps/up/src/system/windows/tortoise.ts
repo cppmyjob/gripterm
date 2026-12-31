@@ -1,11 +1,10 @@
 import path from 'node:path';
 import type { NotNow } from '@gripterm/core';
+import type { Keeper, Login, Tortoises as Contract } from '../system';
 import { ask } from '../../programs/ask';
 import type { FullEnv } from '../../programs/environment';
 import { starter } from './elsewhere';
 
-/** Which of the two: one for git, one for Subversion. */
-type Keeper = 'git' | 'svn';
 /** Where Windows has written down what the person has: a key and the name of a value. */
 type Place = readonly [key: string, name: string];
 
@@ -14,20 +13,13 @@ const PROGRAMS: Readonly<Record<Keeper, { readonly name: string; readonly place:
   svn: { name: 'TortoiseSVN', place: ['HKLM\\SOFTWARE\\TortoiseSVN', 'ProcPath'], shows: 'repostatus' },
 };
 /** By which program TortoiseGit gets to a server. The person has chosen it when they installed it. */
-const LOGIN: Place = ['HKCU\\Software\\TortoiseGit', 'SSH'];
+const LOGS_IN: Place = ['HKCU\\Software\\TortoiseGit', 'SSH'];
 const ITS_OWN = 'TortoiseGitPlink.exe';
 const ASKS = 'SshAskPass.exe';
 const A_VALUE = /^ +\S.*? {4}REG_SZ {4}(\S.*)$/mu;
 const LONGEST_MS = 5000;
 /** Windows may have been too busy to answer, or the person has installed one of them since. */
 const AGAIN_AFTER_MS = 60_000;
-
-/** How TortoiseGit gets to a server. */
-export interface Login {
-  readonly program: string;
-  /** Asks the person in a window, for a program that could only ask in a console. */
-  readonly asks: string;
-}
 
 /** Reads a value as Windows has written it down; null when it has not. Its program prints in the letters of the console, and the usual ones have no place for a name in others. */
 export const registryOf = (env: FullEnv) => async ([key, name]: Place): Promise<string | null> => {
@@ -37,7 +29,7 @@ export const registryOf = (env: FullEnv) => async ([key, name]: Place): Promise<
 };
 
 /** TortoiseGit and TortoiseSVN, when the person has them. Windows is asked once, and after a while again for what it did not have. */
-export class Tortoises {
+export class Tortoises implements Contract {
   private readonly _start: ReturnType<typeof starter>;
   private readonly _read: (place: Place) => Promise<string | null>;
   private readonly _known = new Map<Place, Promise<string | null>>();
@@ -67,7 +59,7 @@ export class Tortoises {
     const program = await this._valueOf(PROGRAMS.git.place);
     if (program === null) return null;
     const folder = path.win32.dirname(program);
-    return { program: await this._valueOf(LOGIN) ?? path.win32.join(folder, ITS_OWN), asks: path.win32.join(folder, ASKS) };
+    return { program: await this._valueOf(LOGS_IN) ?? path.win32.join(folder, ITS_OWN), asks: path.win32.join(folder, ASKS) };
   }
 
   private async _valueOf(place: Place): Promise<string | null> {

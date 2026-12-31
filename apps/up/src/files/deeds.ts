@@ -2,10 +2,8 @@ import { mkdir, open } from 'node:fs/promises';
 import path from 'node:path';
 import { type NotNow, wayTo } from '@gripterm/core';
 import type { FullEnv } from '../programs/environment';
-import { moveTo } from '../system/windows/move';
-import { recycle } from '../system/windows/recycle';
+import { here } from '../system/here';
 import type { Knows } from './knows';
-import { mayLookAt } from './local-path';
 import type { Reach } from './reach';
 import { whyNotFile } from './read-file';
 
@@ -17,14 +15,14 @@ interface World {
 }
 
 const KEEPERS = /[\\/]\.(?:git|hg|svn)(?:[\\/]|$)/iu;
-const WRONG_NAME: NotNow = { refused: 'Windows has no such names: without < > : " | ? * and without a point or a space at the end.' };
+const WRONG_NAME: NotNow = { refused: here.says.wrongName };
 const TAKEN: NotNow = { refused: 'This name is taken.' };
 
 /** Where something with this name would lie; null when it is no name for something in this folder. */
 function placeFor(folder: string, name: string, most: number): string | null {
   const parts = name.trim().split(/[\\/]/u);
   const place = path.join(folder, ...parts);
-  const isName = parts.length <= most && !parts.some((part) => ['', '.', '..'].includes(part)) && mayLookAt(place, [folder]);
+  const isName = parts.length <= most && !parts.some((part) => ['', '.', '..'].includes(part)) && here.mayLookAt(place, [folder]);
   return isName ? place : null;
 }
 
@@ -56,8 +54,8 @@ export function deeds({ reach, env, roots }: World): Knows<'make' | 'recycle' | 
     rename: async ({ path: file, name }) => await reach.to(file, async () => {
       const place = placeFor(path.dirname(file), name, 1);
       if (place === null) return WRONG_NAME;
-      return whyNot(file) ?? whyNot(place) ?? (place === file ? null : await moveTo(file, place, env)) ?? { path: place };
+      return whyNot(file) ?? whyNot(place) ?? (place === file ? null : await here.moveTo(file, place, env)) ?? { path: place };
     }),
-    recycle: async ({ path: file }) => await reach.to(file, async () => whyNot(file) ?? await recycle(file, env) ?? {}),
+    recycle: async ({ path: file }) => await reach.to(file, async () => whyNot(file) ?? await here.recycle(file, env) ?? {}),
   };
 }

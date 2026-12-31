@@ -1,7 +1,7 @@
 import { type ChildProcess, fork } from 'node:child_process';
 import type { Size } from '@gripterm/protocol';
 import type { Program } from '../programs/ask';
-import { Keys } from '../system/windows/as-keys';
+import { here } from '../system/here';
 import type { FromKeeper, ToKeeper } from './keeper-messages';
 
 /** A keeper that has not gone by then is taken away, and its terminal with it. */
@@ -20,7 +20,7 @@ export interface Hears {
 export class KeptProgram {
   private readonly _keeper: ChildProcess;
   private readonly _hears: Hears;
-  private readonly _keys = new Keys();
+  private readonly _keys = here.newKeys();
   /** Of the program in the terminal. */
   private _pid: number | null = null;
   private _stopping = false;
@@ -42,7 +42,7 @@ export class KeptProgram {
   }
 
   public write(text: string): void {
-    this._say({ kind: 'write', text: process.platform === 'win32' ? this._keys.from(text) : text });
+    this._say({ kind: 'write', text: this._keys.from(text) });
   }
 
   public resize(size: Size): void {

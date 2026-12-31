@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
-import path from 'node:path';
 import { type Agent, type Ask, type Launch, type NotNow, type Terminal, nameToTell } from '@gripterm/core';
+import { here } from '../system/here';
 import { type Program, ask } from './ask';
 import { type FullEnv, changed, pastTheProxy } from './environment';
 import type { Found } from './find-program';
@@ -35,10 +35,8 @@ export interface Doorway {
 const KEY = 'GRIPTERM_KEY';
 /** Longer ones an agent takes for something that was pasted, and shows only that. */
 const MOST_TYPED = 500;
-/** On Windows a path without a drive goes on from wherever a program is, and so does one in the way of another shell: `/c/shop`. */
-const WITH_ITS_ROOT = /^(?:[a-z]:|[\\/]{2})[\\/]?/iu;
 /** Tomorrow the program may be started somewhere else, so nobody could say what the rest of a path means. */
-export const notWhole = (folder: string): string | null => (path.isAbsolute(folder) && (process.platform !== 'win32' || WITH_ITS_ROOT.test(folder)) ? null : `Write the whole path of the folder: "${folder}" could be anywhere.`);
+export const notWhole = (folder: string): string | null => (here.isWhole(folder) ? null : `Write the whole path of the folder: "${folder}" could be anywhere.`);
 
 const isFolder = async (folder: string): Promise<boolean> => await stat(folder).then((found) => found.isDirectory(), () => false);
 

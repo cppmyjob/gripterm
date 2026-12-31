@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import type { FullEnv } from '../../programs/environment';
+import type { Shortcut } from '../system';
 import { askWindows } from './ask-windows';
 
 /** The usual way to make a shortcut writes question marks for every letter that is not of the alphabet of this Windows. The Explorer knows them all, but it only changes a shortcut that is there. */
@@ -14,17 +14,8 @@ $link.WorkingDirectory = $env:GRIPTERM_FOLDER
 $link.SetIconLocation($env:GRIPTERM_ICON, 0)
 $link.Save($answer)`;
 
-interface Options {
-  readonly env: FullEnv;
-  /** Where new terminals start. */
-  readonly folder: string;
-  /** Where this copy of Gripterm lies. */
-  readonly program: string;
-  readonly say: (line: string) => void;
-}
-
 /** Puts Gripterm on the desktop. From there it opens its window and no console beside it. Answers with the code for the system. */
-export async function shortcut({ env, folder, program, say }: Options): Promise<number> {
+export async function shortcut({ env, folder, program, say }: Shortcut): Promise<number> {
   // This Node and this file are known to work. A command would be looked for again, and a link to Node may lead to another one tomorrow.
   const starts = `--headless "${realpathSync(process.execPath)}" "${path.join(program, 'gripterm.mjs')}" up --no-console`;
   const file = await askWindows({ words: MAKE, given: { GRIPTERM_STARTS: starts, GRIPTERM_FOLDER: folder, GRIPTERM_ICON: path.join(program, 'gripterm.ico') }, env });

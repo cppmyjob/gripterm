@@ -15,7 +15,7 @@ function put(file: string, text = ''): string {
   chmodSync(full, 0o755);
   return full;
 }
-const look = async (name: string, over: Partial<Parameters<typeof findProgram>[1]> = {}): ReturnType<typeof findProgram> => await findProgram(name, { path: [path.join(home, 'one'), path.join(home, 'two')].join(path.delimiter), pathExt: '.EXE;.CMD', windows: true, ...over });
+const look = async (name: string, over: Partial<Parameters<typeof findProgram>[1]> = {}): ReturnType<typeof findProgram> => await findProgram(name, { path: [path.join(home, 'one'), path.join(home, 'two')].join(path.delimiter), endings: ['.EXE', '.CMD'], ...over });
 
 /** What npm writes beside its packages, line for line. */
 const shim = (target: string): string => [
@@ -42,9 +42,9 @@ describe('a program on this computer', () => {
     expect(await look('agent')).toBeNull();
   });
 
-  it('needs no ending on other systems', async () => {
+  it('needs the ending that this system asks for, and none where it asks for none', async () => {
     const file = put('one/agent');
-    expect(await look('agent', { windows: false })).toStrictEqual({ file, before: [] });
+    expect([await look('agent', { endings: ['.exe'] }), await look('agent', { endings: [''] })]).toStrictEqual([null, { file, before: [] }]);
   });
 
   it('a folder that is not named from the root is not looked into: it means another place for us', async () => {

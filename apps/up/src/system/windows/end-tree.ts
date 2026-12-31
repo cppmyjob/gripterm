@@ -1,4 +1,5 @@
 import type { FullEnv } from '../../programs/environment';
+import type { Started } from '../system';
 import { askWindows } from './ask-windows';
 
 /**
@@ -41,15 +42,6 @@ for ($round = 0; $round -lt 20; $round++) {
 }
 [void]$console::FreeConsole()
 $answer = $ended -join ' '`;
-
-/** A program this one has started, out of sight. */
-export interface Started {
-  readonly pid: number;
-  /** By the clock, a moment before it was started. */
-  readonly since: number;
-  /** When it has ended; null while it runs. What it has started may go on without it. */
-  readonly endedAt: number | null;
-}
 
 /** Ends a program with everything it has started, and nobody else: a console that is ours too is left alone. Answers with their numbers. */
 export async function endTree({ pid, since, endedAt }: Started, env: FullEnv, own = process.pid): Promise<readonly number[]> {

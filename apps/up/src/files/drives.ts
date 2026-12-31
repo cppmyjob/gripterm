@@ -1,9 +1,9 @@
 import { stat } from 'node:fs/promises';
+import { here } from '../system/here';
 
 const LONGEST_MS = 1000;
 /** One that was asleep may be awake the next time. */
 const ASK_AGAIN_MS = 60_000;
-const ON_A_DRIVE = /^([a-z]):[\\/]/iu;
 
 const look = async (root: string): Promise<unknown> => await stat(root).catch(() => null);
 
@@ -23,10 +23,10 @@ export class Drives {
   }
 
   public async answers(file: string): Promise<boolean> {
-    const drive = ON_A_DRIVE.exec(file)?.[1]?.toUpperCase();
-    if (drive === undefined) return true;
+    const drive = here.diskOf(file);
+    if (drive === null) return true;
     const before = this._known.get(drive);
-    const known = before !== undefined && Date.now() - before.at < ASK_AGAIN_MS ? before : { answers: this._ask(`${drive}:\\`), at: Date.now() };
+    const known = before !== undefined && Date.now() - before.at < ASK_AGAIN_MS ? before : { answers: this._ask(drive), at: Date.now() };
     this._known.set(drive, known);
     return await known.answers;
   }

@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, expect, it, vi } from 'vitest';
+import { here } from '../system/here';
 import type { FromKeeper, ToKeeper } from './keeper-messages';
 import { KeptProgram } from './kept-program';
 
@@ -59,9 +60,10 @@ it('its last words count, also when they arrive after it has gone', () => {
   expect(heard).toStrictEqual(['bye', 'ended 0 null']);
 });
 
-it.each([['win32', '\u001B[0;0;8470;1;0;1_\u001B[0;0;8470;0;0;1_'], ['linux', '\u2116']] as const)('a sign that is on no key goes to the console of %s as that console wants it', (system, written) => {
+it('what is typed goes to the console as this system gives it, and each terminal has keys of its own', () => {
+  const made = vi.spyOn(here, 'newKeys').mockReturnValue({ from: (text) => `as this system gives ${text}` });
   const { program } = start();
-  vi.spyOn(process, 'platform', 'get').mockReturnValue(system);
+  start();
   program.write('\u2116');
-  expect(keeper.told.at(-1)).toStrictEqual({ kind: 'write', text: written });
+  expect([keeper.told.at(-1), made.mock.calls.length]).toStrictEqual([{ kind: 'write', text: 'as this system gives \u2116' }, 2]);
 });

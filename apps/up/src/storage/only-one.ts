@@ -1,13 +1,9 @@
-import { createHash } from 'node:crypto';
 import { type Socket, connect, createServer } from 'node:net';
+import { here } from '../system/here';
 
-const NAME_LENGTH = 16;
 /** All that the first says to the second. */
 const HERE = 'here';
 const AGAIN_AFTER_MS = 100;
-
-/** The system frees such a name by itself when its program is gone, however it went. */
-const nameOf = (folder: string): string => `\\\\.\\pipe\\gripterm-${createHash('sha256').update(folder.toLowerCase()).digest('hex').slice(0, NAME_LENGTH)}`;
 
 /** The only program that works on its folder. */
 export interface TheOne {
@@ -36,7 +32,7 @@ async function take(folder: string, asked: () => void): Promise<TheOne | null> {
       });
     };
     server.once('error', () => { resolve(null); });
-    server.listen(nameOf(folder), () => { resolve({ goes: () => { going = true; }, leave }); });
+    server.listen(here.meetingPoint(folder), () => { resolve({ goes: () => { going = true; }, leave }); });
   });
 }
 
@@ -44,7 +40,7 @@ async function take(folder: string, asked: () => void): Promise<TheOne | null> {
 export async function somebodyStays(folder: string): Promise<boolean> {
   return await new Promise((resolve) => {
     let said = '';
-    connect(nameOf(folder))
+    connect(here.meetingPoint(folder))
       .on('data', (words) => { said += words.toString(); })
       // Nobody has this name any more, or it is not for us to talk to.
       .once('error', ({ code }: NodeJS.ErrnoException) => { said = code === 'ENOENT' ? '' : HERE; })

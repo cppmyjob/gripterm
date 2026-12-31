@@ -1,12 +1,12 @@
-import { closeSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { onlyOne } from '../storage/only-one';
+import { here } from '../system/here';
 import type { Npm } from './npm';
 
 const NAME = 'gripterm';
 /** Nothing else gets into a line of the console. */
 const IS_VERSION = /^\d+\.\d+\.\d+$/u;
-const LIBRARY = 'node_modules/node-pty/prebuilds/win32-x64/conpty.node';
 const FAILED = 1;
 const WRONG_USE = 2;
 
@@ -43,16 +43,6 @@ function versionIn(folder: string): string | null {
   }
 }
 
-/** Windows does not let go of a library while a terminal runs in it, whichever data folder its window has. */
-function hasTerminals(folder: string): boolean {
-  try {
-    closeSync(openSync(path.join(folder, LIBRARY), 'r+'));
-    return false;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EBUSY';
-  }
-}
-
 /** One name for a folder, whichever way somebody came to it; null when there is none. */
 function realName(folder: string): string | null {
   try {
@@ -75,7 +65,7 @@ async function install(next: string, { version, folder, npm, say, halfway }: Upd
 
 async function replace(options: UpdateOptions): Promise<Outcome> {
   const { wanted, version, folder, npm, say } = options;
-  if (hasTerminals(folder)) return no('A terminal of this Gripterm runs in another window, with another data folder. Close that window first, then update.');
+  if (here.runsTerminals(folder)) return no('A terminal of this Gripterm runs in another window, with another data folder. Close that window first, then update.');
   const root = await npm.run('root', '--global');
   if (!root.ok) return no(`npm does not answer. Nothing was changed.\n${root.said}`);
   // It would update the copy it has installed, and this one would stay as it is.

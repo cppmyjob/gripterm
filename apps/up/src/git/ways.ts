@@ -1,6 +1,6 @@
 import { type NotNow, lastPart } from '@gripterm/core';
 import type { FullEnv } from '../programs/environment';
-import type { Login } from '../system/windows/tortoise';
+import type { Login } from '../system/system';
 import { type Git, goingEnvironment } from './git';
 import { type Settings, lastOf } from './servers';
 
