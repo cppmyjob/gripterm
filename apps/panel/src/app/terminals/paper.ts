@@ -3,6 +3,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { type IFunctionIdentifier, Terminal } from '@xterm/xterm';
 import { THEME } from '../look/theme';
+import { isForTheWindow, isMain, onAMac } from '../look/this-system';
 import { letterOf } from './keys';
 import { type Follower, Pointing } from './pointing';
 
@@ -16,6 +17,8 @@ const SETTLED_MS = 200;
 const KEYS_OF_THE_WINDOW = /^F(?:5|11)$/u;
 /** The number of a button of the mouse. */
 const RIGHT = 2;
+/** On a Mac many have a mouse with one button, and press Ctrl for the other. */
+const isRight = ({ button, ctrlKey }: MouseEvent): boolean => button === RIGHT || (onAMac() && ctrlKey);
 
 /** What a program can ask its terminal: who it is, how it is, where the cursor is, which modes are on. */
 const QUESTIONS: readonly IFunctionIdentifier[] = [
@@ -42,9 +45,10 @@ interface Listeners extends Follower {
 export const newTerminal = (): Terminal => new Terminal({
   allowProposedApi: true,
   scrollback: SCROLLBACK,
-  fontFamily: '"Signs", "Cascadia Mono", Consolas, monospace',
+  fontFamily: '"Signs", "Cascadia Mono", Consolas, Menlo, monospace',
   theme: THEME,
   minimumContrastRatio: 4.5,
+  macOptionClickForcesSelection: true,
 });
 
 /**
@@ -177,7 +181,7 @@ export class Paper {
   /** The usual way in other terminals. The browser has no copying behind this key, so it is done here. */
   private _copies(event: KeyboardEvent): boolean {
     const { type, ctrlKey, shiftKey, altKey } = event;
-    if (type !== 'keydown' || letterOf(event) !== 'c' || !ctrlKey || !shiftKey || altKey || !this._terminal.hasSelection()) return false;
+    if (onAMac() || type !== 'keydown' || letterOf(event) !== 'c' || !ctrlKey || !shiftKey || altKey || !this._terminal.hasSelection()) return false;
     this._copy();
     return true;
   }
@@ -193,7 +197,7 @@ export class Paper {
     // The library would get its field ready for a menu that never comes.
     event.stopPropagation();
     // A key of the keyboard asks for a menu too, and that is no wish to paste.
-    if (event.button !== RIGHT || (this._terminal.modes.mouseTrackingMode !== 'none' && !event.shiftKey)) return;
+    if (!isRight(event) || (this._terminal.modes.mouseTrackingMode !== 'none' && !isForTheWindow(event))) return;
     if (this._terminal.hasSelection()) this._copy();
     else this._paste();
   }
@@ -208,6 +212,7 @@ export class Paper {
   private _isForTheBrowser(event: KeyboardEvent): boolean {
     if (KEYS_OF_THE_WINDOW.test(event.code)) return true;
     const letter = letterOf(event);
-    return event.ctrlKey && !event.altKey && (letter === 'v' || (letter === 'c' && !event.shiftKey && this._terminal.hasSelection()));
+    // On a Mac these have a key of their own, and with Ctrl every letter is for the agent.
+    return isMain(event) && !event.altKey && (letter === 'v' || (letter === 'c' && !event.shiftKey && this._terminal.hasSelection()));
   }
 }

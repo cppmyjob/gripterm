@@ -13,6 +13,7 @@ import { placeOf } from './places';
 import { Sheets } from './sheets';
 import { type Branch, Tree } from './tree';
 import { FolderWork } from './work';
+import { binName, isMain, onAMac } from '../look/this-system';
 
 /** Every file there is: folder by folder as in an editor, or by a part of its name. */
 @Component({
@@ -22,8 +23,8 @@ import { FolderWork } from './work';
   template: `
     <div class="find"><input name="find" type="search" #field placeholder="Find a file by its name" aria-label="Find a file by its name" autocomplete="off" spellcheck="false" [value]="wanted()" (focus)="fetch()" (input)="wanted.set(field.value)" (keydown.escape)="forget($event)"></div>
     @if (menu.leaving(); as path) {
-      <div class="ask" role="alertdialog" [attr.aria-label]="'Move ' + name(path) + ' to the Recycle Bin?'" (keydown.escape)="$event.stopPropagation(); menu.leaving.set(null)">
-        <p>Move “{{ name(path) }}” to the Recycle Bin?</p>
+      <div class="ask" role="alertdialog" [attr.aria-label]="'Move ' + name(path) + ' to the ' + binName() + '?'" (keydown.escape)="$event.stopPropagation(); menu.leaving.set(null)">
+        <p>Move “{{ name(path) }}” to the {{ binName() }}?</p>
         <button type="button" class="main" gFocusFirst (click)="recycle(path)">Move it</button>
         <button type="button" (click)="menu.leaving.set(null)">Keep it</button>
       </div>
@@ -98,6 +99,7 @@ export class AllFiles {
   protected readonly sheets = inject(Sheets);
   protected readonly tree = inject(Tree);
   protected readonly menu = inject(FileMenu);
+  protected readonly binName = binName;
   protected readonly work = inject(FolderWork);
   protected readonly marks = MARKS;
   protected readonly keyOf = keyOf;
@@ -157,7 +159,8 @@ export class AllFiles {
       F2: () => { if (!isRoot) this.tree.write('name', path); },
       Delete: () => { if (!isRoot) this.menu.leaving.set(path); },
     };
-    does[event.key]?.();
+    // The key that deletes on a Mac takes back the last letter everywhere else, so there it needs another one with it.
+    does[onAMac() && event.key === 'Backspace' && isMain(event) ? 'Delete' : event.key]?.();
   }
 
   protected async recycle(path: string): Promise<void> {

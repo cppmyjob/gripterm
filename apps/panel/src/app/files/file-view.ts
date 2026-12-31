@@ -14,6 +14,7 @@ import { placeOf } from './places';
 import { type Mode, type Sheet, comparedWith, textOf } from './sheet';
 import { Sheets } from './sheets';
 import { FolderWork } from './work';
+import { Keys, keysOf } from '../look/this-system';
 
 const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes', edit: 'Edit' };
 
@@ -21,11 +22,11 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
 @Component({
   selector: 'g-file-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DocumentView, FileEditor],
+  imports: [DocumentView, FileEditor, Keys],
   template: `
     @if (sheets.sheet(); as sheet) {
       <header (contextmenu)="menu.ask({ path: sheet.path, isFolder: false, stands: 'list' }, $event)">
-        @if (sheets.front()?.before; as before) { <button type="button" class="quiet back" [title]="'Back to ' + before.path + ': Alt+←'" (click)="back()">←<span> {{ name(before) }}</span></button> }
+        @if (sheets.front()?.before; as before) { <button type="button" class="quiet back" [title]="'Back to ' + before.path + ': ' + keysOf('Alt+←')" (click)="back()">←<span> {{ name(before) }}</span></button> }
         <h3 [title]="sheet.path" (dblclick)="sheets.widen(!sheets.wide())">@if (sheet.draft !== null) { <span title="Not saved yet">●</span> } {{ name(sheet) }}</h3>
         <p [title]="sheets.past()?.words ?? sheet.path">{{ sheets.past()?.words ?? where(sheet) }}</p>
         @if (sheets.modes().length > 1 && ready()) {
@@ -34,7 +35,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
           </div>
         }
         <button type="button" class="quiet new" aria-label="New terminal" title="A new terminal: the path of this file, with the lines you are in, stands in its first words" (mousedown)="$event.preventDefault()" (click)="handOver.toANewOne(sheet.path, handOver.asPlace(sheet.path))"><span>New terminal</span><span class="sign" aria-hidden="true">&gt;_</span></button>
-        <button type="button" class="quiet" aria-label="The whole width" title="The whole width: Alt+K" [disabled]="doing.creating()" [attr.aria-pressed]="sheets.wide()" (click)="sheets.widen(!sheets.wide())">⤢</button>
+        <button type="button" class="quiet" aria-label="The whole width" [title]="'The whole width: ' + keysOf('Alt+K')" [disabled]="doing.creating()" [attr.aria-pressed]="sheets.wide()" (click)="sheets.widen(!sheets.wide())">⤢</button>
         <button type="button" class="quiet" aria-label="Close the file" title="Close the file: Esc" (click)="shut()">✕</button>
       </header>
       @if (sheet.picture; as picture) {
@@ -71,7 +72,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
             }
             @if (sheet.draft !== null) {
               <button type="button" (click)="sheets.undo(sheet.path); attention.toTheFile()">Undo all</button>
-              <button type="button" class="main" (click)="sheets.save(sheet.path); attention.toTheFile()">Save <kbd>Ctrl+S</kbd></button>
+              <button type="button" class="main" (click)="sheets.save(sheet.path); attention.toTheFile()">Save <kbd>{{ 'Ctrl+S' | keys }}</kbd></button>
             }
           }
         </footer>
@@ -110,7 +111,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
     label, select { color: var(--dim); font-size: 12px; }
     select { height: 24px; border: 1px solid var(--field); border-radius: 4px; background: var(--side); }
   `,
-  host: { '(keydown.escape)': 'leave($event)', '(keydown.alt.arrowLeft)': 'step($event)' },
+  host: { '(keydown.escape)': 'leave($event)', '(keydown.alt.arrowLeft)': 'step($event)', '(keydown.control.meta.arrowLeft)': 'step($event)' },
 })
 export class FileView {
   protected readonly sheets = inject(Sheets);
@@ -119,6 +120,7 @@ export class FileView {
   protected readonly menu = inject(FileMenu);
   protected readonly handOver = inject(HandOver);
   protected readonly words = WORDS;
+  protected readonly keysOf = keysOf;
   protected readonly all = LETTERS;
   protected readonly text = textOf;
   protected readonly against = comparedWith;

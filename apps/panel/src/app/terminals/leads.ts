@@ -6,6 +6,7 @@ import { Sheets } from '../files/sheets';
 import { Notice } from '../look/notice';
 import { WhichFile } from '../look/which-file';
 import type { Pointed, Spot } from './pointing';
+import { keysOf } from '../look/this-system';
 
 /** A file, or a page of the web. */
 interface Goal {
@@ -81,10 +82,10 @@ export class Leads {
 
   private _say({ words, addresses }: Pointed, goals: readonly Goal[]): string {
     const [first, ...more] = goals;
-    if (addresses.length === 0 && (first === undefined || isOnlyAName(words))) return `Ctrl+click looks for “${words}” among all files`;
+    if (addresses.length === 0 && (first === undefined || isOnlyAName(words))) return `${keysOf('Ctrl+click')} looks for “${words}” among all files`;
     if (first === undefined) return `There is no file here: ${addresses.join(', ')}`;
-    if (more.length > 0) return `Ctrl+click shows ${goals.length} places that may be meant`;
-    return `Ctrl+click opens ${first.path}${first.line === null ? '' : `, line ${first.line}`}`;
+    if (more.length > 0) return `${keysOf('Ctrl+click')} shows ${goals.length} places that may be meant`;
+    return `${keysOf('Ctrl+click')} opens ${first.path}${first.line === null ? '' : `, line ${first.line}`}`;
   }
 
   private async _open(path: string, line: number | null): Promise<void> {

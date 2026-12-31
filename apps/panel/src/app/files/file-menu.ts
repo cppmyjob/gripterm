@@ -4,6 +4,7 @@ import { Questions } from '../connection/questions';
 import { givesTheKeyboardBack } from '../look/gives-back';
 import { HandOver } from '../terminals/hand-over';
 import { Tree, folderOf } from './tree';
+import { Keys, binName } from '../look/this-system';
 
 /** What the menu is about. */
 interface About {
@@ -56,10 +57,11 @@ export class FileMenu {
 @Component({
   selector: 'g-file-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Keys],
   template: `
     @if (menu.asked(); as asked) {
       <div role="menu" [attr.aria-label]="name(asked.path)" [style.left.px]="asked.x / scale()" [style.top.px]="asked.y / scale()">
-        @for (item of items(); track item.words) { <button type="button" role="menuitem" (click)="choose(item)">{{ item.words }} @if (item.key) { <kbd>{{ item.key }}</kbd> }</button> }
+        @for (item of items(); track item.words) { <button type="button" role="menuitem" (click)="choose(item)">{{ item.words }} @if (item.key) { <kbd>{{ item.key | keys }}</kbd> }</button> }
       </div>
     }
   `,
@@ -85,7 +87,7 @@ export class FileMenuList {
       ]),
       ...(stands === 'tree' ? [
         { words: 'Rename', key: 'F2', act: (): void => { this._tree.write('name', path); } },
-        { words: 'Move to the Recycle Bin', key: 'Delete', act: (): void => { this.menu.leaving.set(path); } },
+        { words: `Move to the ${binName()}`, key: 'Delete', act: (): void => { this.menu.leaving.set(path); } },
       ] : []),
       { words: 'Put the path into the terminal', key: 'Alt+I', act: () => { void this._handOver.give(path); } },
       ...(isFolder ? [] : [{ words: 'New terminal with this file', act: (): void => { this._handOver.toANewOne(path); } }]),

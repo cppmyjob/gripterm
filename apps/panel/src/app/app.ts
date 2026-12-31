@@ -37,6 +37,7 @@ import { TerminalHead } from './terminals/terminal-head';
 import { TerminalList } from './terminals/terminal-list';
 import { WritesOnBar } from './terminals/writes-on-bar';
 import type { WrittenDown } from './terminals/writing-down';
+import { Keys, isHeld } from './look/this-system';
 
 /** A message somebody has begun to write, and nobody sees it now. */
 interface Unsent {
@@ -61,7 +62,7 @@ const hasStrayed = ({ key, target }: KeyboardEvent, began: EventTarget | null): 
 @Component({
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CloseQuestion, FileMenuList, FilesPanel, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
+  imports: [CloseQuestion, FileMenuList, FilesPanel, Keys, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
   providers: [Attention, Desk, Doing, Draft, Errands, FileMenu, FolderWork, HandOver, Hands, Leads, Models, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -320,7 +321,7 @@ export class App {
     };
     // Alt that is let go would take the keys to the menu of the browser.
     const released = (event: KeyboardEvent): void => {
-      if (event.key !== 'Alt') return;
+      if (!isHeld(event.key)) return;
       event.preventDefault();
       this._held = null;
     };

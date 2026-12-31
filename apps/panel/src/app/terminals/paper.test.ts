@@ -1,6 +1,7 @@
 import type { Size } from '@gripterm/protocol';
 import { FitAddon } from '@xterm/addon-fit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { system } from '../look/this-system';
 import { addBrowserParts, resizeWindow } from '../testing/browser-parts';
 import { keyDown } from '../testing/keys';
 import { Paper, newTerminal } from './paper';
@@ -32,6 +33,7 @@ afterEach(() => {
   place.remove();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  system.set('windows');
 });
 
 const drawn = async (text: string): Promise<number> => await new Promise((resolve) => { paper.draw({ kind: 'more', text }, resolve); });
@@ -159,6 +161,18 @@ describe('what a person does', () => {
   });
 });
 
+it('on a Mac copying and pasting have the key Cmd. With Ctrl every letter is for the agent, whatever is marked', async () => {
+  system.set('mac');
+  whole('hello');
+  await drawn('');
+  terminal.selectAll();
+  expect([key('KeyC', { metaKey: true }).defaultPrevented, key('KeyV', { metaKey: true }).defaultPrevented, typed]).toStrictEqual([false, false, []]);
+  key('KeyC', { ctrlKey: true });
+  key('KeyV', { ctrlKey: true });
+  key('KeyC', { ctrlKey: true, shiftKey: true });
+  expect(typed.slice(0, 2)).toStrictEqual(['\u0003', '\u0016']);
+});
+
 describe('the right button', () => {
   let copied = '';
   beforeEach(() => {
@@ -184,12 +198,29 @@ describe('the right button', () => {
     expect([copied, terminal.hasSelection(), typed.length]).toStrictEqual(['hello', false, 1]);
   });
 
+  it('is also the left one with Ctrl on a Mac, where many a mouse has no other', async () => {
+    await pressRight({ button: 0, ctrlKey: true });
+    expect(typed).toStrictEqual([]);
+    system.set('mac');
+    await pressRight({ button: 0, ctrlKey: true });
+    expect(typed).toStrictEqual(['from elsewhere']);
+  });
+
   it('is left to a program that listens to the mouse: it pastes by itself. With Shift it is ours again', async () => {
     await drawn('\u001B[?1000h');
     await pressRight();
     expect(typed).toStrictEqual([]);
     await pressRight({ shiftKey: true });
     expect(typed).toStrictEqual(['from elsewhere']);
+  });
+
+  it('is ours with Option on a Mac, as the marking of a text is there', async () => {
+    system.set('mac');
+    await drawn('\u001B[?1000h');
+    await pressRight({ shiftKey: true });
+    expect(typed).toStrictEqual([]);
+    await pressRight({ altKey: true });
+    expect([typed, terminal.options.macOptionClickForcesSelection]).toStrictEqual([['from elsewhere'], true]);
   });
 
   it('gives nothing to somebody else who has come to the front while the browser was reading, or asking whether it may', async () => {
@@ -279,5 +310,5 @@ describe('room', () => {
 });
 
 it('looks for a sign that its own font draws too small in another one first', () => {
-  expect(terminal.options.fontFamily).toBe('"Signs", "Cascadia Mono", Consolas, monospace');
+  expect(terminal.options.fontFamily).toBe('"Signs", "Cascadia Mono", Consolas, Menlo, monospace');
 });

@@ -58,7 +58,7 @@ it('of anything else it says how its path gets there: an agent would change the 
 it('one that is too large for that is told apart from what is no picture', async () => {
   await lay([terminal(1)]);
   await drop(Object.defineProperty(picture('a.png'), 'size', { value: 13_400_000 }));
-  expect([program.questions('copy'), notice()]).toStrictEqual([[], 'Only a picture of up to 10 MB can be dropped here. In the Explorer Ctrl+Shift+C copies the path of a larger one, and here Ctrl+V pastes it.']);
+  expect([program.questions('copy'), notice()]).toStrictEqual([[], 'Only a picture of up to 10 MB can be dropped here. In the Explorer Ctrl+Shift+C copies its path, and here Ctrl+V pastes it.']);
 });
 
 it('each of several goes by itself: an agent takes a path for a picture only when it comes alone. When one is refused, the rest stays here', async () => {

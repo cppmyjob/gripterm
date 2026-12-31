@@ -11,6 +11,7 @@ import { ModelChoice } from './model-choice';
 import { Models } from './models';
 import { Earlier } from './earlier';
 import { VisitedFolders } from './visited-folders';
+import { Keys } from '../look/this-system';
 
 /** Windows puts a path into quotes when it copies one. */
 const asCopied = (folder: string): string => folder.trim().replace(/^"(.*)"$/u, '$1');
@@ -24,7 +25,7 @@ const REST_MS = 150;
 @Component({
   selector: 'g-new-terminal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Conversations, FocusFirst, ModelChoice, VisitedFolders],
+  imports: [Conversations, FocusFirst, Keys, ModelChoice, VisitedFolders],
   providers: [Earlier],
   template: `
     <form aria-labelledby="new" (submit)="$event.preventDefault(); start()" (keydown)="walk($event)">
@@ -52,7 +53,7 @@ const REST_MS = 150;
       </p>
       <input id="name" name="name" #name [gFocusFirst]="!isBegun" autocomplete="off" maxlength="60" placeholder="Empty: the agent names it, or the folder" [value]="draft.name()" (input)="call(name.value)" (focus)="at.set('name')">
       @if (earlier.all().length > 0) { <g-conversations [conversations]="fitting()" [picked]="taken()" [folder]="where()" [sought]="typed()" [active]="at() === 'name'" (choose)="draft.conversation.set($event)" (begin)="start()" /> }
-      <p class="above"><label for="words">First words</label><span><kbd>Enter</kbd> start <kbd>Shift+Enter</kbd> new line</span></p>
+      <p class="above"><label for="words">First words</label><span><kbd>Enter</kbd> start <kbd>{{ 'Shift+Enter' | keys }}</kbd> new line</span></p>
       <textarea id="words" name="words" #words [gFocusFirst]="isBegun" rows="1" placeholder="What the agent does first. Empty: it waits for you" [value]="draft.words()" (input)="draft.words.set(words.value)" (focus)="at.set('words')" (keydown.enter)="enter($event)"></textarea>
       @if (isUnsaved()) { <p role="status">This file has changes that are not saved. The agent reads what is on the disk.</p> }
       @if (picked() === null) { <p role="alert">None of these agents is on this computer. Install one and start Gripterm again.</p> }

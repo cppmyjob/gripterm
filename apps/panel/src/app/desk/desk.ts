@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angul
 import { type Address, type Deed, groupOf, keyOf, mainsOf, needsThePerson, reasonShown, sameAddress, stepFrom } from '@gripterm/core';
 import type { AgentView, DeskLetter, FolderChoice, ProgramLetter, TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
+import { system } from '../look/this-system';
 
 const TICK_MS = 1000;
 /** What the key sends when nothing is held with it. */
@@ -168,6 +169,7 @@ export class Desk {
     const [gone, before] = [this.chosen(), this.terminals().findIndex((terminal) => terminal === this.chosen())];
     this._heardAt.set(Date.now());
     this._now.set(Date.now());
+    system.set(letter.system);
     this._letter.set(letter);
     if (this.chosen() !== null) return;
     // It was closed, or this is the first letter: its neighbour comes to the front.

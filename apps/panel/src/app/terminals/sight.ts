@@ -3,6 +3,7 @@ import { type Address, sameAddress } from '@gripterm/core';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
 import { Doing } from '../look/doing';
+import { isHeld } from '../look/this-system';
 
 const same = (one: Address | null, other: Address | null): boolean => one === other || (one !== null && other !== null && sameAddress(one, other));
 
@@ -35,8 +36,8 @@ export class Sight {
       this._from.set(undefined);
     }, { signal: gone.signal });
     // A key that is held is pressed again and again.
-    window?.addEventListener('keydown', ({ key, repeat }) => { if (key === 'Alt' && !repeat && this._from() === undefined) this._from.set(this._now()); }, { capture: true, signal: gone.signal });
-    window?.addEventListener('keyup', ({ key }) => { if (key === 'Alt') this._from.set(undefined); }, { capture: true, signal: gone.signal });
+    window?.addEventListener('keydown', ({ key, repeat }) => { if (isHeld(key) && !repeat && this._from() === undefined) this._from.set(this._now()); }, { capture: true, signal: gone.signal });
+    window?.addEventListener('keyup', ({ key }) => { if (isHeld(key)) this._from.set(undefined); }, { capture: true, signal: gone.signal });
     inject(DestroyRef).onDestroy(() => { gone.abort(); });
   }
 }

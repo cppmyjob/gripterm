@@ -1,6 +1,7 @@
 import { looksLikeAFile, mentionsOn } from '@gripterm/core';
 import type { Link } from '@gripterm/protocol';
 import type { IBufferCell, ILink, ILinkProvider, Terminal } from '@xterm/xterm';
+import { isMain } from '../look/this-system';
 
 /** Words on the screen that lead somewhere. */
 export interface Pointed {
@@ -123,7 +124,7 @@ export class Pointing implements ILinkProvider {
   }
 
   private _take(event: MouseEvent): void {
-    if (!event.ctrlKey || event.button !== LEFT) return;
+    if (!isMain(event) || event.button !== LEFT) return;
     event.preventDefault();
     event.stopPropagation();
     // As with every click there. Until the file is found somebody may write already, and that is for the agent.

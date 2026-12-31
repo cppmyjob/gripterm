@@ -1,6 +1,7 @@
 import type { Extension } from '@codemirror/state';
 import { Decoration, type DecorationSet, type EditorView, type PluginValue, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { mentionsIn } from '@gripterm/core';
+import { isMain } from '../look/this-system';
 
 /** Words in a text that are the path of a file. */
 export interface Lead {
@@ -88,7 +89,7 @@ class Leading implements PluginValue {
 
   /** Whether that press is for a path. The cursor stays where it is then. */
   public press(event: MouseEvent): boolean {
-    const place = event.ctrlKey && event.button === LEFT ? this._placeUnder(event) : null;
+    const place = isMain(event) && event.button === LEFT ? this._placeUnder(event) : null;
     if (place !== null && event.type === 'click') void this._follow(place, { x: event.clientX, y: event.clientY });
     return place !== null;
   }

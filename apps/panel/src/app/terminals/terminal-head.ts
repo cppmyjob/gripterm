@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
+import { keysOf } from '../look/this-system';
 import { isFirst } from './presses';
 import { startedWith, whenItHears } from './words';
 import { type Field, type WrittenDown, WritingDown } from './writing-down';
@@ -20,8 +21,8 @@ const CLOSES = { later: ', closes when it is done', now: ', done: closes when yo
     @if (writing(); as field) {
       <g-writing-down [terminal]="terminal()" [first]="field" (written)="writing() !== null && written.emit($event)" />
     } @else {
-      <h1><button type="button" [title]="terminal().name + '\n\nPress it to write another name (Alt+E)'" (click)="write.emit('name')">{{ terminal().name }}</button></h1>
-      <button type="button" class="note" [class.none]="terminal().note === null" title="Your own words about it. They stand in the list too, until you take them away (Alt+E, then Tab)" (click)="write.emit('note')">{{ terminal().note ?? 'note' }}</button>
+      <h1><button type="button" [title]="terminal().name + '\n\nPress it to write another name (' + keysOf('Alt+E') + ')'" (click)="write.emit('name')">{{ terminal().name }}</button></h1>
+      <button type="button" class="note" [class.none]="terminal().note === null" [title]="'Your own words about it. They stand in the list too, until you take them away (' + keysOf('Alt+E') + ', then Tab)'" (click)="write.emit('note')">{{ terminal().note ?? 'note' }}</button>
     }
     @if (terminal().openedBy; as opener) { <p class="opened" title="An agent there has opened this terminal, and knows it by this number">t{{ terminal().address.number }}, opened by {{ opener }}{{ closes() }}</p> }
     <p class="agent" [title]="startedWith(terminal())">{{ desk.agentOf(terminal().agent).title }}@if (terminal().works; as works) {, {{ works }}}</p>
@@ -71,6 +72,7 @@ export class TerminalHead {
   protected readonly desk = inject(Desk);
   protected readonly isFirst = isFirst;
   protected readonly startedWith = startedWith;
+  protected readonly keysOf = keysOf;
   protected readonly closes = computed(() => { const when = this.terminal().closes; return when === null ? '' : CLOSES[when]; });
   /** The first news its agent is still to hear of those it has opened, and how many there are behind it; null when there is none. */
   protected readonly told = computed(() => {

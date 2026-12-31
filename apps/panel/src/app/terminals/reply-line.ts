@@ -7,6 +7,7 @@ import { Attention } from '../look/attention';
 import { HandOver } from './hand-over';
 import { Replies } from './replies';
 import { inWords } from './words';
+import { Keys } from '../look/this-system';
 
 const MOST_SIGNS = 500;
 
@@ -14,6 +15,7 @@ const MOST_SIGNS = 500;
 @Component({
   selector: 'g-reply',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Keys],
   template: `
     @if (desk.chosen(); as terminal) {
       <p [class.calls]="needsThePerson(terminal)"><strong>{{ terminal.name }}</strong> {{ says(terminal) }}</p>
@@ -21,7 +23,7 @@ const MOST_SIGNS = 500;
         <input name="reply" #field autocomplete="off" [maxLength]="most" placeholder="Write to the agent when its turn is over" aria-label="Write to the agent" [readOnly]="replies.reply().leaves" [value]="replies.reply().words" (input)="replies.write(field.value)">
         <button type="submit" [disabled]="replies.reply().leaves">Send <kbd>Enter</kbd></button>
       </form>
-      <button type="button" class="quiet" (click)="back.emit()">Show the terminal <kbd>Alt+K</kbd></button>
+      <button type="button" class="quiet" (click)="back.emit()">Show the terminal <kbd>{{ 'Alt+K' | keys }}</kbd></button>
       @if (replies.reply().refused; as why) { <p role="alert">{{ why }}</p> }
     }
   `,

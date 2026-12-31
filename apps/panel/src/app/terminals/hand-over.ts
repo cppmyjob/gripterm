@@ -10,19 +10,20 @@ import { Doing } from '../look/doing';
 import { Notice } from '../look/notice';
 import { Draft } from './draft';
 import { Replies } from './replies';
+import { howToCopyAPath } from '../look/this-system';
 
 /** One in a letter takes a third more, and a letter has its limit. */
 const LARGEST_PICTURE = 10_485_760;
-const ONLY_PICTURES = 'Only a picture can be dropped here: the browser does not say where a file lies. In the Explorer Ctrl+Shift+C copies its path, and here Ctrl+V pastes it.';
-const TOO_LARGE = 'Only a picture of up to 10 MB can be dropped here. In the Explorer Ctrl+Shift+C copies the path of a larger one, and here Ctrl+V pastes it.';
+const ONLY_PICTURES = 'Only a picture can be dropped here: the browser does not say where a file lies.';
+const TOO_LARGE = 'Only a picture of up to 10 MB can be dropped here.';
 
 /** Takes words, and tells why not. */
 type Taker = (words: readonly string[]) => Promise<string | null> | null;
 
 /** Why these are not taken; null when they are. */
 function whyNot(files: readonly File[]): string | null {
-  if (!files.every(({ type }) => type.startsWith('image/'))) return ONLY_PICTURES;
-  return files.some(({ size }) => size > LARGEST_PICTURE) ? TOO_LARGE : null;
+  if (!files.every(({ type }) => type.startsWith('image/'))) return `${ONLY_PICTURES} ${howToCopyAPath()}`;
+  return files.some(({ size }) => size > LARGEST_PICTURE) ? `${TOO_LARGE} ${howToCopyAPath()}` : null;
 }
 
 /** What is in a file, in the letters of a letter; nothing when it cannot be read, and that is no picture. */

@@ -5,6 +5,7 @@ import { Desk } from '../desk/desk';
 import { IntoSight } from './into-sight';
 import { isFirst } from './presses';
 import { FINISHED, inOneRow, inWords, startedWith, toHear, whenItHears } from './words';
+import { Keys, keysOf } from '../look/this-system';
 
 /** What the browser is told that somebody drags. Nobody but this list knows it, so no field takes it for a text. */
 const A_TERMINAL = 'application/x-gripterm-terminal';
@@ -23,7 +24,7 @@ interface Offers {
 @Component({
   selector: 'g-terminal-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IntoSight],
+  imports: [IntoSight, Keys],
   template: `
     <h2 id="terminals">Terminals</h2>
     <ol aria-labelledby="terminals">
@@ -52,18 +53,18 @@ interface Offers {
           </button>
           @if (offers().leave; as leave) {
             @if (leave.key === keyOf(terminal.address)) {
-              <button type="button" class="offer" [gIntoSight]="true" title="Takes the mark off the list. The agent hears nothing of it. When you answer the mark goes by itself" (mousedown)="$event.preventDefault()" (click)="leaveIt($event, terminal.address)">{{ leave.words }} <kbd>Alt+S</kbd></button>
+              <button type="button" class="offer" [gIntoSight]="true" title="Takes the mark off the list. The agent hears nothing of it. When you answer the mark goes by itself" (mousedown)="$event.preventDefault()" (click)="leaveIt($event, terminal.address)">{{ leave.words }} <kbd>{{ 'Alt+S' | keys }}</kbd></button>
             }
           }
         </li>
         @if (offers().gather; as gather) {
           @if (gather.key === keyOf(terminal.address)) {
-            <li class="gather"><button type="button" class="offer" title="Closes those of this group whose work is done. Alt+Z brings them back" (mousedown)="$event.preventDefault()" (click)="press($event) && gathered.emit(terminal.address)">{{ gather.words }} <kbd>Alt+Shift+X</kbd></button></li>
+            <li class="gather"><button type="button" class="offer" [title]="'Closes those of this group whose work is done. ' + keysOf('Alt+Z') + ' brings them back'" (mousedown)="$event.preventDefault()" (click)="press($event) && gathered.emit(terminal.address)">{{ gather.words }} <kbd>{{ 'Alt+Shift+X' | keys }}</kbd></button></li>
           }
         }
       }
     </ol>
-    <button type="button" class="new" (click)="isFirst($event) && startNew.emit()">New terminal <kbd>Alt+N</kbd></button>
+    <button type="button" class="new" (click)="isFirst($event) && startNew.emit()">New terminal <kbd>{{ 'Alt+N' | keys }}</kbd></button>
   `,
   styles: `
     :host { display: flex; flex-direction: column; min-height: 0; background: var(--side); }
@@ -147,6 +148,7 @@ export class TerminalList {
   protected readonly inOneRow = inOneRow;
   protected readonly whenItHears = whenItHears;
   protected readonly startedWith = startedWith;
+  protected readonly keysOf = keysOf;
   protected readonly FINISHED = FINISHED;
   /** The rows. A new one that an agent has opened comes into the middle of them, so it waits like the words below. */
   protected readonly listed = linkedSignal<{ readonly all: readonly TerminalView[]; readonly waits: boolean }, readonly TerminalView[]>({

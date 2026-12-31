@@ -11,6 +11,7 @@ import { FileView } from './file-view';
 import { RecentFiles } from './recent-files';
 import { Sheets } from './sheets';
 import { WorksIn } from './works-in';
+import { Keys, isMain } from '../look/this-system';
 
 type Tab = 'all' | 'git' | 'recent';
 const TABS: readonly { readonly name: Tab; readonly words: string }[] = [{ name: 'recent', words: 'Recent' }, { name: 'all', words: 'All files' }, { name: 'git', words: 'Git' }];
@@ -21,7 +22,7 @@ const WAYS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 @Component({
   selector: 'g-files',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AllFiles, FileView, GitView, RecentFiles, ReplyLine, WorksIn],
+  imports: [AllFiles, FileView, GitView, Keys, RecentFiles, ReplyLine, WorksIn],
   template: `
     <div class="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="How wide the files are" [attr.aria-valuenow]="sizes.files().width" [attr.aria-valuemin]="limits.least" [attr.aria-valuemax]="limits.most"
       (pointerdown)="drag($event)" (keydown.arrowLeft)="widen(step)" (keydown.arrowRight)="widen(-step)"></div>
@@ -32,7 +33,7 @@ const WAYS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
           @for (one of tabs; track one.name) { <button type="button" role="tab" [attr.aria-selected]="one.name === tab()" (click)="turn(one.name)">{{ one.words }}</button> }
         </div>
         @if (wide() && listed()) { <button type="button" class="quiet" (click)="listed.set(false)">Hide the list</button> }
-        <button type="button" class="quiet" (click)="done.emit()">Close <kbd>Alt+F</kbd></button>
+        <button type="button" class="quiet" (click)="done.emit()">Close <kbd>{{ 'Alt+F' | keys }}</kbd></button>
       </nav>
       <div class="pile">
         @switch (tab()) {
@@ -118,7 +119,7 @@ export class FilesPanel {
     if (pile) this._walk(pile, event);
     // The words stay, and the file goes: as everywhere in it.
     if (reply && event.key === 'Escape') this.sheets.shut();
-    if (event.ctrlKey && !event.altKey && !event.shiftKey && letterOf(event) === 's') this.sheets.saveFront();
+    if (isMain(event) && !event.altKey && !event.shiftKey && letterOf(event) === 's') this.sheets.saveFront();
   }
 
   /** The arrows go from one line of the list to the next, and Escape leads back to the terminal. */

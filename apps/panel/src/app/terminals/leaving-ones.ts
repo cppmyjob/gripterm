@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, un
 import { type Address, keyOf } from '@gripterm/core';
 import type { LeavingView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
+import { Keys } from '../look/this-system';
 
 /** More of them would lie over what somebody reads. */
 const MOST = 3;
@@ -10,9 +11,10 @@ const MOST = 3;
 @Component({
   selector: 'g-leaving-one',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Keys],
   template: `
     <span>@if (count() > 1) {{{ count() }} terminals are closed} @else {<strong>{{ one().name }}</strong> is closed@if (one().by; as by) { by <strong>{{ by }}</strong>}}</span>
-    @if (one().isOver !== true) { <button type="button" (mousedown)="$event.preventDefault()" (click)="back.emit()">Undo @if (isNext()) { <kbd>Alt+Z</kbd> }</button> }
+    @if (one().isOver !== true) { <button type="button" (mousedown)="$event.preventDefault()" (click)="back.emit()">Undo @if (isNext()) { <kbd>{{ 'Alt+Z' | keys }}</kbd> }</button> }
     <i aria-hidden="true" [style.animation-duration.ms]="lasts()"></i>
   `,
   styles: `

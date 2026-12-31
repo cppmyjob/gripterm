@@ -8,7 +8,7 @@
   --git-new: #73c991; --git-added: #81b88b; --git-changed: #e2c08d; --git-clash: #e4676b;
   --ink: #e3ecf0; --dim: #9fb4be; --wait: #ff7a6a; --work: #82c4e0; --idle: #b8c8d0;
   --text: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --mono: "Signs", "Cascadia Mono", Consolas, monospace;
+  --mono: "Signs", "Cascadia Mono", Consolas, Menlo, monospace;
   color-scheme: dark;
 }
 
