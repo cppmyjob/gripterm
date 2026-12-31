@@ -2,11 +2,15 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { type Arrangement, type DIALS, FILES_WIDTH, type Settings, USUAL_SETTINGS, type Way } from '@gripterm/core';
 import { CONNECTION } from '../connection/connection';
 
+const PERCENT = 100;
+
 /** How big things are in this window, and how they open. The program counts and remembers: the page asks for a step and draws what it is told. */
 @Injectable()
 export class Sizes {
   /** Null until the program has said it. */
   public readonly now = computed(() => this._now());
+  /** How large everything is but the terminals. The points of the screen do not know of that. */
+  public readonly scale = computed(() => (this._now() ?? USUAL_SETTINGS).rest / PERCENT);
   /** Where the files are. While somebody pulls at their edge the program does not know it yet. */
   public readonly files = computed<Arrangement>(() => {
     const { files } = this._now() ?? USUAL_SETTINGS;

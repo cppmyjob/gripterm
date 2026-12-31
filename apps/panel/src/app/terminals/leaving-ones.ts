@@ -48,17 +48,19 @@ class LeavingOne {
 })
 export class LeavingOnes {
   public readonly back = output<Address>();
+  /** The person looks at the board. That tells of what they have closed themselves, and its key takes back what they have done there. */
+  public readonly onBoard = input(false);
 
   protected readonly keyOf = keyOf;
   /** The last one is nearest to the button that has closed it. */
   protected readonly shown = computed(() => {
-    const all = this._desk.leaving().toReversed();
+    const all = this._desk.leaving().filter((one) => !this.onBoard() || one.byItself === true).toReversed();
     const isWith = (one: LeavingView, other: LeavingView): boolean => one === other || (one.together !== undefined && one.together === other.together);
     return all.filter((one, place) => all.findIndex((other) => isWith(one, other)) === place).slice(0, MOST).map((one) => ({ one, count: all.filter((other) => isWith(one, other)).length }));
   });
 
   /** The key brings this one back. */
-  protected readonly next = computed(() => this.shown().find(({ one }) => one.isOver !== true)?.one);
+  protected readonly next = computed(() => (this.onBoard() ? undefined : this.shown().find(({ one }) => one.isOver !== true)?.one));
 
   private readonly _desk = inject(Desk);
 }

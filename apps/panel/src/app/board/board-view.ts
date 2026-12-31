@@ -1,0 +1,106 @@
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, output } from '@angular/core';
+import type { Address } from '@gripterm/core';
+import { Desk } from '../desk/desk';
+import { Keys } from '../look/this-system';
+import { Sizes } from '../settings/sizes';
+import { isFirst } from '../terminals/presses';
+import { Board } from './board';
+import { ByKeys } from './by-keys';
+import { CardView } from './card';
+import { Carry } from './carry';
+import { glides } from './glide';
+import { Lane } from './lane';
+import { Menu, MenuList } from './menu';
+import { Moves } from './moves';
+
+const many = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`;
+
+/** All workflows of the person at once: at which stage each of their terminals stands. It lies over the list, the terminal and the files, and none of them moves for it. */
+@Component({
+  selector: 'g-board',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CardView, Keys, Lane, MenuList],
+  template: `
+    <div class="rolls" #rolls (scroll)="board.scrolledTo = rolls.scrollTop">
+      <div class="tools"><h2>Board</h2><p>{{ counts() }}</p></div>
+      @for (lane of board.lanes(); track lane.id) { <g-lane [lane]="lane" (enters)="enters.emit($event)" /> }
+      <section class="loose" data-lane="" aria-label="In no workflow">
+        <header><h3>In no workflow</h3><p>{{ hint() }}</p></header>
+        <ul data-cell="" [class.hot]="isHot()">
+          @for (card of loose(); track card.number) { <li><g-card [card]="card" (enters)="enters.emit($event)" /></li> } @empty { <li class="nobody">{{ board.cards().length === 0 ? 'There are no terminals.' : 'Every terminal stands at a stage. Drag one here to take it out.' }}</li> }
+        </ul>
+      </section>
+    </div>
+    @if (carry.target()?.gap; as gap) { <i class="gap" [style.left.px]="gap.left / scale()" [style.top.px]="gap.top / scale()" [style.width.px]="gap.width / scale()" [style.height.px]="gap.height / scale()"></i> }
+    @if (carry.ghost(); as ghost) { <g-card class="ghost" aria-hidden="true" [card]="ghost.card" [style.left.px]="ghost.left / scale()" [style.top.px]="ghost.top / scale()" [style.width.px]="ghost.width / scale()" /> }
+    @if (moves.note(); as note) {
+      <p class="note" role="status"><span>{{ note.words }}</span>@if (note.canUndo) { <button type="button" (mousedown)="$event.preventDefault()" (click)="isFirst($event) && moves.undo()">Undo <kbd>{{ 'Alt+Z' | keys }}</kbd></button> }</p>
+    }
+    @if (menu.asked(); as asked) { <g-menu [asked]="asked" [scale]="scale()" /> }
+  `,
+  styles: `
+    :host { position: relative; display: block; min-width: 0; min-height: 0; background: var(--base); outline: 0; isolation: isolate; }
+    .rolls { height: 100%; overflow: hidden auto; padding: 0 16px 20px; scrollbar-width: thin; scrollbar-color: var(--pick) transparent; }
+    .tools { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+    h2 { margin: 0; font: 600 16px/1.3 var(--text); }
+    p { margin: 0; color: var(--dim); font-size: 13px; }
+    .loose { padding: 6px 12px 8px 10px; border-radius: 10px; background: var(--side); }
+    header { display: flex; align-items: center; gap: 10px; min-height: 34px; padding-left: 10px; }
+    h3 { margin: 0; font: 600 15px/1.3 var(--text); }
+    ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr)); gap: 6px 8px; align-content: start; align-items: start; min-height: 39px; margin: 0; padding: 2px 2px 8px 10px; list-style: none; }
+    li { min-width: 0; }
+    .hot { border-radius: 6px; background: #ffffff10; box-shadow: inset 0 0 0 1.5px var(--ink); }
+    .nobody { grid-column: 1 / -1; padding: 6px 0; color: var(--dim); font-size: 13px; }
+    .gap { position: fixed; z-index: 1; border-radius: 2px; background: var(--ink); pointer-events: none; }
+    .ghost { position: fixed; z-index: 2; margin: 0; cursor: grabbing; pointer-events: none; rotate: 1.5deg; box-shadow: 0 16px 34px #000c; }
+    :host(:has(.ghost)) { cursor: grabbing; }
+    .note { position: absolute; z-index: 1; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 12px; max-width: min(460px, calc(100% - 32px)); min-height: 42px; padding: 6px 6px 6px 14px; border-radius: 8px; background: var(--field); color: var(--ink); font-size: 14px; box-shadow: 0 8px 22px #0009; }
+    .note:not(:has(button)) { padding-right: 14px; border-left: 3px solid var(--ink); }
+    .note button { flex: none; background: var(--pick); }
+  `,
+  host: {
+    role: 'region', tabindex: '-1', 'aria-label': 'Board',
+    '(document:keydown)': 'pressed($event)', '(document:keyup.shift)': 'keys.letGo()', '(focusout)': 'gone($event)', '(pointermove)': 'board.moves()', '(pointerleave)': 'board.rests()',
+  },
+})
+export class BoardView {
+  public readonly enters = output<Address>();
+
+  protected readonly board = inject(Board);
+  protected readonly moves = inject(Moves);
+  protected readonly carry = inject(Carry);
+  protected readonly menu = inject(Menu);
+  protected readonly keys = inject(ByKeys);
+  protected readonly isFirst = isFirst;
+  protected readonly scale = inject(Sizes).scale;
+  protected readonly loose = computed(() => this.board.cards().filter(({ at }) => at === null));
+  protected readonly counts = computed(() => `${many(this._desk.terminals().length, 'terminal')}, ${many(this.board.lanes().length, 'workflow')}`);
+  /** A card would go into no workflow that is let go now. A closed one cannot. */
+  protected readonly isHot = computed(() => this.carry.target()?.at === null && this.carry.ghost()?.card.closed === null);
+  protected readonly hint = computed(() => (this.loose().length > 0 && this.board.lanes().some(({ workflow }) => workflow !== null) ? 'Drag one to a stage' : ''));
+
+  private readonly _desk = inject(Desk);
+
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  constructor() {
+    glides(this._host, () => this.board.stands());
+    afterNextRender(() => {
+      const rolls = this._host.querySelector('.rolls');
+      if (rolls !== null) rolls.scrollTop = this.board.scrolledTo;
+      // Without a card that has the keyboard the arrows are heard from here.
+      if (!this._host.contains(document.activeElement)) this._host.focus({ preventScroll: true });
+    });
+  }
+
+  /** Also when nobody has the keyboard: the card that had it may have left the board. */
+  protected pressed(event: KeyboardEvent): void {
+    const isHere = event.target === document.body || (event.target instanceof Node && this._host.contains(event.target));
+    if (isHere && this.keys.pressed(event)) event.preventDefault();
+  }
+
+  /** The window is another one, and nobody hears any more that Shift is let go. */
+  protected gone({ relatedTarget }: FocusEvent): void {
+    if (relatedTarget === null && !document.hasFocus()) this.keys.letGo();
+  }
+}

@@ -7,7 +7,7 @@ export const onAMac = (): boolean => system() === 'mac';
 
 /** Where Windows has Alt a Mac has both Ctrl and Cmd: Option begins an accent there, and most of the others belong to the Mac itself. */
 const WITH_ALT = /^Alt\+(Shift\+)?(.+)$/u;
-const ON_A_MAC: Readonly<Record<string, string>> = { 'Ctrl+,': '\u2318,', 'Ctrl+S': '\u2318S', 'Ctrl+click': '\u2318click', F6: 'fn F6', F2: 'fn F2', Delete: '\u2318\u232B', 'Shift+Enter': '\u21E7Enter' };
+const ON_A_MAC: Readonly<Record<string, string>> = { 'Ctrl+,': '\u2318,', 'Ctrl+S': '\u2318S', 'Ctrl+click': '\u2318click', F6: 'fn F6', F2: 'fn F2', Delete: '\u2318\u232B', 'Shift+Enter': '\u21E7Enter', 'Shift+\u2190 \u2191 \u2193 \u2192': '\u21E7\u2190 \u2191 \u2193 \u2192' };
 
 /** Keys as the person finds them on their keyboard, by how Windows calls them. */
 export function keysOf(keys: string): string {

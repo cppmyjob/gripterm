@@ -2,13 +2,14 @@ import { isMain, onAMac } from '../look/this-system';
 
 /** What a person can ask the window for without a mouse. */
 export type Action =
-  | { readonly kind: 'bring-back' | 'close' | 'close-finished' | 'dismiss' | 'files' | 'full-width' | 'give-path' | 'new' | 'next-part' | 'next-waiting' | 'rename' | 'settings' | 'shut-file' }
+  | { readonly kind: 'board' | 'bring-back' | 'close' | 'close-finished' | 'dismiss' | 'files' | 'full-width' | 'give-path' | 'new' | 'next-part' | 'next-waiting' | 'rename' | 'settings' | 'shut-file' }
   | { readonly kind: 'go'; readonly place: number }
   /** The terminal in front changes its place in the list. */
   | { readonly kind: 'move'; readonly way: 'down' | 'up' };
 
 /** Alt with B, D, H, L, M, O, P, R, T, V, W and Y is taken: the agents use it themselves. They use F too, for a word forward, but Ctrl and the right arrow do that in all of them. */
 const NAMED: Readonly<Record<string, Action>> = {
+  KeyA: { kind: 'board' },
   KeyJ: { kind: 'next-waiting' },
   KeyN: { kind: 'new' },
   KeyE: { kind: 'rename' },

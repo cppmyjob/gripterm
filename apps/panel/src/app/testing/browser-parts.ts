@@ -32,7 +32,7 @@ export function addBrowserParts(): void {
   Object.defineProperties(HTMLElement.prototype, { offsetWidth: { configurable: true, get: () => WIDTH_OF_A_SAMPLE }, offsetHeight: { configurable: true, get: () => HEIGHT_OF_A_LINE } });
   // An editor measures its text. Nobody sees it there, and it has no place.
   Object.assign(Range.prototype, { getClientRects: () => [] });
-  Object.assign(HTMLElement.prototype, { scrollIntoView: nothing });
+  Object.assign(HTMLElement.prototype, { animate: nothing, scrollIntoView: nothing, setPointerCapture: nothing });
   // The terminal draws without it, and the browser for tests complains every time it is asked for one.
   Object.assign(HTMLCanvasElement.prototype, { getContext: () => null });
 }

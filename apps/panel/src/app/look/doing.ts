@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { type Address, sameAddress } from '@gripterm/core';
+import { Board } from '../board/board';
 import { Desk } from '../desk/desk';
 import { Sheets } from '../files/sheets';
 import { Attention } from './attention';
@@ -32,14 +33,17 @@ export class Doing {
   public readonly adjusting = signal(false);
   /** The file lies over the terminal, unless the person is doing something there. */
   public readonly wide = computed(() => this._sheets.wide() && this.now() === null && !this.creating());
+  /** The board lies over everything, unless they write a new terminal. */
+  public readonly onBoard = computed(() => this._board.isWanted() && this.now() !== 'new');
   /** Neither the mouse nor the keyboard gets into the terminal. */
-  public readonly covered = computed(() => this.creating() || this.now() === 'close' || this.adjusting() || this.wide());
+  public readonly covered = computed(() => this.creating() || this.now() === 'close' || this.adjusting() || this.wide() || this.onBoard());
   /** Every key is for the agent. */
-  public readonly talking = computed(() => this.now() === null && !this.adjusting() && !this._attention.amongFiles() && !this.wide());
+  public readonly talking = computed(() => this.now() === null && !this.adjusting() && !this._attention.amongFiles() && !this.wide() && !this.onBoard());
 
   private readonly _desk = inject(Desk);
   private readonly _sheets = inject(Sheets);
   private readonly _attention = inject(Attention);
+  private readonly _board = inject(Board);
   private readonly _begun = signal<Begun | null>(null);
 
   /** Null when they go on with the terminal in front. */

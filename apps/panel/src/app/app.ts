@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { type Address, USUAL_SETTINGS, inTheMiddle, sameAddress } from '@gripterm/core';
+import { type Address, inTheMiddle, sameAddress } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
+import { Board } from './board/board';
+import { BoardView } from './board/board-view';
+import { ByKeys } from './board/by-keys';
+import { CardMenu } from './board/card-menu';
+import { Carry } from './board/carry';
+import { Menu } from './board/menu';
+import { Moves } from './board/moves';
 import { CONNECTION } from './connection/connection';
 import { Questions } from './connection/questions';
 import { Desk } from './desk/desk';
@@ -48,14 +55,15 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
 @Component({
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CloseQuestion, FileMenuList, FilesPanel, Keys, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
-  providers: [Attention, Desk, Doing, Draft, Errands, FileMenu, FolderWork, HandOver, Hands, Leads, Models, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, UnsentOnes, WhichFile, WindowSign],
+  imports: [BoardView, CloseQuestion, FileMenuList, FilesPanel, Keys, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
+  providers: [Attention, Board, ByKeys, CardMenu, Carry, Desk, Doing, Draft, Errands, FileMenu, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
 })
 export class App {
   protected readonly desk = inject(Desk);
+  protected readonly board = inject(Board);
   protected readonly connection = inject(CONNECTION);
   protected readonly sizes = inject(Sizes);
   protected readonly sheets = inject(Sheets);
@@ -77,10 +85,11 @@ export class App {
   /** Without a terminal there is only the one somebody has come back for. */
   protected readonly hasFiles = computed(() => this.files().open && (this.desk.chosen() !== null || this.sheets.front() !== null));
   /** How large everything is but the terminals. */
-  protected readonly rest = computed(() => (this.sizes.now() ?? USUAL_SETTINGS).rest / 100);
+  protected readonly rest = this.sizes.scale;
 
   private readonly _draft = inject(Draft);
   private readonly _handOver = inject(HandOver);
+  private readonly _moves = inject(Moves);
   private readonly _replies = inject(Replies);
   private readonly _rounds = inject(Rounds);
   /** The number that was pressed the last, as long as Alt is held. */
@@ -88,6 +97,7 @@ export class App {
   /** The key that was pressed the last, and what it has meant. */
   private _last: { readonly code: string; readonly action: Action | null } = { code: '', action: null };
   private readonly _deeds: { readonly [Kind in Action['kind']]: (action: Extract<Action, { kind: Kind }>) => void } = {
+    board: () => { this.turnBoard(); },
     settings: () => { this.doing.adjusting.update((open) => !open); },
     new: () => { this.doing.begin('new'); },
     rename: () => { this.doing.begin('name'); },
@@ -105,6 +115,13 @@ export class App {
     dismiss: () => { this._withTheChosen((terminal) => { this.dismiss(terminal); }); },
   };
 
+  /** The same keys on the board. The others are about the terminal in front or about what lies below the board, and do nothing there. */
+  private readonly _onBoard: Readonly<Partial<Record<Action['kind'], () => void>>> = {
+    'bring-back': () => { void this._moves.undo(); },
+    close: () => { const card = this.board.find(this.board.chosen()); if (card !== null) this._moves.close(card); },
+  };
+  private readonly _aboutAll: ReadonlySet<Action['kind']> = new Set(['board', 'go', 'new', 'next-waiting', 'settings']);
+
   /** A key that has nothing to do now is for the agent. */
   private readonly _isIdle: Readonly<Partial<Record<Action['kind'], () => boolean>>> = {
     'bring-back': () => this.desk.returning().length === 0,
@@ -116,13 +133,28 @@ export class App {
     inject(WindowSign);
     inject(Sight);
     inject(Hands);
-    hearTheWindow({ isDeaf: () => this.desk.hasSlipped, acts: (event) => this._acts(event), letGo: () => { this._held = null; }, isLost: () => this._isLost() });
+    let first = 0;
+    const isStray = ({ type, detail }: MouseEvent): boolean => {
+      if (type === 'click' && detail === 1) first = Date.now();
+      return detail > 1 && this.board.switchedAt >= first;
+    };
+    hearTheWindow({ isDeaf: () => this.desk.hasSlipped && !this.doing.onBoard(), isStray, acts: (event) => this._acts(event), letGo: () => { this._held = null; }, isLost: () => this._isLost() });
   }
 
   protected choose(address: Address): void {
     this.doing.begin(null);
+    this.board.leave();
     this.desk.choose(address);
     this._uncover();
+  }
+
+  /** To the board, or from it into the terminal whose card is outlined. */
+  protected turnBoard(): void {
+    const card = this.doing.onBoard() ? this.board.find(this.board.chosen()) : null;
+    if (card !== null && card.terminal !== null) { this.choose(card.address); return; }
+    if (this.doing.onBoard()) { this.board.leave(); return; }
+    this.doing.begin(null);
+    this.board.open();
   }
 
   /** The person goes on with the terminal in front, wherever the keyboard is now. */
@@ -139,6 +171,7 @@ export class App {
 
   /** The files with something that is not saved, one after the other. */
   protected showUnsaved(): void {
+    this.board.leave();
     const unsaved = this.sheets.unsaved();
     const next = unsaved[(unsaved.indexOf(this.sheets.front()?.path ?? '') + 1) % unsaved.length];
     if (next !== undefined) this.sheets.open(next);
@@ -186,7 +219,7 @@ export class App {
 
   protected async bringBack(terminal: Address): Promise<void> {
     const { opened } = await this.desk.ask({ kind: 'bring-back', terminal });
-    if (opened !== null) this.choose(opened);
+    if (opened !== null && !this.doing.onBoard()) this.choose(opened);
   }
 
   protected close(sure: boolean): void {
@@ -227,17 +260,18 @@ export class App {
     if ((this.desk.chosen()?.call ?? null) !== null) this.sheets.widen(false);
   }
 
-  /** Pressed again while Alt is held, the number leads on through its group. */
   /** A key is about the terminal in front. Behind the form for a new one nobody sees which one that would be. */
   private _withTheChosen(does: (terminal: Address) => void): void {
     const terminal = this.desk.chosen();
     if (terminal !== null && !this.doing.creating()) does(terminal.address);
   }
 
+  /** Pressed again while Alt is held, the number leads on through its group. */
   private _goTo(place: number): void {
     this.doing.begin(null);
     if (this._held === place) this.desk.chooseNextAt(place);
     else this.desk.chooseAt(place);
+    if (this.desk.mains()[place] !== undefined) this.board.leave();
     this._held = place;
     this._uncover();
   }
@@ -265,12 +299,13 @@ export class App {
     if (event.key === 'Escape' && this.doing.adjusting()) return SETTINGS;
     if (event.key === 'Escape' && this.shuts()) return SHUT_FILE;
     const action = actionOf(event);
-    return action !== null && this._isIdle[action.kind]?.() === true ? null : action;
+    return action !== null && !this.doing.onBoard() && this._isIdle[action.kind]?.() === true ? null : action;
   }
 
   private _do(action: Action): void {
+    if (this.doing.onBoard() && !this._aboutAll.has(action.kind)) { this._onBoard[action.kind]?.(); return; }
     // The others are about the terminal in front, or about the files beside it. Without a terminal there may be one of them.
-    if (this.desk.chosen() === null && ![...(this.hasFiles() ? ['files', 'give-path', 'next-part'] : []), 'bring-back', 'new', 'settings'].includes(action.kind)) return;
+    if (this.desk.chosen() === null && ![...(this.hasFiles() ? ['files', 'give-path', 'next-part'] : []), 'board', 'bring-back', 'new', 'settings'].includes(action.kind)) return;
     (this._deeds[action.kind] as (action: Action) => void)(action);
   }
 

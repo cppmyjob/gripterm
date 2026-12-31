@@ -12,7 +12,7 @@ describe('the keys of a Mac', () => {
 
   it.each([
     ['Digit1', { kind: 'go', place: 0 }], ['Digit0', { kind: 'go', place: 9 }], ['KeyJ', { kind: 'next-waiting' }], ['KeyN', { kind: 'new' }], ['KeyE', { kind: 'rename' }], ['KeyX', { kind: 'close' }], ['KeyZ', { kind: 'bring-back' }],
-    ['KeyS', { kind: 'dismiss' }], ['KeyF', { kind: 'files' }], ['KeyK', { kind: 'full-width' }], ['KeyI', { kind: 'give-path' }], ['ArrowUp', { kind: 'move', way: 'up' }], ['ArrowDown', { kind: 'move', way: 'down' }],
+    ['KeyA', { kind: 'board' }], ['KeyS', { kind: 'dismiss' }], ['KeyF', { kind: 'files' }], ['KeyK', { kind: 'full-width' }], ['KeyI', { kind: 'give-path' }], ['ArrowUp', { kind: 'move', way: 'up' }], ['ArrowDown', { kind: 'move', way: 'down' }],
   ])('Ctrl and Cmd together with %s do what Alt does on Windows', (code, action) => {
     expect(actionOf(pressed(code, 'ctrl', 'cmd'))).toStrictEqual(action);
   });
@@ -52,7 +52,7 @@ describe('the page of a program on a Mac', () => {
 
   it('shows its keys everywhere, and hears them', async () => {
     const shown = (selector: string): readonly string[] => [...root().querySelectorAll(`${selector} kbd`)].map((one) => one.textContent);
-    expect([shown('footer').slice(0, 3), shown('g-terminal-list .new'), shown('header').at(-1)]).toStrictEqual([['\u2303\u23181\u20260', '\u2303\u2318J', '\u2303\u2318F'], ['\u2303\u2318N'], '\u2318,']);
+    expect([shown('footer').slice(0, 3), shown('g-terminal-list .new'), shown('header').at(-1)]).toStrictEqual([['\u2303\u23181\u20260', '\u2303\u2318J', '\u2303\u2318A'], ['\u2303\u2318N'], '\u2318,']);
     expect(find('g-terminal-head h1 button').title.endsWith('(\u2303\u2318E)')).toBe(true);
     expect(root().textContent).not.toContain('Alt+');
     await key('KeyN', ALT);

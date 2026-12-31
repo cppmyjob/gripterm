@@ -23,7 +23,8 @@ export class Hands {
   private readonly _isBusy = signal(false);
   private readonly _held = computed<readonly Address[]>(() => {
     const now = this._doing.now();
-    const isAtWork = this._isBusy() || (now !== null && now !== 'new');
+    // On the board the mouse is busy with cards, and not with the terminal that lies below.
+    const isAtWork = (this._isBusy() && !this._doing.onBoard()) || (now !== null && now !== 'new');
     const begun = this._replies.begun();
     return this._desk.terminals().filter((one) => one.closes !== null && (begun.includes(one) || (isAtWork && one === this._desk.chosen()))).map(({ address }) => address);
   }, { equal: same });

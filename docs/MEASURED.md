@@ -422,6 +422,10 @@ window takes F, which goes a word forward in the line of both, and none of the o
 the right arrow does the same there, in Claude Code 2.1.358 and in Codex 0.129.0 and 0.180.0
 (2026-12-29). With Shift as well none of the three does anything at S, D, J and X (2026-12-29).
 
+The window takes A for the board. None of the three does anything at it, with Shift or without, in a
+line with words, in an empty one, in the list of commands and while it works; Alt with B went a word
+back in the same run (2026-12-31). At a question of Claude Code any Alt with a letter is Escape first.
+
 ## Terminals: node-pty 1.1.0, Windows 11 build 26300, 2026-12-27
 
 - A size given at the start is seen at once. Of two sizes in a row the last one

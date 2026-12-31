@@ -1,0 +1,112 @@
+import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
+import type { BoardArrangement } from '@gripterm/core';
+import type { BoardLetter } from '@gripterm/protocol';
+import { CONNECTION } from '../connection/connection';
+import { Desk } from '../desk/desk';
+import { type Card, type Move, type Stand, cardsOf, lanesIn, standsOf, withMove } from './cards';
+
+/** A mouse that has not moved for so long rests. */
+const RESTS_AFTER_MS = 2000;
+const NEVER_OPENED: BoardArrangement = { open: false, folded: [], order: [] };
+
+/** What the page knows about the board of workflows, and how it looks in this window. */
+@Injectable()
+export class Board {
+  /** The person wants to see it. While they write a new terminal it steps aside. */
+  public readonly isWanted = computed(() => this._looks().open);
+  public readonly lanes = computed(() => lanesIn(this._letter()?.lanes ?? [], this._looks().order));
+  public readonly folded = computed(() => new Set(this._looks().folded));
+  /** Where every card stands. */
+  public readonly stands = computed(() => { const move = this.move(); return move === null ? this._settled() : withMove(this._settled(), move); });
+  public readonly cards = computed(() => cardsOf(this.stands(), this._desk.terminals(), this._letter()));
+  /** The one that is outlined: the keys are for it. */
+  public readonly chosen = signal<number | null>(null);
+  /** This one takes the keyboard as soon as it is there. */
+  public readonly wantsKeys = signal<number | null>(null);
+  /** The person has put a card somewhere, and the program has not heard of it yet. */
+  public readonly move = signal<Move | null>(null);
+  /** They carry one now. */
+  public readonly isCarrying = signal(false);
+  /** So long ago the program has said all this. */
+  public readonly passed = computed(() => Math.max(0, this._desk.clock().now - this._heardAt()));
+  /** Where it was scrolled to when the person has left it. */
+  public scrolledTo = 0;
+  /** When the board has given way to a terminal, or a terminal to the board. */
+  public switchedAt = -Infinity;
+
+  private readonly _desk = inject(Desk);
+  private readonly _connection = inject(CONNECTION);
+  private readonly _letter = signal<BoardLetter | null>(null);
+  private readonly _heardAt = signal(0);
+  private readonly _looks = signal(NEVER_OPENED);
+  private readonly _movedAt = signal<number | null>(null);
+  private readonly _isMoving = computed(() => { const at = this._movedAt(); return at !== null && this._desk.clock().now - at < RESTS_AFTER_MS; });
+  /** What others move, and what is new, waits while the mouse is on its way to a card or carries one. */
+  private readonly _settled = linkedSignal<{ readonly now: readonly Stand[]; readonly waits: boolean }, readonly Stand[]>({
+    source: () => ({ now: standsOf(this._desk.terminals(), this._letter()), waits: this._isMoving() || this.isCarrying() }),
+    computation: ({ now, waits }, before) => (waits && before !== undefined ? before.value.filter(({ number }) => now.some((one) => one.number === number)) : now),
+  });
+  private _isArranged = false;
+
+  constructor() {
+    this._connection.onLetter((letter) => {
+      if (letter.kind === 'board') {
+        this._heardAt.set(Date.now());
+        this._letter.set(letter);
+      }
+      // As the person has left it. From then on this window knows best how it looks.
+      if (letter.kind === 'settings' && !this._isArranged) this._looks.set(letter.settings.board ?? NEVER_OPENED);
+    });
+  }
+
+  /** It stands as it was left, and the card of the terminal in front is outlined. */
+  public open(): void {
+    const [terminal] = this._desk.group();
+    this._switch(true);
+    this.chosen.set(terminal?.address.number ?? null);
+    this.wantsKeys.set(this.chosen());
+  }
+
+  /** To a terminal, or to something about one. */
+  public leave(): void {
+    if (this.isWanted()) this._switch(false);
+  }
+
+  public fold(lane: string): void {
+    const { folded } = this._looks();
+    this._arrange({ folded: folded.includes(lane) ? folded.filter((one) => one !== lane) : [...folded, lane] });
+  }
+
+  /** The lane goes one place up or down. */
+  public shift(lane: string, by: -1 | 1): void {
+    const order = this.lanes().map(({ id }) => id);
+    const [from, to] = [order.indexOf(lane), order.indexOf(lane) + by];
+    if (to >= 0 && to < order.length) this._arrange({ order: order.toSpliced(from, 1).toSpliced(to, 0, lane) });
+  }
+
+  public find(number: number | null): Card | null {
+    return this.cards().find((card) => card.number === number) ?? null;
+  }
+
+  /** The mouse is on its way. */
+  public moves(): void {
+    if (this.move() === null) this._movedAt.set(Date.now());
+  }
+
+  /** The mouse is somewhere else, or the person has done something themselves: everything stands where it belongs now. */
+  public rests(): void {
+    this._movedAt.set(null);
+  }
+
+  private _switch(open: boolean): void {
+    this.switchedAt = Date.now();
+    this.rests();
+    this._arrange({ open });
+  }
+
+  private _arrange(change: Partial<BoardArrangement>): void {
+    this._isArranged = true;
+    this._looks.update((looks) => ({ ...looks, ...change }));
+    this._connection.send({ kind: 'arrange-board', board: this._looks() });
+  }
+}

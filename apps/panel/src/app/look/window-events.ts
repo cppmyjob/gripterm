@@ -8,6 +8,8 @@ interface Hears {
   readonly isDeaf: () => boolean;
   /** True when this key was one for the window. What it means is done by then, and nobody else hears of it. */
   readonly acts: (event: KeyboardEvent) => boolean;
+  /** The first press of a double click has brought something else under the mouse, and the second one is not for that. */
+  readonly isStray: (event: MouseEvent) => boolean;
   /** Alt was let go, maybe in another window. */
   readonly letGo: () => void;
   /** Something would be lost with the window. */
@@ -25,8 +27,8 @@ const ACTS: ReadonlySet<string> = new Set(['Enter', 'Escape', ' ']);
 const hasStrayed = ({ key, target }: KeyboardEvent, began: EventTarget | null): boolean => target !== began && (ACTS.has(key) || (target instanceof Element && target.closest('g-screen-view') !== null));
 
 /** Before anything on the page hears a key, the terminal above all: it would give it to the agent. */
-export function hearTheWindow({ isDeaf, acts, letGo, isLost }: Hears): void {
-  const window = inject(DOCUMENT).defaultView;
+export function hearTheWindow({ isDeaf, acts, isStray, letGo, isLost }: Hears): void {
+  const { defaultView: window } = inject(DOCUMENT);
   const app = inject(ApplicationRef);
   // What a key or a click has changed is on the page before the next key comes. Otherwise a name
   // that is typed quickly begins in the terminal and ends in its field.
@@ -62,16 +64,19 @@ export function hearTheWindow({ isDeaf, acts, letGo, isLost }: Hears): void {
     refused(event);
     if (given) given.dropEffect = 'none';
   };
+  const stray = (event: MouseEvent): void => { if (isStray(event)) take(event); };
   const gone = new AbortController();
-  window?.addEventListener('keydown', pressed, { capture: true, signal: gone.signal });
-  window?.addEventListener('keyup', released, { capture: true, signal: gone.signal });
-  window?.addEventListener('keydown', left, { signal: gone.signal });
+  const hear = <Kind extends keyof WindowEventMap>(kind: Kind, heard: (event: WindowEventMap[Kind]) => void, isBeforeOthers = false): void => { window?.addEventListener(kind, heard, { capture: isBeforeOthers, signal: gone.signal }); };
+  hear('keydown', pressed, true);
+  hear('keyup', released, true);
+  hear('keydown', left);
   // Alt is let go in another window, and nobody hears of it here.
-  window?.addEventListener('blur', letGo, { signal: gone.signal });
-  window?.addEventListener('click', draw, { signal: gone.signal });
-  window?.addEventListener('beforeunload', leaving, { signal: gone.signal });
-  window?.addEventListener('dragover', dragged, { signal: gone.signal });
-  window?.addEventListener('drop', refused, { signal: gone.signal });
-  window?.addEventListener('contextmenu', refused, { signal: gone.signal });
+  hear('blur', letGo);
+  for (const press of ['mousedown', 'mouseup', 'click', 'dblclick'] as const) hear(press, stray, true);
+  hear('click', draw);
+  hear('beforeunload', leaving);
+  hear('dragover', dragged);
+  hear('drop', refused);
+  hear('contextmenu', refused);
   inject(DestroyRef).onDestroy(() => { gone.abort(); });
 }

@@ -8,7 +8,8 @@
     @if (unsaved.length > 0) { <button type="button" class="settings unsaved" [title]="unsaved.join('\n')" (click)="showUnsaved()">{{ unsaved.length }} not saved</button> }
   }
   @if (unsent.all()[0]; as next) { <button type="button" class="settings unsent" [title]="unsent.names()" (click)="showUnsent(next)">{{ unsent.all().length }} {{ unsent.all().length === 1 ? 'message' : 'messages' }} not sent</button> }
-  <button type="button" class="settings" [attr.aria-pressed]="files().open" (mousedown)="$event.preventDefault()" (click)="showFiles(!files().open)">Files @if (errands.words(); as words) { <span class="busy">{{ words }}</span> } <kbd>{{ 'Alt+F' | keys }}</kbd></button>
+  <button type="button" class="settings board" [attr.aria-pressed]="doing.onBoard()" (mousedown)="$event.preventDefault()" (click)="turnBoard()">Board <kbd>{{ 'Alt+A' | keys }}</kbd></button>
+  @if (!doing.onBoard()) { <button type="button" class="settings" [attr.aria-pressed]="files().open" (mousedown)="$event.preventDefault()" (click)="showFiles(!files().open)">Files @if (errands.words(); as words) { <span class="busy">{{ words }}</span> } <kbd>{{ 'Alt+F' | keys }}</kbd></button> }
   <button type="button" class="settings" [attr.aria-expanded]="doing.adjusting()" (mousedown)="$event.preventDefault()" (click)="doing.adjusting.set(!doing.adjusting())">Settings <kbd>{{ 'Ctrl+,' | keys }}</kbd></button>
 </header>
 
@@ -16,9 +17,9 @@
   <p class="gone" role="alert">Gripterm is not running any more. Start it again: it opens a window of its own.</p>
 }
 
-<g-terminal-list (choose)="choose($event)" (startNew)="doing.begin('new')" (left)="dismiss($event)" (gathered)="closeFinished($event)" (givesBack)="goOn()" />
+<g-terminal-list [attr.inert]="doing.onBoard() ? '' : null" (choose)="choose($event)" (startNew)="doing.begin('new')" (left)="dismiss($event)" (gathered)="closeFinished($event)" (givesBack)="goOn()" />
 
-<main (pointerdown)="doing.adjusting.set(false)" (focusin)="attention.toTheTerminal()" (dragover)="over($event)" (drop)="take($event)">
+<main [attr.inert]="doing.onBoard() ? '' : null" (pointerdown)="doing.adjusting.set(false)" (focusin)="attention.toTheTerminal()" (dragover)="over($event)" (drop)="take($event)">
   <div class="terminal" [attr.inert]="doing.covered() ? '' : null">
     @if (desk.chosen(); as terminal) {
       <g-terminal-head [terminal]="terminal" [writing]="doing.writing()" (write)="doing.begin($event)" (written)="writeDown($event)" (closing)="askToClose()" />
@@ -37,12 +38,14 @@
   }
 </main>
 
+@if (doing.onBoard()) { <g-board (pointerdown)="doing.adjusting.set(false)" (enters)="choose($event)" /> }
+
 @if (notice.words() !== null) { <p class="notice" role="alert">{{ notice.words() }}</p> }
 
-<g-leaving-ones [class.below]="doing.now() === 'close'" (back)="bringBack($event)" />
+<g-leaving-ones [onBoard]="doing.onBoard()" [class.below]="doing.now() === 'close'" (back)="bringBack($event)" />
 
 @if (hasFiles()) {
-  <g-files [wide]="doing.wide()" (focusin)="attention.entered($event)" (pointerdown)="doing.adjusting.set(false)" (done)="showFiles(false)" />
+  <g-files [attr.inert]="doing.onBoard() ? '' : null" [wide]="doing.wide()" (focusin)="attention.entered($event)" (pointerdown)="doing.adjusting.set(false)" (done)="showFiles(false)" />
 }
 
 @if (menu.asked() !== null) { <g-file-menu [scale]="rest()" /> }
@@ -52,13 +55,23 @@
 @if (doing.adjusting()) { <g-settings (done)="doing.adjusting.set(false)" /> }
 
 <footer>
-  @if (shuts()) {
+  @if (doing.onBoard()) {
+    <span><kbd>← ↑ ↓ →</kbd> choose</span>
+    <span><kbd>Enter</kbd> its terminal</span>
+    <span><kbd>{{ 'Shift+← ↑ ↓ →' | keys }}</kbd> move it</span>
+    <span><kbd>M</kbd> move to…</span>
+    <span><kbd>{{ 'Alt+1…0' | keys }}</kbd> go to</span>
+    <span><kbd>{{ 'Alt+J' | keys }}</kbd> who waits</span>
+    <span><kbd>{{ 'Alt+Z' | keys }}</kbd> undo</span>
+    <span><kbd>{{ 'Alt+X' | keys }}</kbd> close</span>
+  } @else if (shuts()) {
     <p>Esc closes the file</p>
   } @else if (leads.over() !== null) {
     <p>{{ leads.over() }}</p>
   } @else {
     <span><kbd>{{ 'Alt+1…0' | keys }}</kbd> go to</span>
     <span><kbd>{{ 'Alt+J' | keys }}</kbd> who waits</span>
+    <span class="also-above"><kbd>{{ 'Alt+A' | keys }}</kbd> board</span>
     <span class="also-above"><kbd>{{ 'Alt+F' | keys }}</kbd> files</span>
     @if (files().open) {
       <span><kbd>{{ 'Alt+K' | keys }}</kbd> whole width</span>
