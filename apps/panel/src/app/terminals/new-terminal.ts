@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, output, signal } from '@angular/core';
-import { type Address, sameAddress, samePath } from '@gripterm/core';
+import { type Address, type Works, sameAddress, samePath } from '@gripterm/core';
 import type { EarlierView, VisitedView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { Sheets } from '../files/sheets';
@@ -7,6 +7,8 @@ import { Attention } from '../look/attention';
 import { FocusFirst } from '../look/focus-first';
 import { Conversations } from './conversations';
 import { Draft } from './draft';
+import { ModelChoice } from './model-choice';
+import { Models } from './models';
 import { Earlier } from './earlier';
 import { VisitedFolders } from './visited-folders';
 
@@ -22,7 +24,7 @@ const REST_MS = 150;
 @Component({
   selector: 'g-new-terminal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Conversations, FocusFirst, VisitedFolders],
+  imports: [Conversations, FocusFirst, ModelChoice, VisitedFolders],
   providers: [Earlier],
   template: `
     <form aria-labelledby="new" (submit)="$event.preventDefault(); start()" (keydown)="walk($event)">
@@ -37,12 +39,13 @@ const REST_MS = 150;
         <legend>Agent</legend>
         @for (agent of agents(); track agent.kind) {
           <label>
-            <input type="radio" name="agent" [checked]="agent.kind === picked()" [disabled]="!agent.found" (change)="take(agent.kind)">
+            <input type="radio" name="agent" [checked]="agent.kind === picked()" [disabled]="!agent.found" (change)="draft.chooseAgent(agent.kind)">
             {{ agent.title }}
             @if (!agent.found) { <small>not on this computer</small> }
           </label>
         }
       </fieldset>
+      <g-model-choice [agent]="picked()" />
       <p class="above">
         <label for="name">Name</label>
         @if (above(); as first) { <label class="under"><input type="checkbox" name="under" [checked]="draft.isUnder()" (change)="draft.isUnder.set(!draft.isUnder())"> Under {{ first.name }}</label> }
@@ -105,6 +108,7 @@ export class NewTerminal {
   /** The words name a file whose changes only this window knows. */
   protected readonly isUnsaved = computed(() => this.draft.files().some((file) => this.draft.words().includes(file.words) && this._sheets.unsaved().includes(file.path)));
 
+  private readonly _models = inject(Models);
   private readonly _sheets = inject(Sheets);
   private readonly _attention = inject(Attention);
   private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -150,11 +154,6 @@ export class NewTerminal {
 
   protected go(folder: string): void {
     this.draft.folder.set(folder);
-    this.draft.conversation.set(null);
-  }
-
-  protected take(agent: string): void {
-    this.draft.agent.set(agent);
     this.draft.conversation.set(null);
   }
 
@@ -213,9 +212,10 @@ export class NewTerminal {
   }
 
   /** What most of them do without. */
-  private _more(words: string): { readonly words?: string; readonly under?: Address } {
+  private _more(words: string): { readonly words?: string; readonly under?: Address; readonly works?: Works } {
     const above = this.draft.isUnder() ? this.above() : null;
-    return { ...(words.trim() === '' ? {} : { words }), ...(above === null ? {} : { under: above.address }) };
+    const works = this.draft.works(this._models.of(this.picked()));
+    return { ...(works.model === null && works.effort === null ? {} : { works }), ...(words.trim() === '' ? {} : { words }), ...(above === null ? {} : { under: above.address }) };
   }
 
   private _walkFolders(step: number): void {

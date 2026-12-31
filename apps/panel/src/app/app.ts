@@ -27,6 +27,7 @@ import { type Action, actionOf, belongsToTheBrowser } from './terminals/keys';
 import { Leads } from './terminals/leads';
 import { LeavingOnes } from './terminals/leaving-ones';
 import { NewTerminal } from './terminals/new-terminal';
+import { Models } from './terminals/models';
 import { Replies } from './terminals/replies';
 import { Rounds } from './terminals/rounds';
 import { ScreenView } from './terminals/screen-view';
@@ -61,7 +62,7 @@ const hasStrayed = ({ key, target }: KeyboardEvent, began: EventTarget | null): 
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CloseQuestion, FileMenuList, FilesPanel, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
-  providers: [Attention, Desk, Doing, Draft, Errands, FileMenu, FolderWork, HandOver, Hands, Leads, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile, WindowSign],
+  providers: [Attention, Desk, Doing, Draft, Errands, FileMenu, FolderWork, HandOver, Hands, Leads, Models, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },

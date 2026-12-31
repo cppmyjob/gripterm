@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import type { Address } from '@gripterm/core';
+import { type Address, type Model, type Works, effortsWith } from '@gripterm/core';
 import type { EarlierView } from '@gripterm/protocol';
 
 /** A file somebody wants a new agent for, and how the agent reads its path. */
@@ -20,6 +20,9 @@ export class Draft {
   public readonly name = signal('');
   /** The conversation to go on with; null for a new one. */
   public readonly conversation = signal<EarlierView | null>(null);
+  /** The model and the effort for it, by the words of its agent; nothing as long as that takes what it takes by itself. */
+  public readonly model = signal('');
+  public readonly effort = signal('');
   /** The first in the group of the terminal that was in front when this was begun. The new one can stand below it. */
   public readonly under = signal<Address | null>(null);
   public readonly isUnder = signal(false);
@@ -36,13 +39,27 @@ export class Draft {
   /** The form is there. Whoever has begun nothing mostly wants the same agent as the one in front, in the same folder. */
   public open({ agent, folder, under }: { readonly agent: string | null; readonly folder: string; readonly under: Address | null }): void {
     if (this.isBegun()) return;
-    this.agent.set(agent);
+    this.chooseAgent(agent);
     this.folder.set(folder);
     this.name.set('');
-    this.conversation.set(null);
     this.under.set(under);
     this.isUnder.set(false);
     this._empty();
+  }
+
+  /** Another agent has other conversations and other models. */
+  public chooseAgent(agent: string | null): void {
+    this.agent.set(agent);
+    this.conversation.set(null);
+    this.model.set('');
+    this.effort.set('');
+  }
+
+  /** What is chosen, as far as there still is such a model, and it has such an effort. */
+  public works(models: readonly Model[]): Works {
+    const chosen = models.find(({ id }) => id === this.model());
+    const effort = effortsWith(models, chosen?.id ?? null).find((one) => one === this.effort()) ?? null;
+    return { model: chosen === undefined ? null : { id: chosen.id, full: chosen.full, title: chosen.title }, effort };
   }
 
   /** The path of the file comes behind what stands there, and the next words behind that. */

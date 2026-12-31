@@ -4,7 +4,7 @@ import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { IntoSight } from './into-sight';
 import { isFirst } from './presses';
-import { FINISHED, inOneRow, inWords, toHear, whenItHears } from './words';
+import { FINISHED, inOneRow, inWords, startedWith, toHear, whenItHears } from './words';
 
 /** What the browser is told that somebody drags. Nobody but this list knows it, so no field takes it for a text. */
 const A_TERMINAL = 'application/x-gripterm-terminal';
@@ -32,7 +32,7 @@ interface Offers {
         <li #row draggable="true" [class.under]="number === 0" [class.lifted]="isLifted(terminal)" [class.gap]="gap() === place" [class.gap-after]="$last && gap() === place + 1" (dragstart)="lift($event, terminal)" (dragend)="letGo()">
           @let words = below().get(keyOf(terminal.address));
           @let says = inWords(terminal, desk.clock(), words !== undefined || number === 0);
-          <button type="button" class="row" [gIntoSight]="terminal === desk.chosen()" [attr.aria-current]="terminal === desk.chosen()" [attr.data-state]="terminal.state.kind" [class.marked]="reasonShown(terminal) !== null" [class.calls]="needsThePerson(terminal)" [class.finished]="says.word === FINISHED" [title]="terminal.name + ' (t' + terminal.address.number + ')'" (click)="isFirst($event) && choose.emit(terminal.address)">
+          <button type="button" class="row" [gIntoSight]="terminal === desk.chosen()" [attr.aria-current]="terminal === desk.chosen()" [attr.data-state]="terminal.state.kind" [class.marked]="reasonShown(terminal) !== null" [class.calls]="needsThePerson(terminal)" [class.finished]="says.word === FINISHED" [title]="terminal.name + ' (t' + terminal.address.number + ')' + (terminal.works === null ? '' : '\n' + startedWith(terminal))" (click)="isFirst($event) && choose.emit(terminal.address)">
             @if (number > 0) { <span class="place">{{ number }}</span> }
             <span class="name">{{ terminal.name }}</span>
             @let agent = desk.agentOf(terminal.agent);
@@ -44,6 +44,7 @@ interface Offers {
             <span class="says">
               <span class="state">{{ number > 0 ? says.word : inOneRow(says.word) }}</span>
               @if (terminal.note; as note) { <span class="note">{{ note }}</span> }
+              @if (number > 0 && terminal.works !== null) { <span class="works" [title]="startedWith(terminal)">{{ terminal.works }}</span> }
             </span>
             <span class="time">{{ says.time }}</span>
             @if (words) { <span class="words">{{ words }}</span> }
@@ -96,6 +97,8 @@ interface Offers {
     .says { grid-area: state; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; height: 19px; overflow: hidden; }
     .state { max-width: 100%; overflow: hidden; color: var(--idle); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
     .note { flex: 1 1 48px; max-width: max-content; padding: 1px 6px; overflow: hidden; border-radius: 4px; background: #ffffff1c; font: 400 12px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
+    /* It stands behind the note, so it is the first to go when there is no room for both. */
+    .works { color: var(--dim); font-size: 12.5px; white-space: nowrap; }
     /* A row of its own only when there are any. */
     .words { grid-area: 3 / 2 / auto / -1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--dim); font: 400 12.5px/1.35 var(--text); overflow-wrap: anywhere; }
     /* What is on its way to its agent. Nobody has to do anything, so it is as quiet as the words. */
@@ -143,6 +146,7 @@ export class TerminalList {
   protected readonly inWords = inWords;
   protected readonly inOneRow = inOneRow;
   protected readonly whenItHears = whenItHears;
+  protected readonly startedWith = startedWith;
   protected readonly FINISHED = FINISHED;
   /** The rows. A new one that an agent has opened comes into the middle of them, so it waits like the words below. */
   protected readonly listed = linkedSignal<{ readonly all: readonly TerminalView[]; readonly waits: boolean }, readonly TerminalView[]>({

@@ -56,6 +56,9 @@ const IN_ONE_ROW: Readonly<Record<string, string>> = {
 };
 export const inOneRow = (word: string): string => IN_ONE_ROW[word] ?? word;
 
+/** Of what it was started with. The person may have changed it there since, and nobody looks after that before the next start. */
+export const startedWith = ({ works }: Pick<TerminalView, 'works'>): string => (works === null ? '' : `Started with ${works}`);
+
 type ToHear = Pick<TerminalView, 'forMs' | 'hears' | 'mail' | 'owed' | 'state'>;
 type WhenHeard = NonNullable<TerminalView['hears']> | 'after-its-start';
 const WHEN: Readonly<Record<WhenHeard, string>> = {

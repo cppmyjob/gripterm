@@ -73,6 +73,11 @@ one, and `Enter` goes on with it: one that is open already is shown where it is.
 through the list of the field you are in, and a part of a name finds a folder or a conversation.
 The words of a note find it too.
 
+**Model** and **Effort** stay the usual ones of the agent until you choose others. What there is the
+agent says itself, a moment after the form opens. Your choice holds for this terminal alone, also the
+next day, and your settings stay as they are. When you change it there, with `/model` for example, the
+terminal goes on with that the next time. The list says what each was started with.
+
 What stands in **First words** the agent does as soon as it is there: a task, or a command of your
 own like `/run-tests`. `Shift+Enter` begins a new line. Words you have begun wait for you when you
 leave the form. `New terminal` above an open file, or in the menu of a list, begins with the path
