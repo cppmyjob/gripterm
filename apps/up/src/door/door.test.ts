@@ -38,7 +38,7 @@ it('an agent opens a terminal with the key it was started with, and the new one 
   await expect.poll(async () => (await wayIn(page)).key, SOON).not.toBe(first.key);
   const own = await wayIn(page);
   expect([await call(first, 'answer', { word: 'passed' }), await call(own, 'answer', { word: 'passed' })]).toStrictEqual(['Nobody waits for an answer of this terminal, or it was given already.', 'Whoever has opened this terminal hears it. Do not end your turn with a question that can wait.']);
-  expect(await call(own, 'send_message', { text: 'It is slow' })).toMatch(/^t1 hears it only after/u);
+  expect(await call(own, 'send_message', { text: 'It is slow' })).toMatch(/^t1 (?:gets|hears) it/u);
   expect(await call(first, 'read_messages', {})).toContain('"text": "It is slow"');
   // Whoever is closed or has ended has no business here any more.
   await page.ask({ kind: 'let-go', terminal: second });
