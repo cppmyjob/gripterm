@@ -46,14 +46,14 @@ describe('what another agent has written', () => {
 });
 
 describe('an agent that would go on writing without the person', () => {
-  const ASKS: TerminalView = marked(1, 'writes-on', { group: 1, asks: { to: 12, words: 'Once more' } });
+  const ASKS: TerminalView = marked(1, 'writes-on', { group: 1, asks: { to: 12, name: 'the test', words: 'Once more' } });
 
   it('asks them: it is counted above and as warm in the list, and below its terminal they say whether it may', async () => {
     await lay([ASKS, OTHER]);
-    program.say({ kind: 'words', words: [{ terminal: at(1), words: 'May it go on writing to t12?' }] });
+    program.say({ kind: 'words', words: [{ terminal: at(1), words: 'May it go on writing?' }] });
     await page.whenStable();
-    expect([rowsIn(root())[0], find('g-terminal-list .calls .name').textContent, find('header .waiting').textContent]).toStrictEqual(['1 task 1 First Agent asks you now May it go on writing to t12?', 'task 1', expect.stringContaining('1 waits for you')]);
-    expect(find('g-writes-on-bar p').textContent.trim()).toBe('It has written to t12 10 times without a word from you. Next it would say: Once more');
+    expect([rowsIn(root())[0], find('g-terminal-list .calls .name').textContent, find('header .waiting').textContent]).toStrictEqual(['1 task 1 First Agent asks you now May it go on writing?', 'task 1', expect.stringContaining('1 waits for you')]);
+    expect(find('g-writes-on-bar p').textContent.trim()).toBe('It has written to "the test" 10 times without a word from you. Next it would say: Once more');
     const keeps = (words: string): boolean => !find('g-writes-on-bar button', words).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     expect([keeps('Let it go on'), keeps('Do not send it')]).toStrictEqual([true, true]);
     for (const words of ['Let it go on', 'Do not send it']) await press(words);

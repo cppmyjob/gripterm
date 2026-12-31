@@ -8,6 +8,9 @@ export const openerOf = (terminals: readonly Terminal[], terminal: Terminal): Te
 /** The terminal with this number, as long as an agent runs there. */
 export const withAnAgent = (terminals: readonly Terminal[], number: number): Terminal | undefined => terminals.find(({ address, state }) => address.number === number && state.kind !== 'stopped');
 
+/** How the person knows the terminal with this number. */
+export const nameOf = (terminals: readonly Terminal[], number: number): string => terminals.find(({ address }) => address.number === number)?.name ?? `t${number}`;
+
 /** Its agent is to be told that these have come. */
 export const isDue = ({ isTold }: Message): boolean => isTold !== true;
 const hasMailFrom = ({ mail = [] }: Terminal, number: number): boolean => mail.some(({ from }) => from === number);

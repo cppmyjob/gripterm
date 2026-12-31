@@ -9,7 +9,7 @@ import { isFirst } from './presses';
   selector: 'g-writes-on-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p role="status" [title]="asks().words">It has written to t{{ asks().to }} {{ times }} times without a word from you. Next it would say: <strong>{{ asks().words }}</strong></p>
+    <p role="status" [title]="asks().words">It has written to "{{ asks().name }}" {{ times }} times without a word from you. Next it would say: <strong>{{ asks().words }}</strong></p>
     <button type="button" class="main" (mousedown)="$event.preventDefault()" (click)="isFirst($event) && answer(true)">Let it go on</button>
     <button type="button" (mousedown)="$event.preventDefault()" (click)="isFirst($event) && answer(false)">Do not send it</button>
   `,

@@ -45,7 +45,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
     kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', mark: { letters: 'FA', ground: '#102030', ink: '#c0d0e0' }, found: true }, { kind: 'second-agent', title: 'Second Agent', found: false }],
-    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', opener: 2, canGo: true, closes: 'later', mail: [{ from: 9, words: 'It is slow' }], asks: { to: 12, words: 'Once more' }, owed: [{ from: 12, answer: 'failed' }, { from: 13, answer: null }] }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', opener: 2, canGo: true, closes: 'later', mail: [{ from: 9, words: 'It is slow' }], asks: { to: 12, name: 'the test', words: 'Once more' }, owed: [{ from: 12, answer: 'failed' }, { from: 13, answer: null }] }],
     visited: [{ folder: '/work', agoMs: 20 }, { folder: '/old', agoMs: null }],
     leaving: [{ address: HOME, name: 'x', leftMs: 7000, together: 1 }],
   },
@@ -212,7 +212,7 @@ describe('the desk in a letter', () => {
     if (one === undefined) throw new Error('nobody is there');
     const asking = { ...one, state: { kind: 'idle' } as const, reason: { kind: 'unseen', since: 8900 } as const, held: [{ to: 7, text: 'Once more', since: 8000 }] };
     const view = (...others: readonly (typeof one)[]): unknown => { const [first] = deskLetter({ ...desk, terminals: [asking, ...others] }, around).terminals; return [first?.reason?.kind, first?.reason?.forMs, first?.call, first?.asks]; };
-    expect([view({ ...one, address: { ...HOME, number: 7 } }), view()]).toStrictEqual([['writes-on', 1000, 8000, { to: 7, words: 'Once more' }], ['unseen', 100, 8900, null]]);
+    expect([view({ ...one, address: { ...HOME, number: 7 } }), view()]).toStrictEqual([['writes-on', 1000, 8000, { to: 7, name: one.name, words: 'Once more' }], ['unseen', 100, 8900, null]]);
   });
 
   it('tells one call from the next: by the time it has begun, on whichever clock', () => {

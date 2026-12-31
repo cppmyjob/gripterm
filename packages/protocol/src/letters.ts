@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, asksToWrite, callsSince, closingOf, finishedIn, visitedOn, whyCome } from '@gripterm/core';
+import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, asksToWrite, callsSince, closingOf, finishedIn, nameOf, visitedOn, whyCome } from '@gripterm/core';
 import { address } from './address';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
@@ -85,8 +85,8 @@ export interface TerminalView {
   readonly owed: readonly Owed[];
   /** What others have written to its agent, as long as nobody has told it so. */
   readonly mail: readonly WrittenView[];
-  /** Its agent would go on writing `to` the terminal with that number, and the person has to say whether it may; null when it does not ask. */
-  readonly asks: { readonly to: number; readonly words: string } | null;
+  /** Its agent would go on writing `to` the terminal with that number, and the person has to say whether it may; null when it does not ask. They know it by its name. */
+  readonly asks: { readonly to: number; readonly name: string; readonly words: string } | null;
 }
 
 /** How a message begins, and the number of the terminal it is from. */
@@ -251,7 +251,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, words: text })) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count) })),
   }),
@@ -306,7 +306,7 @@ function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<Termi
 function wordsBetween(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'asks' | 'mail' | 'owed'> {
   const { owed = [], mail = [] } = terminal;
   const asks = asksToWrite(terminals, terminal);
-  return { owed, mail: mail.filter((one) => one.isTold !== true).map(({ from, text: words }) => ({ from, words: beginning(words) })), asks: asks === null ? null : { to: asks.to, words: beginning(asks.text) } };
+  return { owed, mail: mail.filter((one) => one.isTold !== true).map(({ from, text: words }) => ({ from, words: beginning(words) })), asks: asks === null ? null : { to: asks.to, name: nameOf(terminals, asks.to), words: beginning(asks.text) } };
 }
 
 function terminalView(terminals: readonly Terminal[], terminal: Terminal, now: number): TerminalView {

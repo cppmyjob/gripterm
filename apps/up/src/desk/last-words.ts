@@ -1,4 +1,4 @@
-import { type Address, type Desk, type News, type Reason, type Terminal, asksToWrite, keyOf, reasonShown, whyCome } from '@gripterm/core';
+import { type Address, type Desk, type News, type Reason, type Terminal, asksToWrite, keyOf, nameOf, reasonShown, whyCome } from '@gripterm/core';
 import type { WordsView } from '@gripterm/protocol';
 
 /**
@@ -43,7 +43,8 @@ export class LastWords {
   private _of(terminal: Terminal, terminals: readonly Terminal[]): string | undefined {
     const key = keyOf(terminal.address);
     if (terminal.state.kind === 'waiting') return this._asked.get(key);
-    if (reasonShown({ state: terminal.state, reason: whyCome(terminals, terminal) })?.kind === 'writes-on') return `May it go on writing to t${asksToWrite(terminals, terminal)?.to}?`;
+    const asks = asksToWrite(terminals, terminal);
+    if (asks !== null && reasonShown({ state: terminal.state, reason: whyCome(terminals, terminal) })?.kind === 'writes-on') return `May it go on writing to "${nameOf(terminals, asks.to)}"?`;
     const last = this._last.get(key);
     return last !== undefined && last.since === reasonShown(terminal)?.since ? last.words : undefined;
   }

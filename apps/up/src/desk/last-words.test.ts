@@ -48,8 +48,8 @@ it('when the program itself asks something of the person that stands there inste
   const all = new LastWords();
   asked(all, 'Shall I?');
   const held = [{ to: 2, text: 'Once more', since: 1 }];
-  const words = (over: Partial<Terminal>): readonly string[] => all.on(deskWith({ ...reason(5), held, ...over }, {})).map((one) => one.words);
-  expect([words({}), words({ state: { kind: 'working' } }), words({ held: [] })]).toStrictEqual([['May it go on writing to t2?'], [], ['Shall I?']]);
+  const words = (over: Partial<Terminal>): readonly string[] => all.on(deskWith({ ...reason(5), held, ...over }, { name: 'the test' })).map((one) => one.words);
+  expect([words({}), words({ state: { kind: 'working' } }), words({ held: [] })]).toStrictEqual([['May it go on writing to "the test"?'], [], ['Shall I?']]);
 });
 
 it('one that is gone leaves nothing', () => {
