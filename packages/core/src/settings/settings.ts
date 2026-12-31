@@ -15,6 +15,15 @@ export interface Arrangement {
   readonly width: number;
 }
 
+/** What of the board belongs to a window: whether it is open there, which of its lanes are folded, and in which order they stand. */
+export interface BoardArrangement {
+  readonly open: boolean;
+  /** By the names of their files. */
+  readonly folded: readonly string[];
+  /** Those that are not in it come after those that are. */
+  readonly order: readonly string[];
+}
+
 /** What can be turned step by step. */
 interface Sizes {
   /** The text of a terminal, in pixels. */
@@ -31,6 +40,8 @@ export interface Settings extends Sizes {
   readonly files: Arrangement;
   /** Markdown opens as it is meant to be read, or as its text like any other file: the way the person has wanted it the last time. */
   readonly markdown: 'read' | 'text';
+  /** Left out until somebody has opened the board, and by every program before 0.1.10. */
+  readonly board?: BoardArrangement | undefined;
   /** The terminal the person has had in front the last time. Left out while there was none, and by every program before 0.1.5. */
   readonly inFront?: Address | undefined;
 }

@@ -4,6 +4,7 @@ export { type Chosen, type Model, type ModelName, type Worked, type Works, asWor
 export { beginningOf, questionIn, whatRuns } from './agent/last-words';
 export { type Board, type ClosedCard, type Lane, NO_BOARD, type Spot, type Standing, findSpot, laneOf } from './board/board';
 export { boardOf, inOrder, withLanes } from './board/cards';
+export type { WorkflowChange } from './board/change';
 export type { Wrong } from './board/json';
 export { type Stage, type Workflow, asFile, isSameName } from './board/workflow';
 export type { Author, Command, Deed } from './command/command';
@@ -28,7 +29,7 @@ export { eachOnce, lastPart, samePath, wayTo } from './files/paths';
 export { boxesIn, ticked } from './files/boxes';
 export { LETTERS, type Letters, type LettersName, likelyLetters } from './files/letters';
 export { type Shown, looksLikeAFile, mentionsIn, mentionsOn, placeIn } from './files/mentions';
-export { type Arrangement, DIALS, FILES_WIDTH, type Settings, USUAL_SETTINGS, type Way, turned } from './settings/settings';
+export { type Arrangement, type BoardArrangement, DIALS, FILES_WIDTH, type Settings, USUAL_SETTINGS, type Way, turned } from './settings/settings';
 export { type Address, keyOf, sameAddress } from './terminal/address';
 export { NO_PLACES, type Places } from './terminal/places';
 export { type Reason, callsSince, needsThePerson, reasonShown } from './terminal/reason';

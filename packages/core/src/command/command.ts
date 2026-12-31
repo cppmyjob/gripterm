@@ -1,5 +1,6 @@
 import type { Works } from '../agent/works';
 import type { Spot } from '../board/board';
+import type { WorkflowChange } from '../board/change';
 import type { Address } from '../terminal/address';
 
 /**
@@ -55,6 +56,8 @@ export type Deed =
   | { readonly kind: 'place'; readonly terminal: Address; readonly at: Spot | null; readonly before?: Address | null | undefined }
   /** The card of a closed terminal goes from the board. */
   | { readonly kind: 'take-off'; readonly terminal: Address }
+  /** A workflow is another one from now on, and so is its file. */
+  | { readonly kind: 'change-workflow'; readonly workflow: string; readonly change: WorkflowChange }
   /** What the person has done on the board the last is taken back. */
   | { readonly kind: 'undo' }
   | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }

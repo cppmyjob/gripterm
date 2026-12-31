@@ -1,4 +1,4 @@
-import { type Address, type Desk, type Lane, type Spot, type Stage, type Workflow, type Wrong, boardOf, findSpot, inOrder } from '@gripterm/core';
+import { type Address, type Desk, type Lane, type Spot, type Stage, type Workflow, type WorkflowChange, type Wrong, boardOf, findSpot, inOrder } from '@gripterm/core';
 import { address } from './address';
 import { type Check, count, listOf, orNull, record, text, whole, word, yesOrNo } from './shape';
 
@@ -46,6 +46,8 @@ export interface BoardLetter {
 export const isSpot = record<Spot>({ workflow: text, stage: text });
 /** By any names a person has given. */
 const named = <Value>(check: Check<Value>): Check<Readonly<Record<string, Value>>> => (value): value is Readonly<Record<string, Value>> => record<object>({})(value) && Object.values(value).every(check);
+/** The widths that somebody has pulled: null is as usual. */
+export const isWorkflowChange = record<WorkflowChange>({ what: word('widths'), widths: named(orNull(count)) });
 const stage = record<StageView>({ id: text, name: text, say: text, optional: yesOrNo, backTo: orNull(text), tooOften: orNull(count), askMe: yesOrNo, with: named(text) });
 const workflow = record<WorkflowView>({ name: text, agentsMove: yesOrNo, people: listOf(text), widths: named(count), stages: listOf(stage) });
 

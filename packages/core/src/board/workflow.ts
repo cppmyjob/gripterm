@@ -208,6 +208,9 @@ const stageAsKept = ({ id, name, say, optional, backTo, tooOften, askMe, with: w
   id, name, ...(say === '' ? {} : { say }), ...(optional ? { optional } : {}), ...(backTo === null ? {} : { backTo }), ...(tooOften === null ? {} : { tooOften }), ...(askMe ? { askMe } : {}), ...(Object.keys(whom).length === 0 ? {} : { with: whom }), ...more,
 });
 
+/** As somebody has pulled it. */
+export const asWidth = (width: number): number => Math.min(WIDEST, Math.max(1, Math.round(width)));
+
 /** The file of a workflow. Read again it says the same. */
 export function asFile({ name, agentsMove, people, widths, stages, more }: Workflow): string {
   const kept = { version: VERSION, name, agentsMove, ...(people.length === 0 ? {} : { people }), ...(Object.keys(widths).length === 0 ? {} : { widths }), stages: stages.map(stageAsKept), ...more };

@@ -186,6 +186,11 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     place: (size, tells, whose) => new Place({ size, windowsBuild, ...tells, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
     conversations,
     save: (now) => { settled.write(now); },
+    keepWorkflows: (before, after) => {
+      const why = files.keep(before, after);
+      if (why !== null) workflows.lookNow();
+      return why;
+    },
     changed: (now, words) => {
       for (const line of linesFor(now)) journal.write(line);
       works.changed(now);

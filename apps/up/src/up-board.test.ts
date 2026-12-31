@@ -18,6 +18,8 @@ const board = (page: TestPage): BoardLetter | undefined => page.heard.findLast((
 /** Every card: its number, a * when its terminal is closed, its stage, and ? when that is gone. */
 const cards = (page: TestPage): string => (board(page)?.cards ?? []).map(({ address, at, isGone, closed }) => `${address.number}${closed === null ? '' : '*'} ${at?.stage ?? '-'}${isGone ? '?' : ''}`).join(', ');
 const lane = (page: TestPage): unknown => board(page)?.lanes.map(({ id, workflow, wrong }) => [id, workflow?.stages.map(({ name }) => name), wrong?.line ?? null]);
+/** How the board looks in the window. */
+const looks = (page: TestPage): unknown => page.heard.findLast((letter) => letter.kind === 'settings')?.settings.board;
 const states = (page: TestPage): readonly string[] => page.desk()?.terminals.map(({ state }) => state.kind) ?? [];
 
 it('a workflow somebody writes by hand comes to the board while the program runs. Broken, gone or mended, it costs nobody their place', async () => {
@@ -35,6 +37,14 @@ it('a workflow somebody writes by hand comes to the board while the program runs
   await expect.poll(() => cards(page), SOON).toBe('1 -?');
   write('{"stages":["Code","Ship"]}');
   await expect.poll(() => [cards(page), lane(page)], SOON).toStrictEqual(['1 code', [['shop', ['Code', 'Ship'], null]]]);
+  // How wide a column is goes into the file, and what somebody has written there by hand meanwhile is not lost for it.
+  const pull = async (width: number): Promise<string | null> => (await page.ask({ kind: 'change-workflow', workflow: 'shop', change: { what: 'widths', widths: { stages: width } } })).refused;
+  const widths = (): unknown => (JSON.parse(readFileSync(inData('workflows', 'shop.json'), 'utf8')) as { readonly widths?: unknown }).widths;
+  expect([await pull(180), widths()]).toStrictEqual([null, { stages: 180 }]);
+  write('{"stages":["Code","By hand"]}');
+  expect([await pull(200), widths()]).toStrictEqual(['This file was changed meanwhile. The board shows it now: do it once more.', undefined]);
+  await expect.poll(() => lane(page), SOON).toStrictEqual([['shop', ['Code', 'By hand'], null]]);
+  expect((await page.ask({ kind: 'undo' })).refused).toBe('The file of "shop" was changed since, so that stays as it is.');
   expect((await page.ask({ kind: 'undo' })).refused).toBeNull();
   await expect.poll(() => [cards(page), board(page)?.canUndo], SOON).toStrictEqual(['1 -', false]);
 });
@@ -51,6 +61,9 @@ it('the next time everybody stands where they stood, also the card of a closed t
   for (const [terminal, stage] of [[one, 'plan'], [two, 'code'], [three, 'plan']] as const) await page.ask({ kind: 'place', terminal, at: { workflow: 'shop', stage }, ...(terminal === three ? { before: one } : {}) });
   await page.ask({ kind: 'close', terminal: two });
   await expect.poll(() => cards(page), SOON).toBe('3 plan, 1 plan, 2* code');
+  const LOOKS = { open: true, folded: ['shop'], order: ['shop'] };
+  page.write({ kind: 'arrange-board', board: LOOKS });
+  await expect.poll(() => looks(page), SOON).toStrictEqual(LOOKS);
   windows[0]?.end(0);
   await first;
 
@@ -65,6 +78,7 @@ it('the next time everybody stands where they stood, also the card of a closed t
   expect(before).toBe(broken);
   const again = await openPage();
   await expect.poll(() => [again.desk()?.terminals.map(({ name }) => name), cards(again)], SOON).toStrictEqual([['task', 'third'], '3 plan, 1 -, 2* code']);
+  expect(looks(again)).toStrictEqual(LOOKS);
   expect(board(again)?.cards.at(-1)?.closed).toMatchObject({ name: 'second', agent: 'stand-in' });
   const copy = readdirSync(inData()).find((name) => name.startsWith('desk.unreadable')) ?? '';
   expect([readFileSync(inData(copy), 'utf8') === broken, said.filter((line) => line.includes(copy)).length]).toStrictEqual([true, 1]);

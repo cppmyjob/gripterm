@@ -1,7 +1,9 @@
+import { statSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { afterEach, expect, it, vi } from 'vitest';
 import { WorkflowFiles } from './workflow-files';
 
+vi.mock('node:fs', async (original) => ({ ...await original<object>(), statSync: vi.fn() }));
 vi.mock('node:fs/promises', () => ({ readFile: vi.fn(), readdir: vi.fn(), stat: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); });
 
@@ -25,4 +27,14 @@ it('a file somebody holds is tried again until it opens, and that is said once. 
   expect(await files.look()).toMatchObject([{ workflow: { stages: [{ name: 'Plan' }] }, wrong: null }]);
   vi.mocked(stat).mockRejectedValue(failure('ENOENT'));
   expect(await files.look()).toStrictEqual([]);
+});
+
+it('a file that lets nobody near it is not written, and that is said', async () => {
+  vi.mocked(readdir).mockResolvedValue(['shop.json'] as never);
+  vi.mocked(stat).mockResolvedValue(ABOUT as never);
+  vi.mocked(readFile).mockResolvedValue(Buffer.from('{"stages":["Plan"]}'));
+  const files = new WorkflowFiles('/data');
+  const before = await files.look();
+  vi.mocked(statSync).mockImplementation(() => { throw failure('EBUSY'); });
+  expect(files.keep(before, before.map((lane) => ({ ...lane })))).toBe('Another program holds this file. Try again in a moment.');
 });

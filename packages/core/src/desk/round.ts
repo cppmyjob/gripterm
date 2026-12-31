@@ -12,6 +12,8 @@ interface Spot {
   readonly terminal: Address;
   /** A file lies over it. */
   readonly isUnderFile: boolean;
+  /** They look at the board, and this one lies below that. Left out when they do not. */
+  readonly isOnBoard?: boolean;
 }
 
 /** The way of a person from one who calls them to the next, and back to where they were. */
@@ -36,6 +38,9 @@ interface Here extends Spot {
 const callOf = ({ address, call }: Caller): string => `${keyOf(address)} ${call}`;
 const isMarked = (terminal: Caller): boolean => terminal.call !== null && !needsThePerson(terminal);
 
+/** They have gone somewhere else since the round began. */
+const isElsewhere = (from: Spot, here: Spot): boolean => !sameAddress(from.terminal, here.terminal) || from.isUnderFile !== here.isUnderFile || (from.isOnBoard ?? false) !== (here.isOnBoard ?? false);
+
 function onward(terminals: readonly Caller[], here: Here, round: Round): Step | null {
   const { from, met, last } = round;
   const at = terminals.findIndex(({ address }) => sameAddress(address, here.terminal));
@@ -44,8 +49,7 @@ function onward(terminals: readonly Caller[], here: Here, round: Round): Step | 
     const next = among.find((terminal) => wants(terminal) && !met.includes(callOf(terminal)));
     return next === undefined ? null : { kind: 'led', to: { terminal: next.address, isUnderFile: false }, round: { from, met: [...met, callOf(next)], last: how } };
   };
-  const isElsewhere = !sameAddress(from.terminal, here.terminal) || from.isUnderFile !== here.isUnderFile;
-  const back = last !== 'back' && isElsewhere && terminals.some(({ address }) => sameAddress(address, from.terminal)) ? { kind: 'led', to: from, round: { ...round, last: 'back' } } as const : null;
+  const back = last !== 'back' && isElsewhere(from, here) && terminals.some(({ address }) => sameAddress(address, from.terminal)) ? { kind: 'led', to: from, round: { ...round, last: 'back' } } as const : null;
   // The one in front comes first when something lies over it.
   return ledTo(needsThePerson, 'asks', here.isInSight ? inOrder : terminals.slice(at, at + 1).concat(inOrder)) ?? (last === 'asks' ? back : null) ?? ledTo(isMarked, 'mark') ?? back;
 }
@@ -56,9 +60,9 @@ function onward(terminals: readonly Caller[], here: Here, round: Round): Step | 
  * and so does the end of the one before.
  */
 export function goRound(terminals: readonly Caller[], here: Here, round: Round | null): Step {
-  const { terminal, isUnderFile, isInSight } = here;
+  const { terminal, isUnderFile, isOnBoard = false, isInSight } = here;
   const inFront = terminals.find(({ address }) => sameAddress(address, terminal));
   const seen = isInSight && inFront !== undefined && inFront.call !== null ? [callOf(inFront)] : [];
   const goesOn = round === null ? null : onward(terminals, here, { ...round, met: [...new Set([...round.met, ...seen])] });
-  return goesOn ?? onward(terminals, here, { from: { terminal, isUnderFile }, met: seen, last: 'back' }) ?? { kind: 'nobody', asksHere: inFront !== undefined && needsThePerson(inFront) };
+  return goesOn ?? onward(terminals, here, { from: { terminal, isUnderFile, ...(isOnBoard ? { isOnBoard } : {}) }, met: seen, last: 'back' }) ?? { kind: 'nobody', asksHere: inFront !== undefined && needsThePerson(inFront) };
 }

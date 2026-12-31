@@ -34,6 +34,16 @@ it('whoever ends in the middle of a look hears nothing of it', async () => {
   expect([tell.mock.calls.length, vi.getTimerCount()]).toStrictEqual([0, 0]);
 });
 
+it('somebody may not want to wait for the next look, and there is one after it all the same', async () => {
+  const [look, tell] = [vi.fn(async (): Promise<readonly Lane[]> => await Promise.resolve([SHOP])), vi.fn()];
+  const workflows = new Workflows({ look }, tell);
+  workflows.begin();
+  workflows.lookNow();
+  await vi.advanceTimersByTimeAsync(1);
+  expect([tell.mock.calls, vi.getTimerCount()]).toStrictEqual([[[[SHOP]]], 1]);
+  workflows.end();
+});
+
 it('the board is news when a workflow or a place is another one, and not with every breath of an agent', () => {
   const terminal: Terminal = { address: { machine: 'home', number: 1 }, name: 'x', agent: 'first', folder: '/', state: { kind: 'idle' }, since: 1, conversation: null };
   const desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 2, terminals: [terminal] };

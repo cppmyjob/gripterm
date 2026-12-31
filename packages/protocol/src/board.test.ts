@@ -1,7 +1,7 @@
-import { type Board, type Desk, type Terminal, NO_BOARD, laneOf } from '@gripterm/core';
+import { type Board, type Desk, NO_BOARD, type Settings, type Terminal, USUAL_SETTINGS, laneOf } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
 import { boardLetter } from './board';
-import { type PageLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
+import { type PageLetter, deskLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
 
 const HOME = { machine: 'home', number: 1 };
 const SHOP = laneOf('shop', '{"name":"Shop","people":["PM"],"widths":{"PM":150},"team":7,"stages":[{"id":"plan","name":"Plan","colour":"red"},{"name":"Code","say":"/code","optional":true,"backTo":"plan","tooOften":3,"askMe":true,"with":{"PM":"answers"}}]}', undefined);
@@ -44,10 +44,23 @@ describe('the letter about the board', () => {
   });
 });
 
+it('how the board looks in a window arrives as it was written, from the page and back to it', () => {
+  const board = { open: true, folded: ['shop'], order: ['blog', 'shop'] };
+  const settings = { ...USUAL_SETTINGS, board };
+  expect([readPageLetter(writeLetter({ kind: 'arrange-board', board })), readProgramLetter(writeLetter({ kind: 'settings', settings })), readProgramLetter(writeLetter({ kind: 'settings', settings: { ...settings, board: { ...board, open: 'yes' } } as unknown as Settings }))]).toStrictEqual([{ ok: true, letter: { kind: 'arrange-board', board } }, { ok: true, letter: { kind: 'settings', settings } }, { ok: false, why: 'unreadable' }]);
+});
+
+it('who has closed a terminal is said with it, when it was not the person', () => {
+  const leaving = [{ terminal: terminal(1), below: [], since: 0, byItself: true }, { terminal: terminal(2), below: [], since: 0 }];
+  const letter = deskLetter({ ...deskOf([]), leaving }, { now: 0, version: { number: '0', commit: 'x' }, system: 'windows', windowsBuild: null, folder: '/', agents: [] });
+  expect([letter.leaving.map(({ byItself }) => byItself), readProgramLetter(writeLetter(letter))]).toStrictEqual([[true, undefined], { ok: true, letter }]);
+});
+
 it('what a person does on the board arrives as it was written', () => {
   const at = { workflow: 'shop', stage: 'plan' };
   const letters: readonly PageLetter[] = ([
     { kind: 'place', terminal: HOME, at }, { kind: 'place', terminal: HOME, at: null, before: null }, { kind: 'place', terminal: HOME, at, before: { machine: 'home', number: 2 } }, { kind: 'take-off', terminal: HOME }, { kind: 'undo' },
+    { kind: 'change-workflow', workflow: 'shop', change: { what: 'widths', widths: { PM: 150, stages: null } } },
   ] as const).map((deed) => ({ kind: 'command', id: 'a1', deed }));
   expect(letters.map((one) => readPageLetter(writeLetter(one)))).toStrictEqual(letters.map((letter) => ({ ok: true, letter })));
   expect(readPageLetter('{"v":1,"kind":"command","id":"a1","deed":{"kind":"place","terminal":{"machine":"home","number":1},"at":"plan"}}')).toStrictEqual({ ok: false, why: 'unreadable' });

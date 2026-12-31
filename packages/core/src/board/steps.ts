@@ -3,7 +3,8 @@ import type { Desk } from '../desk/desk';
 import { bringBack } from '../desk/open';
 import { type Outcome, done } from '../desk/outcome';
 import type { Standing, Step } from './board';
-import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameSpot, onBoard, withBoard, withPlaceBefore, withStanding } from './cards';
+import { asFile } from './workflow';
+import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameSpot, onBoard, withBoard, withPlaceBefore, withStanding, withWorkflow } from './cards';
 
 /** Nobody remembers more of what they have done. */
 const MOST = 20;
@@ -14,6 +15,11 @@ const withStep = (desk: Desk, step: Step): Desk => withBoard(desk, { steps: [...
 export function withCardStep(before: Desk, after: Desk, number: number, stands: Standing): Desk {
   const was = onBoard(before, number);
   return was === null || before === after ? after : withStep(after, { kind: 'card', number, name: was.name, before: { stands: was.stands, closed: was.closed, below: behind(before, number) }, after: stands });
+}
+
+/** They have changed a workflow. */
+export function withWorkflowStep(desk: Desk, step: Omit<Extract<Step, { kind: 'workflow' }>, 'kind'>): Desk {
+  return asFile(step.before) === asFile(step.after) ? desk : withStep(desk, { kind: 'workflow', ...step });
 }
 
 const CLOSES: ReadonlySet<Command['deed']['kind']> = new Set(['close', 'close-finished', 'let-go']);
@@ -54,11 +60,23 @@ function openAgain(desk: Desk, { numbers, name }: Extract<Step, { kind: 'closing
   return { ...done(desk), but: `"${name}" is closed for good. ${isCard ? 'Press its card to go on with the same conversation.' : 'Its conversation is among those of "New terminal".'}` };
 }
 
+/** The file may be another one by now, by the hand of somebody else. Then nobody writes over that. */
+function asItWas(desk: Desk, { id, before, after }: Extract<Step, { kind: 'workflow' }>): Outcome {
+  const lane = boardOf(desk).lanes.find((one) => one.id === id);
+  const now = lane === undefined || lane.workflow === null || lane.wrong !== null ? null : asFile(lane.workflow);
+  if (now === asFile(after)) return done(withWorkflow(desk, id, before));
+  return { ...done(desk), but: `The file of "${after.name}" ${now === null ? 'cannot be read now' : 'was changed since'}, so that stays as it is.` };
+}
+
 /** The last step is taken back. What cannot be had back is said, and with that this step is done: the next press takes the one before it. */
 export function undo(desk: Desk): Outcome {
   const { steps } = boardOf(desk);
   const last = steps.at(-1);
   if (last === undefined) return done(desk);
   const before = withBoard(desk, { steps: steps.slice(0, -1) });
-  return last.kind === 'card' ? takeBack(before, last) : openAgain(before, last);
+  switch (last.kind) {
+    case 'card': return takeBack(before, last);
+    case 'workflow': return asItWas(before, last);
+    case 'closing': return openAgain(before, last);
+  }
 }

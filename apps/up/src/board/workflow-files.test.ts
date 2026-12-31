@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Lane } from '@gripterm/core';
+import { type Lane, laneOf } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WorkflowFiles } from './workflow-files';
 
@@ -80,5 +80,46 @@ describe('the files of the workflows', () => {
     rmSync(path.join(data, 'workflows'), { recursive: true });
     writeFileSync(path.join(data, 'workflows'), 'in the way');
     expect(await files.look()).toBe(now);
+  });
+});
+
+describe('what the person changes on the board', () => {
+  /** The same lanes with another stage in the first of them. */
+  const changed = ([lane, ...others]: readonly Lane[], stage: string): readonly Lane[] => [laneOf(lane?.id ?? '', JSON.stringify({ name: 'Shop', stages: [stage] }), lane), ...others];
+
+  it('is written into the file whole, and the next look finds nothing new there', async () => {
+    const files = new WorkflowFiles(data);
+    write('blog.json', '{"stages":["Draft"]}');
+    write('shop.json', '{"stages":["Plan"]}');
+    const before = await files.look();
+    const after = changed(before, 'Think');
+    expect([files.keep(before, before), files.keep(before, after), await files.look()]).toStrictEqual([null, null, after]);
+    expect(await files.look()).toBe(after);
+    expect([JSON.parse(readFileSync(place('blog.json'), 'utf8')), readFileSync(place('shop.json'), 'utf8'), readdirSync(path.join(data, 'workflows'))]).toStrictEqual([{ version: 1, name: 'Shop', agentsMove: true, stages: [{ id: 'think', name: 'Think' }] }, '{"stages":["Plan"]}', ['blog.json', 'shop.json']]);
+  });
+
+  it('is not written over what somebody else has written there meanwhile, whether that was seen already or not', async () => {
+    const files = new WorkflowFiles(data);
+    write('shop.json', '{"stages":["Plan"]}');
+    const before = await files.look();
+    write('shop.json', '{"stages":["By hand"]}');
+    const why = 'This file was changed meanwhile. The board shows it now: do it once more.';
+    expect(files.keep(before, changed(before, 'Think'))).toBe(why);
+    // It was read a moment ago, and the board has not heard of that yet.
+    const now = await files.look();
+    expect([files.keep(before, changed(before, 'Think')), readFileSync(place('shop.json'), 'utf8')]).toStrictEqual([why, '{"stages":["By hand"]}']);
+    expect(files.keep(now, changed(now, 'Think'))).toBeNull();
+    rmSync(place('shop.json'));
+    expect(files.keep(await files.look(), changed(now, 'Once more'))).toBe('This file is not there any more.');
+  });
+
+  it('counts more than what a look has found that began before', async () => {
+    const files = new WorkflowFiles(data);
+    write('shop.json', '{"stages":["Plan"]}');
+    const before = await files.look();
+    const looks = files.look();
+    const after = changed(before, 'Think');
+    expect(files.keep(before, after)).toBeNull();
+    expect(await looks).toBe(after);
   });
 });

@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type Lane, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, inVain, keyOf, learn, obey, toClose, toCloseAtOnce, toRemember, withLanes, withNotesOf } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type Lane, type News, type NotNow, type Terminal, type TerminalState, boardOf, find, findLeaving, inVain, keyOf, learn, obey, toClose, toCloseAtOnce, toRemember, withLanes, withNotesOf } from '@gripterm/core';
 import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
@@ -30,6 +30,8 @@ interface World {
   /** Remembers what was noted about a conversation when no terminal is in it any more. */
   readonly conversations: Pick<Conversations, 'keep' | 'notesOf'>;
   readonly save: (desk: Desk) => void;
+  /** Writes down what the person has changed of the workflows. Null when it is done, or why not. */
+  readonly keepWorkflows: (before: readonly Lane[], after: readonly Lane[]) => string | null;
   /** `words` are the last ones of its agents, as far as they stand in the list. They go nowhere but to a page. */
   readonly changed: (desk: Desk, words: readonly WordsView[]) => void;
 }
@@ -102,7 +104,8 @@ export class DeskKeeper {
     if (refused !== null) return { refused, opened: null };
     // The desk may have changed while the folder was looked at.
     const outcome = this._obey(by, deed);
-    if (outcome.kind === 'refused') return { refused: outcome.why, opened: null };
+    const notKept = outcome.kind === 'refused' ? outcome.why : this._world.keepWorkflows(boardOf(this._desk).lanes, boardOf(outcome.desk).lanes);
+    if (outcome.kind === 'refused' || notKept !== null) return { refused: notKept, opened: null };
     this._become(outcome.desk);
     const [whyNot = null] = await Promise.all(outcome.effects.map(async (effect) => await this._do(effect)));
     return { refused: outcome.but ?? whyNot, opened: outcome.opened };

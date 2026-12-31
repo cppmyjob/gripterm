@@ -1,4 +1,4 @@
-import type { Address, Arrangement, Author, DIALS, Settings, Way } from '@gripterm/core';
+import type { Address, Arrangement, Author, BoardArrangement, DIALS, Settings, Way } from '@gripterm/core';
 import type { BoardLetter, DeskLetter, PageLetter, ProgramLetter, Question } from '@gripterm/protocol';
 import type { DeskKeeper } from '../desk/desk-keeper';
 import type { Folders } from '../system/system';
@@ -20,6 +20,7 @@ interface Around {
     readonly letter: () => ProgramLetter;
     readonly turn: (setting: keyof typeof DIALS, way: Way) => void;
     readonly arrange: (files: Arrangement) => void;
+    readonly arrangeBoard: (board: BoardArrangement) => void;
     readonly openMarkdown: (how: Settings['markdown']) => void;
     /** The person has gone to this terminal. */
     readonly bringToFront: (terminal: Address) => void;
@@ -37,6 +38,7 @@ export function serve(visitor: Visitor, { keeper, letter: desk, board }: Desk, {
     command: ({ id, deed }) => { void keeper.command(THE_PERSON_HERE, deed).then((done) => { visitor.send({ kind: 'answer', id, ...done }); }); },
     turn: ({ setting, way }) => { settings.turn(setting, way); },
     arrange: ({ files }) => { settings.arrange(files); },
+    'arrange-board': ({ board: how }) => { settings.arrangeBoard(how); },
     markdown: ({ opens }) => { settings.openMarkdown(opens); },
     browse: ({ id, folder }) => { void folders.ask(folder).then((choice) => { visitor.send({ kind: 'browsed', id, ...choice }); }); },
     unbrowse: () => { folders.close(); },

@@ -183,6 +183,8 @@ describe('taking back', () => {
   it('what closes by itself is no step of the person, and neither is what has come back already', () => {
     const desk = does(deskOf(terminal(1, 'plan'), terminal(2)), puts(1, 'code'), letsGo(2), { kind: 'bring-back', terminal: at(2) });
     expect([boardOf(desk).steps.length, boardOf(done(desk, letsGo(2), RULE).desk).steps.length, cards(does(desk, UNDO))]).toStrictEqual([1, 1, '1 plan, 2 -']);
+    // Whoever looks at the board is to know whose deed that was: only their own have the key.
+    expect([done(desk, letsGo(2), RULE), done(desk, letsGo(2))].map((outcome) => outcome.desk.leaving?.[0]?.byItself)).toStrictEqual([true, undefined]);
   });
 
   it('the last twenty steps are known, and a press that changes nothing is none', () => {

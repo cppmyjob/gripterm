@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, type DIALS, type Settings, USUAL_SETTINGS, type Way, sameAddress, turned } from '@gripterm/core';
+import { type Address, type Arrangement, type BoardArrangement, type DIALS, type Settings, USUAL_SETTINGS, type Way, sameAddress, turned } from '@gripterm/core';
 import type { ProgramLetter } from '@gripterm/protocol';
 import { Memo } from '../storage/memo';
 import { SettingsFile } from '../storage/settings-file';
@@ -25,6 +25,7 @@ interface OpenSettings {
   readonly end: () => void;
   readonly turn: (setting: keyof typeof DIALS, way: Way) => void;
   readonly arrange: (files: Arrangement) => void;
+  readonly arrangeBoard: (board: BoardArrangement) => void;
   readonly openMarkdown: (how: Settings['markdown']) => void;
 }
 
@@ -53,6 +54,7 @@ export function openSettings(data: string, { complain, tell }: Pick<Told, 'compl
     end: () => { memo.end(); },
     turn: (setting, way) => { become(turned(settings, setting, way)); },
     arrange: (files) => { become({ ...settings, files }); },
+    arrangeBoard: (board) => { become({ ...settings, board }); },
     openMarkdown: (markdown) => { become({ ...settings, markdown }); },
   };
 }

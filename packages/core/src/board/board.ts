@@ -43,6 +43,8 @@ export interface ClosedCard {
 export type Step =
   /** With one card: it was put to where `after` says. `closed` is there when it was one of a terminal that is closed. That may be gone since, because its work is done there or because they have taken it off. */
   | { readonly kind: 'card'; readonly number: number; readonly name: string; readonly before: { readonly stands: Standing; readonly closed: ClosedCard | null; readonly below: readonly number[] }; readonly after: Standing }
+  /** With a workflow. */
+  | { readonly kind: 'workflow'; readonly id: string; readonly before: Workflow; readonly after: Workflow }
   /** The terminals they have closed with one press. */
   | { readonly kind: 'closing'; readonly numbers: readonly number[]; readonly name: string };
 

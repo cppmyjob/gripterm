@@ -3,7 +3,7 @@ import { isUnder } from '../desk/groups';
 import { withChange } from '../desk/leaving';
 import type { Terminal } from '../terminal/terminal';
 import { type Board, type ClosedCard, NO_BOARD, type Spot, type Standing, findSpot } from './board';
-import { isSameName } from './workflow';
+import { type Workflow, isSameName } from './workflow';
 
 export const boardOf = ({ board = NO_BOARD }: Desk): Board => board;
 export const withBoard = (desk: Desk, difference: Partial<Board>): Desk => ({ ...desk, board: { ...boardOf(desk), ...difference } });
@@ -13,6 +13,8 @@ export function withLanes(desk: Desk, lanes: Board['lanes']): Desk {
   const before = boardOf(desk).lanes;
   return lanes === before || lanes.length + before.length === 0 ? desk : withBoard(desk, { lanes });
 }
+
+export const withWorkflow = (desk: Desk, id: string, workflow: Workflow): Desk => withBoard(desk, { lanes: boardOf(desk).lanes.map((lane) => (lane.id === id ? { ...lane, workflow } : lane)) });
 
 const NOWHERE: Standing = { at: null };
 const numberOf = ({ address }: Pick<Terminal, 'address'>): number => address.number;

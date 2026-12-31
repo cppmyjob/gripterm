@@ -1,6 +1,6 @@
-import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, type Works, asksToWrite, callsSince, closingOf, finishedIn, hearsWhen, nameOf, visitedOn, whyCome, worksInWords } from '@gripterm/core';
+import { type Address, type Arrangement, type BoardArrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, type Works, asksToWrite, callsSince, closingOf, finishedIn, hearsWhen, nameOf, visitedOn, whyCome, worksInWords } from '@gripterm/core';
 import { address } from './address';
-import { type BoardLetter, isBoardLetter, isSpot } from './board';
+import { type BoardLetter, isBoardLetter, isSpot, isWorkflowChange } from './board';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
 import { type Check, between, count, listOf, oneOf, orMissing, orNull, record, text, whole, word, yesOrNo } from './shape';
@@ -33,6 +33,8 @@ export type PageLetter =
   | { readonly kind: 'turn'; readonly setting: keyof typeof DIALS; readonly way: Way }
   /** The files are to be there from now on, also the next time. */
   | { readonly kind: 'arrange'; readonly files: Arrangement }
+  /** The board looks so in this window from now on, also the next time. */
+  | { readonly kind: 'arrange-board'; readonly board: BoardArrangement }
   /** So the next Markdown file opens. */
   | { readonly kind: 'markdown'; readonly opens: Settings['markdown'] }
   /** The person wants to choose a folder in a window of the system. It opens at this one. */
@@ -141,6 +143,8 @@ export interface LeavingView {
   readonly by?: string | undefined;
   /** It was stopped in the middle of something and does not come back. */
   readonly isOver?: boolean | undefined;
+  /** Not the person has closed it but the program. Left out when it was the person. */
+  readonly byItself?: boolean | undefined;
 }
 
 export interface VisitedView {
@@ -205,8 +209,9 @@ const size = record<Size>({ cols: between(1, MOST_CELLS), rows: between(1, MOST_
 const within = ({ least, most }: { readonly least: number; readonly most: number }): Check<number> => between(least, most);
 const files = record<Arrangement>({ open: yesOrNo, width: within(FILES_WIDTH) });
 const markdown = word('read', 'text');
+const board = record<BoardArrangement>({ open: yesOrNo, folded: listOf(text), order: listOf(text) });
 /** Every setting is there and stands where a person can turn it. */
-export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown, inFront: orMissing(address) });
+export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown, board: orMissing(board), inFront: orMissing(address) });
 const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
 const works = record<Works>({ model: orNull(record<NonNullable<Works['model']>>({ id: text, full: text, title: text })), effort: orNull(text) });
@@ -229,6 +234,7 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'place' }>>({ kind: word('place'), terminal: address, at: orNull(isSpot), before: orMissing(orNull(address)) }),
   record<Extract<Deed, { kind: 'take-off' }>>({ kind: word('take-off'), terminal: address }),
   record<Extract<Deed, { kind: 'undo' }>>({ kind: word('undo') }),
+  record<Extract<Deed, { kind: 'change-workflow' }>>({ kind: word('change-workflow'), workflow: text, change: isWorkflowChange }),
   record<Extract<Deed, { kind: 'type' }>>({ kind: word('type'), terminal: address, text }),
   record<Extract<Deed, { kind: 'put' }>>({ kind: word('put'), terminal: address, text, send: yesOrNo }),
 );
@@ -238,6 +244,7 @@ const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'room' }>>({ kind: word('room'), size }),
   record<Extract<PageLetter, { kind: 'turn' }>>({ kind: word('turn'), setting, way: word('down', 'up') }),
   record<Extract<PageLetter, { kind: 'arrange' }>>({ kind: word('arrange'), files }),
+  record<Extract<PageLetter, { kind: 'arrange-board' }>>({ kind: word('arrange-board'), board }),
   record<Extract<PageLetter, { kind: 'markdown' }>>({ kind: word('markdown'), opens: markdown }),
   record<Extract<PageLetter, { kind: 'browse' }>>({ kind: word('browse'), id: text, folder: text }),
   record<Extract<PageLetter, { kind: 'unbrowse' }>>({ kind: word('unbrowse') }),
@@ -273,7 +280,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
     terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
-    leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count), by: orMissing(text), isOver: orMissing(yesOrNo) })),
+    leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count), by: orMissing(text), isOver: orMissing(yesOrNo), byItself: orMissing(yesOrNo) })),
   }),
   isBoardLetter,
   record<Extract<ProgramLetter, { kind: 'settings' }>>({ kind: word('settings'), settings: isSettings }),
@@ -343,7 +350,7 @@ export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'age
     machine: desk.machine,
     ...around,
     visited: visitedOn(desk).map(({ folder, at }) => ({ folder, agoMs: at === null ? null : Math.max(0, now - at) })),
-    leaving: (desk.leaving ?? []).map(({ terminal, since, together, isOver }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now), ...(terminal.closedBy === undefined ? {} : { by: terminal.closedBy }), ...(isOver === undefined ? {} : { isOver }), ...(together === undefined ? {} : { together }) })),
+    leaving: (desk.leaving ?? []).map(({ terminal, since, together, isOver, byItself }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now), ...(terminal.closedBy === undefined ? {} : { by: terminal.closedBy }), ...(isOver === undefined ? {} : { isOver }), ...(byItself === undefined ? {} : { byItself }), ...(together === undefined ? {} : { together }) })),
     terminals: desk.terminals.map((terminal) => terminalView(desk.terminals, terminal, now)),
   };
 }

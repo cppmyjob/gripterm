@@ -34,6 +34,18 @@ describe('the way round those who call', () => {
     expect(presses(8, list, { number: 3 })).toStrictEqual(['4', '1', '3', '5', '2', '3', '4', '1']);
   });
 
+  it('begun on the board it ends there, also when that one lies in front below it', () => {
+    const board = { terminal: at(2), isUnderFile: false, isInSight: false, isOnBoard: true };
+    const first = goRound([asks(1), asks(2)], board, null);
+    if (first.kind === 'nobody') throw new Error('nobody asks');
+    // The one that lies below the board comes first: nobody sees it there.
+    expect(first.to).toStrictEqual({ terminal: at(2), isUnderFile: false });
+    const second = goRound([asks(1), asks(2)], { ...first.to, isInSight: true }, first.round);
+    if (second.kind === 'nobody') throw new Error('nobody asks');
+    const last = goRound([asks(1), asks(2)], { ...second.to, isInSight: true }, second.round);
+    expect([second.to, last]).toMatchObject([{ terminal: at(1) }, { to: { terminal: at(2), isUnderFile: false, isOnBoard: true }, round: { last: 'back' } }]);
+  });
+
   it('without anybody who asks it leads to the marks at once, and without a mark straight back', () => {
     expect(presses(3, [unseen(1), free(2)], { number: 2 })).toStrictEqual(['1', '2', '1']);
     expect(presses(3, [asks(1), free(2)], { number: 2 })).toStrictEqual(['1', '2', '1']);

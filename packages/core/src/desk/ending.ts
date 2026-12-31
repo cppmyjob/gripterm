@@ -30,6 +30,6 @@ export function closeWanted(desk: Desk, { address, state }: Terminal, now: numbe
   const isOver = inTheMiddle(state);
   const before = change(isOver ? withoutWaiting(desk, address.number) : desk, address, { expects: null });
   const last = before.terminals.filter((one) => sameAddress(one.address, address));
-  const leaving = last.reduce((all, one) => withLeaving({ ...before, leaving: all }, one, { since: now, ...(isOver ? { isOver } : {}) }), before.leaving ?? []);
+  const leaving = last.reduce((all, one) => withLeaving({ ...before, leaving: all }, one, { since: now, byItself: true, ...(isOver ? { isOver } : {}) }), before.leaving ?? []);
   return done({ ...before, terminals: before.terminals.filter((one) => !last.includes(one)), leaving }, ...(isOver ? [{ kind: 'stop', terminal: address } as const] : []), { kind: 'close-later', terminal: address, afterMs: LEAVES_AFTER_MS });
 }

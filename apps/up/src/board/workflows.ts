@@ -21,6 +21,12 @@ export class Workflows {
     this._again = setTimeout(() => { void this._look(); }, LOOKS_EVERY_MS);
   }
 
+  /** Somebody else has written there, and the person wants to see it before they do anything more. */
+  public lookNow(): void {
+    clearTimeout(this._again);
+    void this._look();
+  }
+
   public end(): void {
     this._isOver = true;
     clearTimeout(this._again);

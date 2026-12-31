@@ -24,6 +24,7 @@ function around(shows: string): Around {
   const places: ((news: News) => void)[] = [];
   const desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 1, terminals: [] };
   const keeper = new DeskKeeper(desk, {
+    keepWorkflows: () => null,
     conversations: FORGETS,
     agents: [agent('first-agent'), agent('second-agent')], cannotStart: async () => await Promise.resolve(null), save: nothing, changed: nothing,
     prepare: async ({ kind }, _terminal, hasDoor): Promise<Ready> => {
