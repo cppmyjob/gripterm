@@ -114,7 +114,7 @@ describe('the command line', () => {
     update.mockResolvedValue(5);
     const { code } = await run(args, { ...ENV, GRIPTERM_HOME: 'C:\\data' });
     expect(code).toBe(5);
-    expect(update.mock.lastCall?.[0]).toMatchObject({ wanted, version: '0.0.0', folder: import.meta.dirname, data: 'C:\\data' });
+    expect(update.mock.lastCall?.[0]).toMatchObject({ wanted, version: '0.0.0', folder: import.meta.dirname, data: path.resolve('C:\\data') });
     expect(up).not.toHaveBeenCalled();
   });
 

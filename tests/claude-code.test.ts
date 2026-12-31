@@ -6,7 +6,6 @@ import { type Model, scriptedAnthropic } from './models/anthropic.ts';
 import { claudeEnvironment } from './models/claude-profile.ts';
 import { PATIENT, SOON, SOON_MS } from './patience.ts';
 import { CLAUDE, handsOf } from './real-agents.ts';
-import { ON_A_MAC } from './this-system.ts';
 import { WatchedList } from './watched-list.ts';
 import { OpenedWindow } from './window.ts';
 
@@ -182,22 +181,10 @@ it('has the name in the list that the person gives the conversation, also in the
   await expect.poll(async () => await window.kind('one'), SOON).not.toBe('working');
 });
 
-async function answersThatItMoves(): Promise<void> {
-  // The first of the two answers is to stay.
-  await expect.poll(async () => await window.screen(), SOON).toContain('Yes, move here');
-  await window.page.keyboard.press('ArrowDown');
-  await expect.poll(async () => await window.screen(), SOON).toMatch(/\u276F Yes, move here/u);
-  // Nobody has read a question they answer at once, and the program does not take such an answer.
-  await pause(1000);
-  await window.page.keyboard.press('Enter');
-  await expect.poll(async () => await window.screen(), SOON).not.toContain('Yes, move here');
-}
-
 it('goes on in the folder the person has moved it to, also after the next start', async () => {
   const where = async ({ page }: OpenedWindow): Promise<string> => await page.locator('g-terminal-head').innerText();
   await say('one', `/cd ${planned}`);
-  // On a Mac it goes there without a question.
-  if (!ON_A_MAC) await answersThatItMoves();
+  // It asks nothing: the person trusts that folder already, by its real name.
   // Nothing more is said to it: the window may be closed right after the move. The agent writes the path in another form than Windows does for a test.
   const moved = path.join(path.basename(root), 'planned');
   await expect.poll(async () => await where(window), SOON).toContain(moved);
