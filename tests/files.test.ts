@@ -204,12 +204,15 @@ describe.each(BOTH)('%s', (name, agent) => {
   it.runIf(agent.title === CLAUDE.title)('a word on its screen is marked although it listens to the mouse, and the right button copies it, with one key held', async () => {
     const { page } = window;
     await page.locator('.xterm.enable-mouse-events').waitFor(SOON);
-    const { x, y } = await window.middleOf('please');
-    await page.keyboard.down(FOR_THE_WINDOW);
-    await page.mouse.dblclick(x, y);
-    await page.mouse.click(x, y, { button: 'right' });
-    await page.keyboard.up(FOR_THE_WINDOW);
-    await expect.poll(async () => await page.evaluate<string>('navigator.clipboard.readText()'), SOON).toContain('please');
+    // When the agent draws its screen anew in between nothing is marked any more, and a person does it once more.
+    await expect.poll(async () => {
+      const { x, y } = await window.middleOf('please');
+      await page.keyboard.down(FOR_THE_WINDOW);
+      await page.mouse.dblclick(x, y);
+      await page.mouse.click(x, y, { button: 'right' });
+      await page.keyboard.up(FOR_THE_WINDOW);
+      return await page.evaluate<string>('navigator.clipboard.readText()');
+    }, SOON).toContain('please');
   });
 
   it('a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent', async () => {
