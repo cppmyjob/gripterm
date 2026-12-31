@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, inVain, keyOf, learn, obey, toClose, toCloseAtOnce, toRemember, withNotesOf } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type Lane, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, inVain, keyOf, learn, obey, toClose, toCloseAtOnce, toRemember, withLanes, withNotesOf } from '@gripterm/core';
 import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
@@ -41,6 +41,8 @@ const terminalOn = (desk: Desk, address: Address): Terminal | undefined => find(
 const USUAL_SIZE: Size = { cols: 120, rows: 30 };
 const LOOK_AGAIN_MS = 500;
 const THE_PERSON_HERE: Author = { kind: 'person', at: 'here' };
+/** What the program closes the person has not closed, and does not take back as a step of theirs. */
+const BY_ITSELF: Author = { kind: 'rule', name: 'closes by itself' };
 /** Before it is there an agent may ask something, whether it may work in this folder for example. What nobody can read is no proof either. */
 const NOT_THERE_YET: ReadonlySet<TerminalState['kind']> = new Set(['starting', 'unclear', 'waiting']);
 
@@ -103,7 +105,7 @@ export class DeskKeeper {
     if (outcome.kind === 'refused') return { refused: outcome.why, opened: null };
     this._become(outcome.desk);
     const [whyNot = null] = await Promise.all(outcome.effects.map(async (effect) => await this._do(effect)));
-    return { refused: whyNot, opened: outcome.opened };
+    return { refused: outcome.but ?? whyNot, opened: outcome.opened };
   }
 
   /**
@@ -156,6 +158,11 @@ export class DeskKeeper {
     if (words !== null && desk === this._desk) this._world.changed(desk, this.words);
     this._become(desk);
     this._comesUp(address, news);
+  }
+
+  /** The files of the workflows say this now. */
+  public lay(lanes: readonly Lane[]): void {
+    if (!this._over) this._become(withLanes(this._desk, lanes));
   }
 
   /** The person has this terminal before them on that page, or none. What ends there meanwhile they see. */
@@ -231,7 +238,7 @@ export class DeskKeeper {
       case 'put':
       case 'start': return await this._doWith(effect, find(this._desk, effect.terminal));
       case 'type': this._type(key, effect.text); break;
-      case 'close-later': this._leaving.set(key, setTimeout(() => { void this.command(THE_PERSON_HERE, { kind: 'close', terminal: effect.terminal }); }, effect.afterMs)); break;
+      case 'close-later': this._leaving.set(key, setTimeout(() => { void this.command(BY_ITSELF, { kind: 'close', terminal: effect.terminal }); }, effect.afterMs)); break;
       case 'stay': this._stays(key); break;
       case 'stop': this._stop(effect.terminal); break;
     }
@@ -258,7 +265,7 @@ export class DeskKeeper {
   /** Not under the hands of the person: whoever writes there keeps it. */
   private _closeByItself(terminal: Address): void {
     if (this._person.isHeld(terminal) || this._placeOf(terminal).isInUse) this._closings.look(this._desk);
-    else void this.command(THE_PERSON_HERE, { kind: 'let-go', terminal });
+    else void this.command(BY_ITSELF, { kind: 'let-go', terminal });
   }
 
   /** What an agent wants closed goes at once, but not from under the eyes or the hands of the person. What they have sent a moment ago the agent may not have taken up yet, and then nobody knows of it. */
@@ -266,7 +273,7 @@ export class DeskKeeper {
     clearTimeout(this._wanted);
     const free = toCloseAtOnce(this._desk).filter((terminal) => !this.isInView(terminal) && !this._person.isHeld(terminal));
     const inUse = free.filter((terminal) => this._placeOf(terminal).isInUse);
-    for (const terminal of free) if (!inUse.includes(terminal)) void this.command(THE_PERSON_HERE, { kind: 'close-wanted', terminal });
+    for (const terminal of free) if (!inUse.includes(terminal)) void this.command(BY_ITSELF, { kind: 'close-wanted', terminal });
     if (inUse.length > 0) this._wanted = setTimeout(() => { this._closeWanted(); }, LOOK_AGAIN_MS);
   }
 

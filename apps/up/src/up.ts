@@ -1,8 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import type { Address, Agent } from '@gripterm/core';
-import { type AgentView, type DeskLetter, type Version, type WordsView, deskLetter } from '@gripterm/protocol';
+import { type Address, type Agent, withLanes } from '@gripterm/core';
+import { type AgentView, type BoardLetter, type DeskLetter, type Version, type WordsView, boardLetter, deskLetter } from '@gripterm/protocol';
+import { boardChanges } from './board/board-changes';
+import { WorkflowFiles } from './board/workflow-files';
+import { Workflows } from './board/workflows';
 import { DeskKeeper } from './desk/desk-keeper';
 import { changes } from './desk/log-lines';
 import { startOrder } from './desk/start-order';
@@ -105,8 +108,10 @@ interface OpenDesk {
   /** For the agents that run here. */
   readonly door: Door;
   readonly letter: () => DeskLetter;
+  readonly board: () => BoardLetter;
   /** Those who were running when it was left. */
   readonly running: readonly Address[];
+  readonly workflows: Workflows;
   /** Nothing is written down any more. */
   readonly end: () => void;
 }
@@ -159,15 +164,21 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const around = { env, find: lookIn(env), known: (kind: string) => models.known(kind) };
   const views = await viewsOf(agents, around.find);
   const file = new DeskFile(data, machineName);
-  const { desk, running, putAside } = file.read(Date.now());
+  const { desk: left, running, putAside, copied } = file.read(Date.now());
   if (putAside !== null) complain(`The list of terminals could not be read. It was put aside: ${putAside}`);
+  if (copied !== null) complain(`Something about the board could not be read, so a card may stand in no workflow now or be gone. The terminals are all there. ${'to' in copied ? `This is how it was written down: ${copied.to}` : `No copy could be made of how it was written down: ${copied.refused}`}`);
+  // They are on the desk from the first moment. Nobody is running yet, so nothing may be written down before those who were are started again.
+  const files = new WorkflowFiles(data);
+  const desk = withLanes(left, await files.look());
 
   const memo = new Memo('The list of terminals', file, complain);
   const settled = new Settled(desk, (now) => { memo.write(now); });
   const conversations = new Conversations(data, complain);
   const linesFor = changes();
+  const isOther = boardChanges();
   const tellWords = whenOthers<readonly WordsView[]>((words) => { tell({ kind: 'words', words }); });
   const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), version, system: here.name, windowsBuild, folder, agents: views });
+  const board = (): BoardLetter => boardLetter(keeper.desk, Date.now());
   const keeper = new DeskKeeper(desk, {
     agents,
     prepare: async (agent, terminal, hasDoor) => await prepare(agent, terminal, around, door.wayFor(terminal.address, hasDoor)),
@@ -178,6 +189,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     changed: (now, words) => {
       for (const line of linesFor(now)) journal.write(line);
       works.changed(now);
+      if (isOther(now)) tell(board());
       tell(letter());
       tellWords(words);
       door.changed();
@@ -188,12 +200,14 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     keeper, url: doorAt, version: version.number, agents: () => views.filter(({ found }) => found).map(({ kind }) => kind),
     withWhat: new WithWhat({ agents, env, models }), looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },
   });
+  const workflows = new Workflows(files, (lanes) => { keeper.lay(lanes); });
   const end = (): void => {
+    workflows.end();
     settled.end();
     memo.end();
     conversations.end();
   };
-  return { keeper, letter, running, answer, errands, door, end };
+  return { keeper, letter, board, running, workflows, answer, errands, door, end };
 }
 
 /**
@@ -211,7 +225,7 @@ export async function up(options: UpOptions): Promise<number> {
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
   const settings = openSettings(data, told);
-  const { keeper, letter, running, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, () => link.agents);
+  const { keeper, letter, board, running, workflows, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, () => link.agents);
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
@@ -220,7 +234,7 @@ export async function up(options: UpOptions): Promise<number> {
       if (visitors.size === 0) window.left();
       journal.write('a page has gone');
     });
-    serve(visitor, { keeper, letter }, { settings, folders: options.folders, answer, errands: () => ({ kind: 'errands', errands: errands.now }) });
+    serve(visitor, { keeper, letter, board }, { settings, folders: options.folders, answer, errands: () => ({ kind: 'errands', errands: errands.now }) });
     window.connected();
   }, (request, response) => { door.hear(request, response); });
   await link.open();
@@ -247,6 +261,7 @@ export async function up(options: UpOptions): Promise<number> {
   void tidyCopies(data);
   void forgetTheAccount(data).then((gone) => { for (const name of gone) journal.write(`an old folder of the window was thrown away, the browser had signed in there: ${name}`); });
   keeper.raise(startOrder(running, keeper.desk.terminals, settings.inFront()));
+  workflows.begin();
 
   const code = await ended;
   one.goes();

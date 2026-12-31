@@ -1,0 +1,45 @@
+import { type Desk, type Lane, type Terminal, laneOf, withLanes } from '@gripterm/core';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { boardChanges } from './board-changes';
+import { Workflows } from './workflows';
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+const SHOP = laneOf('shop', '{"stages":["Plan"]}', undefined);
+
+it('the files are looked at again and again, and after the end nobody hears of them', async () => {
+  const [look, tell] = [vi.fn(async (): Promise<readonly Lane[]> => await Promise.resolve([SHOP])), vi.fn()];
+  const workflows = new Workflows({ look }, tell);
+  workflows.begin();
+  // Two seconds are the longest somebody waits for what they have written.
+  await vi.advanceTimersByTimeAsync(1999);
+  expect(tell.mock.calls).toStrictEqual([[[SHOP]]]);
+  await vi.advanceTimersByTimeAsync(1999);
+  expect(tell).toHaveBeenCalledTimes(2);
+  workflows.end();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect([look.mock.calls.length, vi.getTimerCount()]).toStrictEqual([2, 0]);
+});
+
+it('whoever ends in the middle of a look hears nothing of it', async () => {
+  const tell = vi.fn();
+  const looks = Promise.withResolvers<readonly Lane[]>();
+  const workflows = new Workflows({ look: async () => await looks.promise }, tell);
+  workflows.begin();
+  await vi.advanceTimersByTimeAsync(1999);
+  workflows.end();
+  looks.resolve([SHOP]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect([tell.mock.calls.length, vi.getTimerCount()]).toStrictEqual([0, 0]);
+});
+
+it('the board is news when a workflow or a place is another one, and not with every breath of an agent', () => {
+  const terminal: Terminal = { address: { machine: 'home', number: 1 }, name: 'x', agent: 'first', folder: '/', state: { kind: 'idle' }, since: 1, conversation: null };
+  const desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 2, terminals: [terminal] };
+  const isOther = boardChanges();
+  const laid = withLanes(desk, [SHOP]);
+  const working: Desk = { ...laid, terminals: [{ ...terminal, state: { kind: 'working' }, name: 'y' }] };
+  const placed: Desk = { ...working, terminals: [{ ...terminal, stands: { at: { workflow: 'shop', stage: 'plan' } } }] };
+  expect([desk, { ...desk }, laid, working, placed, { ...placed, terminals: placed.terminals.map((one) => ({ ...one, since: 7 })) }, { ...placed, terminals: [] }].map(isOther)).toStrictEqual([true, false, true, false, true, false, true]);
+});

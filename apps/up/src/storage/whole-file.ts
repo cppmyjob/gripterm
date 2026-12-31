@@ -43,13 +43,18 @@ function parsed(text: string): unknown {
   }
 }
 
+/** Under this name a file lies beside itself that nobody could read. */
+export function unreadable(file: string, now: number): string {
+  const { dir, name, ext } = path.parse(file);
+  return path.join(dir, `${name}.unreadable-${now}${ext}`);
+}
+
 /** What a file keeps, or null when there is no such file. One that cannot be read is not lost: it is put aside under another name, and that name is told. */
 export function readKept<Kept>(file: string, isKept: shape.Check<Kept>, now: number): { readonly kept: Kept | null; readonly putAside: string | null } {
   if (!existsSync(file)) return { kept: null, putAside: null };
   const kept = parsed(readFileSync(file, 'utf8'));
   if (isKept(kept)) return { kept, putAside: null };
-  const { dir, name, ext } = path.parse(file);
-  const putAside = path.join(dir, `${name}.unreadable-${now}${ext}`);
+  const putAside = unreadable(file, now);
   renameSync(file, putAside);
   return { kept: null, putAside };
 }

@@ -1,0 +1,72 @@
+import { type Address, type Board, type ClosedCard, type Desk, NO_BOARD, type Spot, type Standing, type Terminal, type Written, boardOf } from '@gripterm/core';
+import { shape } from '@gripterm/protocol';
+import { type KeptWorks, isWorks, isWritten, worksAgain } from './kept-parts';
+
+const { record, text, count, orNull, orMissing } = shape;
+
+interface KeptCard {
+  readonly number: number;
+  readonly name: string;
+  readonly written?: Written | null | undefined;
+  readonly agent: string;
+  readonly folder: string;
+  readonly conversation: string | null;
+  readonly works?: KeptWorks | undefined;
+  readonly note?: string | undefined;
+  readonly stands: Standing;
+  readonly closedAt: number;
+}
+
+/** What the list of terminals says beside them. Left out when there is nothing, and by every program before 0.1.10. */
+interface KeptBoard {
+  readonly closed?: readonly KeptCard[];
+  /** The cards by the numbers of their terminals, as the person has put them. */
+  readonly order?: readonly number[];
+}
+
+const isStanding = record<Standing>({ at: orNull(record<Spot>({ workflow: text, stage: text })) });
+const isCard = record<KeptCard>({ number: count, name: text, written: orMissing(orNull(isWritten)), agent: text, folder: text, conversation: orNull(text), works: orMissing(isWorks), note: orMissing(text), stands: isStanding, closedAt: count });
+
+const cardAsKept = ({ address, conversation, note = null, ...rest }: ClosedCard): KeptCard => ({ ...rest, number: address.number, conversation: conversation?.id ?? null, ...(note === null ? {} : { note }) });
+
+export function boardAsKept(desk: Desk): KeptBoard {
+  const { closed, order } = boardOf(desk);
+  return { ...(closed.length === 0 ? {} : { closed: closed.map(cardAsKept) }), ...(order.length === 0 ? {} : { order }) };
+}
+/** Where a terminal stands, and that nobody has said a word there. */
+export const placeAsKept = ({ stands, isSilent = false }: Terminal): object => ({ ...((stands?.at ?? null) === null ? {} : { stands }), ...(isSilent ? { silent: true } : {}) });
+
+function cardAgain({ number, conversation, works, ...rest }: KeptCard, at: (number: number) => Address): ClosedCard {
+  return { ...rest, address: at(number), conversation: conversation === null ? null : { id: conversation }, works: works === undefined ? undefined : worksAgain(works) };
+}
+
+interface PlacesAgain {
+  /** By the number of the terminal. */
+  readonly of: (number: number) => Partial<Terminal>;
+  readonly board: Board;
+  /** Something was there that nobody can read. The rest of the list is not worse for it. */
+  readonly isBroken: boolean;
+}
+
+/** What nobody has written is nothing, and what nobody can read is nothing either, but it is said. */
+function readAll<Thing>(value: unknown, isOne: shape.Check<Thing>): { readonly all: readonly Thing[]; readonly isBroken: boolean } {
+  if (value === undefined) return { all: [], isBroken: false };
+  const list: readonly unknown[] = Array.isArray(value) ? value : [];
+  const all = list.filter(isOne);
+  return { all, isBroken: !Array.isArray(value) || all.length < list.length };
+}
+
+/** Reads the board out of a list of terminals, piece by piece: what is wrong with it costs that piece and not the list. */
+export function placesAgain(kept: { readonly terminals: readonly { readonly number: number }[]; readonly closed?: unknown; readonly order?: unknown }, at: (number: number) => Address): PlacesAgain {
+  const terminals = new Map(kept.terminals.map((one: { readonly number: number; readonly stands?: unknown; readonly silent?: unknown }) => [one.number, one]));
+  const [closed, order] = [readAll(kept.closed, isCard), readAll(kept.order, count)];
+  const isWrong = (stands: unknown): boolean => stands !== undefined && !isStanding(stands);
+  return {
+    of: (number) => {
+      const { stands, silent } = terminals.get(number) ?? {};
+      return { ...(isStanding(stands) ? { stands } : {}), ...(silent === true ? { isSilent: true } : {}) };
+    },
+    board: { ...NO_BOARD, closed: closed.all.map((one) => cardAgain(one, at)), order: order.all },
+    isBroken: closed.isBroken || order.isBroken || [...terminals.values()].some(({ stands }) => isWrong(stands)),
+  };
+}

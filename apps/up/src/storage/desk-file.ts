@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { type Address, type Chosen, type Desk, NO_PLACES, type Origin, type Places, type Reason, type Terminal, type TerminalState, type Visited, type Written, inVain, isOfTheFolder, keyOf, reasonForTomorrow } from '@gripterm/core';
+import { type Address, type Board, type Desk, NO_BOARD, NO_PLACES, type Origin, type Places, type Reason, type Terminal, type TerminalState, type Visited, type Written, inVain, isOfTheFolder, keyOf, reasonForTomorrow } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
-import { readKept, writeWhole } from './whole-file';
+import { boardAsKept, placeAsKept, placesAgain } from './kept-board';
+import { type KeptWorks, isWorks, isWritten, worksAgain } from './kept-parts';
+import { readKept, unreadable, writeWhole } from './whole-file';
 
 const VERSION = 1;
 /** Without its list a machine cannot know which numbers it has given. It counts on from the seconds of the clock, far beyond any of them. */
@@ -45,9 +47,6 @@ interface KeptTerminal {
   /** The model and the effort that were chosen for it. Left out when nobody has, and by every program before 0.1.9. */
   readonly works?: KeptWorks | undefined;
 }
-interface KeptWorks extends Omit<Chosen, 'before'> {
-  readonly before?: string | undefined;
-}
 type KeptReason = Pick<Reason, 'kind' | 'since'>;
 interface Kept {
   readonly version: number;
@@ -59,10 +58,8 @@ interface Kept {
 
 const { record, text, count, whole, word, orNull, orMissing, oneOf, yesOrNo, listOf } = shape;
 const isPlaces = record<Places>({ added: listOf(text), found: listOf(text), dropped: listOf(text), unseen: orMissing(listOf(text)) });
-const isWritten = record<Written>({ name: text, at: count, conversation: orNull(text), isKnown: yesOrNo });
 const isReason = record<KeptReason>({ kind: word('asks', 'command-cut-off', 'cut-off', 'unseen'), since: count });
 const isOrigin = oneOf<Origin>(record<Extract<Origin, { by: 'agent' }>>({ by: word('agent'), number: count, name: text }), record<Extract<Origin, { by: 'person' }>>({ by: word('person') }));
-const isWorks = record<KeptWorks>({ model: orNull(record<NonNullable<Chosen['model']>>({ id: text, full: text, title: text })), effort: orNull(text), at: count, before: orMissing(text) });
 const isTerminal = record<KeptTerminal>({
   number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo, places: orMissing(isPlaces), written: orMissing(orNull(isWritten)),
   since: orMissing(count), reason: orMissing(isReason), note: orMissing(text), group: orMissing(count), origin: orMissing(isOrigin), done: orMissing(yesOrNo), expects: orMissing(listOf(text)), answers: orMissing(listOf(text)), apart: orMissing(yesOrNo), person: orMissing(yesOrNo), works: orMissing(isWorks), inVain: orMissing(yesOrNo),
@@ -104,27 +101,23 @@ function terminalAsKept(terminal: Terminal, isInVain: boolean): KeptTerminal {
   const [since, reason] = [restOf(terminal), reasonForTomorrow(terminal)];
   return {
     number: address.number, name, agent, folder, conversation: conversation?.id ?? null, running: state.kind !== 'stopped', ...(isEmpty(places) ? {} : { places }), written,
-    ...(since === null ? {} : { since }), ...(reason === null ? {} : { reason: { kind: reason.kind, since: reason.since } }), ...ownPlace(terminal), ...chosenFor(terminal), ...waitedFor(terminal, isInVain),
+    ...(since === null ? {} : { since }), ...(reason === null ? {} : { reason: { kind: reason.kind, since: reason.since } }), ...ownPlace(terminal), ...chosenFor(terminal), ...waitedFor(terminal, isInVain), ...placeAsKept(terminal),
   };
 }
 
 const asKept = (desk: Desk): string => {
   const { nextNumber, terminals, visited } = desk;
   const lost = new Set(inVain(desk).map(keyOf));
-  const kept: Kept = {
+  const kept = {
     version: VERSION,
     nextNumber,
     terminals: terminals.map((terminal) => terminalAsKept(terminal, lost.has(keyOf(terminal.address)))),
-    ...(visited === undefined ? {} : { visited }),
+    ...(visited === undefined ? {} : { visited }), ...boardAsKept(desk),
   };
   return `${JSON.stringify(kept, null, 2)}\n`;
 };
 
-function chosenBefore({ works: kept }: KeptTerminal): Pick<Terminal, 'works'> {
-  if (kept === undefined) return {};
-  const { before, ...works } = kept;
-  return { works: { ...works, ...(before === undefined ? {} : { before }) } };
-}
+const chosenBefore = ({ works }: KeptTerminal): Pick<Terminal, 'works'> => (works === undefined ? {} : { works: worksAgain(works) });
 /** Why the person should come, what they have noted, where it stands among the others, and since when the agent is at rest that is started again now. */
 const left = ({ running, since, reason, note, group, origin, person, done = false }: KeptTerminal): Partial<Terminal> => ({
   ...(running && since !== undefined ? { restedSince: since } : {}), ...(reason === undefined ? {} : { reason: { ...reason, isEarlier: true } }), ...(note === undefined ? {} : { note }),
@@ -144,12 +137,17 @@ function again(kept: KeptTerminal, address: Address, now: number): Terminal {
   };
 }
 
+/** A desk without a board says nothing of one. */
+const withBoard = (board: Board): Partial<Desk> => (board.closed.length + board.order.length === 0 ? {} : { board: { ...NO_BOARD, ...board } });
+
 export interface Remembered {
   readonly desk: Desk;
   /** Those whose programs were running when the list was written. */
   readonly running: readonly Address[];
   /** Where a list that could not be read lies now; null when there was none. */
   readonly putAside: string | null;
+  /** Something about the board could not be read, and this is where a copy of the whole list lies, or why there is none. Null when nothing was wrong with that. */
+  readonly copied: { readonly to: string } | { readonly refused: string } | null;
 }
 
 /** The list of terminals on the disk. */
@@ -171,15 +169,16 @@ export class DeskFile {
     const { kept, putAside } = readKept(this._file, isKept, now);
     const { nextNumber, terminals, visited }: Omit<Kept, 'version'> = kept ?? { nextNumber: fresh ? 1 : Math.ceil(now / SECOND), terminals: [] };
     const at = (number: number): Address => ({ machine, number });
+    const { of, board, isBroken } = placesAgain(kept ?? { terminals: [] }, at);
     return {
       desk: {
         machine: { id: machine, name: this._machineName },
         nextNumber,
-        terminals: terminals.map((terminal) => again(terminal, at(terminal.number), now)),
-        ...(visited === undefined ? {} : { visited }),
+        terminals: terminals.map((terminal) => ({ ...again(terminal, at(terminal.number), now), ...of(terminal.number) })),
+        ...(visited === undefined ? {} : { visited }), ...withBoard(board),
       },
       running: terminals.filter(({ running }) => running).map(({ number }) => at(number)),
-      putAside,
+      putAside, copied: isBroken ? this._copy() : null,
     };
   }
 
@@ -189,6 +188,17 @@ export class DeskFile {
     if (next === this._last) return;
     writeWhole(this._file, next);
     this._last = next;
+  }
+
+  /** What nobody could read is gone from the list with the next word that is written, so the whole of it stays beside. It is called by the time it was written: until then every start would leave another one. */
+  private _copy(): Remembered['copied'] {
+    try {
+      const beside = unreadable(this._file, Math.round(statSync(this._file).mtimeMs));
+      copyFileSync(this._file, beside);
+      return { to: beside };
+    } catch (error) {
+      return { refused: String(error) };
+    }
   }
 
   private _machine(): { readonly id: string; readonly fresh: boolean } {

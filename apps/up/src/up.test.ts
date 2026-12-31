@@ -191,7 +191,7 @@ describe('how big things are in the window', () => {
   it('is told before the desk, holds for every page when one of them changes it, and is so the next time', async () => {
     const first = start();
     const [page, other] = [await openPage(), await openPage()];
-    await expect.poll(() => page.heard.slice(0, 2), SOON).toMatchObject([now(14), { kind: 'desk' }]);
+    await expect.poll(() => page.heard.slice(0, 3), SOON).toMatchObject([now(14), { kind: 'board' }, { kind: 'desk' }]);
     // Somebody holds the key down: every press counts, also those that come before the answer.
     for (let press = 0; press < 4; press += 1) page.write(LARGER);
     await expect.poll(() => [page.heard.at(-1), other.heard.at(-1)], SOON).toStrictEqual([now(18), now(18)]);

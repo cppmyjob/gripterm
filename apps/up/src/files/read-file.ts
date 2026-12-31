@@ -18,12 +18,17 @@ export const stampOf = (bytes: Buffer): string => createHash('sha256').update(by
 
 export const NOT_THERE = 'This file is not there any more.';
 
+/** What the system means by its word for a refusal; null when nobody here knows that one. */
+export function meaningOf(code: string | undefined): string | null {
+  if (code === 'ENOENT' || code === 'ENOTDIR') return NOT_THERE;
+  if (code === 'EPERM' || code === 'EACCES') return here.says.mayNotOpen;
+  return code === 'EBUSY' ? 'Another program holds this file. Try again in a moment.' : null;
+}
+
 /** Why the system has refused, in words for the person. */
 export function whyNotFile(error: unknown): string {
   const { code, message } = error as NodeJS.ErrnoException;
-  if (code === 'ENOENT' || code === 'ENOTDIR') return NOT_THERE;
-  if (code === 'EPERM' || code === 'EACCES') return here.says.mayNotOpen;
-  return code === 'EBUSY' ? 'Another program holds this file. Try again in a moment.' : message;
+  return meaningOf(code) ?? message;
 }
 
 /** Written back in these letters it would be another file. */

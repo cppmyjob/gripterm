@@ -1,5 +1,5 @@
 import type { Address, Arrangement, Author, DIALS, Settings, Way } from '@gripterm/core';
-import type { DeskLetter, PageLetter, ProgramLetter, Question } from '@gripterm/protocol';
+import type { BoardLetter, DeskLetter, PageLetter, ProgramLetter, Question } from '@gripterm/protocol';
 import type { DeskKeeper } from '../desk/desk-keeper';
 import type { Folders } from '../system/system';
 import type { Answered } from './answers';
@@ -11,6 +11,7 @@ const THE_PERSON_HERE: Author = { kind: 'person', at: 'here' };
 interface Desk {
   readonly keeper: DeskKeeper;
   readonly letter: () => DeskLetter;
+  readonly board: () => BoardLetter;
 }
 
 /** What belongs to the window the person looks into, and not to the desk. */
@@ -31,7 +32,7 @@ interface Around {
 }
 
 /** One page and the program behind it: its letters become commands, and what happens becomes letters. */
-export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, { settings, folders, answer, errands }: Around): void {
+export function serve(visitor: Visitor, { keeper, letter: desk, board }: Desk, { settings, folders, answer, errands }: Around): void {
   const does: { readonly [Kind in PageLetter['kind']]: (letter: Extract<PageLetter, { kind: Kind }>) => void } = {
     command: ({ id, deed }) => { void keeper.command(THE_PERSON_HERE, deed).then((done) => { visitor.send({ kind: 'answer', id, ...done }); }); },
     turn: ({ setting, way }) => { settings.turn(setting, way); },
@@ -58,6 +59,8 @@ export function serve(visitor: Visitor, { keeper, letter: desk }: Desk, { settin
   });
   // The page measures its room for a terminal by how big the text is, so it has to know that first.
   visitor.send(settings.letter());
+  // Before the desk, here and always: nobody is to stand in no workflow, not even for a moment, who has a place.
+  visitor.send(board());
   visitor.send(desk());
   visitor.send({ kind: 'words', words: keeper.words });
   visitor.send(errands());
