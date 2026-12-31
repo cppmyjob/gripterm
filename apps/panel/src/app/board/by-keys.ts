@@ -72,8 +72,10 @@ export class ByKeys {
     const card = this._board.outlined();
     const next = card === null || card.at === null ? null : this._next(card, key);
     if (card === null || next === null) return;
+    if (this._carried === null) this._moves.forget();
     this._carried ??= card;
-    this._board.move.set({ number: card.number, at: card.at, who: this._board.move()?.who, ...next });
+    const before = this._board.move();
+    this._board.move.set({ number: card.number, at: card.at, who: before?.number === card.number ? before.who : undefined, ...next });
     this._board.wantsKeys.set(card.number);
   }
 

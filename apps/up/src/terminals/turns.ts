@@ -19,10 +19,13 @@ const A_WORD = 3;
 /** A key without a sign of its own, and what stands around a pasted text. */
 // eslint-disable-next-line no-control-regex -- that is what all of them begin with
 const NO_SIGNS = /\u001B(?:\[[\x30-\x3F]*[\x20-\x2F]*[\x40-\x7E]|O.)/gu;
-const lettersIn = (text: string): number => text.replaceAll(NO_SIGNS, '').match(/\p{L}/gu)?.length ?? 0;
+const signsIn = (text: string): string => text.replaceAll(NO_SIGNS, '');
+const lettersIn = (text: string): number => signsIn(text).match(/\p{L}/gu)?.length ?? 0;
 
 /** Esc and Ctrl with C. */
 const STOPS: ReadonlySet<string> = new Set(['\u001B', '\u0003']);
+/** An answer is chosen by its number or its letter. With the arrows somebody only looks around. */
+const CHOOSES = /[\p{L}\p{N}]/u;
 const AT_REST: ReadonlySet<TerminalState['kind']> = new Set(['background', 'idle']);
 /** It may ask something there: whether it may work in this folder, before it is there at all, or whether it may run a command. */
 const MAY_ASK: ReadonlySet<TerminalState['kind']> = new Set(['starting', 'waiting']);
@@ -78,6 +81,8 @@ export class Turns {
   private _asked: string | null = null;
   /** The last question of this wait, also when nobody can see it just now. */
   private _askedLast: string | null = null;
+  /** The person has pressed something that may have answered it. */
+  private _isChosen = false;
   /** The agent itself has asked that, and not its program. Whoever chooses an answer there takes part in the work. */
   private _isAskedByTheAgent = false;
   /** The last key of the person was pressed at a question, before the agent was there. */
@@ -141,6 +146,7 @@ export class Turns {
   /** One may also write into a question, and then it is a word to the agent. */
   private _choose(text: string): void {
     this._chosenAt = Date.now();
+    this._isChosen ||= STOPS.has(text) || this._around.agent.sends.includes(text) || CHOOSES.test(signsIn(text));
     if (this._isAskedByTheAgent) this._around.tell({ kind: 'took-part' }, null);
     if (!this._around.agent.sends.includes(text)) { this._spelled += lettersIn(text); return; }
     if (this._spelled >= A_WORD && this._isThere) this._takeAnswer();
@@ -198,6 +204,7 @@ export class Turns {
     if (!MAY_ASK.has(state)) {
       this._ask(null);
       this._askedLast = null;
+      this._isChosen = false;
     }
     if (AT_REST.has(state) && this._hasSentEarly) this._arrive();
     if (state === 'working') this._begin();
@@ -250,6 +257,14 @@ export class Turns {
     this._takeAnswer();
   }
 
+  /** One after the other without any work between them: its state says nothing of that. For every change of a file it asks in the same words, so when the first is answered this is another one. */
+  private _compare(words: string): void {
+    const isAnother = words !== this._askedLast || (this._isChosen && this._isThere);
+    if (this._askedLast !== null && isAnother) this._around.tell({ kind: 'asks-anew' }, null);
+    this._askedLast = words;
+    this._isChosen = false;
+  }
+
   private _lookIn(ms: number, since: number): ReturnType<typeof setTimeout> {
     return setTimeout(() => {
       const now = Date.now();
@@ -282,12 +297,10 @@ export class Turns {
   }
 
   private _ask(words: string | null): void {
+    if (words !== null) this._compare(words);
     if (words === this._asked) return;
     this._asked = words;
     this._around.asks(words);
-    // One after the other without any work between them: its state says nothing of that.
-    if (words !== null && words !== this._askedLast && this._askedLast !== null) this._around.tell({ kind: 'asks-anew' }, null);
-    this._askedLast = words ?? this._askedLast;
     clearTimeout(this._doubt ?? undefined);
     if (this._isThere) return;
     // Its program says nothing about itself before it is there, so its state is told from here.

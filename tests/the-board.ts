@@ -51,7 +51,7 @@ interface How { readonly before?: number; readonly holds?: boolean }
 
 const CARD = (number: number): string => `g-board [data-lane] [data-card="${number}"]`;
 /** "shop/plan" is the column of the person there, and "shop/plan/PM" that of PM. The last column is *. */
-const cellOf = (where: string): string => { const [lane = '', stage, who = ''] = where.split('/'); return `g-board [data-lane="${lane}"] ${stage === undefined ? '' : `[data-stage="${stage}"] `}[data-cell="${who}"]`; };
+const cellOf = (where: string): string => { const [lane = '', stage, who = ''] = where.split('/'); return `g-board [data-lane="${lane}"] ${stage === undefined ? '' : `[data-stage="${stage}"] `}${who === '*' ? '[data-name="Other"]' : `[data-cell="${who}"]`}`; };
 
 /** What a person sees on the board and does there. */
 export class BoardHands {
@@ -70,7 +70,7 @@ export class BoardHands {
     return await this._window.page.evaluate(`[...document.querySelectorAll('g-board [data-cell]')].map((cell) => {
       const [lane, stage] = [cell.closest('[data-lane]').dataset.lane, cell.closest('[data-stage]')?.dataset.stage];
       const cards = [...cell.querySelectorAll('g-card')].map((card) => card.dataset.card + (card.classList.contains('closed') ? '*' : ''));
-      const who = cell.dataset.cell === '' ? '' : '/' + cell.dataset.cell;
+      const who = cell.dataset.cell === '' ? '' : '/' + (cell.dataset.name === 'Other' ? '*' : cell.dataset.cell);
       return cards.length === 0 ? '' : (stage === undefined ? '-' : lane + '/' + stage + who) + ': ' + cards.join(' ');
     }).filter((cell) => cell !== '')`);
   }

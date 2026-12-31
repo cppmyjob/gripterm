@@ -10,11 +10,11 @@ import type { ClosedCard, Step } from './board';
 import { boardOf, closedWith, inOrder, withBoard, withoutClosed } from './cards';
 import { standsNowhere } from './turn';
 
-/** The same step, with the number its terminal has now. */
+/** The same step, with the number its terminal has now. The closed card is that terminal from now on, so nobody gets it back beside it. */
 function renumbered(step: Step, was: number, is: number): Step {
   const now = (number: number): number => (number === was ? is : number);
   switch (step.kind) {
-    case 'card': return { ...step, number: now(step.number), before: { ...step.before, below: step.before.below.map(now) } };
+    case 'card': return { ...step, number: now(step.number), before: { ...step.before, below: step.before.below.map(now), closed: step.number === was ? null : step.before.closed } };
     case 'closing': return { ...step, numbers: step.numbers.map(now) };
     case 'workflow': return step;
   }

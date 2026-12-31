@@ -46,14 +46,15 @@ describe('where a carried card would go', () => {
     expect([at(120, 20), at(280, 40), at(120, 100)]).toStrictEqual([['plan', 1, [110, 5, 180, 3]], ['plan', 3, [110, 55, 180, 3]], ['plan', null, [110, 102, 180, 3]]]);
   });
 
-  it('and into the column that lies there, beside the others or below them. Beside all of them it is that of the person', () => {
+  it('and into the column that lies there, beside the others or below them. Nobody aims so well: a bit beside it the next one counts, and over the stage nobody else is given the turn', () => {
     const code = one('[data-stage=code]');
-    code.insertAdjacentHTML('beforeend', '<ul data-cell="PM" id="pm"></ul><ul data-cell="*" id="other"></ul>');
+    code.insertAdjacentHTML('beforeend', '<ul data-cell="PM" id="pm"></ul><ul data-cell="QA" id="qa"></ul>');
     const who = (x: number, y: number): unknown => { under = one('#code'); return targetAt(document, { x, y }, 9)?.who; };
-    for (const [id, box] of [['#code', [100, 120, 200, 40]], ['#pm', [300, 120, 100, 40]], ['#other', [400, 120, 100, 40]]] as const) standsAt(one(id), box);
-    expect([who(150, 130), who(300, 130), who(499, 130), who(20, 130), who(700, 130)]).toStrictEqual([null, 'PM', '*', null, null]);
-    for (const [id, box] of [['#code', [100, 120, 200, 10]], ['#pm', [100, 130, 200, 10]], ['#other', [100, 140, 200, 10]]] as const) standsAt(one(id), box);
-    expect([who(150, 125), who(150, 135), who(150, 145)]).toStrictEqual([null, 'PM', '*']);
+    for (const [id, box] of [['#code', [100, 120, 200, 40]], ['#pm', [310, 120, 90, 40]], ['#qa', [400, 120, 100, 40]]] as const) standsAt(one(id), box);
+    expect([who(150, 130), who(310, 130), who(499, 130), who(303, 130), who(307, 130), who(700, 130), who(350, 900)]).toStrictEqual([null, 'PM', 'QA', null, 'PM', 'QA', 'PM']);
+    expect(targetAt(document, { x: 99, y: 130 }, 9)).toStrictEqual({ at: { workflow: 'shop', stage: 'code' }, gap: null });
+    for (const [id, box] of [['#code', [100, 120, 200, 10]], ['#pm', [100, 130, 200, 10]], ['#qa', [100, 140, 200, 10]]] as const) standsAt(one(id), box);
+    expect([who(150, 125), who(150, 135), who(150, 145), who(20, 135)]).toStrictEqual([null, 'PM', 'QA', undefined]);
     // In no workflow nobody has a column.
     under = one('#loose');
     expect(targetAt(document, { x: 10, y: 300 }, 9)).toStrictEqual({ at: null, before: null, gap: null });

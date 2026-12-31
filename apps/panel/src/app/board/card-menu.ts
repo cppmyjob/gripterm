@@ -48,7 +48,7 @@ export class CardMenu {
       ...(isCalling ? card.awaits.slice(0, 1).map(({ who }) => ({ words: `Pass this on to ${who} too`, act: says(who, false) })) : []),
       ...people.filter((who) => !isAwaited(who)).map((who) => ({ words: `Waits for ${who}`, act: says(who, false) })),
       ...card.awaits.map(({ who, forMs }) => ({ words: `Waits no longer for ${who}`, more: howLong(forMs + this._board.passed()), act: says(who, true) })),
-      { words: people.length === 0 ? 'Waits for\u2026' : 'Waits for something else\u2026', act: () => { this._moves.naming.set({ card, where: null }); } },
+      { words: people.length === 0 ? 'Waits for\u2026' : 'Waits for something else\u2026', act: () => { this._moves.askWhat(card); } },
     ];
   }
 

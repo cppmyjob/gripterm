@@ -43,6 +43,7 @@ export const codex: Agent = {
     };
   }),
   models,
+  hasConversation: (id, env) => wholeId(id, env) !== null,
   beginsWith: (words) => ['--', words],
   guarded: GUARDED,
   door,

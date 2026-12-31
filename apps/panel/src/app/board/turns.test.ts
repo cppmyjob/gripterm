@@ -1,9 +1,10 @@
 import type { AwaitedView, CardView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cardWith, cells, closedCard, layBoard, laneWith, stageWith, standsAt } from '../testing/board';
+import { cardWith, carries, cells, closedCard, layBoard, laneWith, letsGo, stageWith } from '../testing/board';
 import { wordsIn } from '../testing/files-page';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
+import { OTHER } from './columns';
 
 const TEAM = laneWith('Team', [stageWith('Plan', { with: { PM: 'answers questions', QA: '' } }), 'Code', 'PR'], { people: ['PM', 'QA'] });
 const BLOG = laneWith('Blog', ['Draft', 'Publish']);
@@ -12,10 +13,8 @@ const spot = (stage: string): object => ({ workflow: 'team', stage });
 const waits = (...who: readonly string[]): readonly AwaitedView[] => who.map((one, place) => ({ who: one, forMs: 180_000 - place * 60_000 }));
 const away = (number: number, where: string, ...who: readonly string[]): CardView => cardWith(number, where, { awaits: waits(...who) });
 const PASSED = { turn: waits('PM') };
-let under: Element | null = null;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'Date'] });
-  Object.assign(document, { elementFromPoint: () => under });
   await openPage();
   await lay([terminal(1, { kind: 'waiting', about: null }, PASSED), terminal(2, { kind: 'working' }), terminal(3), terminal(4)]);
   program.say({ kind: 'words', words: [{ terminal: at(1), words: 'One price for all?' }] });
@@ -35,8 +34,9 @@ const note = (): string | null => { const one = root().querySelector('g-board .n
 const heads = (): readonly string[] => [...root().querySelectorAll('g-lane .heads .who')].map((one) => one.textContent);
 const menu = async (number: number): Promise<readonly string[]> => { card(number).querySelector<HTMLElement>('.move')?.click(); await page.whenStable(); return [...root().querySelectorAll('g-menu button')].map((one) => one.textContent); };
 const choose = async (words: string): Promise<void> => { find('g-menu button', words).click(); await page.whenStable(); };
-/** In whose column a card stands, or its name when it stands with another one: "PM: 1", "QA: task 1". */
-const columns = (stage: string): readonly string[] => [...root().querySelectorAll<HTMLElement>(`g-lane [data-stage="${stage}"] [data-cell]`)].flatMap((cell) => [...cell.querySelectorAll<HTMLElement>('g-card, .stub')].map((one) => `${cell.dataset.cell === '' ? 'You' : cell.dataset.cell}: ${one.dataset.card ?? one.textContent}`));
+const calledBy = (who = ''): string => ({ '': 'You', [OTHER]: '*' })[who] ?? who;
+/** In whose column a card stands, or its name when it stands with another one: "PM: 1", "QA: task 1". Beside all who take part it is a *. */
+const columns = (stage: string): readonly string[] => [...root().querySelectorAll<HTMLElement>(`g-lane [data-stage="${stage}"] [data-cell]`)].flatMap((cell) => [...cell.querySelectorAll<HTMLElement>('g-card, .stub')].map((one) => `${calledBy(cell.dataset.cell)}: ${one.dataset.card ?? one.textContent}`));
 
 describe('whose turn it is', () => {
   it('a card stands with the first one it waits for, and its name with the others. There is a last column for whoever takes no part', async () => {
@@ -63,6 +63,12 @@ describe('whose turn it is', () => {
     await vi.advanceTimersByTimeAsync(120_000);
     await page.whenStable();
     expect(wordsIn(card(1))).toContain('5 min');
+  });
+
+  it('a new question stands there beside the note of the person', async () => {
+    await lay([terminal(1, { kind: 'waiting', about: null }, { note: 'demo on Friday' }), terminal(2, { kind: 'waiting', about: null }, { note: 'ask Ann', ...PASSED })]);
+    await open(away(1, 'team/plan', 'PM'), away(2, 'team/plan', 'PM'));
+    expect([1, 2].map((number) => wordsIn(card(number)))).toStrictEqual(['1 task 1 waits for you now demo on Friday One price for all? 3 min × ⋯', '2 task 2 ask Ann 3 min × ⋯']);
   });
 
   it('the list says it in the place of "free", without a warm colour, and nobody is counted', async () => {
@@ -155,19 +161,6 @@ describe('to turn to somebody else', () => {
 });
 
 describe('to carry a card to somebody', () => {
-  const mouse = (kind: string, x: number, y: number): PointerEvent => new PointerEvent(kind, { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', clientX: x, clientY: y });
-  const cell = (stage: string, who: string): HTMLElement => find(`g-lane [data-stage="${stage}"] [data-cell="${who}"]`);
-  const carries = async (number: number, stage: string, who: string): Promise<void> => {
-    under = cell(stage, who);
-    standsAt(find(`g-lane [data-stage="${stage}"]`), [0, 0, 1000, 100]);
-    for (const one of root().querySelectorAll('g-lane [data-cell]')) standsAt(one, [0, 0, 0, 0]);
-    standsAt(under, [400, 0, 200, 100]);
-    card(number).querySelector('.title')?.dispatchEvent(mouse('pointerdown', 10, 10));
-    globalThis.dispatchEvent(mouse('pointermove', 450, 50));
-    await page.whenStable();
-  };
-  const letsGo = async (): Promise<void> => { globalThis.dispatchEvent(mouse('pointerup', 450, 50)); await page.whenStable(); };
-
   it('with the mouse it goes to their column, and back to that of the person. Both the stage and the column are shown', async () => {
     await open(cardWith(3, 'team/plan'), away(1, 'team/code', 'PM'));
     await carries(3, 'code', 'PM');
@@ -190,12 +183,12 @@ describe('to carry a card to somebody', () => {
 
   it('to the last column: it stands there while the person writes what it waits for, and goes back when they do not', async () => {
     await open(cardWith(3, 'team/plan'), away(1, 'team/code', 'release 2'));
-    await carries(3, 'code', '*');
+    await carries(3, 'code', OTHER);
     await letsGo();
     expect([columns('code'), program.deeds, wordsIn(card(3))]).toStrictEqual([['*: 1', '*: 3'], [], '3 task 3 free now ⋯ Whom or what does it wait for? Note it Cancel']);
     await key('Escape');
     expect([columns('plan'), columns('code')]).toStrictEqual([['You: 3'], ['*: 1']]);
-    await carries(3, 'code', '*');
+    await carries(3, 'code', OTHER);
     await letsGo();
     (find('g-naming input') as HTMLInputElement).value = 'the night';
     find('g-naming form').dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
@@ -207,7 +200,7 @@ describe('to carry a card to somebody', () => {
     await answers();
     expect([program.deeds.at(-1), note(), root().querySelector('g-naming')]).toStrictEqual([{ kind: 'place', terminal: at(3), at: spot('code'), before: null, who: 'the night' }, 'task 3 is at \u201CCode\u201D, and waits for the night', null]);
     // There already it waits for something, and nobody asks again.
-    await carries(1, 'plan', '*');
+    await carries(1, 'plan', OTHER);
     await letsGo();
     expect([program.deeds.at(-1), root().querySelector('g-naming')]).toStrictEqual([{ kind: 'place', terminal: at(1), at: spot('plan'), before: null }, null]);
   });
@@ -233,6 +226,7 @@ describe('to carry a card to somebody', () => {
     await goes(3, 'ArrowLeft', 'ArrowLeft');
     expect(program.deeds.slice(1)).toStrictEqual([{ kind: 'place', terminal: at(1), at: spot('code'), who: 'QA' }, { kind: 'place', terminal: at(3), at: spot('code'), who: null }]);
   });
+
 });
 
 describe('a closed card', () => {
@@ -253,6 +247,16 @@ describe('a closed card', () => {
     expect([root().querySelector('g-board'), inFront()]).toStrictEqual([null, 'task 10']);
     await key('KeyA', ALT);
     expect([cells(root())[1], find('g-card.on').dataset.card]).toStrictEqual(['team/code: 10', '10']);
+  });
+
+  it('leads nobody away who has left the board meanwhile, and not the next time either', async () => {
+    await presses(card(9));
+    await key('KeyA', ALT);
+    await layBoard([cardWith(10, 'team/code'), cardWith(3, 'team/plan')], [TEAM, BLOG]);
+    await lay([terminal(3), terminal(10, { kind: 'starting' })]);
+    await opens(null, 10);
+    await key('KeyA', ALT);
+    expect([root().querySelector('g-board') !== null, inFront()]).toStrictEqual([true, 'task 3']);
   });
 
   it('says when its conversation is gone, and begins a fresh one in its place', async () => {

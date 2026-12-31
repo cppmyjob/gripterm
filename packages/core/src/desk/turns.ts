@@ -113,8 +113,10 @@ const CUT_OFF: Readonly<Partial<Record<TerminalState['kind'], Reason['kind']>>> 
 const FIRST: readonly Reason['kind'][] = ['asks', 'cut-off', 'command-cut-off', 'unseen'];
 
 /** Why the person should come to it the next time, when everything ends now. */
-export function reasonForTomorrow({ state, since, reason = null, isInTurn = false }: Pick<Terminal, 'isInTurn' | 'reason' | 'since' | 'state'>): Reason | null {
+export function reasonForTomorrow({ state, since, asked, reason = null, isInTurn = false }: Pick<Terminal, 'asked' | 'isInTurn' | 'reason' | 'since' | 'state'>): Reason | null {
   const kind = isInTurn || state.kind === 'background' ? CUT_OFF[state.kind] : undefined;
   if (kind === undefined) return reason;
+  // What it asks now is newer than all it has asked before, and nobody can have passed it on with that.
+  if (kind === 'asks') return { kind, since: asked ?? since };
   return reason !== null && FIRST.indexOf(reason.kind) <= FIRST.indexOf(kind) ? reason : { kind, since };
 }

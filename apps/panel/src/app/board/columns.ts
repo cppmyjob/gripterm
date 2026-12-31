@@ -2,8 +2,8 @@ import { isSameName } from '@gripterm/core';
 import type { WorkflowView } from '@gripterm/protocol';
 import type { Card } from './cards';
 
-/** The last column: whoever or whatever does not take part in the workflow, a release for example. No person is called so. */
-export const OTHER = '*';
+/** The last column: whoever or whatever does not take part in the workflow, a release for example. Nobody can be called so: a name is one line. */
+export const OTHER = '\n';
 /** Above it, and in the file for its width. */
 export const OTHER_NAME = 'Other';
 

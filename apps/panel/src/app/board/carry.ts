@@ -100,7 +100,7 @@ export class Carry {
     if (!isLifted || target === null) return;
     const { at, before, who } = target;
     // In the last column it waits for something already, and that is not asked again.
-    void this._moves.put(card, { at, before, ...(who === undefined || (who === OTHER && this._board.columnOf(card) === OTHER) ? {} : { who }) });
+    void this._moves.put(card, { at, ...(before === undefined ? {} : { before }), ...(who === undefined || (who === OTHER && this._board.columnOf(card) === OTHER) ? {} : { who }) });
   }
 
   /** Also while the mouse rests there. */

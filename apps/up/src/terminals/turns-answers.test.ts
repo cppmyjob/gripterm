@@ -169,6 +169,23 @@ describe('what it asks while it waits', () => {
     expect(told.filter((one) => one === 'asks-anew').length).toBe(1);
   });
 
+  it('is another one also with the same words, once the person has answered the first. Whoever only looks around in it has not', async () => {
+    const anew = async (...keys: readonly string[]): Promise<number> => {
+      const { asked, is, shows, told, turns } = watched();
+      is('working', 'waiting');
+      for (const pressed of [[], keys, []]) {
+        for (const one of pressed) turns.typed(one);
+        shows(choice('Do you want to make this edit to cart.ts?'));
+        await seconds(1);
+      }
+      expect(asked).toStrictEqual(['Do you want to make this edit to cart.ts?']);
+      return told.filter((one) => one === 'asks-anew').length;
+    };
+    const answered = await Promise.all([[ENTER], ['1'], ['y'], ['\u001B'], ['\u001B[B', ENTER]].map(async (keys) => await anew(...keys)));
+    const only = await Promise.all([[], ['\u001B[B', '\u001B[A'], ['\u000F']].map(async (keys) => await anew(...keys)));
+    expect([answered, only]).toStrictEqual([[1, 1, 1, 1, 1], [0, 0, 0]]);
+  });
+
   it('is read also while a picture moves above it', async () => {
     const { asked, is, shows } = watched();
     is('waiting');

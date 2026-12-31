@@ -6,7 +6,7 @@ import { isFirst } from '../terminals/presses';
 import { Board } from './board';
 import { CardView } from './card';
 import { type Card, isAt, nameOf } from './cards';
-import { OTHER, OTHER_NAME, columnFor, inCounts, othersIn } from './columns';
+import { OTHER, OTHER_NAME, columnFor, holderOf, inCounts, othersIn } from './columns';
 import { Carry } from './carry';
 import { Menu } from './menu';
 import { Moves } from './moves';
@@ -110,7 +110,12 @@ export class Lane {
   /** "PM 2, QA": whom those here wait for. */
   protected readonly awaited = computed(() => inCounts(this.cards()));
   /** Where a card would go in this lane that is let go now. */
-  protected readonly hot = computed(() => { const target = this._carry.target(); return target?.at?.workflow === this.lane().id ? { stage: target.at.stage, who: target.who ?? null } : null; });
+  protected readonly hot = computed(() => {
+    const [target, ghost] = [this._carry.target(), this._carry.ghost()];
+    if (target === null || ghost === null || target.at?.workflow !== this.lane().id) return null;
+    // Over the stage itself it goes on waiting for the same ones.
+    return { stage: target.at.stage, who: target.who === undefined ? holderOf(ghost.card, { people: this.lane().workflow?.people ?? [] }) : target.who };
+  });
   protected readonly tracks = computed(() => tracksOf(this.columns(), { ...this.lane().workflow?.widths, ...this._pulled() }));
   protected readonly isStacked = computed(() => this._width() > 0 && this._width() < leastWidth(this.columns()));
   protected readonly counts = computed(() => {

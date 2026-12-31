@@ -72,6 +72,12 @@ describe('a press on the card of a closed terminal', () => {
     expect(boardOf(does(after, { kind: 'undo' })).steps.map(({ kind }) => kind)).toStrictEqual(['workflow']);
   });
 
+  it('and when the work of the new one is done, the old card does not come back with that', () => {
+    const over = does(desk, puts(2, 'plan'), goOn(2), { ...puts(10, 'pr'), who: null } as Deed, close(10));
+    const undone = [1, 2, 3].map((count) => does(over, ...Array.from({ length: count }, (): Deed => ({ kind: 'undo' }))));
+    expect([cards(over), ...undone.map(cards), done(undone[1] ?? over, { kind: 'undo' }).but]).toStrictEqual([...Array.from({ length: 4 }, () => '1 plan, 3 plan'), '"task 2" is closed for good, so that stays as it is.']);
+  });
+
   it('is only for a person at this computer, with an agent this program knows, and for a card that is there', () => {
     const strange = withBoard(desk, { closed: boardOf(desk).closed.map((one) => ({ ...one, agent: 'second' })) });
     expect([command(desk, goOn(2), { by: { kind: 'person', at: 'away' } }), command(strange, goOn(2)), command(desk, goOn(1)), command(desk, { ...goOn(2), terminal: { machine: 'office', number: 2 } } as Deed)]).toStrictEqual([

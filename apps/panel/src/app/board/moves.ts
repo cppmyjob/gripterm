@@ -39,21 +39,19 @@ export class Moves {
   private readonly _board = inject(Board);
   private readonly _note = signal<Note | null>(null);
 
-  /** The card is there at once. Among the others it goes before that one, to the end with null, or stays as it is when nothing is said. Nobody knows yet what something else is that it waits for: that is asked first, and it stands there meanwhile. */
-  public async put(card: Card, where: Where): Promise<boolean> {
-    const { at, before, who } = where;
-    const move = { number: card.number, ...where };
-    // A closed one goes into no workflow only by leaving the board, and the program says so.
-    if (at !== null || card.closed === null) this._board.move.set(move);
-    if (who === OTHER) { this.naming.set({ card, where }); return true; }
-    const { machine } = card.address;
-    const isDone = await this._do({ kind: 'place', terminal: card.address, at, ...(before === undefined ? {} : { before: before === null ? null : { machine, number: before } }), ...(who === undefined ? {} : { who }) }, () => {
-      const said = this._whatHappens(card, where);
-      return said === '' ? null : `${nameOf(card)} ${said}`;
-    });
-    // They may have moved the next one by now.
-    this._board.move.update((now) => (now === move ? null : now));
-    return isDone;
+  /** Among the others it goes before that one, to the end with null, or stays as it is when nothing is said. Nobody knows yet what something else is that it waits for: that is asked first, and it stands there meanwhile. */
+  public async put(card: Card, where: Where): Promise<void> {
+    this.forget();
+    if (where.who === OTHER) {
+      this._board.move.set({ number: card.number, ...where });
+      this.naming.set({ card, where });
+    } else await this._put(card, where);
+  }
+
+  /** It is asked whom or what this one waits for. It stays where it is. */
+  public askWhat(card: Card): void {
+    this.forget();
+    this.naming.set({ card, where: null });
   }
 
   /** The person waits for this one there from now on, or not any more. */
@@ -62,14 +60,17 @@ export class Moves {
       if (this._board.find(card.number) === null) return `${nameOf(card)} is done, and leaves the board`;
       return `${nameOf(card)} ${isOver ? `does not wait for ${who} any more` : `waits for ${this._called(card, who)}`}`;
     });
-    // It may stand in another column now.
-    this._board.wantsKeys.set(card.number);
+    // It may stand in another column now. Whoever writes about another one already is left alone.
+    if ((this.naming()?.card.number ?? card.number) === card.number) this._board.wantsKeys.set(card.number);
     return isDone;
   }
 
   /** They have written it. What the program does not take they can mend. */
-  public async nameIt({ card, where }: Unnamed, words: string): Promise<void> {
-    const isDone = where === null ? await this.waitFor(card, words, false) : await this.put(card, { ...where, who: words });
+  public async nameIt(asked: Unnamed, words: string): Promise<void> {
+    const { card, where } = asked;
+    const isDone = where === null ? await this.waitFor(card, words, false) : await this._put(card, { ...where, who: words });
+    // They may have gone on with something else meanwhile.
+    if (this.naming() !== asked) return;
     if (!isDone && where !== null) this._board.move.set({ number: card.number, ...where });
     if (!isDone) return;
     this.naming.set(null);
@@ -80,9 +81,14 @@ export class Moves {
   public leaveUnnamed(): void {
     const naming = this.naming();
     if (naming === null) return;
-    this.naming.set(null);
-    this._board.move.set(null);
+    this.forget();
     this._board.wantsKeys.set(naming.card.number);
+  }
+
+  /** The person goes on with another move, so what they were to write is not waited for any more. */
+  public forget(): void {
+    if ((this.naming()?.where ?? null) !== null) this._board.move.set(null);
+    this.naming.set(null);
   }
 
   /** The conversation of a closed terminal goes on, or a fresh one begins in its place. */
@@ -121,6 +127,22 @@ export class Moves {
   /** Null is as wide as usual. */
   public async pull(lane: LaneView, widths: Readonly<Record<string, number | null>>): Promise<void> {
     await this._do({ kind: 'change-workflow', workflow: lane.id, change: { what: 'widths', widths } }, () => null);
+  }
+
+  /** The card is there at once. Tells whether it stays there. */
+  private async _put(card: Card, where: Where): Promise<boolean> {
+    const { address: { machine }, number } = card;
+    const { at, before, who } = where;
+    const move = { number, ...where };
+    // A closed one goes into no workflow only by leaving the board, and the program says so.
+    if (at !== null || card.closed === null) this._board.move.set(move);
+    const isDone = await this._do({ kind: 'place', terminal: card.address, at, ...(before === undefined ? {} : { before: before === null ? null : { machine, number: before } }), ...(who === undefined ? {} : { who }) }, () => {
+      const said = this._whatHappens(card, where);
+      return said === '' ? null : `${nameOf(card)} ${said}`;
+    });
+    // They may have moved the next one by now.
+    this._board.move.update((now) => (now === move ? null : now));
+    return isDone;
   }
 
   /** Empty when it is where it was. */

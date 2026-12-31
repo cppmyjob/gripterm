@@ -50,6 +50,11 @@ describe('how it is started', () => {
     expect((await launched(CUT)).args).toStrictEqual(TITLE);
   });
 
+  it('has a conversation as long as its file is there, also by the beginning of its number', () => {
+    remember(WHOLE);
+    expect([WHOLE, CUT, '01a2b6fb-07ba-77d0-a40b-57290be505d1'].map((id) => codex.hasConversation?.(id, { CODEX_HOME: home }))).toStrictEqual([true, true, false]);
+  });
+
   it.each(['../../secrets', '*', ''])('does not look for a conversation called "%s"', async (id) => {
     remember(WHOLE);
     expect((await launched(id)).args).toStrictEqual(TITLE);

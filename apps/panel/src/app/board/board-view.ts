@@ -88,6 +88,8 @@ export class BoardView {
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
+    // It was to lead them away from the board, and they have left that themselves.
+    this.moves.opened.set(null);
     glides(this._host, () => this.board.stands());
     afterNextRender(() => {
       const rolls = this._host.querySelector('.rolls');
@@ -106,7 +108,6 @@ export class BoardView {
       this.menu.asked.set(null);
       this.moves.asking.set(null);
       this.moves.leaveUnnamed();
-      this.moves.opened.set(null);
     });
   }
 

@@ -32,16 +32,16 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     @if (!isQuiet()) {
       <div class="line">
         @if (card().terminal; as terminal) { <g-state-of [terminal]="terminal" [isAskedBelow]="words() !== null" /> } @else { <span class="over"><i aria-hidden="true"></i>closed <time>{{ closedFor() }}</time></span> }
+        @if (card().isGone) { <span class="chip gone" title="The file of its workflow does not have that stage any more. When it is there again the card goes back to it">its stage is gone</span> }
+        @if (note(); as own) { <span class="chip">{{ own }}</span> }
         @if (!isAway()) {
-          @if (card().isGone) { <span class="chip gone" title="The file of its workflow does not have that stage any more. When it is there again the card goes back to it">its stage is gone</span> }
-          @if (note(); as own) { <span class="chip">{{ own }}</span> }
           @if (!isUnnamed()) { <g-awaited [card]="card()" /> }
           @if (card().closed?.isLost === false) { <button type="button" class="on-again" title="Its conversation goes on in a new terminal" (click)="isFirst($event) && moves.goOn(card(), false)">Go on</button> }
           <button type="button" class="move" aria-haspopup="menu" [attr.aria-label]="'Move ' + name()" (click)="isFirst($event) && ask($event)">{{ card().at === null && board.lanes().length > 0 ? 'Put on a stage' : 'Move' }}</button>
         }
       </div>
     }
-    @if ((isAway() ? note() : null) ?? words(); as asked) { <p class="words">{{ asked }}</p> }
+    @if ((isQuiet() ? note() : null) ?? words(); as asked) { <p class="words">{{ asked }}</p> }
     @if (card().under.length > 0) {
       <div class="under">
         @for (one of card().under; track one.address.number) {

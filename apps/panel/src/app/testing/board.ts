@@ -1,5 +1,5 @@
 import type { BoardLetter, CardView, LaneView, WorkflowView } from '@gripterm/protocol';
-import { page, program } from './open-page';
+import { find, page, program, root as onPage } from './open-page';
 
 type StageView = WorkflowView['stages'][number];
 
@@ -36,6 +36,29 @@ export function allStandAt(where: (one: HTMLElement) => DOMRectInit): () => void
   Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', { configurable: true, writable: true, value(this: HTMLElement) { return DOMRect.fromRect(where(this)); } });
   return () => { Reflect.deleteProperty(HTMLElement.prototype, 'getBoundingClientRect'); };
 }
+
+/** A stage as wide as a screen, one cell in it, and the others far away. */
+const STAGE = { left: 0, width: 1000 };
+const CELL = { left: 400, width: 200 };
+const AWAY = { left: 2000, width: 0 };
+const HIGH = 100;
+/** Where the mouse takes a card, where it lets it go, and how far down. */
+const MOUSE = { takes: 10, lets: 450, y: 50 };
+const mouse = (kind: string, x: number): PointerEvent => new PointerEvent(kind, { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', clientX: x, clientY: MOUSE.y });
+/** The mouse has taken this card and is above that cell with it: a stage, and in whose column. */
+export async function carries(number: number, stage: string, who: string): Promise<void> {
+  const all = [...onPage().querySelectorAll<HTMLElement>('g-lane [data-cell]')];
+  const cell = all.find((one) => one.dataset.cell === who && one.closest<HTMLElement>('[data-stage]')?.dataset.stage === stage);
+  Object.assign(document, { elementFromPoint: () => cell ?? null });
+  const lies = (one: Element, { left, width }: typeof CELL): void => { standsAt(one, [left, 0, width, HIGH]); };
+  lies(find(`g-lane [data-stage="${stage}"]`), STAGE);
+  for (const one of all) lies(one, one === cell ? CELL : AWAY);
+  find(`g-board [data-lane] [data-card="${number}"] .title`).dispatchEvent(mouse('pointerdown', MOUSE.takes));
+  await movesTo(MOUSE.lets);
+}
+/** From left to right, at the height of the stage. */
+export async function movesTo(x: number): Promise<void> { globalThis.dispatchEvent(mouse('pointermove', x)); await page.whenStable(); }
+export async function letsGo(): Promise<void> { globalThis.dispatchEvent(mouse('pointerup', MOUSE.lets)); await page.whenStable(); }
 
 /** Something on the page has a place on the screen: left, top, width and height. */
 export function standsAt(one: Element, [left, top, width, height]: readonly [number, number, number, number]): void {

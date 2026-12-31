@@ -112,6 +112,10 @@ describe('when everything ends now, the next time', () => {
 
   it('a question counts more than what was cut off, that more than a command, and that more than what nobody has seen', () => {
     expect([tomorrow({ kind: 'working' }, old('asks')), tomorrow({ kind: 'background' }, old('cut-off')), tomorrow({ kind: 'working' }, old('unseen')), tomorrow({ kind: 'background' }, old('unseen')), tomorrow({ kind: 'working' }, old('command-cut-off')), tomorrow(WAITING, old('cut-off')), tomorrow(WAITING, old('asks'))])
-      .toStrictEqual([old('asks'), old('cut-off'), { kind: 'cut-off', since: 50 }, { kind: 'command-cut-off', since: 50 }, { kind: 'cut-off', since: 50 }, { kind: 'asks', since: 50 }, old('asks')]);
+      .toStrictEqual([old('asks'), old('cut-off'), { kind: 'cut-off', since: 50 }, { kind: 'command-cut-off', since: 50 }, { kind: 'cut-off', since: 50 }, { kind: 'asks', since: 50 }, { kind: 'asks', since: 50 }]);
+  });
+
+  it('of several questions the last one is remembered: what was asked before it may be passed on to somebody else', () => {
+    expect(reasonForTomorrow({ state: WAITING, since: 50, asked: 70, reason: old('asks'), isInTurn: true })).toStrictEqual({ kind: 'asks', since: 70 });
   });
 });
