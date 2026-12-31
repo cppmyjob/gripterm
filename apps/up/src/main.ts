@@ -84,7 +84,7 @@ async function openTheWindow({ env, say, exists }: World, hello: () => void): Pr
 async function withoutConsole(world: World): Promise<number> {
   const shown: Promise<void>[] = [];
   const say = (line: string): void => { shown.push(here.showMessage(line, ownEnvironment(world.env))); };
-  const env = await here.environment(ownEnvironment(world.env));
+  const env = await here.environment(world.env);
   const code = await openTheWindow({ ...world, env, say }, () => undefined).catch((error: unknown) => {
     say(wordsOf(error));
     return 1;

@@ -87,8 +87,8 @@ export interface System {
 
   /** Two names in an environment that differ only in their case are the same one. */
   readonly anyCase: boolean;
-  /** The environment of a person who has clicked the program and has no console. */
-  readonly environment: (env: FullEnv) => Promise<FullEnv>;
+  /** The environment of a person who has clicked the program and has no console. Where nothing is missing in it this is the same one and no copy: Windows finds a name in that whatever its case is. */
+  readonly environment: (env: Env) => Promise<Env>;
   /** Whether that file is a git, and not only a door to one that is not there. */
   readonly isRealGit: (file: string, env: FullEnv) => Promise<boolean>;
   /** What may stand behind the name of a program that somebody can start. */

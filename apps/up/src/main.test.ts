@@ -70,6 +70,12 @@ describe('the command line', () => {
     expect(code).toBe(3);
   });
 
+  it('without a console it takes the environment as it is: Windows finds a name there whatever its case is, and in a copy nobody does', async () => {
+    up.mockResolvedValue(0);
+    expect(await main(['up', '--no-console'], { env: ENV, say: () => undefined, exists: () => true })).toBe(0);
+    expect(up.mock.lastCall?.[0].env).toBe(ENV);
+  });
+
   it('without a console and without a browser the reason comes as a message too', async () => {
     showMessage.mockResolvedValue();
     expect(await run(['up', '--no-console'], {})).toMatchObject({ code: 1, said: '' });
