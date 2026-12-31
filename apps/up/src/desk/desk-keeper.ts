@@ -60,7 +60,8 @@ export class DeskKeeper {
   private readonly _lines = new Lines();
   private readonly _teller: Teller;
   private readonly _stops = new Stops(inVain, (terminal) => { this.learn(terminal, { kind: 'in-vain' }); });
-  private readonly _closings = new Stops(toClose, (terminal) => { void this._closeByItself(terminal); });
+  /** Not one the person has before them: they may read it without moving anything. */
+  private readonly _closings = new Stops((desk) => toClose(desk).filter((one) => this._inViewMs(one) === null), (terminal) => { this._closeByItself(terminal); });
   private _desk: Desk;
   private _size: Size | null = null;
   /** What was typed into those whose program is not there yet. It gets it with its first breath, as in any terminal. */
@@ -163,6 +164,7 @@ export class DeskKeeper {
     const isLeft = before !== undefined && this._inViewMs(before.terminal) === null;
     const left = isLeft ? learn(this._desk, before.terminal, { kind: 'left' }, Date.now()) : this._desk;
     this._become(terminal === null ? left : learn(left, terminal, { kind: 'looked', isComing: true }, Date.now()));
+    this._closings.look(this._desk);
   }
 
   /** On that page the person is in the middle of something with these. */
@@ -245,13 +247,11 @@ export class DeskKeeper {
     this._started(key);
   }
 
-  /** Not under the hands of the person: whoever reads or writes there keeps it. */
-  private async _closeByItself(terminal: Address): Promise<void> {
+  /** Not under the hands of the person: whoever writes there keeps it. */
+  private _closeByItself(terminal: Address): void {
     const isHeld = [...this._held.values()].flat().some((one) => sameAddress(one, terminal));
-    const isGone = this._find(terminal)?.state.kind === 'stopped';
-    const isBusy = isHeld || this._placeOf(terminal).isInUse || (!isGone && await this._teller.isRead(terminal));
-    if (!isBusy && toClose(this._desk).some((one) => sameAddress(one, terminal))) await this.command(THE_PERSON_HERE, { kind: 'let-go', terminal });
-    else this._closings.look(this._desk);
+    if (isHeld || this._placeOf(terminal).isInUse) this._closings.look(this._desk);
+    else void this.command(THE_PERSON_HERE, { kind: 'let-go', terminal });
   }
 
   /** It is not closed later: it has come back, or it is closed now. */

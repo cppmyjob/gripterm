@@ -109,11 +109,12 @@ waits above its terminal. A press on it takes it away, when you have said it you
 **Does the new terminal close?** The agent that opens it says so with `when_done`. With `stay`, the
 usual, you close it. With `close` it goes by itself, a few seconds after the new agent has given its
 answer and has come to rest, and for ten seconds `Alt+Z` brings it back. It stays all the same when
-it ends with a question or an error, when you have said or noted something there or have started it
-again, and as long as you are busy in it. Without an answer to give it also waits until the first
-agent has read what it has written, and has come back to it when that was a question. What is still
-there when you close the window stays until you close it. So tell the first agent, and not the new
-one: "open a terminal for the test, and let it close by itself".
+it ends with a question or an error, and when you have said or noted something there or have started
+it again. As long as you have it before you, or are in the middle of something with it, it stays too:
+it goes a few seconds after you have turned to another one. Without an answer to give it also waits
+until the first agent has read what it has written, and has come back to it when that was a question.
+What is still there when you close the window stays until you close it. So tell the first agent, and
+not the new one: "open a terminal for the test, and let it close by itself".
 
 **They can write to each other**, any text and as often as they like, with `send_message` and
 `read_messages`. Gripterm types only that there is something, and the agent fetches the words

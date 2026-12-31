@@ -64,20 +64,22 @@ it('as long as the person is busy there it waits', async () => {
   expect([before, there(world)]).toStrictEqual([[2, 0], [1, 1]]);
 });
 
-it('and as long as they read further up in it, for a minute at most when nothing moves. One whose program has ended shows nothing new', async () => {
-  const reading = async (): Promise<World> => {
-    const world = await answered();
-    world.keeper.view('page', TWO);
-    world.agent(2).moved();
-    return world;
-  };
-  const ended = await reading();
+it('and as long as they have it before them, however long nothing moves there, also when its program has ended. It goes when they have looked at something else for a moment', async () => {
+  const inFront = async (): Promise<World> => { const world = await answered(); world.keeper.view('page', TWO); return world; };
+  const [read, ended] = [await inFront(), await inFront()];
   ended.agent(2).news({ kind: 'ended', code: 0, why: null });
-  const reads = await reading();
-  await seconds(50);
-  const before = [there(reads), there(ended)];
-  await seconds(17);
-  expect([before, there(reads)]).toStrictEqual([[[2, 0], [1, 0]], [1, 1]]);
+  await seconds(90);
+  const before = [there(read), there(ended)];
+  // Whoever only passes by another one has not gone.
+  read.keeper.view('page', ONE);
+  await seconds(3);
+  read.keeper.view('page', TWO);
+  await seconds(3);
+  for (const { keeper } of [read, ended]) keeper.view('page', ONE);
+  await seconds(4);
+  const soon = [there(read), there(ended)];
+  await seconds(2);
+  expect([before, soon, [there(read), there(ended)]]).toStrictEqual([[[2, 0], [2, 0]], [[2, 0], [2, 0]], [[1, 1], [1, 1]]]);
 });
 
 it('so it does as long as a page says that the person is in the middle of something with it, and until that page is gone', async () => {

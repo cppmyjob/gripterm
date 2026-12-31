@@ -109,15 +109,6 @@ export class Teller {
     for (const timer of this._sent.values()) clearTimeout(timer);
   }
 
-  /** The person has scrolled up there and reads, or has only just come back to that. What is sent now would take them to the end. */
-  public async isRead(address: Address): Promise<boolean> {
-    const stage = this._world.stage(address);
-    const inViewMs = this._world.inViewMs(address);
-    if (inViewMs === null || Math.min(inViewMs, stage.quietMs) >= READS_FOR_MS) return false;
-    const said = this._find(address)?.agent.said(await stage.look()) ?? null;
-    return said === null || said.kind === 'scrolled';
-  }
-
   private _find(address: Address): { readonly terminal: Terminal; readonly agent: Agent } | null {
     const terminal = this._isOver ? undefined : find(this._world.desk(), address);
     const agent = terminal === undefined ? undefined : this._world.agent(terminal.agent);
@@ -141,10 +132,19 @@ export class Teller {
     this._busy.delete(key);
   }
 
+  /** The person has scrolled up there and reads, or has only just come back to that. What is sent now would take them to the end. */
+  private async _isRead(address: Address): Promise<boolean> {
+    const stage = this._world.stage(address);
+    const inViewMs = this._world.inViewMs(address);
+    if (inViewMs === null || Math.min(inViewMs, stage.quietMs) >= READS_FOR_MS) return false;
+    const said = this._find(address)?.agent.said(await stage.look()) ?? null;
+    return said === null || said.kind === 'scrolled';
+  }
+
   /** Also where it stands already: the terminal was closed and has come back. How the last turn has ended is known, wherever the screen is scrolled to. */
   private async _hasRoom(address: Address, { said, text }: Saying): Promise<boolean> {
     const line = await this._lineOf(address);
-    return !this._world.stage(address).isInUse && (line === '' || shows(line, text)) && (said.kind === 'words-taken' || !await this.isRead(address));
+    return !this._world.stage(address).isInUse && (line === '' || shows(line, text)) && (said.kind === 'words-taken' || !await this._isRead(address));
   }
 
   /** Puts it there once, and presses Enter when it is seen. */
