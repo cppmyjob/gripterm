@@ -5,7 +5,7 @@ export type { Author, Command, Deed } from './command/command';
 export { type Desk, type Machine, find, holderOf, sameConversation } from './desk/desk';
 export { type News, learn } from './desk/learn';
 export { type NewsOfTurns, reasonForTomorrow } from './desk/turns';
-export { finishedIn, toClose } from './desk/finished';
+export { closingOf, finishedIn, toClose } from './desk/finished';
 export { type Grouped, groupOf, isUnder, mainsOf, movedTo, stepFrom } from './desk/groups';
 export { LEAVES_AFTER_MS, type Leaving, findLeaving } from './desk/leaving';
 export { type Memory, toRemember, withNotesOf } from './desk/left-behind';

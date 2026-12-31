@@ -7,6 +7,9 @@ import { type Field, type WrittenDown, WritingDown } from './writing-down';
 /** With little room a text breaks between its parts and not in one of them. */
 const whole = (part: string): string => part.replaceAll(' ', '\u00A0');
 
+/** What becomes of one that closes by itself. As long as the person has it before them it stays. */
+const CLOSES = { later: ', closes when it is done', now: ', done: closes when you go on to another one' } as const;
+
 /** Which terminal this is, and what can be done with it as a whole. */
 @Component({
   selector: 'g-terminal-head',
@@ -19,7 +22,7 @@ const whole = (part: string): string => part.replaceAll(' ', '\u00A0');
       <h1><button type="button" [title]="terminal().name + '\n\nPress it to write another name (Alt+E)'" (click)="write.emit('name')">{{ terminal().name }}</button></h1>
       <button type="button" class="note" [class.none]="terminal().note === null" title="Your own words about it. They stand in the list too, until you take them away (Alt+E, then Tab)" (click)="write.emit('note')">{{ terminal().note ?? 'note' }}</button>
     }
-    @if (terminal().openedBy; as opener) { <p class="opened" title="An agent there has opened this terminal, and knows it by this number">t{{ terminal().address.number }}, opened by {{ opener }}@if (terminal().closes) {, closes when it is done}</p> }
+    @if (terminal().openedBy; as opener) { <p class="opened" title="An agent there has opened this terminal, and knows it by this number">t{{ terminal().address.number }}, opened by {{ opener }}{{ closes() }}</p> }
     <p class="agent">{{ desk.agentOf(terminal().agent).title }}</p>
     <p class="folder" [title]="terminal().folder"><bdi>{{ terminal().folder }}</bdi></p>
     @if (told(); as news) {
@@ -66,6 +69,7 @@ export class TerminalHead {
 
   protected readonly desk = inject(Desk);
   protected readonly isFirst = isFirst;
+  protected readonly closes = computed(() => { const when = this.terminal().closes; return when === null ? '' : CLOSES[when]; });
   /** The first news its agent is still to hear of those it has opened, and how many there are behind it; null when there is none. */
   protected readonly told = computed(() => {
     const [first, ...others] = this.terminal().owed;

@@ -89,6 +89,16 @@ describe('a terminal that closes by itself', () => {
     expect([await words(said), desk().terminals[1]?.closes, requests.stand(at(12)).closes]).toStrictEqual([`Terminal t12, "the test", is open and working. ${WAITS} It closes by itself when it is done. ${WRITE}`, 'done', true]);
     expect((await requests.answer(at(12), 'passed')).text).toBe('Whoever has opened this terminal hears it. Do not end your turn with a question that can wait. This terminal closes by itself when your turn is over: do not end its program.');
   });
+
+  it('does not any more when the one that has opened it is gone, and nobody is told so then', async () => {
+    const { said, is, become, desk, requests } = around({ closes: true });
+    await settled();
+    is('working');
+    await said;
+    const outcome = obey(desk(), { by: { kind: 'person', at: 'here' }, deed: { kind: 'close', terminal: at(1) } }, { now: 1, agents: [] });
+    if (outcome.kind === 'done') become(outcome.desk);
+    expect([desk().terminals.length, requests.stand(at(12)).closes]).toStrictEqual([1, false]);
+  });
 });
 
 describe('messages', () => {

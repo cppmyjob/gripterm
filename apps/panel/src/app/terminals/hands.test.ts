@@ -5,7 +5,7 @@ import { ALT, find, key, lay, openPage, page, press, program } from '../testing/
 import { terminal } from '../testing/pretend-connection';
 
 const MAIN = terminal(1, { kind: 'idle' }, { group: 1 });
-const TEST = terminal(7, { kind: 'idle' }, { name: 'test', group: 1, openedBy: 'task 1', opener: 1, closes: true });
+const TEST = terminal(7, { kind: 'idle' }, { name: 'test', group: 1, openedBy: 'task 1', opener: 1, closes: 'later' });
 /** The terminals that are not to close by themselves now, by what the page has said the last. */
 const held = (): readonly number[] | undefined => program.sent.flatMap((letter) => (letter.kind === 'hold' ? [letter.terminals.map(({ number }) => number)] : [])).at(-1);
 const seconds = async (count: number): Promise<void> => { vi.advanceTimersByTime(count * 1000); await page.whenStable(); };

@@ -83,12 +83,13 @@ describe('an agent that would go on writing without the person', () => {
 });
 
 describe('a terminal that closes by itself', () => {
-  const TEST = terminal(7, { kind: 'idle' }, { name: 'test', group: 1, openedBy: 'task 1', opener: 1, closes: true });
+  const TEST = terminal(7, { kind: 'idle' }, { name: 'test', group: 1, openedBy: 'task 1', opener: 1, closes: 'now' });
 
-  it('says so above it', async () => {
+  it('says so above it, and when its work is done that only the person before it keeps it there', async () => {
+    const says = async (closes: TerminalView['closes']): Promise<string> => { await lay([FREE, { ...TEST, closes }, OTHER]); return find('g-terminal-head .opened').textContent; };
     await lay([FREE, TEST, OTHER]);
     await press('test');
-    expect(find('g-terminal-head .opened').textContent).toBe('t7, opened by task 1, closes when it is done');
+    expect([await says('later'), await says('now'), await says(null)]).toStrictEqual(['t7, opened by task 1, closes when it is done', 't7, opened by task 1, done: closes when you go on to another one', 't7, opened by task 1']);
   });
 
   it('takes the key with it that was meant for it and comes a moment too late: it does nothing to the next one', async () => {

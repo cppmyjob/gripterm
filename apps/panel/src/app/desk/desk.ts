@@ -175,7 +175,7 @@ export class Desk {
 
   /** Whoever has watched one that closes by itself waits for what comes of it, and that comes to the one that has opened it. */
   private _homeOf(gone: TerminalView | null, { terminals }: DeskLetter): TerminalView | undefined {
-    if (gone?.closes !== true) return undefined;
+    if (gone === null || gone.closes === null) return undefined;
     if (keyOf(gone.address) !== this._closed) this._slippedAt = Date.now();
     return terminals.find(({ address }) => address.number === gone.opener);
   }

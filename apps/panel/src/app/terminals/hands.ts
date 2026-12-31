@@ -25,7 +25,7 @@ export class Hands {
     const now = this._doing.now();
     const isAtWork = this._isBusy() || (now !== null && now !== 'new');
     const begun = this._replies.begun();
-    return this._desk.terminals().filter((one) => one.closes && (begun.includes(one) || (isAtWork && one === this._desk.chosen()))).map(({ address }) => address);
+    return this._desk.terminals().filter((one) => one.closes !== null && (begun.includes(one) || (isAtWork && one === this._desk.chosen()))).map(({ address }) => address);
   }, { equal: same });
   private _rest: ReturnType<typeof setTimeout> | undefined;
 

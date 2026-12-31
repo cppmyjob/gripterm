@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, asksToWrite, callsSince, finishedIn, visitedOn, whyCome } from '@gripterm/core';
+import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, asksToWrite, callsSince, closingOf, finishedIn, visitedOn, whyCome } from '@gripterm/core';
 import { address } from './address';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
@@ -79,8 +79,8 @@ export interface TerminalView {
   readonly opener: number | null;
   /** Its work is done, and it goes when those who have finished in its group are closed. */
   readonly canGo: boolean;
-  /** It closes by itself when its work is done. Not as long as the person has noted something on it. */
-  readonly closes: boolean;
+  /** It closes by itself: `later`, when its work is done, or `now`, when the person does not look at it any more. Null when only they close it. */
+  readonly closes: 'later' | 'now' | null;
   /** What came of terminals it has opened, as long as nobody has told it so, the first news first. */
   readonly owed: readonly Owed[];
   /** What others have written to its agent, as long as nobody has told it so. */
@@ -251,7 +251,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: yesOrNo, owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, words: text })) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, words: text })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count) })),
   }),
@@ -297,9 +297,9 @@ const beginning = (words: string): string => (words.length > MOST_OF_A_MESSAGE ?
 
 /** Where it stands among the others, why, and what becomes of it. */
 function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'canGo' | 'closes' | 'group' | 'openedBy' | 'opener'> {
-  const { group = null, origin, closes = null, note = null } = terminal;
+  const { group = null, origin } = terminal;
   const { name: openedBy, number: opener } = origin?.by === 'agent' ? origin : { name: null, number: null };
-  return { group, openedBy, opener, canGo: finishedIn(terminals, terminal).includes(terminal), closes: closes !== null && note === null };
+  return { group, openedBy, opener, canGo: finishedIn(terminals, terminal).includes(terminal), closes: closingOf(terminals, terminal) };
 }
 
 /** What its agent is still to hear of others, and what it would say to them. */

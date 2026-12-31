@@ -62,11 +62,20 @@ function asAnswered(terminal: Terminal): Terminal {
   const { state: { kind }, isDone = null } = terminal;
   return { ...terminal, wrote: null, isDone: isDone === true || kind === 'stopped', ...(kind === 'background' ? { state: { kind: 'idle' } } : {}) };
 }
-/** Its answer was given. Or nobody has asked for one, and whoever has opened it is still there. Otherwise nobody would know what came of it. */
-const isHeard = (terminals: readonly Terminal[], terminal: Terminal): boolean => terminal.closes === 'answered' || (terminal.closes === 'done' && terminal.answers === undefined && openerOf(terminals, terminal) !== undefined);
+/** It was opened to close by itself. Its answer was given, or whoever has opened it is still there: otherwise nobody would know what came of it. */
+const mayClose = (terminals: readonly Terminal[], terminal: Terminal): boolean => terminal.closes === 'answered' || (terminal.closes === 'done' && openerOf(terminals, terminal) !== undefined);
+/** Nobody has asked for an answer, or it was given. */
+const isHeard = ({ closes, answers }: Terminal): boolean => closes === 'answered' || answers === undefined;
 const CAN_CLOSE: ReadonlySet<TerminalState['kind']> = new Set(['idle', 'stopped']);
+function canClose(terminals: readonly Terminal[], terminal: Terminal): boolean {
+  const then = asAnswered(terminal);
+  return mayClose(terminals, terminal) && isHeard(terminal) && CAN_CLOSE.has(then.state.kind) && !isWrittenTo(terminals, terminal) && hasFinished(terminals, then);
+}
 /** Those that were opened to close by themselves and have done their work. */
-export const toClose = ({ terminals }: Desk): readonly Address[] => terminals.filter((one) => {
-  const then = asAnswered(one);
-  return isHeard(terminals, one) && CAN_CLOSE.has(then.state.kind) && !isWrittenTo(terminals, one) && hasFinished(terminals, then);
-}).map(({ address }) => address);
+export const toClose = ({ terminals }: Desk): readonly Address[] => terminals.filter((one) => canClose(terminals, one)).map(({ address }) => address);
+
+/** When this one closes by itself: `later`, with the end of its work, or `now`, as soon as the person leaves it alone. Null when only they close it. */
+export function closingOf(terminals: readonly Terminal[], terminal: Terminal): 'later' | 'now' | null {
+  if (!mayClose(terminals, terminal) || (terminal.note ?? null) !== null) return null;
+  return canClose(terminals, terminal) ? 'now' : 'later';
+}

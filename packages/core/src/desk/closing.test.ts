@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Author, Deed } from '../command/command';
 import type { Desk } from './desk';
-import { toClose } from './finished';
+import { closingOf, toClose } from './finished';
 import { type News, learn } from './learn';
 import { obey } from './obey';
 
@@ -26,6 +26,7 @@ type Over = Extract<News, { kind: 'turn-over' }>;
 const rests = (over: Partial<Over> = {}, kind: 'background' | 'idle' = 'idle'): readonly News[] => [{ kind: 'state', state: { kind } }, { kind: 'turn-over', how: 'words', at: 7, ...over }];
 const answers = (desk: Desk, number = 12): Desk => does(desk, { kind: 'answer', terminal: at(number), answer: 'passed' }, agentIn(number));
 const numbers = (desk: Desk): readonly number[] => toClose(desk).map(({ number }) => number);
+const closing = ({ terminals }: Desk): ReturnType<typeof closingOf> => { const one = terminals.find(({ address }) => address.number === 12); return one === undefined ? null : closingOf(terminals, one); };
 
 describe('a terminal that is to close by itself', () => {
   it('does so when its answer is given and its turn is over, whatever it has left running there, and also when its program has ended, in the middle of that turn or later', () => {
@@ -60,5 +61,17 @@ describe('a terminal that is to close by itself', () => {
     ['it was the person who has opened it', hears(opened({ answers: undefined }, HERE), 12, ...rests())],
   ])('stays when %s', (_why, desk) => {
     expect(numbers(desk)).toStrictEqual([]);
+  });
+
+  it('is said to do so later, or now, only as long as that is true', () => {
+    const working = opened();
+    expect([working, hears(working, 12, ...rests()), hears(answers(working), 12, ...rests()), hears(answers(working), 12, ...rests({}, 'background'))].map(closing)).toStrictEqual(['later', 'later', 'now', 'now']);
+    // Whoever was to hear of it has gone, or has gone on to something else.
+    const goes: News = { kind: 'conversation', id: 'other', byThePerson: true };
+    const [left, elsewhere] = [does(working, { kind: 'close', terminal: at(1) }), hears(working, 1, { kind: 'conversation', id: 'a' }, goes)];
+    const [ended, noted] = [hears(working, 1, { kind: 'ended', code: 0, why: null }), does(working, { kind: 'note', terminal: at(12), note: 'look at this' })];
+    expect([left, elsewhere, does(ended, { kind: 'restart', terminal: at(1), fresh: true }), noted, opened({ closes: undefined })].map(closing)).toStrictEqual([null, null, null, null, null]);
+    // With its answer given it closes also without them.
+    expect(closing(does(answers(working), { kind: 'close', terminal: at(1) }))).toBe('later');
   });
 });
