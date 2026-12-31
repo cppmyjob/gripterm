@@ -64,6 +64,14 @@ at the other.
   talk an agent into breaking off the work of those it has opened, and of nobody else.
 - A terminal that an agent has opened opens none itself, as long as the one that has opened it
   is there. Its agent has to ask that one. So there are no chains of agents.
+- The agent of a terminal that belongs to no other one may say at which stage of a workflow
+  it is, whom it waits for, and at which stage those work that it has opened. It moves no
+  others, and that wakes nobody, so it is allowed from the start, and the person can forbid
+  it for each workflow. Whom it names stands on the board as bare words.
+- A file with a workflow may come from anybody. Nothing in it starts anything. Its words for
+  an agent stand before the person whole, and go only when they press. The names of its
+  stages and people an agent reads in what the tools of Gripterm say, and never in a line
+  the program types itself.
 - At most eight that have not done their work, and thirty in all. Without a word of the
   person an agent opens no more than thirty one after the other, also when each closes by
   itself. The person has no limit.
@@ -106,8 +114,10 @@ a relay has none for them.
   `https`, their editor, the Explorer or the Finder for a file, TortoiseGit or TortoiseSVN
   for a project. The file itself is never started.
 - A path or a reply for an agent is put into its line only when the screen shows that line
-  and no question. Enter is pressed only for a reply, for what an opener is told and for first
-  words that an agent does not take at its start, and only when they are seen there.
+  and no question. Enter is pressed only for a reply, for what an opener is told and for
+  first words that an agent does not take at its start, also for the words of a stage that
+  the person sends, and for the line that tells an agent it may go on, and only when they
+  are seen there.
 - Names of files are read off the screens, and only the folders they lead to are kept.
 
 ## Earlier conversations
@@ -134,9 +144,12 @@ note of the person stands beside it.
 Screens, key presses, names of conversations and what an agent asks or answers are not
 logged. The log has starts, stops, states and the complaints of the program itself, which
 terminal has opened which and has written to which, by their numbers, and how every Check now,
-Pull and Push has ended, with the words of git when it was refused. First words are not in it,
-and no answer and no message one agent has given another. A test uses made-up data and an
-account that does not exist.
+Pull and Push has ended, with the words of git when it was refused. First words are not in
+it, and no answer and no message one agent has given another. The log also says which
+terminal has come to which stage of which workflow and who has moved it: the terminal by its
+number and its name, the rest by numbers. When nobody has given it a name, that is what the
+agent calls its conversation or the first words of the person, and only in these lines does
+the log have them. A test uses made-up data and an account that does not exist.
 
 ## The window, and the icon on a Mac
 
@@ -151,12 +164,14 @@ account that does not exist.
 
 ## What lies on this disk
 
-In its folder in the profile of the person Gripterm keeps the list of terminals, the settings,
-the log, the notes and what the browser of its window needs. Two things from elsewhere lie there
-too. What somebody has written into a file and not saved is kept until it is saved or taken
-back, so that a fall of the program does not cost it. And a picture that is dropped on a
-terminal is copied, because the browser does not say where it lies: the agent gets the path of
-the copy, and after a month that is thrown away.
+In its folder in the profile of the person Gripterm keeps the list of terminals, the
+settings, the log, the notes and what the browser of its window needs. There are also the
+workflows; with each terminal its stage, its times, whom the person waits for and what its
+agent has asked for; and the cards of terminals that were closed. Two things from elsewhere
+lie there too. What somebody has written into a file and not saved is kept until it is saved
+or taken back, so that a fall of the program does not cost it. And a picture that is dropped
+on a terminal is copied, because the browser does not say where it lies: the agent gets the
+path of the copy, and after a month that is thrown away.
 
 ## When it goes to the network
 

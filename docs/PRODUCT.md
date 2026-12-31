@@ -15,7 +15,9 @@ gone.
    that the agent is free. As long as a command of it goes on it says `working`. Only a
    question comes before that, and what the person has not seen of an answer to them or of
    a refusal of its service. A menu of the agent that the person has opened themselves calls
-   nobody. Everything else gives way to this.
+   nobody. What an agent has said or asked before the person has turned to somebody else
+   waits for that one, and not for the person. What it says after that is for the person
+   again, and so is always what Gripterm asks itself. Everything else gives way to this.
 2. **Any agent.** None is special. Each passes the same exam, and what is known
    about one of them stays in its own folder.
 3. **A real terminal.** An agent has the whole computer, as if it had been started
@@ -24,25 +26,34 @@ gone.
    Gripterm for another terminal, how to write to the agent that has opened its own and to
    those it has opened itself, how to close those, and which answers are expected of it. It
    may write, answer and close without asking, unless the person wants to be asked. When the
-   person or an agent has chosen a model and an effort for it, it is started with these, and
-   its own settings stay as they are. Where the environment names a proxy,
-   that is not used for this computer itself. When it is possible, Gripterm types into the
-   terminal of the one who waits what came of it, or that somebody has written, and says that
-   it is not the person.
+   person follows their work by stages and lets agents move their terminals, the agent of a
+   terminal that belongs to no other one also learns how to say at which stage it is. When
+   the person or an agent has chosen a model and an effort for it, it is started with these,
+   and its own settings stay as they are. Where the environment names a proxy, that is not
+   used for this computer itself. When it is possible, Gripterm types into the terminal of
+   the one who waits what came of it, or that somebody has written, and says that it is not
+   the person.
 4. **"Unclear" is an answer.** A wrong state costs more than none: people stop
    looking at a list that lied to them once.
 5. **Nothing is lost in silence.** Closing asks when somebody is in the middle of something.
-   Conversations come back. A file we cannot read is put aside, never overwritten. A terminal
-   closes by itself only when an agent has opened it for that and its work is done: not when
-   it ends with a question or an error, and not when the person has written there. An agent
-   may close one it has opened itself, and never one where the person has taken part. For ten
-   seconds a free one can be had back. One that is there when the window is closed stays until
-   the person closes it.
+   Conversations come back. A file we cannot read is put aside, never overwritten. A file
+   with a workflow that cannot be read stays where it is, for the person may be writing it.
+   The board says so, and nothing is written into it. A terminal closes by itself only when
+   an agent has opened it for that and its work is done: not when it ends with a question or
+   an error, and not when the person has written there. An agent may close one it has opened
+   itself, and never one where the person has taken part. For ten seconds a free one can be
+   had back. One that is there when the window is closed stays until the person closes it.
 6. **The person decides.** Agents start because somebody asked for it: the person, or an
    agent, by the rules the person has chosen for it. By itself the program sets nobody to
    work but two agents of whom one has opened the terminal of the other: with an answer, or
    with a message. Whoever has opened it may write ten times without a word of the person.
    Then they are asked. Whoever was opened by an agent opens none itself: it asks that one.
+   Unless the person has forbidden it for that workflow, the agent of a terminal that
+   belongs to no other one may say at which stage it is, and at which one those work that it
+   has opened, and its card goes there. To move a card sets nobody to work, unless its agent
+   has asked to go there: the words of a stage go to an agent only when the person sends
+   them. Where a stage asks first the person lets the agent go on, and only then does
+   Gripterm tell it so.
 7. **What is on the screens belongs to the person.** It is not written to disk, not counted
    and not sent to anybody: no question of an agent, no answer, and no message to another
    one. So that a terminal is known again the next day, this is remembered with it: the
@@ -53,8 +64,13 @@ gone.
    the person has written on it; and its name. When nobody has given it one, that is what the
    agent calls its conversation, and as long as the agent does not call it anything the first
    words of the person. The note outlives a terminal that is closed. It stays with its
-   conversation, together with the name and the folder, and is there again when somebody goes
-   on with that.
+   conversation, together with the name and the folder, and is there again when somebody
+   goes on with that. On the disk are also the workflows of the person; at which stage a
+   terminal stands, how long and how often it was at each, whom the person waits for there
+   and how long they have waited for each, and to which stage its agent has asked to go on
+   or may go on, and whom it would wait for there. A card may stay of a terminal that was
+   closed, with its name, agent, folder, conversation, model, effort, note, place, times and
+   whom the person waits for, until the work is done or they take it off.
 8. **One command to start, one window to close.** No service, no account, nothing
    to set up first.
 

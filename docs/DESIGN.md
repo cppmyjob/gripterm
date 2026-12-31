@@ -35,7 +35,9 @@ It costs nothing now and cannot be added later:
 - every letter has a version, because machines are not updated together, and every desk
   says which program it comes from;
 - how big things are belongs to the window a person looks into, not to the machine whose
-  terminals are in it: it has a letter of its own and does not travel with the desk;
+  terminals are in it: it has a letter of its own and does not travel with the desk. The
+  widths of the columns of the board are the exception: they lie in the file of the workflow
+  and go along with it;
 - states and screens are separate topics, so that one can be shown without the
   other;
 - a command from another machine starts only what a file on this disk describes.
@@ -49,6 +51,11 @@ The parts and the arrows between them are drawn in `harness/map.ts`.
   they are open, and stay in their place whatever they change.
 - A file can take the whole width. The terminal stays under it as it is, and a line below
   the file says what the agent does and takes words for it.
+- The board lies over the list, the terminal and the files, and to open it changes the size
+  of none of them. Its rows are the stages, its columns whose turn it is. The warm colour
+  means the same there as in the list. In both it also means that an agent asks to go on to
+  the next stage, and in neither what the person has passed on to somebody else. The frame
+  of a card is warm also when one of the terminals below it calls.
 - What changes by itself waits while the mouse is over a list, and is counted above it: a
   row that slips away is another file. In the list of terminals only the words below a name
   and a new row from an agent wait, and only as long as the mouse moves: what an agent does
