@@ -119,6 +119,13 @@ until the first agent has read what it has written, and has come back to it when
 What is still there when you close the window stays until you close it. So tell the first agent, and
 not the new one: "open a terminal for the test, and let it close by itself".
 
+**The first agent can close it later too**, with `close_terminal`: when the work there is done, or at
+once, also in the middle of it. A line below tells you which agent has closed what, and as long as
+the terminal was free `Alt+Z` brings it back. It never closes one where you have taken part: where
+you have said or noted something, have stopped the agent, started it again or brought it back. To
+allow a command or to give a name does not count. One you are looking at stays until you go on to
+another one.
+
 **They can write to each other**, any text and as often as they like, with `send_message` and
 `read_messages`. Gripterm types only that there is something, and the agent fetches the words
 itself. So it does not take them for yours:
@@ -149,14 +156,14 @@ Claude Code the name to use is `mcp__gripterm__open_terminal`. Under `permission
     enabled = false
     url = "http://127.0.0.1"
 
-To answer, to write and to read need no permission. In Claude Code `ask` or `deny` with
-`mcp__gripterm__send_message` changes that.
+To answer, to write, to read and to close need no permission. In Claude Code `ask` or `deny` with
+`mcp__gripterm__send_message` or `mcp__gripterm__close_terminal` changes that.
 
 Agents can have eight terminals open that are not done yet, and thirty in all. Without a word from
 you they open no more than thirty one after the other, also when each closes by itself. For you
-there is no limit. An agent cannot type into another terminal, close it or give it a name. It
-reaches nobody but the one that has opened its terminal and those it has opened itself. First words
-that would change your settings, your account or your rights are refused.
+there is no limit. An agent cannot type into another terminal or give it a name. It reaches nobody
+but the one that has opened its terminal and those it has opened itself. First words that would
+change your settings, your account or your rights are refused.
 
 A proxy that the environment names does not stand between the agents and Gripterm. One that stands
 in the settings of the agent itself does: let it leave out `127.0.0.1`.

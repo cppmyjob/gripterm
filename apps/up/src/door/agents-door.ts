@@ -50,6 +50,8 @@ export interface Behind {
   /** To the terminal with this number, or to the one that has opened its own. */
   readonly write: (by: Address, to: number | null, text: string) => Promise<Said>;
   readonly read: (by: Address) => Promise<Said>;
+  /** The terminal with this number, which it has opened: when the work there is done, or at once. */
+  readonly close: (by: Address, number: number, when: 'done' | 'now') => Promise<Said>;
 }
 
 interface Letter {
@@ -65,6 +67,7 @@ interface OpenArguments { readonly agent: string; readonly folder: string; reado
 const asksToOpen = record<OpenArguments>({ agent: text, folder: text, name: text, first_words: orMissing(text), wait_for: orMissing(listOf(text)), when_done: orMissing(word('close', 'stay')) });
 const asksToAnswer = record<{ readonly word: string }>({ word: text });
 const asksToWrite = record<{ readonly text: string; readonly to?: string | undefined }>({ text, to: orMissing(text) });
+const asksToClose = record<{ readonly terminal: string; readonly how?: 'now' | 'when_done' | undefined }>({ terminal: text, how: orMissing(word('now', 'when_done')) });
 /** As a terminal is called in what an agent reads. */
 const A_TERMINAL = /^\s*t?(\d{1,9})\s*$/iu;
 
@@ -173,6 +176,7 @@ export class AgentsDoor {
       case 'answer': return await this._toAnswer(by, given);
       case 'send_message': return await this._toWrite(by, given);
       case 'read_messages': return await this._behind.read(by);
+      case 'close_terminal': return await this._toClose(by, given);
       default: return null;
     }
   }
@@ -186,6 +190,11 @@ export class AgentsDoor {
   private async _toWrite(by: Address, given: unknown): Promise<Said> {
     const to = asksToWrite(given) ? numberIn(given.to) : undefined;
     return asksToWrite(given) && to !== undefined ? await this._behind.write(by, to, given.text) : wrong('Write a text. In "to" name a terminal by its number, for example t12.');
+  }
+
+  private async _toClose(by: Address, given: unknown): Promise<Said> {
+    const number = asksToClose(given) ? numberIn(given.terminal) : undefined;
+    return asksToClose(given) && typeof number === 'number' ? await this._behind.close(by, number, given.how === 'now' ? 'now' : 'done') : wrong('Name the terminal by its number, for example t12. how is when_done or now.');
   }
 
   private async _toAnswer(by: Address, given: unknown): Promise<Said> {

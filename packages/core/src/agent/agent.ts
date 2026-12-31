@@ -98,8 +98,8 @@ export interface Seen {
 
 /** What the screen of an agent says when it has stopped. */
 export type Said =
-  /** It asks, and there are answers to choose from: the question, or the command it wants to run. */
-  | { readonly kind: 'choice'; readonly words: string }
+  /** It asks, and there are answers to choose from: the question, or the command it wants to run. `isOwn` when the agent itself wants to know something, and not its program whether it may do that. */
+  | { readonly kind: 'choice'; readonly words: string; readonly isOwn?: true }
   /** Its last answer, paragraph by paragraph. The beginning of a long one has left the screen. */
   | { readonly kind: 'answer'; readonly paragraphs: readonly string[]; readonly isWhole: boolean }
   /** The turn has left no words: somebody has stopped it, or it had nothing to say. */

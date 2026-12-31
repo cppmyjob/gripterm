@@ -13,7 +13,7 @@ const BY_STATE: Readonly<Partial<Record<TerminalState['kind'], string>>> = {
 };
 
 /** Why this one is not done, in a few words for whoever would like to have its place. */
-function whatItDoes({ name, state, reason, note, isDone, begun = false }: Terminal): string {
+export function whatItDoes({ name, state, reason, note, isDone, begun = false }: Terminal): string {
   const left = (note ?? null) !== null ? 'has a note of the person' : begun ? 'has something begun in its line' : 'waits for those it has opened itself';
   const atRest = reason?.kind === 'asks' ? 'has asked the person something' : isDone === true ? left : 'has not begun or was stopped';
   return `"${name}" ${BY_STATE[state.kind] ?? atRest}`;

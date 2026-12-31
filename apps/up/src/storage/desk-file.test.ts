@@ -164,6 +164,10 @@ describe('the morning after', () => {
     expect([morning({ state: IDLE, isApart: true }).isApart, morning({ state: IDLE }).isApart]).toStrictEqual([true, undefined]);
   });
 
+  it('whether the person has taken part in a terminal that an agent has opened is there, and nothing where nobody knows', () => {
+    expect([true, false, undefined].map((hadPerson) => morning({ state: IDLE, ...(hadPerson === undefined ? {} : { hadPerson }) }).hadPerson)).toStrictEqual([true, false, undefined]);
+  });
+
   it('since when an agent is at rest is known, and since when one has ended', () => {
     const times = (over: Partial<Terminal>): readonly unknown[] => { const { since, restedSince } = morning(over); return [since, restedSince]; };
     expect([times({ state: IDLE, since: 8 }), times({ state: { kind: 'background' }, since: 8 }), times({ state: { kind: 'starting' }, since: 9, restedSince: 8 }), times({ state: WORKS, since: 8 })]).toStrictEqual([[NOW, 8], [NOW, 8], [NOW, 8], [NOW, undefined]]);

@@ -19,7 +19,9 @@ const ESCAPED = /\\(["\\/])/gu;
 const FIRST_ANSWER = /^\s*(?:\u203A )?1\. \S/u;
 const MARKED_ANSWER = /^\s*\u203A \d+\. \S/u;
 const COMMAND = /^\s+\$ /u;
+/** What the agent asks itself has a number, and a plan it has written ends so. */
 const WHICH_QUESTION = /^\s+Question \d+\/\d+/u;
+const ABOUT_A_PLAN = 'Implement this plan?';
 
 const isEmpty = (row: string | undefined): boolean => (row ?? '').trim() === '';
 
@@ -36,7 +38,8 @@ function choiceOn(rows: readonly string[]): Said | null {
     return { kind: 'choice', words: whatRuns(asked.slice(command, end === -1 ? undefined : end).map((row) => row.replace(COMMAND, '').trim()).join(' ')) };
   }
   const paragraphs = paragraphsOf(asked.filter((row) => !WHICH_QUESTION.test(row)));
-  return { kind: 'choice', words: paragraphs.findLast((paragraph) => paragraph.endsWith('?')) ?? paragraphs.at(-1) ?? '' };
+  const words = paragraphs.findLast((paragraph) => paragraph.endsWith('?')) ?? paragraphs.at(-1) ?? '';
+  return { kind: 'choice', words, ...(asked.some((row) => WHICH_QUESTION.test(row)) || words === ABOUT_A_PLAN ? { isOwn: true } : {}) };
 }
 
 /** A tip may go over more than one row. */

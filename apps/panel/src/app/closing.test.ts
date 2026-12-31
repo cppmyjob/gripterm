@@ -41,6 +41,19 @@ describe('closing a terminal', () => {
     await vi.waitFor(() => { expect(inFront()).toBe('task 3'); }, PATIENTLY);
   });
 
+  it('one that an agent has closed is told of with the name of that. What was stopped in the middle of its work does not come back, and the key is for the one that does', async () => {
+    const leaving = [{ address: at(2), name: 'the test', leftMs: 9000, by: 'SHOP-101' }, { address: at(3), name: 'the build', leftMs: 9000, by: 'SHOP-101', isOver: true }];
+    await lay([terminal(1)], { leaving });
+    const told = [...root().querySelectorAll('g-leaving-one')].map((one) => one.textContent.replaceAll(/\s+/gu, ' ').trim());
+    expect(told).toStrictEqual(['the build is closed by SHOP-101', 'the test is closed by SHOP-101Undo Alt+Z']);
+    await key('KeyZ', ALT);
+    expect(program.deeds).toStrictEqual([{ kind: 'bring-back', terminal: at(2) }]);
+    program.forget();
+    await lay([terminal(1)], { leaving: leaving.slice(1) });
+    await key('KeyZ', ALT);
+    expect(program.deeds).toMatchObject([{ kind: 'type' }]);
+  });
+
   it('the line below it runs once and does not begin anew with every letter', async () => {
     const lasts = (): string => find('g-leaving-one i').style.animationDuration;
     await lay([terminal(1)], { leaving: [{ address: at(2), name: 'shop', leftMs: 9000 }] });

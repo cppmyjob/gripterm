@@ -194,6 +194,13 @@ describe('the desk in a letter', () => {
     expect(deskLetter({ ...desk, terminals }, around).terminals.map(({ group, openedBy, opener, canGo }) => ({ group, openedBy, opener, canGo }))).toStrictEqual([{ group: 1, openedBy: null, opener: null, canGo: false }, { group: 1, openedBy: 'the shop', opener: 1, canGo: true }, { group: 1, openedBy: null, opener: null, canGo: false }]);
   });
 
+  it('says of a terminal that is gone which agent has closed it, and whether it can come back', () => {
+    const [one] = desk.terminals;
+    if (one === undefined) throw new Error('nobody is there');
+    const leaving = [{ terminal: one, below: [], since: 8000 }, { terminal: { ...one, closedBy: 'the shop' }, below: [], since: 8000, isOver: true }];
+    expect(deskLetter({ ...desk, leaving }, around).leaving.map(({ by, isOver }) => [by, isOver])).toStrictEqual([[undefined, undefined], ['the shop', true]]);
+  });
+
   it('says what an agent is still to hear of those it has opened', () => {
     const owed = [{ from: 12, answer: 'failed' }, { from: 13, answer: null }];
     expect(deskLetter({ ...desk, terminals: desk.terminals.flatMap((one) => [one, { ...one, owed }]) }, around).terminals.map((one) => [one.owed, one.hears])).toStrictEqual([[[], null], [owed, 'after-its-turn']]);

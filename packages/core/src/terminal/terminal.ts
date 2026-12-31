@@ -63,8 +63,12 @@ export interface Terminal {
   readonly expects?: readonly string[] | null;
   /** They were told that it has stopped without one. */
   readonly saidStop?: boolean;
-  /** An agent has opened it to close by itself: when its work is `done`, or when it has `answered` and its turn is over. Null, or left out, for one that only the person closes. */
-  readonly closes?: 'answered' | 'done' | null;
+  /** An agent wants it to close by itself: when its work is `done`, when it has `answered` and its turn is over, or `now`, and then only the person before it keeps it. Null, or left out, for one that only the person closes. */
+  readonly closes?: 'answered' | 'done' | 'now' | null;
+  /** What the terminal is called whose agent has wanted that after it was opened. */
+  readonly closedBy?: string;
+  /** Whether the person has done something of their own there since an agent has opened it. Left out for one that they have opened, and by every program before 0.1.9: nobody knows then. */
+  readonly hadPerson?: boolean;
   /** What this one has to be told of those it has opened, the first one first. It is written down nowhere. */
   readonly owed?: readonly Owed[];
   /** What its agent has not read yet. Like all of these it is written down nowhere. */

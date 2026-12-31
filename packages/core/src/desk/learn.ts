@@ -11,6 +11,7 @@ import { apart, isDue, withoutOldQuestions } from './links';
 import { sendHeld } from './messages';
 import { withHeard, withStop, withTold, withoutWaiting } from './owed';
 import type { Telling } from './telling';
+import { withPartOf } from './took-part';
 import { type NewsOfTurns, learnTurn, withoutTurn } from './turns';
 
 /** Where an agent works. The files it has named are looked for on the disk, and that takes a moment. */
@@ -121,7 +122,7 @@ function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
   return written ? change(desk, address, { written: { ...written, conversation: conversation?.id ?? null, isKnown: true } }) : desk;
 }
 
-const isAboutTurns = (news: News): news is NewsOfTurns => news.kind === 'answered' || news.kind === 'question-gone' || news.kind === 'looked' || news.kind === 'left' || news.kind === 'turn-over';
+const isAboutTurns = (news: News): news is NewsOfTurns => news.kind === 'answered' || news.kind === 'question-gone' || news.kind === 'looked' || news.kind === 'left' || news.kind === 'took-part' || news.kind === 'turn-over';
 
 /** They take part here, so it does not close by itself any more, and what it writes to others is not without them. */
 const withThePerson = ({ closes = null, writes, opens = 0 }: Terminal): Partial<Terminal> => ({ ...(closes === null ? {} : { closes: null }), ...(writes === undefined ? {} : { writes: {} }), ...(opens === 0 ? {} : { opens: 0 }) });
@@ -177,7 +178,7 @@ function learnLeaving(desk: Desk, address: Address, news: News, now: number): De
 }
 
 /** News about a terminal and the desk before it: the desk after it. The very same desk when nothing is new. */
-export const learn = (desk: Desk, address: Address, news: News, now: number): Desk => withoutOldQuestions(learnOne(desk, address, news, now));
+export const learn = (desk: Desk, address: Address, news: News, now: number): Desk => withoutOldQuestions(withPartOf(learnOne(desk, address, news, now), address, news));
 
 function learnOne(desk: Desk, address: Address, news: News, now: number): Desk {
   const terminal = find(desk, address);

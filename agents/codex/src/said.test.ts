@@ -81,7 +81,9 @@ describe('the screen of Codex', () => {
     ['nothing at all', ['', '\u203A 1. Yes, proceed (y)'], ''],
     ['the tenth of twelve choices, about 5 $ and "Question 1/2"', ['  Question 10/12 (3 unanswered)', '  Is Question 1/2 about 5 $ a day?', '', '  \u203A 1. Yes'], 'Is Question 1/2 about 5 $ a day?'],
     ['the end of the plan mode', [`${POINT}Proposed Plan`, '', '  1. Who tells them?', '', '', '  Implement this plan?', '', '\u203A 1. Yes, implement this plan', '  2. No, stay in Plan mode'], 'Implement this plan?'],
-  ])('a question about %s', (_about, rows, words) => {
-    expect(said(['\u203A go on', '', `${POINT}There are two ways. Which one?`, '', ...rows], false)).toStrictEqual({ kind: 'choice', words });
+  ])('a question about %s', (about, rows, words) => {
+    // The agent wants to know something itself. Everything else its program asks, whether it may do that.
+    const isOwn = /choices|plan/u.test(about);
+    expect(said(['\u203A go on', '', `${POINT}There are two ways. Which one?`, '', ...rows], false)).toStrictEqual({ kind: 'choice', words, ...(isOwn ? { isOwn } : {}) });
   });
 });

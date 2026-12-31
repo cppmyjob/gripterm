@@ -76,6 +76,8 @@ export class Turns {
   /** It rests, and a question with answers to choose from stands on its screen. */
   private _hasChoice = false;
   private _asked: string | null = null;
+  /** The agent itself has asked that, and not its program. Whoever chooses an answer there takes part in the work. */
+  private _isAskedByTheAgent = false;
   /** The last key of the person was pressed at a question, before the agent was there. */
   private _answeredEarlyAt = LONG_AGO;
   private _movedAt = 0;
@@ -137,6 +139,7 @@ export class Turns {
   /** One may also write into a question, and then it is a word to the agent. */
   private _choose(text: string): void {
     this._chosenAt = Date.now();
+    if (this._isAskedByTheAgent) this._around.tell({ kind: 'took-part' }, null);
     if (!this._around.agent.sends.includes(text)) { this._spelled += lettersIn(text); return; }
     if (this._spelled >= A_WORD && this._isThere) this._takeAnswer();
     this._spelled = 0;
@@ -255,7 +258,10 @@ export class Turns {
   private async _read(): Promise<void> {
     const said = this._around.agent.said(await this._around.look());
     if (this._isGone) return;
-    if (MAY_ASK.has(this._state)) this._ask(said?.kind === 'choice' ? beginningOf([said.words]) : null);
+    if (MAY_ASK.has(this._state)) {
+      this._isAskedByTheAgent = said?.kind === 'choice' && said.isOwn === true;
+      this._ask(said?.kind === 'choice' ? beginningOf([said.words]) : null);
+    }
     else if (this._ending.isDue) {
       this._hasChoice = said?.kind === 'choice';
       this._ending.judge(said);

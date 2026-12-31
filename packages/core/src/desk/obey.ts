@@ -6,6 +6,7 @@ import { reasonShown } from '../terminal/reason';
 import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
+import { closeWanted, end } from './ending';
 import { finishedIn } from './finished';
 import { groupOf, movedTo } from './groups';
 import { NOTHING_SAID } from './learn';
@@ -17,6 +18,7 @@ import { withNote } from './left-behind';
 import { asNote, nameFor } from './names';
 import { NOT_FROM_THERE, bringBack, mayStart, open } from './open';
 import { NOT_HERE, type Now, type Outcome, done, refused } from './outcome';
+import { withPart } from './took-part';
 import { withoutTurn } from './turns';
 import { withoutVisited } from './visited';
 
@@ -42,6 +44,12 @@ function rename(desk: Desk, terminal: Terminal, wanted: string, now: number): Ou
   const name = wanted.trim();
   if (name === '') return refused('A name cannot be empty.');
   return done(change(desk, address, { name: nameFor(name, folder, namesBeside(desk, terminal)), written: { name, at: now, conversation: conversation?.id ?? null, isKnown: false } }));
+}
+
+/** Whoever notes something has a use for it. To take a note away is to be done with that. */
+function note(desk: Desk, terminal: Terminal, words: string | null): Outcome {
+  const after = withNote(desk, terminal, words);
+  return done(words === null ? after : change(after, terminal.address, withPart(terminal)));
 }
 
 /** One after the other, so that each knows who stood below it. */
@@ -77,11 +85,11 @@ function anew(desk: Desk, terminal: Terminal): Partial<Terminal> {
 }
 
 /** Whoever starts it again has a use for it, so it does not close by itself any more. */
-function restart(desk: Desk, by: Author, terminal: Terminal, { fresh, now }: { readonly fresh: boolean; readonly now: number }): Outcome {
+function restart(desk: Desk, by: Author, terminal: Terminal, { fresh, byItself = false, now }: { readonly fresh: boolean; readonly byItself?: boolean | undefined; readonly now: number }): Outcome {
   const { address, state, closes = null, ended } = terminal;
   if (!mayStart(by)) return refused(NOT_FROM_THERE);
   if (state.kind !== 'stopped') return refused('It is running already.');
-  const again = { state: { kind: 'starting' }, since: now, ...(closes === null ? {} : { closes: null }), ...withoutTurn(terminal), ...(ended ? { ended: null } : {}) } as const;
+  const again = { state: { kind: 'starting' }, since: now, ...(closes === null ? {} : { closes: null }), ...withoutTurn(terminal), ...(ended ? { ended: null } : {}), ...(byItself ? {} : withPart(terminal)) } as const;
   return done(change(fresh ? withoutWaiting(desk, address.number) : desk, address, { ...again, ...(fresh ? anew(desk, terminal) : {}) }), { kind: 'start', terminal: address });
 }
 
@@ -109,13 +117,13 @@ type AboutTheList = Extract<Deed, { kind: 'dismiss' | 'drop-owed' | 'let-write' 
 /** Its program hears nothing of these. */
 const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'drop-owed', 'let-write', 'move', 'note', 'rename'].includes(deed.kind);
 /** Only the agent in that terminal can want these. */
-type OfAnAgent = Extract<Deed, { kind: 'answer' | 'read' | 'write' }>;
-const isOfAnAgent = (deed: Deed): deed is OfAnAgent => ['answer', 'read', 'write'].includes(deed.kind);
+type OfAnAgent = Extract<Deed, { kind: 'answer' | 'end' | 'read' | 'write' }>;
+const isOfAnAgent = (deed: Deed): deed is OfAnAgent => ['answer', 'end', 'read', 'write'].includes(deed.kind);
 
 function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number): Outcome {
   switch (deed.kind) {
     case 'rename': return rename(desk, terminal, deed.name, now);
-    case 'note': return done(withNote(desk, terminal, asNote(deed.note)));
+    case 'note': return note(desk, terminal, asNote(deed.note));
     case 'dismiss': return dismiss(desk, terminal);
     case 'drop-owed': return done(withoutOwed(desk, terminal, deed.from));
     case 'let-write': return letWrite(desk, terminal, deed);
@@ -127,16 +135,17 @@ function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Au
   switch (deed.kind) {
     case 'close': return done(withoutWaiting({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, terminal.address.number), { kind: 'stop', terminal: terminal.address });
     case 'let-go': return letGo(desk, [terminal], now.now);
+    case 'close-wanted': return closeWanted(desk, terminal, now.now);
     case 'close-finished': return letGo(desk, finishedIn(desk.terminals, terminal), now.now);
     case 'add-folder': return addFolder(desk, terminal, deed.folder);
     case 'drop-folder': return dropFolder(desk, terminal, deed.folder);
-    case 'restart': return restart(desk, by, terminal, { fresh: deed.fresh, now: now.now });
+    case 'restart': return restart(desk, by, terminal, { fresh: deed.fresh, byItself: deed.byItself, now: now.now });
     case 'type': return type(desk, terminal, deed.text);
     case 'put': return put(desk, terminal, deed);
   }
 }
 
-const NOT_FOR_AN_AGENT = 'An agent can open a terminal, answer the one who has opened its own, and write to that one and to those it has opened. Everything else is for the person.';
+const NOT_FOR_AN_AGENT = 'An agent can open a terminal, answer the one who has opened its own, write to that one and to those it has opened, and close those. Everything else is for the person.';
 
 /** Only in its own name. */
 function obeyAnAgent(desk: Desk, by: Address, deed: Deed, now: number): Outcome {
@@ -145,6 +154,7 @@ function obeyAnAgent(desk: Desk, by: Address, deed: Deed, now: number): Outcome 
   if (terminal === undefined) return refused(NOT_HERE);
   switch (deed.kind) {
     case 'answer': return answer(desk, terminal, deed.answer);
+    case 'end': return end(desk, terminal, deed);
     case 'write': return write(desk, terminal, deed, now);
     case 'read': return read(desk, terminal);
   }

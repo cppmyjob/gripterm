@@ -7,7 +7,7 @@ import { Keys } from './keys';
 import { Requests } from './requests';
 
 interface World extends Pick<ConstructorParameters<typeof Requests>[0], 'agents' | 'journal' | 'looksAt' | 'version'> {
-  readonly keeper: Pick<DeskKeeper, 'command' | 'desk' | 'learn'>;
+  readonly keeper: Pick<DeskKeeper, 'command' | 'desk' | 'isInView' | 'learn'>;
   /** Where it is, as soon as it is open. */
   readonly url: () => string;
 }
@@ -21,7 +21,7 @@ export class Door {
 
   constructor({ keeper, url, ...world }: World) {
     this._url = url;
-    this._requests = new Requests({ ...world, desk: () => keeper.desk, command: async (by, deed) => await keeper.command(by, deed), learn: (terminal, news) => { keeper.learn(terminal, news); } });
+    this._requests = new Requests({ ...world, desk: () => keeper.desk, command: async (by, deed) => await keeper.command(by, deed), learn: (terminal, news) => { keeper.learn(terminal, news); }, isInView: (terminal) => keeper.isInView(terminal) });
     // Whoever has ended or was closed has no business here, although a program of theirs may still hold the key.
     const isThere = (terminal: Address): boolean => (find(keeper.desk, terminal)?.state.kind ?? 'stopped') !== 'stopped';
     this._door = new AgentsDoor((key) => { const terminal = this._keys.whose(key); return terminal !== null && isThere(terminal) ? terminal : null; }, this._requests);

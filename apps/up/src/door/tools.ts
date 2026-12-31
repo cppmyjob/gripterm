@@ -30,7 +30,7 @@ interface For {
 
 /** The first line an agent reads about Gripterm. What is expected of it comes first. */
 export function instructionsFor({ isOpened, expects, closes }: Standing): string {
-  if (!isOpened) return 'You run in Gripterm. When the person wants a terminal opened, or work handed to another agent, call open_terminal.';
+  if (!isOpened) return 'You run in Gripterm. When the person wants a terminal opened, or work handed to another agent, call open_terminal. close_terminal closes one that you have opened.';
   if (expects === null) return `Another agent has opened this terminal. send_message tells it something, and asks it when you need another terminal: only that one opens any.${closes ? ' It closes by itself when your work is done.' : ''}`;
   const long = `Whoever opened this terminal waits for one word: when this work is done, call answer with ${expects.join(' or ')}.${closes ? ' It closes by itself then.' : ''} send_message tells more, and asks for another terminal when you need one.`;
   return long.length <= LONGEST_LINE ? long : `This work done, call answer with ${expects.join(' ')}.${closes ? ' It closes then.' : ''} send_message tells more and asks for another terminal.`;
@@ -57,6 +57,22 @@ const openTerminal = (agents: readonly string[]): Tool => ({
 });
 
 const HARMLESS: Tool['annotations'] = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
+const closeTerminal: Tool = {
+  name: 'close_terminal',
+  title: 'Close a terminal you have opened',
+  description: 'Closes a terminal that you have opened from here. Call it yourself, not from a subagent, when you need that one no more. Its files stay, and its conversation stays with its agent. With "when_done", the usual, it goes when the work there is done: write to it first when something is left to do. With "now" it is stopped at once, also in the middle of its work. Where the person has taken part it stays, and as long as they look at it.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      terminal: { type: 'string', description: 'The number of that terminal, for example t12' },
+      how: { type: 'string', enum: ['when_done', 'now'], description: 'When it goes. Without it when_done' },
+    },
+    required: ['terminal'],
+    additionalProperties: false,
+  },
+  annotations: { ...HARMLESS, idempotentHint: true },
+};
 
 const sendMessage: Tool = {
   name: 'send_message',
@@ -91,4 +107,4 @@ const answer = (words: readonly string[], closes: boolean): Tool => ({
 });
 
 /** An agent looks for them only once, so the one to answer is there also when nobody waits just now. */
-export const toolsFor = ({ agents, standing: { answers, closes, isOpened } }: For): readonly Tool[] => [...(isOpened ? [] : [openTerminal(agents)]), sendMessage, readMessages, ...(answers === null ? [] : [answer(answers, closes)])];
+export const toolsFor = ({ agents, standing: { answers, closes, isOpened } }: For): readonly Tool[] => [...(isOpened ? [] : [openTerminal(agents)]), sendMessage, readMessages, ...(isOpened ? [] : [closeTerminal]), ...(answers === null ? [] : [answer(answers, closes)])];

@@ -1,5 +1,5 @@
 import type { Author } from '@gripterm/core';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ENTER } from '../testing/watched-agent';
 import { ONE, PERSON, TWO, wholeDesk } from '../testing/whole-desk';
 
@@ -93,4 +93,65 @@ it('so it does as long as a page says that the person is in the middle of someth
   gone.keeper.leave('page');
   await seconds(6);
   expect([before, there(told), there(gone)]).toStrictEqual([[[2, 0], [2, 0]], [1, 1], [1, 1]]);
+});
+
+describe('one that an agent wants closed at once', () => {
+  /** The first agent has opened the second terminal, and that is at work. */
+  async function working(): Promise<World> {
+    const world = await wholeDesk();
+    await world.keeper.command(FIRST, { kind: 'open', name: 'the test', agent: 'first', folder: '/', words: 'run the tests' });
+    await seconds(0);
+    world.agent(2).is('idle', 'working');
+    return world;
+  }
+  const wants = async ({ keeper }: World): Promise<string | null> => (await keeper.command(FIRST, { kind: 'end', terminal: ONE, other: 2, when: 'now' })).refused;
+
+  it('goes at once, also in the middle of its work. The list tells of it for ten seconds', async () => {
+    const world = await working();
+    expect([await wants(world), there(world), world.keeper.desk.leaving?.[0]?.isOver]).toStrictEqual([null, [1, 1], true]);
+    await seconds(10);
+    expect(there(world)).toStrictEqual([1, 0]);
+  });
+
+  it('stays as long as the person looks at it, or has begun words for it below a file, and goes then at once', async () => {
+    const [looks, holds] = [await working(), await working()];
+    looks.keeper.view('page', TWO);
+    holds.keeper.hold('page', [TWO]);
+    for (const world of [looks, holds]) await wants(world);
+    await seconds(60);
+    const before = [there(looks), there(holds)];
+    looks.keeper.view('page', ONE);
+    holds.keeper.hold('page', []);
+    await seconds(0);
+    expect([before, there(looks), there(holds)]).toStrictEqual([[[2, 0], [2, 0]], [1, 1], [1, 1]]);
+  });
+
+  it('may be closed too when it was only started again in the morning: that is no deed of the person', async () => {
+    const [morning, again] = [await working(), await working()];
+    for (const world of [morning, again]) world.agent(2).news({ kind: 'ended', code: 0, why: null });
+    morning.keeper.raise([TWO]);
+    await again.keeper.command(PERSON, { kind: 'restart', terminal: TWO, fresh: false });
+    expect([await wants(morning), await wants(again)]).toStrictEqual([null, 'The person has taken part there. Ask them to close it.']);
+  });
+
+  it('waits a moment when they have just pressed something there: the agent may not have taken up yet what they have sent', async () => {
+    const [sent, scrolled] = [await working(), await working()];
+    for (const world of [sent, scrolled]) { world.agent(2).uses(true); await wants(world); }
+    await seconds(1);
+    const before = [there(sent), there(scrolled)];
+    sent.agent(2).news({ kind: 'answered' });
+    for (const world of [sent, scrolled]) world.agent(2).uses(false);
+    await seconds(1);
+    expect([before, there(sent), there(scrolled)]).toStrictEqual([[[2, 0], [2, 0]], [2, 0], [1, 1]]);
+  });
+
+  it('stays for good when they do something there meanwhile', async () => {
+    const world = await working();
+    world.keeper.view('page', TWO);
+    await wants(world);
+    world.agent(2).news({ kind: 'line', isBegun: true });
+    world.keeper.view('page', ONE);
+    await seconds(60);
+    expect([there(world), await wants(world)]).toStrictEqual([[2, 0], 'The person has taken part there. Ask them to close it.']);
+  });
 });

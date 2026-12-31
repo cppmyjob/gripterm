@@ -6,6 +6,8 @@ import type { Terminal } from '../terminal/terminal';
 export type NewsOfTurns =
   /** The person has said something to the agent, and it has taken that up. What it has asked before is answered. */
   | { readonly kind: 'answered' }
+  /** The person has pressed a key at something the agent itself has asked. */
+  | { readonly kind: 'took-part' }
   /** A question with answers to choose from has left the screen of an agent at rest. */
   | { readonly kind: 'question-gone' }
   /**
@@ -91,6 +93,7 @@ const answer = ({ answered, reason = null }: Turned): Turned | null => (answered
 export function learnTurn(terminal: Turned, news: NewsOfTurns): Turned | null {
   switch (news.kind) {
     case 'answered': return answer(terminal);
+    case 'took-part': return null;
     case 'question-gone': return without('asks', terminal);
     case 'looked': return seen(terminal, news.isComing === true);
     case 'left': return left(terminal);

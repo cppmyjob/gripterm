@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, inVain, keyOf, learn, obey, sameAddress, toClose, toRemember, withNotesOf } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type News, type NotNow, type Terminal, type TerminalState, find, findLeaving, inVain, keyOf, learn, obey, toClose, toCloseAtOnce, toRemember, withNotesOf } from '@gripterm/core';
 import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
@@ -7,6 +7,7 @@ import { Lines } from '../terminals/put-in';
 import { LastWords } from './last-words';
 import { Stops } from './stops';
 import { Teller } from './teller';
+import { Whereabouts } from './whereabouts';
 
 /** What a page is told about its command. */
 export interface Answer {
@@ -39,6 +40,7 @@ const USUAL_SIZE: Size = { cols: 120, rows: 30 };
 const AT_ONCE = 2;
 /** One that has not said a word by then may be asking something, and the others should not wait for the answer. */
 const LONGEST_START_MS = 10_000;
+const LOOK_AGAIN_MS = 500;
 const THE_PERSON_HERE: Author = { kind: 'person', at: 'here' };
 /** Before it is there an agent may ask something, whether it may work in this folder for example. What nobody can read is no proof either. */
 const NOT_THERE_YET: ReadonlySet<TerminalState['kind']> = new Set(['starting', 'unclear', 'waiting']);
@@ -52,16 +54,13 @@ export class DeskKeeper {
   private readonly _places = new Map<string, Stage>();
   /** Which pages look at which terminals, by the page. */
   private readonly _looking = new Map<string, Set<string>>();
-  /** Which terminal the person has before them, by the page, and since when. */
-  private readonly _inView = new Map<string, { readonly terminal: Address; readonly since: number }>();
-  /** Which terminals are under the hands of the person, by the page. */
-  private readonly _held = new Map<string, readonly Address[]>();
+  private readonly _person = new Whereabouts();
   private readonly _words = new LastWords();
   private readonly _lines = new Lines();
   private readonly _teller: Teller;
   private readonly _stops = new Stops(inVain, (terminal) => { this.learn(terminal, { kind: 'in-vain' }); });
   /** Not one the person has before them: they may read it without moving anything. */
-  private readonly _closings = new Stops((desk) => toClose(desk).filter((one) => this._inViewMs(one) === null), (terminal) => { this._closeByItself(terminal); });
+  private readonly _closings = new Stops((desk) => toClose(desk).filter((one) => !this.isInView(one)), (terminal) => { this._closeByItself(terminal); });
   private _desk: Desk;
   private _size: Size | null = null;
   /** What was typed into those whose program is not there yet. It gets it with its first breath, as in any terminal. */
@@ -77,12 +76,14 @@ export class DeskKeeper {
   private readonly _queue: Address[] = [];
   /** Those being started from the queue, and how each of them stops being one. */
   private readonly _starting = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Looks once more whether what an agent wants closed is still in use. */
+  private _wanted: ReturnType<typeof setTimeout> | undefined;
   private _over = false;
 
   constructor(desk: Desk, world: World) {
     this._desk = desk;
     this._world = world;
-    this._teller = new Teller({ desk: () => this._desk, agent: (kind) => this._agent(kind), stage: (address) => this._placeOf(address), inViewMs: (address) => this._inViewMs(address), learn: (address, news) => { this.learn(address, news); } });
+    this._teller = new Teller({ desk: () => this._desk, agent: (kind) => this._agent(kind), stage: (address) => this._placeOf(address), inViewMs: (address) => this._person.inViewMs(address), learn: (address, news) => { this.learn(address, news); } });
   }
 
   public get desk(): Desk {
@@ -111,7 +112,7 @@ export class DeskKeeper {
    */
   public raise(terminals: readonly Address[]): void {
     for (const terminal of terminals) {
-      const outcome = this._obey(THE_PERSON_HERE, { kind: 'restart', terminal, fresh: false });
+      const outcome = this._obey(THE_PERSON_HERE, { kind: 'restart', terminal, fresh: false, byItself: true });
       if (outcome.kind === 'refused') continue;
       this._become(outcome.desk);
       this._early.set(keyOf(terminal), []);
@@ -158,24 +159,28 @@ export class DeskKeeper {
 
   /** The person has this terminal before them on that page, or none. What ends there meanwhile they see. */
   public view(page: string, terminal: Address | null): void {
-    const before = this._inView.get(page);
-    if (terminal === null) this._inView.delete(page);
-    else this._inView.set(page, { terminal, since: Date.now() });
-    const isLeft = before !== undefined && this._inViewMs(before.terminal) === null;
-    const left = isLeft ? learn(this._desk, before.terminal, { kind: 'left' }, Date.now()) : this._desk;
+    const before = this._person.look(page, terminal);
+    const left = before === null ? this._desk : learn(this._desk, before, { kind: 'left' }, Date.now());
     this._become(terminal === null ? left : learn(left, terminal, { kind: 'looked', isComing: true }, Date.now()));
     this._closings.look(this._desk);
+    this._closeWanted();
+  }
+
+  /** The person has it before them, on whichever page. */
+  public isInView(address: Address): boolean {
+    return this._person.inViewMs(address) !== null;
   }
 
   /** On that page the person is in the middle of something with these. */
   public hold(page: string, terminals: readonly Address[]): void {
-    this._held.set(page, terminals);
+    this._person.hold(page, terminals);
+    this._closeWanted();
   }
 
   /** The page is gone. */
   public leave(page: string): void {
     this.view(page, null);
-    this._held.delete(page);
+    this.hold(page, []);
     for (const key of this._looking.get(page) ?? []) this._places.get(key)?.unwatch(page);
     this._looking.delete(page);
   }
@@ -188,6 +193,7 @@ export class DeskKeeper {
     this._teller.stop();
     this._stops.stop();
     this._closings.stop();
+    clearTimeout(this._wanted);
     for (const timer of this._leaving.values()) clearTimeout(timer);
     for (const place of this._places.values()) place.close();
   }
@@ -249,9 +255,17 @@ export class DeskKeeper {
 
   /** Not under the hands of the person: whoever writes there keeps it. */
   private _closeByItself(terminal: Address): void {
-    const isHeld = [...this._held.values()].flat().some((one) => sameAddress(one, terminal));
-    if (isHeld || this._placeOf(terminal).isInUse) this._closings.look(this._desk);
+    if (this._person.isHeld(terminal) || this._placeOf(terminal).isInUse) this._closings.look(this._desk);
     else void this.command(THE_PERSON_HERE, { kind: 'let-go', terminal });
+  }
+
+  /** What an agent wants closed goes at once, but not from under the eyes or the hands of the person. What they have sent a moment ago the agent may not have taken up yet, and then nobody knows of it. */
+  private _closeWanted(): void {
+    clearTimeout(this._wanted);
+    const free = toCloseAtOnce(this._desk).filter((terminal) => !this.isInView(terminal) && !this._person.isHeld(terminal));
+    const inUse = free.filter((terminal) => this._placeOf(terminal).isInUse);
+    for (const terminal of free) if (!inUse.includes(terminal)) void this.command(THE_PERSON_HERE, { kind: 'close-wanted', terminal });
+    if (inUse.length > 0) this._wanted = setTimeout(() => { this._closeWanted(); }, LOOK_AGAIN_MS);
   }
 
   /** It is not closed later: it has come back, or it is closed now. */
@@ -278,13 +292,7 @@ export class DeskKeeper {
 
   /** Nobody is told of an end that the person has before them, not even for a moment. */
   private _seen(desk: Desk): Desk {
-    return [...this._inView.values()].reduce((now, { terminal }) => learn(now, terminal, { kind: 'looked' }, Date.now()), desk);
-  }
-
-  /** For so long the person has it before them; null when they have not. */
-  private _inViewMs(address: Address): number | null {
-    const one = [...this._inView.values()].find(({ terminal }) => sameAddress(terminal, address));
-    return one === undefined ? null : Date.now() - one.since;
+    return this._person.inView.reduce((now, terminal) => learn(now, terminal, { kind: 'looked' }, Date.now()), desk);
   }
 
   private _type(key: string, text: string): void {
@@ -354,6 +362,7 @@ export class DeskKeeper {
     this._teller.look();
     this._stops.look(desk);
     this._closings.look(desk);
+    this._closeWanted();
   }
 
   private _startNext(): void {

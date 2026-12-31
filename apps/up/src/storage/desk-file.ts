@@ -40,6 +40,8 @@ interface KeptTerminal {
   readonly answers?: readonly string[] | undefined;
   /** It has nothing to do any more with the one who has opened it. Left out when it has, and by every program before 0.1.8. */
   readonly apart?: boolean | undefined;
+  /** Whether the person has done something of their own there. Left out for one that they have opened, and by every program before 0.1.9. */
+  readonly person?: boolean | undefined;
 }
 type KeptReason = Pick<Reason, 'kind' | 'since'>;
 interface Kept {
@@ -57,7 +59,7 @@ const isReason = record<KeptReason>({ kind: word('asks', 'command-cut-off', 'cut
 const isOrigin = oneOf<Origin>(record<Extract<Origin, { by: 'agent' }>>({ by: word('agent'), number: count, name: text }), record<Extract<Origin, { by: 'person' }>>({ by: word('person') }));
 const isTerminal = record<KeptTerminal>({
   number: count, name: text, agent: text, folder: text, conversation: orNull(text), running: yesOrNo, places: orMissing(isPlaces), written: orMissing(orNull(isWritten)),
-  since: orMissing(count), reason: orMissing(isReason), note: orMissing(text), group: orMissing(count), origin: orMissing(isOrigin), done: orMissing(yesOrNo), expects: orMissing(listOf(text)), answers: orMissing(listOf(text)), apart: orMissing(yesOrNo), inVain: orMissing(yesOrNo),
+  since: orMissing(count), reason: orMissing(isReason), note: orMissing(text), group: orMissing(count), origin: orMissing(isOrigin), done: orMissing(yesOrNo), expects: orMissing(listOf(text)), answers: orMissing(listOf(text)), apart: orMissing(yesOrNo), person: orMissing(yesOrNo), inVain: orMissing(yesOrNo),
 });
 const isList = record<Kept>({
   version: whole,
@@ -78,8 +80,8 @@ const RESTS: ReadonlySet<TerminalState['kind']> = new Set(['background', 'idle',
 const restOf = ({ state, since, restedSince = null }: Terminal): number | null => (RESTS.has(state.kind) ? since : restedSince);
 
 /** What the person has noted, and where it stands among the others. */
-const ownPlace = ({ note = null, group, origin, isDone }: Terminal): Partial<KeptTerminal> => ({
-  ...(note === null ? {} : { note }), ...(group === undefined ? {} : { group }), ...(origin === undefined ? {} : { origin }), ...(isDone === true ? { done: true } : {}),
+const ownPlace = ({ note = null, group, origin, hadPerson, isDone }: Terminal): Partial<KeptTerminal> => ({
+  ...(note === null ? {} : { note }), ...(group === undefined ? {} : { group }), ...(origin === undefined ? {} : { origin }), ...(hadPerson === undefined ? {} : { person: hadPerson }), ...(isDone === true ? { done: true } : {}),
 });
 
 /** That it has stopped is no news the next time. Whoever has written has said something at least. */
@@ -112,9 +114,9 @@ const asKept = (desk: Desk): string => {
 };
 
 /** Why the person should come, what they have noted, where it stands among the others, and since when the agent is at rest that is started again now. */
-const left = ({ running, since, reason, note, group, origin, done = false }: KeptTerminal): Partial<Terminal> => ({
+const left = ({ running, since, reason, note, group, origin, person, done = false }: KeptTerminal): Partial<Terminal> => ({
   ...(running && since !== undefined ? { restedSince: since } : {}), ...(reason === undefined ? {} : { reason: { ...reason, isEarlier: true } }), ...(note === undefined ? {} : { note }),
-  ...(group === undefined ? {} : { group }), ...(origin === undefined ? {} : { origin }), ...(done ? { isDone: true } : {}),
+  ...(group === undefined ? {} : { group }), ...(origin === undefined ? {} : { origin }), ...(person === undefined ? {} : { hadPerson: person }), ...(done ? { isDone: true } : {}),
 });
 const stillWaitedFor = ({ expects, answers = expects, apart: isApart = false, inVain: isInVain = false }: KeptTerminal): Partial<Terminal> => ({
   ...(answers === undefined ? {} : { answers }), ...(isApart ? { isApart } : {}), ...(expects === undefined ? {} : { expects, ...(isInVain ? { saidStop: true } : {}) }),

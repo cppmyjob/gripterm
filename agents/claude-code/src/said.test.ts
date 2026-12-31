@@ -134,8 +134,10 @@ describe('a question of Claude Code with answers to choose from', () => {
     ['with choices, over two rows, when another one is marked', [EDGE, '  Ask \u00B7 Price', '', '  Where shall the price of the delivery', '  be counted?', '    1. [ ] On the server', '         One place', '  \u276F 2. [\u2714] In the cart'], 'Where shall the price of the delivery be counted?'],
     ['that does not end with a sign', [EDGE, '  Ask \u00B7 Price', '', '  Say where the price is counted.', '  \u276F 1. On the server'], 'Say where the price is counted.'],
     ['before it starts', ['', EDGE, ' Trust this folder?', '', ' C:\\work\\shop', '', ' Files here can run code without asking.', '', ' \u276F No, exit', '   Yes, I trust this folder'], 'Trust this folder?'],
-  ])('%s', (_about, rows, words) => {
-    expect(said('\u25CF There are two ways. Which one?', '', ...rows)).toStrictEqual({ kind: 'choice', words });
+  ])('%s', (about, rows, words) => {
+    // The agent wants to know something itself. Everything else its program asks, whether it may do that.
+    const isOwn = /plan|more than one|choices|sign/u.test(about);
+    expect(said('\u25CF There are two ways. Which one?', '', ...rows)).toStrictEqual({ kind: 'choice', words, ...(isOwn ? { isOwn } : {}) });
   });
 
   it('is read without the panel beside it, which goes down to the last row then', () => {

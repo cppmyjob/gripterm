@@ -108,6 +108,20 @@ describe('what the person answers', () => {
     expect(written).toStrictEqual([['answered'], ['answered'], ['answered']]);
   });
 
+  it('at a question of the agent itself every key takes part in the work, and at one of its program none does: there they only allow something', async () => {
+    const tookPart = async (isOwn: boolean): Promise<number> => {
+      const { is, shows, told, turns } = watched();
+      is('working', 'waiting');
+      shows({ kind: 'choice', words: 'Which one?', ...(isOwn ? { isOwn } : {}) });
+      await seconds(1);
+      for (const key of ['\u001B[B', ENTER]) turns.typed(key);
+      is('working');
+      await seconds(1);
+      return told.filter((news) => news === 'took-part').length;
+    };
+    expect([await tookPart(true), await tookPart(false)]).toStrictEqual([2, 0]);
+  });
+
   it('to a question with choices at the end of a turn is one with every key that takes it off the screen', async () => {
     const ended = async (): Promise<ReturnType<typeof watched>> => {
       const all = watched();

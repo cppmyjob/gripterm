@@ -116,7 +116,7 @@ export class App {
     rename: () => { this.doing.begin('name'); },
     close: () => { this.askToClose(); },
     'close-finished': () => { this._withTheChosen((terminal) => { this.closeFinished(terminal); }); },
-    'bring-back': () => { const last = this.desk.leaving().at(-1); if (last !== undefined) void this.bringBack(last.address); },
+    'bring-back': () => { const last = this.desk.returning().at(-1); if (last !== undefined) void this.bringBack(last.address); },
     move: ({ way }) => { this.desk.step(way); },
     files: () => { this.showFiles(!this.files().open); },
     'full-width': () => { this._turnWidth(); },
@@ -130,7 +130,7 @@ export class App {
 
   /** A key that has nothing to do now is for the agent. */
   private readonly _isIdle: Readonly<Partial<Record<Action['kind'], () => boolean>>> = {
-    'bring-back': () => this.desk.leaving().length === 0,
+    'bring-back': () => this.desk.returning().length === 0,
     'close-finished': () => this.desk.finished().length === 0,
     dismiss: () => !this.desk.canDismiss() || this.doing.creating(),
   };

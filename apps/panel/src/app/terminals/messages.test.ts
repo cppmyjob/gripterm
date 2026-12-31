@@ -116,7 +116,7 @@ describe('a terminal that closes by itself', () => {
     const says = async (closes: TerminalView['closes']): Promise<string> => { await lay([FREE, { ...TEST, closes }, OTHER]); return find('g-terminal-head .opened').textContent; };
     await lay([FREE, TEST, OTHER]);
     await press('test');
-    expect([await says('later'), await says('now'), await says(null)]).toStrictEqual(['t7, opened by task 1, closes when it is done', 't7, opened by task 1, done: closes when you go on to another one', 't7, opened by task 1']);
+    expect([await says('later'), await says('now'), await says('wanted'), await says(null)]).toStrictEqual(['t7, opened by task 1, closes when it is done', 't7, opened by task 1, done: closes when you go on to another one', 't7, opened by task 1, to be closed: goes when you go on to another one', 't7, opened by task 1']);
   });
 
   it('takes the key with it that was meant for it and comes a moment too late: it does nothing to the next one', async () => {

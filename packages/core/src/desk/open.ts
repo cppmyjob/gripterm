@@ -11,6 +11,7 @@ import { openerOf, withAnAgent } from './links';
 import { asName, nameFor } from './names';
 import { NOT_HERE, type Now, type Outcome, done, refused } from './outcome';
 import { MOST_IN_ALL, noRoom } from './room';
+import { withPart } from './took-part';
 import { withVisited } from './visited';
 
 type Opening = Extract<Deed, { kind: 'open' }>;
@@ -40,7 +41,7 @@ function newTerminal({ machine, nextNumber }: Desk, { name, agent, folder, conve
 /** To where it stood. Meanwhile somebody else may have got its name. The person wants it, so it does not close by itself any more. */
 function withBack(desk: Desk, left: Leaving): Desk {
   const { terminal, below } = left;
-  const back = { ...terminal, name: nameFor(terminal.name, terminal.folder, desk.terminals.map(({ name }) => name)), ...((terminal.closes ?? null) === null ? {} : { closes: null }) };
+  const back = { ...terminal, name: nameFor(terminal.name, terminal.folder, desk.terminals.map(({ name }) => name)), ...((terminal.closes ?? null) === null ? {} : { closes: null }), ...withPart(terminal) };
   return { ...desk, terminals: backIn(desk.terminals, back, below), leaving: withoutLeaving(desk, left) };
 }
 
@@ -50,6 +51,7 @@ export function bringBack(desk: Desk, wanted: Address): Outcome {
   const all = (desk.leaving ?? []).filter((one) => one === left || (one.together !== undefined && one.together === left?.together)).toReversed();
   const opened = all.at(-1)?.terminal.address;
   if (opened === undefined) return refused(NOT_HERE);
+  if (left?.isOver === true) return refused('It was at work and was stopped, so it cannot be brought back. Its conversation is among those of "New terminal".');
   return { kind: 'done', desk: all.reduce(withBack, desk), effects: all.map(({ terminal }) => ({ kind: 'stay', terminal: terminal.address })), opened };
 }
 
@@ -98,7 +100,7 @@ function openForAnAgent(desk: Desk, by: Address, deed: Opening, around: Now): Ou
   const taken = [...desk.terminals, ...(desk.leaving ?? []).map(({ terminal }) => terminal)];
   const terminal = newTerminal(desk, { ...deed, ...asked, conversation: undefined }, { taken, now: around.now });
   const after = change(desk, by, { opens: opens + 1 });
-  return start(after, { ...terminal, ...(asked.expected.length === 0 ? {} : { answers: asked.expected, expects: asked.expected }), ...(deed.closes === true ? { closes: 'done' as const } : {}) }, { above: find(after, by) ?? above, origin: { by: 'agent', number: by.number, name: above.name } });
+  return start(after, { ...terminal, hadPerson: false, ...(asked.expected.length === 0 ? {} : { answers: asked.expected, expects: asked.expected }), ...(deed.closes === true ? { closes: 'done' as const } : {}) }, { above: find(after, by) ?? above, origin: { by: 'agent', number: by.number, name: above.name } });
 }
 
 function openForThePerson(desk: Desk, deed: Opening, { now }: Now): Outcome {

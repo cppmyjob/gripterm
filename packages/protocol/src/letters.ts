@@ -79,8 +79,8 @@ export interface TerminalView {
   readonly opener: number | null;
   /** Its work is done, and it goes when those who have finished in its group are closed. */
   readonly canGo: boolean;
-  /** It closes by itself: `later`, when its work is done, or `now`, when the person does not look at it any more. Null when only they close it. */
-  readonly closes: 'later' | 'now' | null;
+  /** It closes by itself: `later`, when its work is done, or `now`, when the person does not look at it any more. `wanted` is the same in the middle of its work. Null when only they close it. */
+  readonly closes: 'later' | 'now' | 'wanted' | null;
   /** What came of terminals it has opened, as long as nobody has told it so, the first news first. */
   readonly owed: readonly Owed[];
   /** What others have written to its agent, as long as nobody has told it so. */
@@ -134,6 +134,10 @@ export interface LeavingView {
   readonly leftMs: number;
   /** The same number in those who were closed with one press and come back with one. Left out for one that was closed alone. */
   readonly together?: number | undefined;
+  /** What the terminal is called whose agent has closed it. Left out when the person has, or its work was done. */
+  readonly by?: string | undefined;
+  /** It was stopped in the middle of something and does not come back. */
+  readonly isOver?: boolean | undefined;
 }
 
 export interface VisitedView {
@@ -211,7 +215,7 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'move' }>>({ kind: word('move'), terminal: address, before: orNull(address) }),
   record<Extract<Deed, { kind: 'add-folder' | 'drop-folder' }>>({ kind: word('add-folder', 'drop-folder'), terminal: address, folder: text }),
   record<Extract<Deed, { kind: 'seen-folders' }>>({ kind: word('seen-folders'), terminal: address }),
-  record<Extract<Deed, { kind: 'restart' }>>({ kind: word('restart'), terminal: address, fresh: yesOrNo }),
+  record<Extract<Deed, { kind: 'restart' }>>({ kind: word('restart'), terminal: address, fresh: yesOrNo, byItself: orMissing(yesOrNo) }),
   record<Extract<Deed, { kind: 'type' }>>({ kind: word('type'), terminal: address, text }),
   record<Extract<Deed, { kind: 'put' }>>({ kind: word('put'), terminal: address, text, send: yesOrNo }),
 );
@@ -253,9 +257,9 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
-    leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count) })),
+    leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count), by: orMissing(text), isOver: orMissing(yesOrNo) })),
   }),
   record<Extract<ProgramLetter, { kind: 'settings' }>>({ kind: word('settings'), settings: isSettings }),
   record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address) }),
@@ -324,7 +328,7 @@ export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'age
     machine: desk.machine,
     ...around,
     visited: visitedOn(desk).map(({ folder, at }) => ({ folder, agoMs: at === null ? null : Math.max(0, now - at) })),
-    leaving: (desk.leaving ?? []).map(({ terminal, since, together }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now), ...(together === undefined ? {} : { together }) })),
+    leaving: (desk.leaving ?? []).map(({ terminal, since, together, isOver }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now), ...(terminal.closedBy === undefined ? {} : { by: terminal.closedBy }), ...(isOver === undefined ? {} : { isOver }), ...(together === undefined ? {} : { together }) })),
     terminals: desk.terminals.map((terminal) => terminalView(desk.terminals, terminal, now)),
   };
 }

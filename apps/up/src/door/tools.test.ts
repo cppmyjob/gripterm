@@ -17,7 +17,7 @@ describe('what an agent is told at its start', () => {
   });
 
   it('is nothing about others where the person has opened the terminal', () => {
-    expect(instructionsFor(ALONE)).toBe('You run in Gripterm. When the person wants a terminal opened, or work handed to another agent, call open_terminal.');
+    expect(instructionsFor(ALONE)).toBe('You run in Gripterm. When the person wants a terminal opened, or work handed to another agent, call open_terminal. close_terminal closes one that you have opened.');
   });
 });
 
@@ -26,7 +26,7 @@ describe('the tools', () => {
     const [open] = toolsFor({ agents: ['first-agent', 'second-agent'], standing: ALONE });
     const answer = toolsFor({ agents: ['first-agent'], standing: opened(['passed', 'failed']) }).at(-1);
     // Whoever was opened by an agent opens none itself.
-    expect([open?.name, answer?.name, names(ALONE), names(opened())]).toStrictEqual(['open_terminal', 'answer', ['open_terminal', 'send_message', 'read_messages'], ['send_message', 'read_messages']]);
+    expect([open?.name, answer?.name, names(ALONE), names(opened())]).toStrictEqual(['open_terminal', 'answer', ['open_terminal', 'send_message', 'read_messages', 'close_terminal'], ['send_message', 'read_messages']]);
     // It may have answered already. When somebody writes to it another answer is expected, and an agent looks for its tools only once.
     expect(names(opened(['passed'], { expects: null }))).toContain('answer');
     expect([open?.annotations, answer?.annotations]).toStrictEqual([{ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }]);
@@ -40,10 +40,11 @@ describe('the tools', () => {
     expect(open?.inputSchema.properties.when_done).toMatchObject({ type: 'string', enum: ['stay', 'close'] });
   });
 
-  it('to write and to read are harmless too', () => {
-    const [, send, read] = toolsFor({ agents: ['first-agent'], standing: ALONE });
+  it('to write, to read and to close what the agent has opened itself are harmless too', () => {
+    const [, send, read, close] = toolsFor({ agents: ['first-agent'], standing: ALONE });
     const HARMLESS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
     expect([send?.annotations, send?.inputSchema.required, read?.annotations, read?.inputSchema.properties]).toStrictEqual([HARMLESS, ['text'], HARMLESS, {}]);
+    expect([close?.annotations, close?.inputSchema.required, close?.inputSchema.properties.how]).toMatchObject([{ ...HARMLESS, idempotentHint: true }, ['terminal'], { enum: ['when_done', 'now'] }]);
   });
 
   it('an agent may look for messages in the middle of a long piece of work, and whoever opens a terminal is told to ask for that', () => {

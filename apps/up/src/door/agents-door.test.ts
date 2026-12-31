@@ -24,6 +24,7 @@ beforeEach(async () => {
     open: async (by: Address, wish: Wish, isGone: () => boolean) => { asked.push([by.number, wish, isGone()]); return await Promise.resolve({ text: 'It is open.', isError: false }); },
     answer: async (by: Address, word: string) => { asked.push([by.number, word]); if (word === 'broken') throw new Error('nobody thought of this'); return await Promise.resolve({ text: 'Nobody waits for that.', isError: true }); },
     write: async (by: Address, to: number | null, text: string) => { asked.push([by.number, to, text]); return await Promise.resolve({ text: 'It gets it.', isError: false }); },
+    close: async (by: Address, number: number, when: 'done' | 'now') => { asked.push([by.number, number, when]); return await Promise.resolve({ text: 'It is closed.', isError: false }); },
     read: async (by: Address) => { asked.push([by.number, 'reads']); return await Promise.resolve({ text: 'It is slow.', isError: false }); },
   });
   link = new LocalLink(PAGE, PAGE_KEY, () => undefined, (come, response) => { door.hear(come, response).catch((error: unknown) => { fallen.push(error); }); });
@@ -103,7 +104,7 @@ describe('what an agent hears there', () => {
     const names = async (): Promise<unknown> => ((await ask('tools/list')) as { readonly result: { readonly tools: readonly { readonly name: string }[] } }).result.tools.map(({ name }) => name);
     const first = await names();
     key = keys.give(at(2));
-    expect([first, await names()]).toStrictEqual([['send_message', 'read_messages', 'answer'], ['open_terminal', 'send_message', 'read_messages']]);
+    expect([first, await names()]).toStrictEqual([['send_message', 'read_messages', 'answer'], ['open_terminal', 'send_message', 'read_messages', 'close_terminal']]);
   });
 
   it('is what came of its wish', async () => {
@@ -126,11 +127,17 @@ describe('what an agent hears there', () => {
     expect(await call('open_terminal', { ...wish, when_done: 'kill' })).toMatchObject({ result: { isError: true } });
   });
 
+  it('a terminal is closed when its work is done, or at once when the agent says so', async () => {
+    for (const args of [{ terminal: 't12' }, { terminal: '12', how: 'when_done' }, { terminal: 'T12', how: 'now' }]) expect(await call('close_terminal', args)).toMatchObject({ result: { isError: false, content: [{ text: 'It is closed.' }] } });
+    expect(asked).toStrictEqual([[1, 12, 'done'], [1, 12, 'done'], [1, 12, 'now']]);
+  });
+
   it('is what a call has to look like when it is another one', async () => {
     expect(await call('open_terminal', { agent: 'first-agent' })).toMatchObject({ result: { isError: true, content: [{ text: 'Name agent, folder and name, each as a text. first_words is a text too, wait_for a list of texts, and when_done is stay or close.' }] } });
     for (const args of [{}, { text: 'x', to: 'the test' }, { text: 'x', to: 12 }]) expect(await call('send_message', args)).toMatchObject({ result: { isError: true, content: [{ text: 'Write a text. In "to" name a terminal by its number, for example t12.' }] } });
     expect(await call('answer', {})).toMatchObject({ result: { isError: true, content: [{ text: 'Name the word.' }] } });
-    expect(await call('close_terminal', {})).toMatchObject({ error: { code: -32_602, message: 'There is no tool "close_terminal".' } });
+    for (const args of [{}, { terminal: 'the test' }, { terminal: 't12', how: 'soon' }]) expect(await call('close_terminal', args)).toMatchObject({ result: { isError: true, content: [{ text: 'Name the terminal by its number, for example t12. how is when_done or now.' }] } });
+    expect(await call('close_everything', {})).toMatchObject({ error: { code: -32_602, message: 'There is no tool "close_everything".' } });
     expect([await ask('tools/call'), asked]).toMatchObject([{ error: { code: -32_602 } }, []]);
   });
 });

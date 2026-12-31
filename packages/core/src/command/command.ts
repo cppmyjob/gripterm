@@ -33,9 +33,14 @@ export type Deed =
   /** The person knows of all the folders that have come there by themselves. */
   | { readonly kind: 'seen-folders'; readonly terminal: Address }
   /** Starts the program of a stopped terminal again: in its conversation, or in a fresh one. */
-  | { readonly kind: 'restart'; readonly terminal: Address; readonly fresh: boolean }
+  /** `byItself` when nobody has wanted that: the program starts again what was running in the evening. */
+  | { readonly kind: 'restart'; readonly terminal: Address; readonly fresh: boolean; readonly byItself?: boolean }
   /** The agent in this terminal gives one of the answers that somebody waits for who has opened it. */
   | { readonly kind: 'answer'; readonly terminal: Address; readonly answer: string }
+  /** It wants the terminal with that number closed, which it has opened: when the work there is done, or at once. */
+  | { readonly kind: 'end'; readonly terminal: Address; readonly other: number; readonly when: 'done' | 'now' }
+  /** The program closes one that an agent wants closed at once. */
+  | { readonly kind: 'close-wanted'; readonly terminal: Address }
   /** It writes any words `to` the terminal with that number, or to the one who has opened its own. */
   | { readonly kind: 'write'; readonly terminal: Address; readonly to: number | null; readonly text: string }
   /** It has read what others have written to it. */

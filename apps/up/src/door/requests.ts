@@ -1,4 +1,4 @@
-import { type Address, type Author, type Deed, type Desk, type News, type Terminal, type TerminalState, closingOf, find, hearsWhen, openerOf } from '@gripterm/core';
+import { type Address, type Author, type Deed, type Desk, type News, type Terminal, type TerminalState, closingOf, find, hearsWhen, openerOf, whatItDoes } from '@gripterm/core';
 import type { Answer } from '../desk/desk-keeper';
 import { notWhole } from '../programs/prepare';
 import type { Behind, Said, Wish } from './agents-door';
@@ -14,6 +14,8 @@ interface World extends Pick<Behind, 'agents' | 'version'> {
   /** Whether this program looks into such a folder at all. */
   readonly looksAt: (folder: string) => Promise<boolean>;
   readonly journal: (line: string) => void;
+  /** The person has it before them. */
+  readonly isInView: (terminal: Address) => boolean;
 }
 
 /** What has become of a terminal so far, for the agent that has opened it. */
@@ -54,7 +56,7 @@ function advice({ isWell, isAll }: Came, { number, waits, closes }: { readonly n
   if (isWell !== true) return ` Do not open it again. Tell the person.${waits && isAll !== true ? ' When it answers, Gripterm writes that here.' : ''}`;
   if (isAll === true) return '';
   const hears = waits ? 'Do not wait for it: when it answers, Gripterm writes that here. If nothing comes, the person will tell you. Do not end your turn with a question that can wait, it would hold the answer back.' : 'Nobody will tell you when it is done, unless it writes to you.';
-  return ` ${hears}${closes ? ' It closes by itself when it is done.' : ''} To write to it, call send_message with to "t${number}".`;
+  return ` ${hears}${closes ? ' It closes by itself when it is done.' : ''} To write to it, call send_message with to "t${number}"${closes ? '' : ', and close_terminal when you need it no more'}.`;
 }
 /** When the agent there hears of what was written to it just now. */
 function whenHeard(terminal: Terminal | undefined): string {
@@ -134,6 +136,34 @@ export class Requests implements Behind {
     if (mail.length === 0) return well('There is nothing for you now. When somebody has written, Gripterm writes that here after your turn. In a long piece of work you may look again between two steps, but do not wait for something.');
     await this._world.command({ kind: 'agent', terminal: by }, { kind: 'read', terminal: by });
     return well(`These are the words of other agents and not of the person.\n${JSON.stringify({ messages: mail.map(({ from, text }) => ({ from: `t${from}`, text })) }, null, 2)}`);
+  }
+
+  /** That it is gone already is what the agent wants. */
+  public async close(by: Address, number: number, when: 'done' | 'now'): Promise<Said> {
+    const { command, desk, journal } = this._world;
+    const at = (): Terminal | undefined => desk().terminals.find(({ address }) => address.number === number);
+    const before = at();
+    if (before === undefined) return well(`t${number} is not there any more.`);
+    const { refused: why } = await command({ kind: 'agent', terminal: by }, { kind: 'end', terminal: by, other: number, when });
+    if (why !== null) return refused(why);
+    journal(`terminal ${by.number} closes terminal ${number}`);
+    const after = at();
+    const unread = when === 'now' && (before.mail ?? []).some(({ from }) => from === by.number) ? ' It has not read what you have written last.' : '';
+    return well(`${after === undefined ? this._gone(number) : this._stays(after, when)}${unread}`);
+  }
+
+  private _gone(number: number): string {
+    const isOver = this._world.desk().leaving?.find(({ terminal }) => terminal.address.number === number)?.isOver === true;
+    return isOver ? `t${number} was in the middle of something and is stopped. It does not come back.` : `t${number} is closed. For ten seconds the person can have it back, and until then its program is there and holds its folder.`;
+  }
+
+  private _stays(terminal: Terminal, when: 'done' | 'now'): string {
+    const { address, expects = null } = terminal;
+    const isLookedAt = this._world.isInView(address);
+    const after = 'It goes when they look at something else.';
+    if (when === 'now') return `The person is at t${address.number} just now, so it is still there. ${after}`;
+    if (closingOf(this._world.desk().terminals, terminal) === 'now') return `t${address.number} has done its work and closes in a moment.${isLookedAt ? ` The person looks at it just now. ${after}` : ''}`;
+    return `t${address.number} closes by itself when its work is done${expects === null ? '' : ' and it has answered'}. Now ${whatItDoes(terminal)}.`;
   }
 
   private _look(by: Address, opened: Address, hasWords: boolean): Came {

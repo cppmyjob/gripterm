@@ -24,6 +24,8 @@ export class Desk {
   public readonly mains = computed(() => mainsOf(this.terminals()));
   /** Closed a moment ago, the last one at the end. */
   public readonly leaving = computed(() => this._letter()?.leaving ?? []);
+  /** Those of them that can be had back. */
+  public readonly returning = computed(() => this.leaving().filter(({ isOver }) => isOver !== true));
   /** So many wait for the person, or have asked them something in plain words. */
   public readonly waiting = computed(() => this.terminals().filter((terminal) => needsThePerson(terminal)).length);
   /** What the agents have asked or said last, by the terminal, as far as it belongs to what stands in the list now. */

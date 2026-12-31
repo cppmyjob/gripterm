@@ -74,8 +74,9 @@ function canClose(terminals: readonly Terminal[], terminal: Terminal): boolean {
 /** Those that were opened to close by themselves and have done their work. */
 export const toClose = ({ terminals }: Desk): readonly Address[] => terminals.filter((one) => canClose(terminals, one)).map(({ address }) => address);
 
-/** When this one closes by itself: `later`, with the end of its work, or `now`, as soon as the person leaves it alone. Null when only they close it. */
-export function closingOf(terminals: readonly Terminal[], terminal: Terminal): 'later' | 'now' | null {
+/** When this one closes by itself: `later`, with the end of its work, or `now`, as soon as the person leaves it alone. `wanted` when it does so in the middle of its work, because an agent wants that. Null when only they close it. */
+export function closingOf(terminals: readonly Terminal[], terminal: Terminal): 'later' | 'now' | 'wanted' | null {
+  if (terminal.closes === 'now') return terminal.hadPerson === false ? 'wanted' : null;
   if (!mayClose(terminals, terminal) || (terminal.note ?? null) !== null) return null;
   return canClose(terminals, terminal) ? 'now' : 'later';
 }

@@ -11,8 +11,8 @@ const MOST = 3;
   selector: 'g-leaving-one',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <span>@if (count() > 1) {{{ count() }} terminals are closed} @else {<strong>{{ one().name }}</strong> is closed}</span>
-    <button type="button" (mousedown)="$event.preventDefault()" (click)="back.emit()">Undo @if (isNext()) { <kbd>Alt+Z</kbd> }</button>
+    <span>@if (count() > 1) {{{ count() }} terminals are closed} @else {<strong>{{ one().name }}</strong> is closed@if (one().by; as by) { by <strong>{{ by }}</strong>}}</span>
+    @if (one().isOver !== true) { <button type="button" (mousedown)="$event.preventDefault()" (click)="back.emit()">Undo @if (isNext()) { <kbd>Alt+Z</kbd> }</button> }
     <i aria-hidden="true" [style.animation-duration.ms]="lasts()"></i>
   `,
   styles: `
@@ -41,7 +41,7 @@ class LeavingOne {
   selector: 'g-leaving-ones',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LeavingOne],
-  template: `@for (press of shown(); track keyOf(press.one.address)) { <g-leaving-one [one]="press.one" [count]="press.count" [isNext]="$first" (back)="back.emit(press.one.address)" /> }`,
+  template: `@for (press of shown(); track keyOf(press.one.address)) { <g-leaving-one [one]="press.one" [count]="press.count" [isNext]="press.one === next()" (back)="back.emit(press.one.address)" /> }`,
   styles: `:host { display: grid; gap: 6px; max-width: 420px; }`,
 })
 export class LeavingOnes {
@@ -54,6 +54,9 @@ export class LeavingOnes {
     const isWith = (one: LeavingView, other: LeavingView): boolean => one === other || (one.together !== undefined && one.together === other.together);
     return all.filter((one, place) => all.findIndex((other) => isWith(one, other)) === place).slice(0, MOST).map((one) => ({ one, count: all.filter((other) => isWith(one, other)).length }));
   });
+
+  /** The key brings this one back. */
+  protected readonly next = computed(() => this.shown().find(({ one }) => one.isOver !== true)?.one);
 
   private readonly _desk = inject(Desk);
 }

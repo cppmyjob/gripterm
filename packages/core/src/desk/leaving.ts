@@ -10,6 +10,8 @@ export interface Leaving {
   readonly since: number;
   /** The number of the first of those who were closed with one press. They come back with one press too. Left out when there was only this one. */
   readonly together?: number;
+  /** Its program was in the middle of something and was stopped, so it does not come back. It is only told of for a moment. */
+  readonly isOver?: boolean;
 }
 
 /** Long enough to see that it was the wrong one. */
@@ -30,4 +32,4 @@ export function withChange(desk: Desk, address: Address, difference: Partial<Ter
   return { ...desk, leaving: (desk.leaving ?? []).map((one) => (one === left ? { ...left, terminal: { ...left.terminal, ...difference } } : one)) };
 }
 export const withoutLeaving = ({ leaving = [] }: Around, one: Leaving): readonly Leaving[] => leaving.filter((other) => other !== one);
-export const withLeaving = ({ terminals, leaving = [] }: Around, terminal: Terminal, press: Pick<Leaving, 'since' | 'together'>): readonly Leaving[] => [...leaving, { terminal, below: terminals.slice(terminals.indexOf(terminal) + 1).map(({ address }) => address), ...press }];
+export const withLeaving = ({ terminals, leaving = [] }: Around, terminal: Terminal, press: Pick<Leaving, 'isOver' | 'since' | 'together'>): readonly Leaving[] => [...leaving, { terminal, below: terminals.slice(terminals.indexOf(terminal) + 1).map(({ address }) => address), ...press }];

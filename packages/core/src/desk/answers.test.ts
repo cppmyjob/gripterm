@@ -37,7 +37,7 @@ describe('an answer', () => {
 
   it('is refused when nobody waits for it, and it is said for which ones they do', () => {
     expect(why(command(WAITS, ...answer('maybe')))).toBe('Nobody waits for that. One of these is expected: passed, failed. When none of them fits, give none.');
-    expect([why(command(WAITS, ...answer('passed', 2))), why(command(WAITS, answer('passed')[0], { kind: 'agent', terminal: at(2) }))]).toStrictEqual(['Nobody waits for an answer of this terminal, or it was given already.', 'An agent can open a terminal, answer the one who has opened its own, and write to that one and to those it has opened. Everything else is for the person.']);
+    expect([why(command(WAITS, ...answer('passed', 2))), why(command(WAITS, answer('passed')[0], { kind: 'agent', terminal: at(2) }))]).toStrictEqual(['Nobody waits for an answer of this terminal, or it was given already.', 'An agent can open a terminal, answer the one who has opened its own, write to that one and to those it has opened, and close those. Everything else is for the person.']);
   });
 
   it('is no news any more when it was told, or when the person has said it', () => {

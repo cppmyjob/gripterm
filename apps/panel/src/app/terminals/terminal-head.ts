@@ -9,7 +9,7 @@ import { type Field, type WrittenDown, WritingDown } from './writing-down';
 const whole = (part: string): string => part.replaceAll(' ', '\u00A0');
 
 /** What becomes of one that closes by itself. As long as the person has it before them it stays. */
-const CLOSES = { later: ', closes when it is done', now: ', done: closes when you go on to another one' } as const;
+const CLOSES = { later: ', closes when it is done', now: ', done: closes when you go on to another one', wanted: ', to be closed: goes when you go on to another one' } as const;
 
 /** Which terminal this is, and what can be done with it as a whole. */
 @Component({

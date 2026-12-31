@@ -32,6 +32,9 @@ const COMMAND = 'command';
 const BEFORE_A_COMMAND = /^\s*(?:\u2502 ?)?/u;
 const FIRST_ANSWER = /^\s+(?:[\u276F>] )?1\. \S/u;
 const MARKED_ANSWER = /^\s+[\u276F>] /u;
+/** What the agent asks itself begins so, and a plan it has written ends so. */
+const ASKS_ITSELF = /^\s+Ask(?:\s|$)/u;
+const ABOUT_A_PLAN = 'Would you like to proceed?';
 
 /** The place of the bar in a row. A sign that is as wide as two moves it to the left. */
 const barIn = (row: string, column: number): number => row.lastIndexOf(BAR, column);
@@ -62,7 +65,8 @@ function choiceOn(rows: readonly string[]): Said | null {
     return { kind: 'choice', words: whatRuns(command.map((row) => row.replace(BEFORE_A_COMMAND, '').trim()).join(' ')) };
   }
   const paragraphs = paragraphsOf([title, ...asked]);
-  return { kind: 'choice', words: paragraphs.findLast((paragraph) => paragraph.endsWith('?')) ?? paragraphs.at(-1) ?? '' };
+  const words = paragraphs.findLast((paragraph) => paragraph.endsWith('?')) ?? paragraphs.at(-1) ?? '';
+  return { kind: 'choice', words, ...(ASKS_ITSELF.test(title) || words === ABOUT_A_PLAN ? { isOwn: true } : {}) };
 }
 
 function withoutHook(rows: readonly string[]): readonly string[] {
