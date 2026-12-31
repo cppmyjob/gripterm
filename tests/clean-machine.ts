@@ -7,7 +7,7 @@ import type { FromKeeper } from '../apps/up/src/terminals/keeper-messages';
 
 /**
  * What a person meets who has just installed the package on a computer that knows
- * nothing of this repository. It runs on GitHub, on a clean Windows with the oldest
+ * nothing of this repository. It runs on GitHub, on a clean Windows and on Macs with the oldest
  * Node we promise, so it uses no library:
  *
  *   node tests/clean-machine.ts <number of the version> <commit>
@@ -40,7 +40,11 @@ async function saysItsVersion(number: string, commit: string): Promise<void> {
   assert.ok(commit.startsWith(itsCommit), `${said} was not built from ${commit}`);
 }
 
-/** The keeper of the installed package, with the shell every Windows has in the place of an agent. */
+/** The shell every Windows has, and the one of every Mac. */
+const { ComSpec: ofWindows } = process.env;
+const SHELL = ofWindows === undefined ? { file: '/bin/sh', args: ['-c', 'echo hello from a terminal'] } : { file: ofWindows, args: ['/c', 'echo hello from a terminal'] };
+
+/** The keeper of the installed package, with that shell in the place of an agent. */
 async function runsATerminal(): Promise<void> {
   const folder = path.join(await answerTo('npm root --global'), 'gripterm');
   const keeper = fork(path.join(folder, 'keeper.mjs'), { cwd: root, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
@@ -53,7 +57,7 @@ async function runsATerminal(): Promise<void> {
     });
     keeper.once('exit', () => { reject(new Error('The keeper ended without a word.')); });
   });
-  keeper.send({ kind: 'start', program: { file: process.env.ComSpec, args: ['/c', 'echo hello from a terminal'], folder: root, env: process.env }, size: SCREEN });
+  keeper.send({ kind: 'start', program: { ...SHELL, folder: root, env: process.env }, size: SCREEN });
   assert.equal(await code, 0);
   assert.match(screen, /hello from a terminal/u);
 }
@@ -101,7 +105,8 @@ try {
     await step();
     process.stdout.write(`ok  ${what}\n`);
   }
-  rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: LOOK_EVERY_MS });
+  // The browser may still write there. This computer is thrown away anyway.
+  await until('the folder', async () => { rmSync(root, { recursive: true, force: true }); return await Promise.resolve(true); });
 } catch (error) {
   const log = path.join(data, 'log.txt');
   process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n\nThe log of the program:\n${existsSync(log) ? readFileSync(log, 'utf8') : 'none'}\n`);

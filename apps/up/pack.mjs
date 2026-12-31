@@ -1,10 +1,17 @@
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const TO = 'dist/package';
 const BUILT = ['gripterm.mjs', 'program.mjs', 'keeper.mjs', 'gripterm.ico', 'page'];
-const OF_WINDOWS = 'prebuilds/win32-x64';
+/** What the library of terminals needs on each system, as it was built for it. */
+const PARTS = {
+  'prebuilds/win32-x64': ['conpty.node', 'conpty_console_list.node'],
+  'prebuilds/darwin-arm64': ['pty.node', 'spawn-helper'],
+  'prebuilds/darwin-x64': ['pty.node', 'spawn-helper'],
+};
+/** Every program in a terminal of a Mac is started by it, and the library comes without the right to run it. */
+const HELPER = 'spawn-helper';
 /** Two parts of xterm.js come without the words of their licence. They are those of the library itself. */
 const XTERM_LICENCE = '../panel/node_modules/@xterm/xterm/LICENSE';
 /** Those who have drawn the icons of the files. They come from no package. */
@@ -21,8 +28,9 @@ const manifest = ({ number, terminals }) => ({
   type: 'module',
   bin: { gripterm: 'gripterm.mjs' },
   engines: { node: '>=22' },
-  os: ['win32'],
-  cpu: ['x64'],
+  os: ['win32', 'darwin'],
+  // The second one is for a Mac. On a Windows with it Gripterm says that it has no terminals there.
+  cpu: ['x64', 'arm64'],
   dependencies: { 'node-pty': terminals },
   bundleDependencies: ['node-pty'],
 });
@@ -31,7 +39,7 @@ const write = (name, content) => { writeFileSync(path.join(TO, name), content); 
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 /**
- * The library of terminals goes inside, and only what Windows needs of it. As an
+ * The library of terminals goes inside, and only what our systems need of it. As an
  * ordinary dependency it would fetch parts for every system and run a script while it
  * is being installed, and npm asks about such scripts.
  */
@@ -41,7 +49,10 @@ function putTerminals(from) {
   cpSync(path.join(from, 'LICENSE'), path.join(to, 'LICENSE'));
   cpSync(path.join(from, 'lib'), path.join(to, 'lib'), { recursive: true, filter: (file) => !/\.(?:test\.js|map)$/u.test(file) });
   // Beside them lie a console for those who bring their own, and a library of somebody else for a Windows before 2019.
-  for (const part of ['conpty.node', 'conpty_console_list.node']) cpSync(path.join(from, OF_WINDOWS, part), path.join(to, OF_WINDOWS, part));
+  for (const [folder, parts] of Object.entries(PARTS)) {
+    for (const part of parts) cpSync(path.join(from, folder, part), path.join(to, folder, part));
+    if (parts.includes(HELPER)) chmodSync(path.join(to, folder, HELPER), 0o755);
+  }
   writeFileSync(path.join(to, 'package.json'), json({ name, version, license, main }));
 }
 

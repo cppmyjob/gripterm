@@ -15,4 +15,5 @@ export const WITH_A_CLICK = ON_A_MAC ? { key: 'Meta', words: '\u2318click' } : {
 
 /** Where npm lies beside its Node, and where it puts the programs of everybody. */
 export const NPM = path.join(path.dirname(process.execPath), ON_A_MAC ? '../lib/node_modules/npm/bin/npm-cli.js' : 'node_modules/npm/bin/npm-cli.js');
+export const installedIn = (prefix: string): string => path.join(prefix, ON_A_MAC ? 'lib/node_modules' : 'node_modules');
 export const commandIn = (prefix: string): string => `"${path.join(prefix, ON_A_MAC ? 'bin/gripterm' : 'gripterm.cmd')}"`;
