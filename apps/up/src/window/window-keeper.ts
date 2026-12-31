@@ -3,6 +3,8 @@ export interface AppWindow {
   /** Null when it was not allowed to end by itself. */
   readonly onEnd: (listener: (code: number | null) => void) => void;
   readonly close: () => void;
+  /** The browser would live on without its window, and does not tell when that is closed. Left out where it ends with it. */
+  readonly saysNothing?: () => boolean;
 }
 
 interface Options {
@@ -14,6 +16,8 @@ interface Options {
 
 const MOST_FALLS = 3;
 const WITHIN_MS = 60_000;
+/** A page that is loaded again is back long before that. */
+const GONE_AFTER_MS = 10_000;
 
 /**
  * Keeps the window open until the person closes it.
@@ -26,6 +30,7 @@ export class WindowKeeper {
   private _window: AppWindow | null = null;
   private _connected = false;
   private _falls: readonly number[] = [];
+  private _gone: ReturnType<typeof setTimeout> | undefined;
 
   constructor(options: Options) {
     this._options = options;
@@ -39,7 +44,15 @@ export class WindowKeeper {
 
   /** The page in the window has come. */
   public connected(): void {
+    clearTimeout(this._gone);
     this._connected = true;
+  }
+
+  /** It has gone. Where nobody says why, one that does not come back was closed by the person. */
+  public left(): void {
+    clearTimeout(this._gone);
+    if (this._window?.saysNothing?.() !== true) return;
+    this._gone = setTimeout(() => { this.close(); this._options.closed(); }, GONE_AFTER_MS);
   }
 
   /** Somebody looks for the window and there is none to be seen. */
@@ -49,6 +62,7 @@ export class WindowKeeper {
   }
 
   public close(): void {
+    clearTimeout(this._gone);
     const window = this._window;
     this._window = null;
     window?.close();

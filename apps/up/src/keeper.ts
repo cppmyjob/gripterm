@@ -1,5 +1,6 @@
 import { type IPty, spawn } from 'node-pty';
 import type { Size } from '@gripterm/protocol';
+import { keeps } from './system/keeps';
 import type { FromKeeper, ToKeeper } from './terminals/keeper-messages';
 
 /**
@@ -17,6 +18,9 @@ let pty: IPty | null = null;
 /** The console has not said a word yet, so its program has not come to it. */
 let isComing = false;
 let isLeaving = false;
+/** By the clock, when the program in the terminal was started. */
+let since = 0;
+keeps?.stayUntilTold();
 
 /**
  * The console goes with this process, and Windows lets the programs in it say
@@ -39,6 +43,12 @@ function giveUp(): void {
  * runs on without a terminal, and nobody knows of it.
  */
 function stop(): void {
+  if (isLeaving) return;
+  if (keeps !== null && pty !== null) {
+    isLeaving = true;
+    void keeps.endConsole(pty.pid, since, process.env).finally(leave);
+    return;
+  }
   if (!isComing) { leave(); return; }
   isLeaving = true;
   setTimeout(giveUp, LONGEST_WAIT_MS);
@@ -46,6 +56,7 @@ function stop(): void {
 const say = (message: FromKeeper, then: () => void = () => undefined): void => { process.send?.(message, then); };
 
 function start({ program, size }: Extract<ToKeeper, { kind: 'start' }>): void {
+  since = Date.now();
   try {
     pty = spawn(program.file, [...program.args], { name: TERMINAL, cols: size.cols, rows: size.rows, cwd: program.folder, env: program.env });
   } catch (error) {
@@ -56,12 +67,13 @@ function start({ program, size }: Extract<ToKeeper, { kind: 'start' }>): void {
   say({ kind: 'started', pid: pty.pid });
   pty.onData((text) => {
     isComing = false;
-    if (isLeaving) leave();
-    else say({ kind: 'text', text });
+    if (!isLeaving) say({ kind: 'text', text });
+    else if (keeps === null) leave();
   });
   pty.onExit(({ exitCode }) => {
     pty = null;
-    say({ kind: 'ended', code: exitCode }, leave);
+    // Whoever the program has left behind is still being waited for.
+    if (keeps === null || !isLeaving) say({ kind: 'ended', code: exitCode }, leave);
   });
 }
 

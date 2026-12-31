@@ -106,6 +106,12 @@ const lookIn = (env: FullEnv) => async (command: string): Promise<Found | null> 
   return await findProgram(command, { path: folders, endings: here.endings(env) });
 };
 
+/** The git of the person; null when there is none. */
+async function gitOf(env: FullEnv): Promise<string | null> {
+  const found = await lookIn(env)('git');
+  return found !== null && await here.isRealGit(found.file, env) ? found.file : null;
+}
+
 interface Told {
   readonly journal: Journal;
   readonly complain: (words: string) => void;
@@ -140,7 +146,7 @@ function filesAround({ keeper, conversations, drafts, models, data }: { readonly
   const env = ownEnvironment(given);
   const { locale } = Intl.DateTimeFormat().resolvedOptions();
   const reach = new Reach(() => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? [])]));
-  const git = new Git({ find: async () => (await lookIn(env)('git'))?.file ?? null, env });
+  const git = new Git({ find: async () => await gitOf(env), env });
   const listing = new Listing(git, reach);
   const works = new Works({
     git, reach, home, env, agents, locale, tortoises,
@@ -182,7 +188,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const conversations = new Conversations(data, complain);
   const linesFor = changes();
   const tellWords = whenOthers<readonly WordsView[]>((words) => { tell({ kind: 'words', words }); });
-  const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), version, windowsBuild, folder, agents: views });
+  const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), version, system: here.name, windowsBuild, folder, agents: views });
   const keeper = new DeskKeeper(desk, {
     agents,
     prepare: async (agent, terminal, hasDoor) => await prepare(agent, terminal, around, door.wayFor(terminal.address, hasDoor)),
@@ -285,6 +291,7 @@ export async function up(options: UpOptions): Promise<number> {
     visitors.set(visitor.id, visitor);
     visitor.onLeave(() => {
       visitors.delete(visitor.id);
+      if (visitors.size === 0) window.left();
       journal.write('a page has gone');
     });
     serve(visitor, { keeper, letter }, { settings, folders: options.folders, answer, errands: () => ({ kind: 'errands', errands: errands.now }) });

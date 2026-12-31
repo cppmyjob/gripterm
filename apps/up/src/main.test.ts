@@ -16,6 +16,9 @@ const shortcut = vi.hoisted(() => vi.fn<typeof realShortcut>());
 const showMessage = vi.hoisted(() => vi.fn<typeof realMessage>());
 vi.mock('./system/windows/shortcut', () => ({ shortcut }));
 vi.mock('./system/windows/message', () => ({ showMessage }));
+const whyNotHere = vi.hoisted(() => vi.fn<() => string | null>(() => null));
+/** The commands are the same everywhere. What is looked at here is how Windows has them. */
+vi.mock('./system/here', async (original) => ({ ...await original<object>(), here: (await import('./system/windows')).WINDOWS, whyNotHere }));
 vi.mock('./up', () => ({ up }));
 vi.mock('./update/update', () => ({ update }));
 const { main } = await import('./main');
@@ -41,6 +44,11 @@ describe('the command line', () => {
     expect(options?.agents).toBe(AGENTS);
     expect(options?.keeperFile).toMatch(/keeper\.mjs$/u);
     expect(options?.pageFolder).toMatch(/page$/u);
+  });
+
+  it('up starts nothing on a computer Gripterm was not made for, and says so', async () => {
+    whyNotHere.mockReturnValueOnce('Gripterm runs on Windows and macOS.');
+    expect(await run(['up'])).toMatchObject({ code: 1, said: 'Gripterm runs on Windows and macOS.', options: undefined });
   });
 
   it('a folder is chosen in the window of Windows', async () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FromKeeper, ToKeeper } from './terminals/keeper-messages';
 
 /** The terminal library, without a terminal. */
@@ -13,6 +13,9 @@ const pty = vi.hoisted(() => {
 });
 const spawn = vi.hoisted(() => vi.fn<(...args: readonly unknown[]) => unknown>());
 vi.mock('node-pty', () => ({ spawn }));
+/** Null where a console takes everybody along when it goes. */
+const ends = vi.hoisted(() => ({ now: null as object | null }));
+vi.mock('./system/keeps', () => ({ get keeps(): object | null { return ends.now; } }));
 
 const PROGRAM = { file: 'agent', args: ['--name=x'], folder: '/work', env: { A: '1' } };
 const SIZE = { cols: 100, rows: 30 };
@@ -35,6 +38,36 @@ beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   spawn.mockReturnValue(pty);
+});
+
+describe('where a console takes nobody along when it goes', () => {
+  const [stayUntilTold, endConsole] = [vi.fn(), vi.fn<(pid: number, since: number) => Promise<void>>()];
+  beforeEach(() => { ends.now = { stayUntilTold, endConsole }; });
+  afterEach(() => { ends.now = null; });
+
+  it('the keeper waits until all have gone whom the program there has started. It says no more, and is told only once', async () => {
+    const gone = Promise.withResolvers<undefined>();
+    endConsole.mockReturnValue(gone.promise);
+    const from = Date.now();
+    const { hear, orphan, said, left } = await keeper();
+    expect(stayUntilTold).toHaveBeenCalledOnce();
+    hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    pty.heard.text?.('hello');
+    hear({ kind: 'stop' });
+    orphan();
+    pty.heard.text?.('goodbye');
+    pty.heard.end?.({ exitCode: 0 });
+    expect([said.length, left(), endConsole.mock.calls.length, endConsole.mock.calls[0]?.[0], (endConsole.mock.calls[0]?.[1] ?? 0) >= from]).toStrictEqual([2, 0, 1, 77, true]);
+    gone.resolve(undefined);
+    await vi.waitFor(() => { expect(left()).toBe(1); });
+  });
+
+  it('the end of a program that goes by itself is told, and nobody looks after those it has left', async () => {
+    const { hear, said, left } = await keeper();
+    hear({ kind: 'start', program: PROGRAM, size: SIZE });
+    pty.heard.end?.({ exitCode: 3 });
+    expect([said.at(-1), left(), stayUntilTold.mock.calls.length, endConsole.mock.calls.length]).toStrictEqual([{ kind: 'ended', code: 3 }, 1, 1, 0]);
+  });
 });
 
 describe('the keeper of one terminal', () => {

@@ -46,6 +46,11 @@ it('runs as in a console, with a memory of its own, without trying again and wit
   expect(out).toContain(`in ${ON_WINDOWS ? memory : realpathSync.native(memory)}`);
 });
 
+it('one that cannot be started at all is a failure that says why', async () => {
+  rmSync(memoryIn((await npm.run('root')).out), { recursive: true });
+  expect(await npm.run('view')).toStrictEqual({ ok: false, out: '', said: expect.stringContaining('ENOENT') as string });
+});
+
 it('the memory is the same for every question, and it can be thrown away', async () => {
   const first = memoryIn((await npm.run('root')).out);
   const second = memoryIn((await npm.run('view')).out);

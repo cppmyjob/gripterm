@@ -2,6 +2,7 @@ import { type Address, type Agent, type Author, type Deed, type Desk, type Effec
 import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
+import { here } from '../system/here';
 import type { Place } from '../terminals/place';
 import { Lines } from '../terminals/put-in';
 import { LastWords } from './last-words';
@@ -94,7 +95,8 @@ export class DeskKeeper {
     return this._words.on(this._desk);
   }
 
-  public async command(by: Author, deed: Deed): Promise<Answer> {
+  public async command(by: Author, wanted: Deed): Promise<Answer> {
+    const deed = wanted.kind === 'open' ? { ...wanted, folder: here.oneName(wanted.folder) } : wanted;
     const refused = await this._whyNot(by, deed);
     if (refused !== null) return { refused, opened: null };
     // The desk may have changed while the folder was looked at.

@@ -12,8 +12,13 @@ export interface TheOne {
   readonly leave: () => Promise<void>;
 }
 
+/** Whoever has gone, and one that has not come yet, answers with one of these. */
+const NOBODY: ReadonlySet<string | undefined> = new Set(['ENOENT', 'ECONNREFUSED']);
+
 /** Null when the place belongs to somebody already. */
 async function take(folder: string, asked: () => void): Promise<TheOne | null> {
+  const free = here.takePlace(folder);
+  if (free === null) return null;
   let going = false;
   const waiting = new Set<Socket>();
   return await new Promise((resolve) => {
@@ -30,8 +35,9 @@ async function take(folder: string, asked: () => void): Promise<TheOne | null> {
         server.close(() => { left(); });
         for (const caller of waiting) caller.destroy();
       });
+      free();
     };
-    server.once('error', () => { resolve(null); });
+    server.once('error', () => { free(); resolve(null); });
     server.listen(here.meetingPoint(folder), () => { resolve({ goes: () => { going = true; }, leave }); });
   });
 }
@@ -43,7 +49,7 @@ export async function somebodyStays(folder: string): Promise<boolean> {
     connect(here.meetingPoint(folder))
       .on('data', (words) => { said += words.toString(); })
       // Nobody has this name any more, or it is not for us to talk to.
-      .once('error', ({ code }: NodeJS.ErrnoException) => { said = code === 'ENOENT' ? '' : HERE; })
+      .once('error', ({ code }: NodeJS.ErrnoException) => { said = NOBODY.has(code) ? '' : HERE; })
       .once('close', () => { resolve(said === HERE); });
   });
 }

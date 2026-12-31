@@ -22,6 +22,35 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
+describe('the page has gone, and the browser lives on', () => {
+  let [says, ended]: [boolean, string[]] = [false, []];
+  const deaf = (): WindowKeeper => new WindowKeeper({ open: () => ({ onEnd: () => undefined, close: () => { ended.push('browser'); }, saysNothing: () => !says }), closed: () => { ended.push('closed'); }, failed: () => undefined });
+  beforeEach(() => { [says, ended] = [false, []]; keeper = deaf(); keeper.start(); keeper.connected(); });
+
+  it('and says nothing of it: when the page is not back after ten seconds, the person has closed the window', () => {
+    keeper.left();
+    vi.advanceTimersByTime(9999);
+    expect(ended).toStrictEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(ended).toStrictEqual(['browser', 'closed']);
+  });
+
+  it('and comes back: it was only loaded again', () => {
+    keeper.left();
+    vi.advanceTimersByTime(5000);
+    keeper.connected();
+    vi.advanceTimersByTime(60_000);
+    expect(ended).toStrictEqual([]);
+  });
+
+  it('and tells by itself when it was closed: then nobody has to guess', () => {
+    says = true;
+    keeper.left();
+    vi.advanceTimersByTime(60_000);
+    expect(ended).toStrictEqual([]);
+  });
+});
+
 describe('the window ends', () => {
   it('because the person closed it', () => {
     keeper.connected();

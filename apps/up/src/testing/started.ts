@@ -93,7 +93,7 @@ export async function finish(): Promise<void> {
 export async function start(over: Partial<UpOptions> = {}): Promise<number> {
   const run = up({
     env: { ...process.env, GRIPTERM_HOME: path.join(home, 'data') }, home, machineName: 'My computer', version: { number: '0.1.0', commit: 'abc1234' }, folder: home, windowsBuild: null, agents: [STAND_IN],
-    keeperFile: fileURLToPath(new URL('../keeper.ts', import.meta.url)), pageFolder: path.join(home, 'page'),
+    keeperFile: fileURLToPath(new URL('raw-keeper.mjs', import.meta.url)), pageFolder: path.join(home, 'page'),
     openWindow: (address) => {
       const listeners: ((code: number) => void)[] = [];
       const window = { address, end: (code: number): void => { for (const listener of listeners) listener(code); }, closed: false };

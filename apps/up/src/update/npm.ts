@@ -1,8 +1,9 @@
-import { exec } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type FullEnv, changed } from '../programs/environment';
+import { here } from '../system/here';
 
 const AGAIN_AFTER_MS = 100;
 /** The package is half a megabyte. Left to itself npm waits for five minutes. */
@@ -36,9 +37,15 @@ export class Npm {
     this._memory ??= mkdtempSync(path.join(tmpdir(), 'gripterm-npm-'));
     const env = changed(this._env, { npm_config_cache: this._memory, npm_config_fetch_retries: '0', npm_config_fetch_timeout: `${LONGEST_ANSWER_MS}` });
     // In an empty folder: the settings of a project the person is in would count otherwise.
-    const around = { cwd: this._memory, env, windowsHide: true };
+    // In a group of its own no Ctrl+C reaches it: halfway there is neither the old version nor the new one.
+    const program = spawn(['npm', ...words].join(' '), { cwd: this._memory, env, windowsHide: true, shell: true, detached: here.ownGroup, stdio: ['ignore', 'pipe', 'pipe'] });
+    const [out, complaints]: [Buffer[], Buffer[]] = [[], []];
+    program.stdout.on('data', (piece: Buffer) => { out.push(piece); });
+    program.stderr.on('data', (piece: Buffer) => { complaints.push(piece); });
     return await new Promise((resolve) => {
-      exec(['npm', ...words].join(' '), around, (error, out, complaints) => { resolve({ ok: error === null, out, said: `${out}${complaints}`.trim() }); });
+      const tell = (ok: boolean): void => { const [printed = '', complained = ''] = [out, complaints].map((pieces) => Buffer.concat(pieces).toString()); resolve({ ok, out: printed, said: `${printed}${complained}`.trim() }); };
+      program.once('error', (error) => { complaints.push(Buffer.from(error.message)); tell(false); });
+      program.once('close', (code) => { tell(code === 0); });
     });
   }
 

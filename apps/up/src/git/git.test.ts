@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Git, gitEnvironment } from './git';
 import { PATIENT, clear } from '../testing/patience';
+import { here } from '../system/here';
 
 vi.setConfig(PATIENT);
 
@@ -36,12 +37,12 @@ it('a setting for one call counts whatever is in its name, and beside those that
 });
 
 it('a computer without git says so, and so does one that cannot start it', async () => {
-  expect(await gitAt(null).text(folder, ['status'])).toStrictEqual({ refused: 'git is not on this computer.' });
+  expect(await gitAt(null).text(folder, ['status'])).toStrictEqual({ refused: here.says.noGit });
   expect(await gitAt(path.join(folder, 'no-git.exe')).text(folder, [])).toStrictEqual({ refused: expect.stringContaining('ENOENT') as string });
 });
 
 it('the same is said when something is to be done, and what was stopped before it has begun does not begin', async () => {
-  expect(await gitAt(null).go(folder, ['init'], { env: ENV })).toStrictEqual({ refused: 'git is not on this computer.' });
+  expect(await gitAt(null).go(folder, ['init'], { env: ENV })).toStrictEqual({ refused: here.says.noGit });
   expect(await gitAt('git').go(folder, ['init'], { env: ENV, stop: AbortSignal.abort() })).toStrictEqual({ refused: 'It was stopped.' });
   expect(readdirSync(folder)).toStrictEqual([]);
   expect(await gitAt('git').go(folder, ['init', '-q'], { env: ENV })).toBe('');

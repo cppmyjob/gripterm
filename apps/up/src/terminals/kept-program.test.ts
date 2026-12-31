@@ -5,8 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { KeptProgram } from './kept-program';
 import { clear } from '../testing/patience';
+import { ON_WINDOWS } from '../testing/this-system';
 
-const KEEPER = fileURLToPath(new URL('../keeper.ts', import.meta.url));
+const KEEPER = fileURLToPath(new URL('../testing/raw-keeper.mjs', import.meta.url));
 const SIZE = { cols: 90, rows: 25 };
 
 /** A program that ends by itself is heard of about a second later, and beside other checks it may take much longer. */
@@ -82,11 +83,12 @@ describe('a real program in a real terminal, behind its keeper', () => {
     kept.stop();
     await expect.poll(() => existsSync(path.join(folder, 'goodbye')), SOON).toBe(true);
     await expect.poll(() => alive(heard.pid ?? 0), SOON).toBe(false);
-    expect(heard.end).toStrictEqual({ code: null, why: null });
+    await expect.poll(() => heard.end, SOON).toStrictEqual({ code: null, why: null });
     await clear(folder);
   });
 
-  it('says why it could not start', async () => {
+  // On a Mac there is a program between, and that one starts and ends.
+  it.runIf(ON_WINDOWS)('says why it could not start', async () => {
     const { heard } = start('', { folder: '/no/such/folder' });
     await expect.poll(() => heard.end, SOON).toMatchObject({ code: null, why: expect.stringContaining('267') as string });
   });
@@ -109,7 +111,7 @@ describe('a keeper that falls', () => {
   it('ends its own terminal and is heard of', async () => {
     const { kept, heard } = start("process.stdout.write('ready.'); setInterval(() => {}, 1000);");
     await expect.poll(() => heard.text, SOON).toContain('ready.');
-    process.kill(kept.keeperPid);
+    process.kill(kept.keeperPid, 'SIGKILL');
     await expect.poll(() => heard.end, SOON).toStrictEqual({ code: null, why: 'The keeper of this terminal has fallen.' });
     kept.write('nobody hears this');
     kept.resize(SIZE);

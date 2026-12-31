@@ -1,6 +1,7 @@
 import type { NotNow } from '@gripterm/core';
-import type { FolderChoice, Question } from '@gripterm/protocol';
+import type { FolderChoice, Question, SystemName } from '@gripterm/protocol';
 import type { FullEnv } from '../programs/environment';
+import type { AppWindow } from '../window/window-keeper';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -43,6 +44,17 @@ export interface Folders {
   readonly close: () => void;
 }
 
+/** What it takes to open the window. */
+export interface BrowserStart {
+  readonly browser: string;
+  readonly args: readonly string[];
+  readonly env: Env | undefined;
+  /** Its own folder. */
+  readonly folder: string;
+  /** Of our page. */
+  readonly address: string;
+}
+
 /** What puts Gripterm among the programs a person can click. */
 export interface Shortcut {
   readonly env: FullEnv;
@@ -58,24 +70,37 @@ export interface Shortcut {
  * beside this file. Which one it is gets decided once, in `here.ts`, and nobody else asks.
  */
 export interface System {
+  readonly name: SystemName;
   /** The program that draws the window; null when the person has none that can. */
   readonly findBrowser: (env: Env, exists?: (file: string) => boolean) => string | null;
+  /** Opens the window. Its end is told with 0 when the person has closed it, and with something else when the browser has fallen. */
+  readonly startBrowser: (start: BrowserStart) => AppWindow;
   /** Some browser has its window open with this folder. */
   readonly holdsProfile: (folder: string) => boolean;
 
   /** Where programs keep their things. */
   readonly dataFolder: (env: Env, home: string) => string;
-  /** Under this name the one program that works on a folder can be found. The system frees it when that is gone, however it went. */
+  /** The one program that works on a folder takes it for itself, and gets back how to leave it; null when another one has it. The system frees it when that is gone, however it went. */
+  readonly takePlace: (folder: string) => (() => void) | null;
+  /** Under this name others find that program. Where the system lets only one listen there nobody has to take the folder first. */
   readonly meetingPoint: (folder: string) => string;
 
   /** Two names in an environment that differ only in their case are the same one. */
   readonly anyCase: boolean;
+  /** The environment of a person who has clicked the program and has no console. */
+  readonly environment: (env: FullEnv) => Promise<FullEnv>;
+  /** Whether that file is a git, and not only a door to one that is not there. */
+  readonly isRealGit: (file: string, env: FullEnv) => Promise<boolean>;
   /** What may stand behind the name of a program that somebody can start. */
   readonly endings: (env: Env) => readonly string[];
+  /** A program that may have to be ended gets a group of its own, by which all it starts is found again. */
+  readonly ownGroup: boolean;
   /** Ends a program with everything it has started, and nobody else. Answers with their numbers. */
   readonly endTree: (program: Started, env: FullEnv) => Promise<readonly number[]>;
   /** What is typed, as the console of one terminal has to get it. */
   readonly newKeys: () => { readonly from: (text: string) => string };
+  /** The longest it takes until everybody in a terminal has gone, when it is closed. */
+  readonly leavesWithinMs: number;
   /** The console draws in its own way, by the number of its build; null when there is nothing to know about it. */
   readonly consoleBuild: () => number | null;
   /** A terminal runs in this copy of the program, whichever data folder its window has. */
@@ -83,6 +108,8 @@ export interface System {
 
   /** Whether this program looks at a path at all. A folder the person has `chosen` may lie where nobody looks by himself. */
   readonly mayLookAt: (file: string, chosen: readonly string[]) => boolean;
+  /** The one name of a folder, whichever way somebody has come to it. An agent knows no other. */
+  readonly oneName: (folder: string) => string;
   /** The disk that has to answer before anything on it is looked at; null when there is nobody to wait for. */
   readonly diskOf: (file: string) => string | null;
   /** It says by itself where the path begins, wherever a program is started. */
@@ -95,6 +122,14 @@ export interface System {
     /** Why something cannot be called so. */
     readonly wrongName: string;
     readonly mayNotOpen: string;
+    /** What the command for a shortcut does. */
+    readonly shortcut: string;
+    /** That there is no git, and what brings one. */
+    readonly noGit: string;
+    /** What stands before a command that needs the rights of the administrator; null where nobody types that. */
+    readonly asAdministrator: string | null;
+    /** How somebody types the command of npm. */
+    readonly npm: string;
   };
   /** Moves a file or a folder to where the person can take it back from, and never destroys it. Null when it is done. */
   readonly recycle: (file: string, env: FullEnv) => Promise<NotNow | null>;

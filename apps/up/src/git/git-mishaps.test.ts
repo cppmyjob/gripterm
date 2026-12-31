@@ -13,8 +13,9 @@ vi.mock('node:child_process', async (original) => {
   const all = await original<{ readonly spawn: typeof spawn }>();
   return { ...all, spawn: (...how: Parameters<typeof spawn>): ChildProcess => { const program = all.spawn(...how); started.push(program); return program; } };
 });
-// As on a computer where nobody may ask Windows who has started whom.
+// As on a computer where nobody may ask who has started whom.
 vi.mock('../system/windows/end-tree', () => ({ endTree: async (): Promise<readonly number[]> => await Promise.resolve([]) }));
+vi.mock('../system/mac/end-tree', () => ({ endTree: async (): Promise<readonly number[]> => await Promise.resolve([]) }));
 
 it('git itself is ended also where nobody can find out what it has started', async () => {
   const folder = mkdtempSync(path.join(tmpdir(), 'gripterm-git-mishaps-'));

@@ -29,6 +29,9 @@ const LONGEST_ANSWER = 67_108_864;
 /** Git is a program that has to be started, and four of them at once keep a computer busy enough. */
 const AT_ONCE = 4;
 
+/** Nobody sees it, and it can be ended with all it has started. */
+const IN_ITS_GROUP = { windowsHide: true, detached: here.ownGroup };
+
 /** A setting for one call, by its name and its value. */
 export type Setting = readonly [name: string, value: string];
 
@@ -64,7 +67,7 @@ interface Going {
   /** Nobody wants it any more. */
   readonly stop?: AbortSignal;
 }
-const NO_GIT: NotNow = { refused: 'git is not on this computer.' };
+const NO_GIT: NotNow = { refused: here.says.noGit };
 export const STOPPED: NotNow = { refused: 'It was stopped.' };
 
 interface World {
@@ -145,7 +148,7 @@ export class Git {
     const file = await this._find();
     if (file === null) return NO_GIT;
     return await this._turns.take(async () => {
-      const call = new Call(() => spawn(file, [...ALWAYS, ...asWords(settings), ...args], { cwd: folder, env: asEnvironment(settings, this._env), windowsHide: true }), text);
+      const call = new Call(() => spawn(file, [...ALWAYS, ...asWords(settings), ...args], { cwd: folder, env: asEnvironment(settings, this._env), ...IN_ITS_GROUP }), text);
       return await this._inTime(call);
     });
   }
@@ -159,7 +162,7 @@ export class Git {
     const { promise: stopped, resolve } = Promise.withResolvers<null>();
     stop?.addEventListener('abort', () => { resolve(null); }, { once: true });
     const said: string[] = [];
-    const call = new Call(() => spawn(file, [...asWords(settings), ...args], { cwd: folder, env, windowsHide: true }), '', (piece) => { said.push(piece); hears?.(piece); });
+    const call = new Call(() => spawn(file, [...asWords(settings), ...args], { cwd: folder, env, ...IN_ITS_GROUP }), '', (piece) => { said.push(piece); hears?.(piece); });
     const answer = await Promise.race([call.answer, stopped]);
     // A hook may tell why it refuses on the output git keeps for its answers.
     if (answer !== null) return 'refused' in answer ? { refused: inWords(said.join('')) || answer.refused } : answer.toString();

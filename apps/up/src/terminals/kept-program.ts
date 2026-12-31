@@ -5,7 +5,7 @@ import { here } from '../system/here';
 import type { FromKeeper, ToKeeper } from './keeper-messages';
 
 /** A keeper that has not gone by then is taken away, and its terminal with it. */
-const PATIENCE_MS = 2000;
+const PATIENCE_MS = here.leavesWithinMs;
 /** Until the console has said its first word the keeper waits for that, and on a busy computer it takes a while. */
 const PATIENCE_AT_THE_START_MS = 12_000;
 
@@ -68,7 +68,8 @@ export class KeptProgram {
     } catch {
       // It has gone by itself.
     }
-    this._keeper.kill();
+    // It may have been told to hear nothing less.
+    this._keeper.kill('SIGKILL');
   }
 
   private _say(message: ToKeeper): void {

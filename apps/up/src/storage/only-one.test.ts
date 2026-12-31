@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { here } from '../system/here';
 import { type TheOne, onlyOne, somebodyStays } from './only-one';
 
 const ones: TheOne[] = [];
@@ -34,6 +35,13 @@ it('the second one waits for a first that is on its way out, and then takes its 
   expect([taken, asked]).toStrictEqual([false, 0]);
   await one.leave();
   await expect(second).resolves.toBeDefined();
+});
+
+it('the second one waits when the first has the folder and does not answer yet, or not any more', async () => {
+  const takes = vi.spyOn(here, 'takePlace').mockReturnValueOnce(null);
+  await expect(first(somewhere())).resolves.toBeDefined();
+  expect(takes).toHaveBeenCalledTimes(2);
+  takes.mockRestore();
 });
 
 it('nobody stays where nobody is', async () => {

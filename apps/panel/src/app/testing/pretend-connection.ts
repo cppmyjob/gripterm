@@ -57,6 +57,6 @@ export const terminal = (number: number, state: TerminalState = { kind: 'idle' }
 export const marked = (number: number, kind: ReasonView['kind'], over: Partial<TerminalView> = {}): TerminalView => terminal(number, { kind: 'idle' }, { reason: { kind, isEarlier: false, forMs: 0 }, call: 1, ...over });
 
 export const deskWith = (terminals: readonly TerminalView[], over: Partial<DeskLetter> = {}): DeskLetter => ({
-  kind: 'desk', version: { number: '0.1.0', commit: 'abc1234' }, machine: { id: 'home', name: 'My computer' }, windowsBuild: null, folder: 'C:\\work',
+  kind: 'desk', version: { number: '0.1.0', commit: 'abc1234' }, system: 'windows', machine: { id: 'home', name: 'My computer' }, windowsBuild: null, folder: 'C:\\work',
   agents: [{ kind: 'first', title: 'First Agent', found: true }, { kind: 'second', title: 'Second Agent', found: true }], terminals, visited: [], leaving: [], ...over,
 });

@@ -147,9 +147,14 @@ export interface VisitedView {
   readonly agoMs: number | null;
 }
 
+/** The systems this program runs on. */
+export type SystemName = 'mac' | 'windows';
+
 export interface DeskLetter {
   readonly kind: 'desk';
   readonly version: Version;
+  /** The page shows the keys of this one, and calls things as it does. */
+  readonly system: SystemName;
   readonly machine: Machine;
   /** Terminals on Windows need to know which one it is; null elsewhere. */
   readonly windowsBuild: number | null;
@@ -256,6 +261,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<DeskLetter>({
     kind: word('desk'),
     version: record<Version>({ number: text, commit: text }),
+    system: word('mac', 'windows'),
     machine: record<Machine>({ id: text, name: text }),
     windowsBuild: orNull(count),
     folder: text,
@@ -325,7 +331,7 @@ function terminalView(terminals: readonly Terminal[], terminal: Terminal, now: n
 }
 
 /** The desk as a page may see it. The conversation stays at home: nobody else can use its number. Whoever wants to know about folders asks. */
-export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'agents' | 'folder' | 'version' | 'windowsBuild'> & { readonly now: number }): DeskLetter {
+export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'agents' | 'folder' | 'system' | 'version' | 'windowsBuild'> & { readonly now: number }): DeskLetter {
   return {
     kind: 'desk',
     machine: desk.machine,

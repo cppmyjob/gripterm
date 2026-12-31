@@ -52,15 +52,23 @@ function realName(folder: string): string | null {
   }
 }
 
+/** Where Node belongs to everybody, only the administrator may change what is installed. npm says that in a word nobody understands. */
+function withMoreRights(next: string, said: string): string {
+  const { asAdministrator, npm } = here.says;
+  return asAdministrator !== null && said.includes('EACCES') ? ` Its folder belongs to the administrator, so this does it:\n\n    ${asAdministrator} ${npm} install -g ${NAME}@${next}\n` : '';
+}
+
 /** Installs it, and believes the disk and not npm. */
 async function install(next: string, { version, folder, npm, say, halfway }: UpdateOptions): Promise<Outcome> {
   say(`Installing ${next}. This takes a few seconds.`);
   halfway();
   const { ok, said } = await npm.run('install', '--global', `${NAME}@${next}`);
+  // It puts the old one back when something goes wrong, and now and then it fails at that too.
+  if (versionIn(folder) === null) await npm.run('install', '--global', `${NAME}@${version}`);
   const now = versionIn(folder);
   if (ok && now === next) return yes(`${next === version ? `Gripterm ${next} was installed again.` : `Gripterm was ${version} and is ${next} now.`} Start it with: gripterm up`);
-  if (now === null) return no(`npm could not install ${next}, and Gripterm ${version} is gone. This brings it back:\n\n    npm.cmd install -g ${NAME}@${version}\n\n${said}`);
-  return no(`npm could not install ${next}. Gripterm ${now} is still here.\n${said}`);
+  if (now === null) return no(`npm could not install ${next}, and Gripterm ${version} is gone. This brings it back:\n\n    ${here.says.npm} install -g ${NAME}@${version}\n\n${said}`);
+  return no(`npm could not install ${next}. Gripterm ${now} is still here.${withMoreRights(next, said)}\n${said}`);
 }
 
 async function replace(options: UpdateOptions): Promise<Outcome> {

@@ -61,7 +61,7 @@ const goesThrough = (folder: string, file: string): boolean => wayTo(folder, fil
  * it is written from. Only when it is not there it may be in one of the others, and several
  * of them may have it. When none has it, it may begin with the name of a project beside them.
  */
-export async function filesNamed(words: string, around: Around): Promise<readonly string[]> {
+async function filesMeant(words: string, around: Around): Promise<readonly string[]> {
   const { folder, others, beside, home, reach } = around;
   const whole = wholePath(words, home);
   const sure = words.includes(SHORTENED) ? await amongPapers(words, around) : await firstOf(whole === null ? placesIn(folder, words) : [whole], reach);
@@ -72,6 +72,9 @@ export async function filesNamed(words: string, around: Around): Promise<readonl
   const neighbour = await firstOf(placesIn(beside, words).filter((file) => goesThrough(beside, file)), reach);
   return neighbour === null ? [] : [neighbour];
 }
+
+/** The same files, each by its one name. */
+export const filesNamed = async (words: string, around: Around): Promise<readonly string[]> => eachOnce((await filesMeant(words, around)).map((file) => here.oneName(file)));
 
 /** The one that is meant; null when nobody knows. */
 export async function fileNamed(words: string, around: Around): Promise<string | null> {

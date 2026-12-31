@@ -3,11 +3,17 @@ import { spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onlyOne } from '../storage/only-one';
 import type { Answer } from './npm';
+import type { System } from '../system/system';
 import { update } from './update';
 import { ON_WINDOWS } from '../testing/this-system';
+
+const OF_WINDOWS = vi.hoisted(() => ({ asAdministrator: null, npm: 'npm.cmd' }));
+const says = vi.hoisted((): { now: object } => ({ now: { asAdministrator: null, npm: 'npm.cmd' } }));
+/** What this system says, unless a test wants another one. */
+vi.mock('../system/here', async (original) => { const real = await original<{ readonly here: System }>(); return { ...real, here: { ...real.here, get says() { return { ...real.here.says, ...says.now }; } } }; });
 
 const fine = (out: string): Answer => ({ ok: true, out, said: out });
 const NO: Answer = { ok: false, out: '', said: 'npm error network' };
@@ -142,10 +148,27 @@ describe('npm cannot install it', () => {
     expect([onTheDisk(), forgotten]).toStrictEqual(['0.9.0', 0]);
   });
 
+  it('and has taken the one before away: it is asked for that one, and the person has nothing to do', async () => {
+    let isFirst = true;
+    const takes = (): Answer => { if (!isFirst) { put('0.9.0'); return fine('added 1 package'); } isFirst = false; rmSync(folder(), { recursive: true }); return NO; };
+    expect(await run(null, undefined, { install: takes })).toBe(1);
+    expect([installs(), said.at(-1)]).toStrictEqual([[`${INSTALLED}0.10.0`, `${INSTALLED}0.9.0`], 'npm could not install 0.10.0. Gripterm 0.9.0 is still here.\nnpm error network']);
+  });
+
   it('and has taken the one before away: the person hears how to get it back', async () => {
     const takes = (): Answer => { rmSync(folder(), { recursive: true, force: true }); return NO; };
     expect(await run(null, undefined, { install: takes })).toBe(1);
     expect(said.at(-1)).toBe('npm could not install 0.10.0, and Gripterm 0.9.0 is gone. This brings it back:\n\n    npm.cmd install -g gripterm@0.9.0\n\nnpm error network');
+  });
+
+  it('where its folder belongs to the administrator the person hears the command that does it, if their system has one', async () => {
+    const refuses = { install: (): Answer => ({ ok: false, out: '', said: 'npm error code EACCES' }) };
+    await run(null, undefined, refuses);
+    expect(said.at(-1)).toBe('npm could not install 0.10.0. Gripterm 0.9.0 is still here.\nnpm error code EACCES');
+    says.now = { asAdministrator: 'sudo', npm: 'npm' };
+    await run(null, undefined, refuses);
+    says.now = OF_WINDOWS;
+    expect(said.at(-1)).toBe('npm could not install 0.10.0. Gripterm 0.9.0 is still here. Its folder belongs to the administrator, so this does it:\n\n    sudo npm install -g gripterm@0.10.0\n\nnpm error code EACCES');
   });
 
   it('and says that all went well: what lies on the disk counts', async () => {

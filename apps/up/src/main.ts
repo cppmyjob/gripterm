@@ -4,7 +4,7 @@ import path from 'node:path';
 import { AGENTS } from './agents';
 import { ownEnvironment } from './programs/environment';
 import { dataFolder } from './storage/data-folder';
-import { here } from './system/here';
+import { here, whyNotHere } from './system/here';
 import { type UpOptions, up } from './up';
 import { Npm } from './update/npm';
 import { update } from './update/update';
@@ -12,7 +12,7 @@ import { VERSION, inWords } from './version';
 import { openWindow } from './window/open-window';
 
 const HOW_TO = `gripterm up                  opens a window with your coding agents
-gripterm shortcut            puts Gripterm on the desktop: from there it opens without a console
+gripterm shortcut            ${here.says.shortcut}
 gripterm update [version]    installs the newest version, or the one you name
 gripterm --version           says which version this is and what it was built from
 
@@ -49,6 +49,11 @@ function letNpmFinish(say: World['say']): void {
 const whereThePersonWas = (env: World['env']): string => env.INIT_CWD ?? process.cwd();
 
 async function openTheWindow({ env, say, exists }: World, hello: () => void): Promise<number> {
+  const whyNot = whyNotHere();
+  if (whyNot !== null) {
+    say(whyNot);
+    return 1;
+  }
   const browser = here.findBrowser(env, exists);
   if (browser === null) {
     say('Gripterm needs Microsoft Edge or Google Chrome to draw its window.');
@@ -79,7 +84,8 @@ async function openTheWindow({ env, say, exists }: World, hello: () => void): Pr
 async function withoutConsole(world: World): Promise<number> {
   const shown: Promise<void>[] = [];
   const say = (line: string): void => { shown.push(here.showMessage(line, ownEnvironment(world.env))); };
-  const code = await openTheWindow({ ...world, say }, () => undefined).catch((error: unknown) => {
+  const env = await here.environment(ownEnvironment(world.env));
+  const code = await openTheWindow({ ...world, env, say }, () => undefined).catch((error: unknown) => {
     say(wordsOf(error));
     return 1;
   });
