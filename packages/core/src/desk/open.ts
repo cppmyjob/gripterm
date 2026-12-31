@@ -24,6 +24,9 @@ const MOST_OF_A_NAME = 1000;
 export const mayStart = (by: Author): boolean => by.kind === 'person' && by.at === 'here';
 export const NOT_FROM_THERE = 'Only a person at this computer can start this.';
 
+/** Where there is none nobody has said a word yet. */
+const begunWith = (id: string | null): Pick<Terminal, 'conversation' | 'isSilent'> => (id === null ? { conversation: null, isSilent: true } : { conversation: { id } });
+
 function newTerminal({ machine, nextNumber }: Desk, { name, agent, folder, conversation, works, words = '' }: Opening, { taken, now }: { readonly taken: readonly Terminal[]; readonly now: number }): Terminal {
   const written = name.trim();
   const id = conversation?.id ?? null;
@@ -34,7 +37,7 @@ function newTerminal({ machine, nextNumber }: Desk, { name, agent, folder, conve
     folder,
     state: { kind: 'starting' },
     since: now,
-    conversation: id === null ? null : { id },
+    ...begunWith(id),
     ...(written === '' ? {} : { written: { name: written, at: now, conversation: id, isKnown: false } }),
     ...(words === '' ? {} : { firstWords: words }),
     ...chosenAt(works, now),

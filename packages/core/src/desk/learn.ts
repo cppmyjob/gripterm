@@ -1,5 +1,6 @@
 import type { AgentNews } from '../agent/agent';
 import type { Works } from '../agent/works';
+import { withLatest } from '../board/cards';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
@@ -65,12 +66,15 @@ function turnWith(terminal: Terminal, { kind }: TerminalState): Partial<Terminal
   return isInTurn && (kind === 'idle' || kind === 'background') ? { isInTurn: false } : {};
 }
 
+/** Whoever works was told something. And what nobody can read is no proof that nobody has said anything there. */
+const spokenTo = ({ isSilent = false }: Terminal, { kind }: TerminalState): Partial<Terminal> => (isSilent && (kind === 'working' || kind === 'unclear') ? { isSilent: false } : {});
+
 /** For the person it is the same work, whoever does it. */
 const goesOn = (before: TerminalState['kind'], after: TerminalState['kind']): boolean => before === after || (before === 'working' && after === 'background');
 
 function enter(desk: Desk, terminal: Terminal, state: TerminalState, now: number): Desk {
   if (sameState(terminal.state, state)) return desk;
-  return change(desk, terminal.address, { state, since: goesOn(terminal.state.kind, state.kind) ? terminal.since : restSince(terminal, state, now), ...turnWith(terminal, state) });
+  return change(desk, terminal.address, { state, since: goesOn(terminal.state.kind, state.kind) ? terminal.since : restSince(terminal, state, now), ...turnWith(terminal, state), ...spokenTo(terminal, state) });
 }
 
 const isAboutPlaces = (news: News): news is NewsOfPlaces => news.kind === 'works-in' || news.kind === 'folder-gone';
@@ -112,11 +116,14 @@ function numbered(terminal: Terminal, id: string, isOld: boolean): Conversation 
   return { id, ...(isNew ? { isNew } : {}) };
 }
 
+/** In an older one somebody has said something. */
+const spokenIn = ({ isSilent = false }: Terminal, isOld: boolean): Partial<Terminal> => (isOld && isSilent ? { isSilent: false } : {});
+
 function learnConversation(desk: Desk, terminal: Terminal, { id, continues = false, byThePerson = false, isOld = false }: { readonly id: string; readonly continues?: boolean; readonly byThePerson?: boolean; readonly isOld?: boolean }): Desk {
   const { address, conversation } = terminal;
   if (conversation?.id === id) return desk;
   const leaves = byThePerson && leavesFor(terminal, id);
-  return change(leaves ? withoutWaiting(desk, address.number) : desk, address, { ...(leavesFor(terminal, id) ? comingFrom(terminal) : {}), conversation: numbered(terminal, id, isOld), ...(leaves ? { ...withoutTurn(terminal), ...NOTHING_SAID, ...apart(terminal) } : {}), ...writtenFor(terminal, id, continues) });
+  return change(leaves ? withoutWaiting(desk, address.number) : desk, address, { ...(leavesFor(terminal, id) ? comingFrom(terminal) : {}), conversation: numbered(terminal, id, isOld), ...(leaves ? { ...withoutTurn(terminal), ...NOTHING_SAID, ...apart(terminal) } : {}), ...spokenIn(terminal, isOld), ...writtenFor(terminal, id, continues) });
 }
 
 function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
@@ -179,7 +186,7 @@ function learnLeaving(desk: Desk, address: Address, news: News, now: number): De
   const left = findLeaving(desk, address);
   if (left === undefined) return desk;
   const [terminal = left.terminal] = learn({ ...desk, terminals: [left.terminal], leaving: [] }, address, news, now).terminals;
-  return terminal === left.terminal ? desk : { ...desk, leaving: leaving.map((one) => (one === left ? { ...left, terminal } : one)) };
+  return terminal === left.terminal ? desk : withLatest({ ...desk, leaving: leaving.map((one) => (one === left ? { ...left, terminal } : one)) }, terminal);
 }
 
 /** News about a terminal and the desk before it: the desk after it. The very same desk when nothing is new. */

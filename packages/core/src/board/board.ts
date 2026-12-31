@@ -1,0 +1,80 @@
+import type { Chosen } from '../agent/works';
+import type { Address } from '../terminal/address';
+import type { Conversation, Written } from '../terminal/terminal';
+import type { Wrong } from './json';
+import { type Stage, type Workflow, isSameName, workflowIn } from './workflow';
+
+/** A workflow on the board, by the name of its file. */
+export interface Lane {
+  readonly id: string;
+  /** As it was when its file could be read the last time. Null when nobody has ever been able to. */
+  readonly workflow: Workflow | null;
+  /** Why nobody can read it now. The person may be writing it. */
+  readonly wrong: Wrong | null;
+}
+
+/** One stage of one workflow. */
+export interface Spot {
+  readonly workflow: string;
+  readonly stage: string;
+}
+
+/** Where a terminal stands on the board. */
+export interface Standing {
+  /** Null in no workflow. A stage that is gone from the file is remembered: it may come back. */
+  readonly at: Spot | null;
+}
+
+/** What stays of a terminal that was closed before its work was done. */
+export interface ClosedCard {
+  readonly address: Address;
+  readonly name: string;
+  readonly written?: Written | null | undefined;
+  readonly agent: string;
+  readonly folder: string;
+  readonly conversation: Conversation | null;
+  readonly works?: Chosen | undefined;
+  readonly note?: string | null | undefined;
+  readonly stands: Standing;
+  readonly closedAt: number;
+}
+
+/** Something the person has done here, and what it takes to take it back. */
+export type Step =
+  /** With one card: it was put to where `after` says. `closed` is there when it was one of a terminal that is closed. That may be gone since, because its work is done there or because they have taken it off. */
+  | { readonly kind: 'card'; readonly number: number; readonly name: string; readonly before: { readonly stands: Standing; readonly closed: ClosedCard | null; readonly below: readonly number[] }; readonly after: Standing }
+  /** The terminals they have closed with one press. */
+  | { readonly kind: 'closing'; readonly numbers: readonly number[]; readonly name: string };
+
+export interface Board {
+  readonly lanes: readonly Lane[];
+  readonly closed: readonly ClosedCard[];
+  /** The cards by the numbers of their terminals, as the person has put them. Whoever is not in it comes after those who are. */
+  readonly order: readonly number[];
+  /** The last one at the end. They are written down nowhere. */
+  readonly steps: readonly Step[];
+}
+
+export const NO_BOARD: Board = { lanes: [], closed: [], order: [], steps: [] };
+
+/** What a file says now. When nobody can read it the lane stays as it was before. */
+export function laneOf(id: string, text: string, before: Lane | undefined): Lane {
+  const read = workflowIn(text, id);
+  return 'wrong' in read ? { id, workflow: before?.workflow ?? null, wrong: read.wrong } : { id, workflow: read.workflow, wrong: null };
+}
+
+/** A stage that is there, with the names it has now. */
+export interface Found {
+  readonly at: Spot;
+  readonly workflow: Workflow;
+  readonly stage: Stage;
+  readonly isLast: boolean;
+}
+
+/** Where that is; null when the stage, or the whole workflow, is gone from the files. */
+export function findSpot(lanes: readonly Lane[], at: Spot | null): Found | null {
+  const lane = at === null ? undefined : lanes.find(({ id }) => isSameName(id, at.workflow));
+  const workflow = lane?.workflow ?? null;
+  const stage = workflow?.stages.find(({ id }) => isSameName(id, at?.stage ?? ''));
+  return lane === undefined || workflow === null || stage === undefined ? null : { at: { workflow: lane.id, stage: stage.id }, workflow, stage, isLast: workflow.stages.at(-1) === stage };
+}

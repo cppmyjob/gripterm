@@ -28,7 +28,7 @@ describe('a new terminal', () => {
   it('goes to the end of the list and has to be started', () => {
     const { desk: after, effects, opened } = done(command(desk(terminal(1)), open));
     expect(after.terminals.map(({ name }) => name)).toStrictEqual(['task 1', 'shop']);
-    expect(after.terminals[1]).toStrictEqual({ address: at(10), name: 'shop', agent: 'second-agent', folder: '/work/shop', state: { kind: 'starting' }, since: NOW, conversation: null, written: { name: 'shop', at: NOW, conversation: null, isKnown: false } });
+    expect(after.terminals[1]).toStrictEqual({ address: at(10), name: 'shop', agent: 'second-agent', folder: '/work/shop', state: { kind: 'starting' }, since: NOW, conversation: null, isSilent: true, written: { name: 'shop', at: NOW, conversation: null, isKnown: false } });
     expect(effects).toStrictEqual([{ kind: 'start', terminal: at(10) }]);
     expect(opened).toStrictEqual(at(10));
   });

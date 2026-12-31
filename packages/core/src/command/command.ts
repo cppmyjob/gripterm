@@ -1,4 +1,5 @@
 import type { Works } from '../agent/works';
+import type { Spot } from '../board/board';
 import type { Address } from '../terminal/address';
 
 /**
@@ -50,6 +51,12 @@ export type Deed =
   | { readonly kind: 'let-write'; readonly terminal: Address; readonly to: number; readonly allowed: boolean }
   /** The person has said it themselves: nobody has to be told any more what came of the terminal with this number. */
   | { readonly kind: 'drop-owed'; readonly terminal: Address; readonly from: number }
+  /** Its card goes to this stage, or into no workflow, and before that one when somebody says so. That tells nobody anything and starts nothing. */
+  | { readonly kind: 'place'; readonly terminal: Address; readonly at: Spot | null; readonly before?: Address | null | undefined }
+  /** The card of a closed terminal goes from the board. */
+  | { readonly kind: 'take-off'; readonly terminal: Address }
+  /** What the person has done on the board the last is taken back. */
+  | { readonly kind: 'undo' }
   | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }
   /** Puts these words into the line where one writes to the agent, and sends them if that is wanted. */
   | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean };

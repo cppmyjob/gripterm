@@ -12,7 +12,10 @@ export type Effect =
   | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean };
 
 export type Outcome =
-  | { readonly kind: 'done'; readonly desk: Desk; readonly effects: readonly Effect[]; readonly opened: Address | null }
+  | { readonly kind: 'done'; readonly desk: Desk; readonly effects: readonly Effect[]; readonly opened: Address | null;
+    /** What the person has wanted cannot be had any more, and this is why. Something else may be done. */
+    readonly but?: string;
+  }
   /** Written for the person who wanted it. */
   | { readonly kind: 'refused'; readonly why: string };
 

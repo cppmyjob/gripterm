@@ -1,3 +1,4 @@
+import type { Board } from '../board/board';
 import { type Address, sameAddress } from '../terminal/address';
 import type { Terminal } from '../terminal/terminal';
 import type { Leaving } from './leaving';
@@ -20,6 +21,8 @@ export interface Desk {
   readonly visited?: readonly Visited[];
   /** Not on the list any more, and not over yet. */
   readonly leaving?: readonly Leaving[];
+  /** The workflows of the person, and what is known on their board beside the terminals. Left out by whoever has none. */
+  readonly board?: Board;
 }
 
 export const find = (desk: Desk, address: Address): Terminal | undefined => desk.terminals.find((terminal) => sameAddress(terminal.address, address));

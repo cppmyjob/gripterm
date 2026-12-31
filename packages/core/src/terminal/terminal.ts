@@ -1,4 +1,5 @@
 import type { Chosen } from '../agent/works';
+import type { Standing } from '../board/board';
 import type { Address } from './address';
 import type { Places } from './places';
 import type { Reason } from './reason';
@@ -52,6 +53,10 @@ export interface Terminal {
   readonly address: Address;
   /** What stands in the list, and nobody else has it there. */
   readonly name: string;
+  /** Where it stands on the board. Left out by one that nobody has put anywhere. */
+  readonly stands?: Standing;
+  /** Nobody has said a word there since it was opened, in no conversation. Left out when somebody has, and by every program before 0.1.10. */
+  readonly isSilent?: boolean;
   /** Null, or left out, when nobody has written a name. Then the terminal is called as its agent calls the conversation. */
   readonly written?: Written | null;
   /** Those with the same number stand in one group, below the first of them. Left out by whoever has never been in one. */

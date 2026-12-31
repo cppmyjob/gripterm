@@ -1,0 +1,78 @@
+import { type Address, type Desk, type Lane, type Spot, type Stage, type Workflow, type Wrong, boardOf, findSpot, inOrder } from '@gripterm/core';
+import { address } from './address';
+import { type Check, count, listOf, orNull, record, text, whole, word, yesOrNo } from './shape';
+
+type StageView = Omit<Stage, 'more'>;
+export interface WorkflowView extends Omit<Workflow, 'more' | 'stages'> {
+  readonly stages: readonly StageView[];
+}
+export interface LaneView {
+  /** The name of its file. */
+  readonly id: string;
+  /** Null when nobody could read the file yet. */
+  readonly workflow: WorkflowView | null;
+  /** Why nobody can read the file now, and in which line. What stands here is how it was before. */
+  readonly wrong: Wrong | null;
+}
+
+/** What is left of a terminal that was closed. */
+interface ClosedView {
+  readonly name: string;
+  readonly agent: string;
+  readonly note: string | null;
+  readonly forMs: number;
+}
+
+export interface CardView {
+  readonly address: Address;
+  /** Null when it stands in no workflow. */
+  readonly at: Spot | null;
+  /** It stands there only because its stage is gone from the file. */
+  readonly isGone: boolean;
+  /** Null for a terminal in the list: the desk says what it does. */
+  readonly closed: ClosedView | null;
+}
+
+/** What is on the board of workflows. It has a letter of its own: a terminal changes with every breath of its agent, and its place seldom. */
+export interface BoardLetter {
+  readonly kind: 'board';
+  readonly lanes: readonly LaneView[];
+  /** All terminals and all that were closed, in the order in which they stand there. */
+  readonly cards: readonly CardView[];
+  /** The person has done something that they can take back. */
+  readonly canUndo: boolean;
+}
+
+export const isSpot = record<Spot>({ workflow: text, stage: text });
+/** By any names a person has given. */
+const named = <Value>(check: Check<Value>): Check<Readonly<Record<string, Value>>> => (value): value is Readonly<Record<string, Value>> => record<object>({})(value) && Object.values(value).every(check);
+const stage = record<StageView>({ id: text, name: text, say: text, optional: yesOrNo, backTo: orNull(text), tooOften: orNull(count), askMe: yesOrNo, with: named(text) });
+const workflow = record<WorkflowView>({ name: text, agentsMove: yesOrNo, people: listOf(text), widths: named(count), stages: listOf(stage) });
+
+export const isBoardLetter: Check<BoardLetter> = record<BoardLetter>({
+  kind: word('board'),
+  lanes: listOf(record<LaneView>({ id: text, workflow: orNull(workflow), wrong: orNull(record<Wrong>({ why: text, line: orNull(whole) })) })),
+  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count })) })),
+  canUndo: yesOrNo,
+});
+
+const stageView = ({ id, name, say, optional, backTo, tooOften, askMe, with: whom }: Stage): StageView => ({ id, name, say, optional, backTo, tooOften, askMe, with: whom });
+const workflowView = ({ name, agentsMove, people, widths, stages }: Workflow): WorkflowView => ({ name, agentsMove, people, widths, stages: stages.map(stageView) });
+
+/** Where somebody was put, whether that is still there or not. */
+type Wanted = Pick<CardView, 'address' | 'closed'> & { readonly wanted: Spot | null };
+function cardView(lanes: readonly Lane[], { address: where, closed, wanted }: Wanted): CardView {
+  const at = findSpot(lanes, wanted)?.at ?? null;
+  return { address: where, at, isGone: wanted !== null && at === null, closed };
+}
+
+/** The board as a page may see it, wherever that is: it hears of no folder and of no conversation. */
+export function boardLetter(desk: Desk, now: number): BoardLetter {
+  const { lanes, closed, steps } = boardOf(desk);
+  const all = new Map<number, Wanted>([
+    ...closed.map(({ address: { machine, number }, name, agent, note = null, closedAt, stands }) => [number, { address: { machine, number }, wanted: stands.at, closed: { name, agent, note, forMs: Math.max(0, now - closedAt) } }] as const),
+    ...desk.terminals.map(({ address: where, stands }) => [where.number, { address: where, wanted: stands?.at ?? null, closed: null }] as const),
+  ]);
+  const cards = inOrder(desk).flatMap((number) => { const card = all.get(number); return card === undefined ? [] : [cardView(lanes, card)]; });
+  return { kind: 'board', lanes: lanes.map(({ id, workflow: read, wrong }) => ({ id, workflow: read === null ? null : workflowView(read), wrong })), cards, canUndo: steps.length > 0 };
+}

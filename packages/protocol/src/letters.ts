@@ -1,5 +1,6 @@
 import { type Address, type Arrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, type Works, asksToWrite, callsSince, closingOf, finishedIn, hearsWhen, nameOf, visitedOn, whyCome, worksInWords } from '@gripterm/core';
 import { address } from './address';
+import { type BoardLetter, isBoardLetter, isSpot } from './board';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
 import { type Check, between, count, listOf, oneOf, orMissing, orNull, record, text, whole, word, yesOrNo } from './shape';
@@ -177,6 +178,7 @@ export interface FolderChoice {
 /** What a program says to a page. The desk and a screen are separate letters, so that one can be shown without the other. */
 export type ProgramLetter =
   | DeskLetter
+  | BoardLetter
   /** How big things are in the window, now that somebody has come or has changed it. */
   | { readonly kind: 'settings'; readonly settings: Settings }
   | { readonly kind: 'answer'; readonly id: string; readonly refused: string | null; readonly opened: Address | null }
@@ -224,6 +226,9 @@ const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'add-folder' | 'drop-folder' }>>({ kind: word('add-folder', 'drop-folder'), terminal: address, folder: text }),
   record<Extract<Deed, { kind: 'seen-folders' }>>({ kind: word('seen-folders'), terminal: address }),
   record<Extract<Deed, { kind: 'restart' }>>({ kind: word('restart'), terminal: address, fresh: yesOrNo, byItself: orMissing(yesOrNo) }),
+  record<Extract<Deed, { kind: 'place' }>>({ kind: word('place'), terminal: address, at: orNull(isSpot), before: orMissing(orNull(address)) }),
+  record<Extract<Deed, { kind: 'take-off' }>>({ kind: word('take-off'), terminal: address }),
+  record<Extract<Deed, { kind: 'undo' }>>({ kind: word('undo') }),
   record<Extract<Deed, { kind: 'type' }>>({ kind: word('type'), terminal: address, text }),
   record<Extract<Deed, { kind: 'put' }>>({ kind: word('put'), terminal: address, text, send: yesOrNo }),
 );
@@ -270,6 +275,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count), by: orMissing(text), isOver: orMissing(yesOrNo) })),
   }),
+  isBoardLetter,
   record<Extract<ProgramLetter, { kind: 'settings' }>>({ kind: word('settings'), settings: isSettings }),
   record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address) }),
   record<Extract<ProgramLetter, { kind: 'browsed' }>>({ kind: word('browsed'), id: text, folder: orNull(text), refused: orNull(text) }),

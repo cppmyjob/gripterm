@@ -1,3 +1,7 @@
+import { withCards } from '../board/cards';
+import { place, takeOff } from '../board/move';
+import { undo, withClosings } from '../board/steps';
+import { LONGEST_LINE } from '../board/workflow';
 import type { Author, Command, Deed } from '../command/command';
 import { wayTo } from '../files/paths';
 import { type Address, sameAddress } from '../terminal/address';
@@ -27,8 +31,6 @@ export type { Effect, Outcome } from './outcome';
 
 /** Each of them is looked at whenever the agent has done something. */
 const MOST_ADDED = 20;
-/** One line of a person. An agent takes a longer one for something that was pasted, and shows only that. */
-const MOST_SENT = 500;
 const NOTHING_RUNS = 'Nothing is running here. Start it again first.';
 /** Whatever is put into the line of one that asks may be taken for the answer. */
 const TAKES_NOTHING: Readonly<Partial<Record<TerminalState['kind'], string>>> = {
@@ -110,7 +112,7 @@ function put(desk: Desk, { address, state }: Terminal, { text, send }: { readonl
   if (why !== null) return refused(why);
   // A sign that is a key would do something there.
   if (/^\s*$|\p{Cc}/u.test(text)) return refused('Only a line of text can be put there.');
-  if (send && text.length > MOST_SENT) return refused(`At most ${MOST_SENT} signs can be sent from here. Write longer ones in the terminal.`);
+  if (send && text.length > LONGEST_LINE) return refused(`At most ${LONGEST_LINE} signs can be sent from here. Write longer ones in the terminal.`);
   return done(desk, { kind: 'put', terminal: address, text, send });
 }
 
@@ -120,6 +122,17 @@ const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'drop-o
 /** Only the agent in that terminal can want these. */
 type OfAnAgent = Extract<Deed, { kind: 'answer' | 'end' | 'read' | 'write' }>;
 const isOfAnAgent = (deed: Deed): deed is OfAnAgent => ['answer', 'end', 'read', 'write'].includes(deed.kind);
+
+type AboutTheBoard = Extract<Deed, { kind: 'place' | 'take-off' | 'undo' }>;
+const isAboutTheBoard = (deed: Deed): deed is AboutTheBoard => ['place', 'take-off', 'undo'].includes(deed.kind);
+
+function obeyOnBoard(desk: Desk, deed: AboutTheBoard): Outcome {
+  switch (deed.kind) {
+    case 'place': return place(desk, deed);
+    case 'take-off': return takeOff(desk, deed.terminal);
+    case 'undo': return undo(desk);
+  }
+}
 
 function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number): Outcome {
   switch (deed.kind) {
@@ -132,7 +145,7 @@ function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number
   }
 }
 
-function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutTheList | OfAnAgent | { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
+function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutTheBoard | AboutTheList | OfAnAgent | { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
   switch (deed.kind) {
     case 'close': return done(withoutWaiting({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, terminal.address.number), { kind: 'stop', terminal: terminal.address });
     case 'let-go': return letGo(desk, [terminal], now.now);
@@ -161,7 +174,7 @@ function obeyAnAgent(desk: Desk, by: Address, deed: Deed, now: number): Outcome 
   }
 }
 
-function obeyThePerson(desk: Desk, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, OfAnAgent | { kind: 'open' }> }, now: Now): Outcome {
+function obeyThePerson(desk: Desk, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutTheBoard | OfAnAgent | { kind: 'open' }> }, now: Now): Outcome {
   if (deed.kind === 'forget-folder') return done({ ...desk, visited: withoutVisited(desk, deed.folder) });
   if (deed.kind === 'bring-back') return bringBack(desk, deed.terminal);
   const left = findLeaving(desk, deed.terminal);
@@ -175,11 +188,13 @@ function obeyThePerson(desk: Desk, { by, deed }: { readonly by: Author; readonly
 function obeyOne(desk: Desk, { by, deed }: Command, now: Now): Outcome {
   if (deed.kind === 'open') return open(desk, by, deed, now);
   if (by.kind === 'agent' || isOfAnAgent(deed)) return by.kind === 'agent' ? obeyAnAgent(desk, by.terminal, deed, now.now) : refused(NOT_FOR_AN_AGENT);
-  return obeyThePerson(desk, { by, deed }, now);
+  return isAboutTheBoard(deed) ? obeyOnBoard(desk, deed) : obeyThePerson(desk, { by, deed }, now);
 }
 
 /** A command and the desk before it: the desk after it and what has to be done, or why not. */
 export function obey(desk: Desk, command: Command, now: Now): Outcome {
   const outcome = obeyOne(desk, command, now);
-  return outcome.kind === 'refused' ? outcome : { ...outcome, desk: withoutOldQuestions(withGone(desk, outcome.desk)) };
+  if (outcome.kind === 'refused') return outcome;
+  const after = withCards(desk, withoutOldQuestions(withGone(desk, outcome.desk)), now.now);
+  return { ...outcome, desk: withClosings(desk, after, command) };
 }
