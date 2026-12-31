@@ -117,7 +117,7 @@ describe('a letter nobody can trust is not read', () => {
 
   it.each([
     ['a desk that does not say which program it is', { ...EMPTY, version: undefined }],
-    ['a state nobody knows', { kind: 'desk', version: VERSION, machine: { id: 'h', name: 'H' }, windowsBuild: null, folder: '/', agents: [], terminals: [{ ...SEEN, state: { kind: 'dreaming' } }] }],
+    ['a state nobody knows', { kind: 'desk', version: VERSION, machine: { id: 'h', name: 'H' }, system: 'windows', windowsBuild: null, folder: '/', agents: [], terminals: [{ ...SEEN, state: { kind: 'dreaming' } }] }],
     ['a part of a screen nobody knows', { kind: 'screen', terminal: HOME, part: { kind: 'half', text: 'x' } }],
     ['a letter of the other side', { kind: 'watch', terminal: HOME }],
   ])('from a program: %s', (_what, letter) => {

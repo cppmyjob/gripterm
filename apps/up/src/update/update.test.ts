@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { onlyOne } from '../storage/only-one';
 import type { Answer } from './npm';
 import { update } from './update';
+import { ON_WINDOWS } from '../testing/this-system';
 
 const fine = (out: string): Answer => ({ ok: true, out, said: out });
 const NO: Answer = { ok: false, out: '', said: 'npm error network' };
@@ -25,7 +26,7 @@ const put = (version: string): void => {
 };
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'gripterm-update-'));
-  data = `C:/data/${randomUUID()}`;
+  data = path.join(root, randomUUID());
   said = [];
   asked = [];
   forgotten = 0;
@@ -107,7 +108,7 @@ describe('nothing is touched', () => {
     expect(await updated).toBe(0);
   });
 
-  it('while a terminal runs in a window with another data folder: Windows does not let go of the library it runs in', async () => {
+  it.runIf(ON_WINDOWS)('while a terminal runs in a window with another data folder: Windows does not let go of the library it runs in', async () => {
     const library = path.join(folder(), 'node_modules/node-pty/prebuilds/win32-x64/conpty.node');
     mkdirSync(path.dirname(library), { recursive: true });
     // Any program that runs holds its own file in the same way.
@@ -142,7 +143,7 @@ describe('npm cannot install it', () => {
   });
 
   it('and has taken the one before away: the person hears how to get it back', async () => {
-    const takes = (): Answer => { rmSync(folder(), { recursive: true }); return NO; };
+    const takes = (): Answer => { rmSync(folder(), { recursive: true, force: true }); return NO; };
     expect(await run(null, undefined, { install: takes })).toBe(1);
     expect(said.at(-1)).toBe('npm could not install 0.10.0, and Gripterm 0.9.0 is gone. This brings it back:\n\n    npm.cmd install -g gripterm@0.9.0\n\nnpm error network');
   });
