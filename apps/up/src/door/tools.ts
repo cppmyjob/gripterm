@@ -39,7 +39,7 @@ export function instructionsFor({ isOpened, expects, closes }: Standing): string
 const openTerminal = (agents: readonly string[]): Tool => ({
   name: 'open_terminal',
   title: 'Open a terminal',
-  description: 'Opens a terminal in the window of this person and starts an agent there. Call it yourself, not from a subagent. The new agent knows the instructions in its folder and the first words you give it, and nothing of this conversation: name the number of the task, and whatever the folder does not say. When you need to know what came of it, name the words you wait for in wait_for, not in first_words. When you need details, name a file they are to be written to, or let it write to you: it can do so at any time, and you to it. While it works it hears nothing of you before its turn is over. When it may have to change its way, ask it in first_words to call read_messages between its steps.',
+  description: 'Opens a terminal in the window of this person and starts an agent there. Call it yourself, not from a subagent. The new agent knows the instructions in its folder and the first words you give it, and nothing of this conversation: name the number of the task, and whatever the folder does not say. When you need to know what came of it, name the words you wait for in wait_for, not in first_words. When you need details, name a file they are to be written to, or let it write to you: it can do so at any time, and you to it. While it works it hears nothing of you before its turn is over. When it may have to change its way, ask it in first_words to call read_messages between its steps. It works with the model and the effort you work with, when it is an agent of your kind. You may name others: when there is no such one, you hear which there are.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -47,6 +47,8 @@ const openTerminal = (agents: readonly string[]): Tool => ({
       folder: { type: 'string', description: 'The whole path of the folder it works in' },
       name: { type: 'string', description: 'What the terminal is called in the list: one line, at most 60 signs' },
       first_words: { type: 'string', description: 'What the agent does first, as a person would write it to it. Without them it waits for the person' },
+      model: { type: 'string', description: 'The model it works with, by its name. Without it yours, or the usual one of another agent' },
+      reasoning_effort: { type: 'string', description: 'How much it thinks before it answers, for example high. Without it as much as you do, or as is usual for the model you have named' },
       wait_for: { type: 'array', items: { type: 'string' }, maxItems: 8, description: 'The answers you wait for: one word each, for example passed and failed. Without them nobody tells you when it is done' },
       when_done: { type: 'string', enum: ['stay', 'close'], description: 'What becomes of the terminal when the work there is done. "stay" is the usual: the person closes it. With "close" Gripterm closes it when it has answered and its turn is over, or without wait_for when its turn is over. It stays all the same when it ends with a question or an error, or when the person has written there. Nobody there has to end or close anything for that' },
     },

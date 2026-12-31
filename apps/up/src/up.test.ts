@@ -3,7 +3,7 @@ import path from 'node:path';
 import { USUAL_SETTINGS } from '@gripterm/core';
 import type { PageLetter, ProgramLetter } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ROOM, type TestPage, begin, chooses, finish, home, openPage, said, start, stops, windows, withOneTerminal } from './testing/started';
+import { BIG, ROOM, type TestPage, begin, chooses, finish, home, openPage, said, start, stops, windows, withOneTerminal } from './testing/started';
 
 const SOON = { timeout: 40_000 };
 beforeEach(begin);
@@ -85,6 +85,17 @@ describe('from the start to the end', () => {
     await page.ask({ kind: 'let-go', terminal });
     expect((await page.question({ kind: 'earlier', agent: 'stand-in', folder: home })).told).toMatchObject({ conversations: [{ isOpen: false, note: 'waits for Ben' }] });
     expect(JSON.parse(readFileSync(path.join(home, 'data/conversations/stand-in/c1.json'), 'utf8'))).toMatchObject({ name: 'said before', folder: home, note: 'waits for Ben' });
+  });
+
+  it('a page asks which models an agent offers, and its program starts with the one that was chosen. The list says which one that is', async () => {
+    void start();
+    const { page } = await withOneTerminal();
+    expect((await page.question({ kind: 'models', agent: 'stand-in' })).told).toStrictEqual({ kind: 'models', models: [BIG] });
+    const { id, full, title } = BIG;
+    const terminal = (await page.ask({ kind: 'open', name: '', agent: 'stand-in', folder: home, conversation: { id: 'c2', called: 'chosen' }, works: { model: { id, full, title }, effort: 'high' } })).opened ?? { machine: '', number: 0 };
+    page.write({ kind: 'watch', terminal });
+    await expect.poll(() => page.screen(), SOON).toContain('effort high.');
+    await expect.poll(() => page.desk()?.terminals.map(({ works }) => works), SOON).toStrictEqual([null, 'Big, high']);
   });
 
   it('a program that ends by itself is told with its code', async () => {

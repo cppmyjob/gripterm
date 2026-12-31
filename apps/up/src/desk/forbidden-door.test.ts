@@ -28,7 +28,7 @@ function around(shows: string): Around {
     agents: [agent('first-agent'), agent('second-agent')], cannotStart: async () => await Promise.resolve(null), save: nothing, changed: nothing,
     prepare: async ({ kind }, _terminal, hasDoor): Promise<Ready> => {
       starts.push(`${kind} ${hasDoor}`);
-      return await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, hasDoor, launch: { args: [], env: {}, conversation: null, follow: () => nothing } });
+      return await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, hasDoor, works: null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } });
     },
     place: (_size, { learn }) => {
       places.push((news) => { learn(news, null); });

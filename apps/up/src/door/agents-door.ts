@@ -30,6 +30,11 @@ export interface Wish {
   readonly answers: readonly string[];
   /** It closes by itself when its work is done. */
   readonly closes: boolean;
+  /** The model and the effort it is to work with; null for what the agent has not named. */
+  readonly model: string | null;
+  readonly effort: string | null;
+  /** What the program of the agent has sent along. */
+  readonly about: Readonly<Record<string, unknown>>;
 }
 
 /** What came of a wish, for the agent that reads it. */
@@ -59,12 +64,19 @@ interface Letter {
   readonly method: string;
   readonly params?: Readonly<Record<string, unknown>> | undefined;
 }
+/** What is known of a call beside its words. */
+interface Around {
+  /** Whether the one who has asked is there no more. */
+  readonly isGone: () => boolean;
+  readonly about: Readonly<Record<string, unknown>>;
+}
 type Reply = { readonly result: unknown } | { readonly error: { readonly code: number; readonly message: string } };
 
 const { record, text, whole, word, oneOf, orMissing, listOf } = shape;
 const isLetter = record<Letter>({ id: orMissing(oneOf<number | string>(whole, text)), method: text, params: orMissing(record<Readonly<Record<string, unknown>>>({})) });
-interface OpenArguments { readonly agent: string; readonly folder: string; readonly name: string; readonly first_words?: string | undefined; readonly wait_for?: readonly string[] | undefined; readonly when_done?: 'close' | 'stay' | undefined }
-const asksToOpen = record<OpenArguments>({ agent: text, folder: text, name: text, first_words: orMissing(text), wait_for: orMissing(listOf(text)), when_done: orMissing(word('close', 'stay')) });
+interface OpenArguments { readonly agent: string; readonly folder: string; readonly name: string; readonly first_words?: string | undefined; readonly wait_for?: readonly string[] | undefined; readonly when_done?: 'close' | 'stay' | undefined; readonly model?: string | undefined; readonly reasoning_effort?: string | undefined }
+const asksToOpen = record<OpenArguments>({ agent: text, folder: text, name: text, first_words: orMissing(text), wait_for: orMissing(listOf(text)), when_done: orMissing(word('close', 'stay')), model: orMissing(text), reasoning_effort: orMissing(text) });
+const isAbout = record<Readonly<Record<string, unknown>>>({});
 const asksToAnswer = record<{ readonly word: string }>({ word: text });
 const asksToWrite = record<{ readonly text: string; readonly to?: string | undefined }>({ text, to: orMissing(text) });
 const asksToClose = record<{ readonly terminal: string; readonly how?: 'now' | 'when_done' | undefined }>({ terminal: text, how: orMissing(word('now', 'when_done')) });
@@ -164,15 +176,15 @@ export class AgentsDoor {
     }
   }
 
-  private async _call(by: Address, { name, arguments: given }: Readonly<Record<string, unknown>>, isGone: () => boolean): Promise<Reply> {
-    const said = await this._doneBy(by, String(name), given, isGone);
+  private async _call(by: Address, { name, arguments: given, _meta: about }: Readonly<Record<string, unknown>>, isGone: () => boolean): Promise<Reply> {
+    const said = await this._doneBy(by, String(name), given, { isGone, about: isAbout(about) ? about : {} });
     return said === null ? { error: { code: NOT_LIKE_THIS, message: `There is no tool "${String(name)}".` } } : { result: { ...WHOLE, content: [{ type: 'text', text: said.text }], isError: said.isError } };
   }
 
   /** What came of a tool; null when there is none of this name. */
-  private async _doneBy(by: Address, name: string, given: unknown, isGone: () => boolean): Promise<Said | null> {
+  private async _doneBy(by: Address, name: string, given: unknown, around: Around): Promise<Said | null> {
     switch (name) {
-      case 'open_terminal': return await this._toOpen(by, given, isGone);
+      case 'open_terminal': return await this._toOpen(by, given, around);
       case 'answer': return await this._toAnswer(by, given);
       case 'send_message': return await this._toWrite(by, given);
       case 'read_messages': return await this._behind.read(by);
@@ -181,10 +193,10 @@ export class AgentsDoor {
     }
   }
 
-  private async _toOpen(by: Address, given: unknown, isGone: () => boolean): Promise<Said> {
-    if (!asksToOpen(given)) return wrong('Name agent, folder and name, each as a text. first_words is a text too, wait_for a list of texts, and when_done is stay or close.');
-    const { agent, folder, name, first_words: words = '', wait_for: answers = [], when_done: whenDone } = given;
-    return await this._behind.open(by, { agent, folder, name, words, answers, closes: whenDone === 'close' }, isGone);
+  private async _toOpen(by: Address, given: unknown, { isGone, about }: Around): Promise<Said> {
+    if (!asksToOpen(given)) return wrong('Name agent, folder and name, each as a text. first_words, model and reasoning_effort are texts too, wait_for a list of texts, and when_done is stay or close.');
+    const { agent, folder, name, first_words: words = '', wait_for: answers = [], when_done: whenDone, model = null, reasoning_effort: effort = null } = given;
+    return await this._behind.open(by, { agent, folder, name, words, answers, closes: whenDone === 'close', model, effort, about }, isGone);
   }
 
   private async _toWrite(by: Address, given: unknown): Promise<Said> {

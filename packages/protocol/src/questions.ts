@@ -1,4 +1,4 @@
-import { type Address, LETTERS, type Letters, type LettersName } from '@gripterm/core';
+import { type Address, LETTERS, type Letters, type LettersName, type Model } from '@gripterm/core';
 import { address } from './address';
 import type { Errand } from './errands';
 import { type History, history } from './history';
@@ -144,6 +144,8 @@ interface Subjects {
   };
   /** Which conversations this agent has had in a folder, the last one first and not all of them. None when it cannot say. */
   readonly earlier: { readonly ask: { readonly agent: string; readonly folder: string }; readonly told: { readonly conversations: readonly EarlierView[] } };
+  /** Which models this agent offers just now. None when it cannot say. */
+  readonly models: { readonly ask: { readonly agent: string }; readonly told: { readonly models: readonly Model[] } };
   /** `known` is the stamp of what the page has. When the file is still that, neither a text nor a picture comes back. The person may say in which letters to read it. They may have said it of an earlier text, and then one that says it itself counts for more. */
   readonly file: {
     readonly ask: { readonly path: string; readonly known: string | null; readonly letters: LettersName | null; readonly ofEarlier?: boolean | undefined };
@@ -231,6 +233,7 @@ const entry = record<Entry>({ name: text, isFolder: yesOrNo, isIgnored: yesOrNo,
 export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'work'>>({ kind: word('work'), terminal: address, anew: yesOrNo, touched: orNull(text), opened: listOf(text), commits: orMissing(yes) }),
   record<Question<'earlier'>>({ kind: word('earlier'), agent: text, folder: text }),
+  record<Question<'models'>>({ kind: word('models'), agent: text }),
   record<Question<'folders'>>({ kind: word('folders'), paths: listOf(text) }),
   record<Question<'names'>>({ kind: word('names'), folders: listOf(text) }),
   record<Question<'make'>>({ kind: word('make'), folder: text, name: text, what: word('file', 'folder') }),
@@ -256,6 +259,7 @@ export const isQuestion: Check<Question> = oneOf<Question>(
 
 export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'work'>>({ kind: word('work'), folders: listOf(workFolder), recent: listOf(recentFile), again: orNull(count) }),
+  record<Told<'models'>>({ kind: word('models'), models: listOf(record<Model>({ id: text, full: text, title: text, efforts: listOf(text) })) }),
   record<Told<'earlier'>>({ kind: word('earlier'), conversations: listOf(record<EarlierView>({ id: text, called: text, note: orNull(text), isNamed: yesOrNo, agoMs: count, isOpen: yesOrNo })) }),
   record<Told<'file'>>({ kind: word('file'), isThere: yesOrNo, file: orNull(textFile), picture: orNull(picture) }),
   record<Told<'folders'>>({ kind: word('folders'), folders: listOf(record<Listed>({ path: text, entries: listOf(entry), inAll: count, trouble: orNull(text) })) }),

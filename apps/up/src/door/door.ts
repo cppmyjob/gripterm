@@ -6,7 +6,7 @@ import { AgentsDoor } from './agents-door';
 import { Keys } from './keys';
 import { Requests } from './requests';
 
-interface World extends Pick<ConstructorParameters<typeof Requests>[0], 'agents' | 'journal' | 'looksAt' | 'version'> {
+interface World extends Pick<ConstructorParameters<typeof Requests>[0], 'agents' | 'journal' | 'looksAt' | 'version' | 'withWhat'> {
   readonly keeper: Pick<DeskKeeper, 'command' | 'desk' | 'isInView' | 'learn'>;
   /** Where it is, as soon as it is open. */
   readonly url: () => string;

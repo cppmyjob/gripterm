@@ -1,4 +1,5 @@
 import type { AgentNews } from '../agent/agent';
+import type { Works } from '../agent/works';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
@@ -10,6 +11,7 @@ import { nameFor, withoutWays } from './names';
 import { apart, isDue, withoutOldQuestions } from './links';
 import { sendHeld } from './messages';
 import { withHeard, withStop, withTold, withoutWaiting } from './owed';
+import { chosenAt, comingFrom } from './started-with';
 import type { Telling } from './telling';
 import { withPartOf } from './took-part';
 import { type NewsOfTurns, learnTurn, withoutTurn } from './turns';
@@ -39,6 +41,8 @@ export type News =
   | NewsOfTellings
   /** The person has begun to write to the agent and has not sent it; or it is sent, or taken away. */
   | { readonly kind: 'line'; readonly isBegun: boolean }
+  /** Its program is started with these now. */
+  | { readonly kind: 'started-with'; readonly works: Works }
   /** The agent has what it was to begin with. */
   | { readonly kind: 'words-taken' }
   /** It has stood still for so long that the answer somebody waits for does not come. */
@@ -112,7 +116,7 @@ function learnConversation(desk: Desk, terminal: Terminal, { id, continues = fal
   const { address, conversation } = terminal;
   if (conversation?.id === id) return desk;
   const leaves = byThePerson && leavesFor(terminal, id);
-  return change(leaves ? withoutWaiting(desk, address.number) : desk, address, { conversation: numbered(terminal, id, isOld), ...(leaves ? { ...withoutTurn(terminal), ...NOTHING_SAID, ...apart(terminal) } : {}), ...writtenFor(terminal, id, continues) });
+  return change(leaves ? withoutWaiting(desk, address.number) : desk, address, { ...(leavesFor(terminal, id) ? comingFrom(terminal) : {}), conversation: numbered(terminal, id, isOld), ...(leaves ? { ...withoutTurn(terminal), ...NOTHING_SAID, ...apart(terminal) } : {}), ...writtenFor(terminal, id, continues) });
 }
 
 function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
@@ -162,6 +166,7 @@ function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfName
     // What was not sent is gone with the program.
     case 'ended': return change(desk, address, { state: endOf(news), since: now, begun: false, ...withoutTurn(terminal) });
     case 'line': return learnLine(desk, terminal, news.isBegun);
+    case 'started-with': return change(desk, address, chosenAt(news.works, now));
     case 'words-taken': return (terminal.firstWords ?? null) === null ? desk : change(desk, address, takesWords(terminal));
     case 'folder': return terminal.folder === news.folder ? desk : change(desk, address, { folder: news.folder });
     case 'state': return enter(desk, terminal, news.state, now);

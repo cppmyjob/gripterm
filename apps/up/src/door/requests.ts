@@ -1,8 +1,9 @@
-import { type Address, type Author, type Deed, type Desk, type News, type Terminal, type TerminalState, closingOf, find, hearsWhen, openerOf, whatItDoes } from '@gripterm/core';
+import { type Address, type Author, type Deed, type Desk, type News, type NotNow, type Terminal, type TerminalState, type Works, closingOf, find, hearsWhen, openerOf, whatItDoes, worksInWords } from '@gripterm/core';
 import type { Answer } from '../desk/desk-keeper';
 import { notWhole } from '../programs/prepare';
 import type { Behind, Said, Wish } from './agents-door';
 import type { Standing } from './tools';
+import type { WithWhat } from './with-what';
 
 /** What takes longer than thirty seconds the newest models have to come for once more. */
 const LONGEST_WAIT_MS = 25_000;
@@ -14,6 +15,8 @@ interface World extends Pick<Behind, 'agents' | 'version'> {
   /** Whether this program looks into such a folder at all. */
   readonly looksAt: (folder: string) => Promise<boolean>;
   readonly journal: (line: string) => void;
+  /** With which model it works that an agent wants to open. */
+  readonly withWhat: Pick<WithWhat, 'find'>;
   /** The person has it before them. */
   readonly isInView: (terminal: Address) => boolean;
 }
@@ -33,6 +36,7 @@ const AT_REST: ReadonlySet<TerminalState['kind']> = new Set(['background', 'idle
 const WORKS: Came = { words: 'is open and working', isWell: true };
 const FREE: Came = { words: 'is open and free', isWell: true };
 const CLOSED: Came = { words: 'was closed by the person', isAll: true };
+const isAlive = ({ isAll }: Came): boolean => isAll !== true;
 const onItsWay = (words: string): Came => ({ words, isOnItsWay: true });
 
 function ended({ code, why }: Extract<TerminalState, { kind: 'stopped' }>): Came {
@@ -99,17 +103,19 @@ export class Requests implements Behind {
   }
 
   /** `isGone` tells whether nobody is there any more to hear what comes back. */
-  public async open(by: Address, { agent, folder, name, words, answers, closes }: Wish, isGone: () => boolean): Promise<Said> {
-    const { looksAt, command, journal, learn, desk } = this._world;
-    const whyNot = notWhole(folder) ?? (await looksAt(folder) ? null : `Gripterm opens nothing in "${folder}": it does not look at folders of other computers where the person has opened no terminal, nor at drives that do not answer. Ask the person to open it.`);
-    if (whyNot !== null) return refused(whyNot);
-    const { refused: why, opened } = await command({ kind: 'agent', terminal: by }, { kind: 'open', agent, folder, name, words, answers, closes });
+  public async open(by: Address, wish: Wish, isGone: () => boolean): Promise<Said> {
+    const { command, journal, learn, desk } = this._world;
+    const until = Date.now() + LONGEST_WAIT_MS;
+    const { agent, folder, name, words, answers, closes } = wish;
+    const works = await this._allowed(by, wish);
+    if ('refused' in works) return refused(works.refused);
+    const { refused: why, opened } = await command({ kind: 'agent', terminal: by }, { kind: 'open', agent, folder, name, works, words, answers, closes });
     if (opened === null) return refused(why ?? 'Nothing was opened. Tell the person.');
     journal(`terminal ${by.number} opened terminal ${opened.number}`);
     const called = find(desk(), opened)?.name ?? name;
-    const came = await this._until(() => this._look(by, opened, words !== ''));
+    const came = await this._until(() => this._look(by, opened, words !== ''), until - Date.now());
     if (came.isAll === true && !isGone()) learn(by, { kind: 'heard', from: opened.number });
-    return well(`Terminal t${opened.number}, "${called}", ${came.words}.${advice(came, { number: opened.number, waits: answers.length > 0, closes })}`);
+    return well(`Terminal t${opened.number}, "${called}", ${came.words}.${isAlive(came) && worksInWords(works) !== '' ? ` It works with ${worksInWords(works)}.` : ''}${advice(came, { number: opened.number, waits: answers.length > 0, closes })}`);
   }
 
   public async answer(by: Address, word: string): Promise<Said> {
@@ -152,6 +158,15 @@ export class Requests implements Behind {
     return well(`${after === undefined ? this._gone(number) : this._stays(after, when)}${unread}`);
   }
 
+  /** The model it works with, or why there is to be no such terminal. The folder comes first: nobody starts a program for a list when nothing comes of it. */
+  private async _allowed(by: Address, wish: Wish): Promise<NotNow | Works> {
+    const { looksAt, desk, withWhat } = this._world;
+    const { folder } = wish;
+    const whyNot = notWhole(folder) ?? (await looksAt(folder) ? null : `Gripterm opens nothing in "${folder}": it does not look at folders of other computers where the person has opened no terminal, nor at drives that do not answer. Ask the person to open it.`);
+    const terminal = find(desk(), by);
+    return whyNot !== null || terminal === undefined ? { refused: whyNot ?? 'This terminal is not here any more.' } : await withWhat.find(terminal, wish);
+  }
+
   private _gone(number: number): string {
     const isOver = this._world.desk().leaving?.find(({ terminal }) => terminal.address.number === number)?.isOver === true;
     return isOver ? `t${number} was in the middle of something and is stopped. It does not come back.` : `t${number} is closed. For ten seconds the person can have it back, and until then its program is there and holds its folder.`;
@@ -174,10 +189,10 @@ export class Requests implements Behind {
     return terminal === undefined ? CLOSED : cameOf(terminal, hasWords);
   }
 
-  private async _until(look: () => Came): Promise<Came> {
+  private async _until(look: () => Came, longestMs: number): Promise<Came> {
     const { promise, resolve } = Promise.withResolvers<Came>();
     const again = (): void => { const now = look(); if (now.isOnItsWay !== true) resolve(now); };
-    const late = setTimeout(() => { resolve(look()); }, LONGEST_WAIT_MS).unref();
+    const late = setTimeout(() => { resolve(look()); }, longestMs).unref();
     this._looks.add(again);
     again();
     const came = await promise;

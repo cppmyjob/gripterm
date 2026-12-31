@@ -1,12 +1,12 @@
 import { tmpdir } from 'node:os';
-import { type Address, type Desk, type News, type Terminal, type TerminalState, inVain, learn, obey, toCloseAtOnce } from '@gripterm/core';
+import { type Address, type Desk, type News, type NotNow, type Terminal, type TerminalState, type Works, inVain, learn, obey, toCloseAtOnce } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Said, Wish } from './agents-door';
 import { Requests } from './requests';
 
 const at = (number: number): Address => ({ machine: 'home', number });
 const SHOP: Terminal = { address: at(1), name: 'SHOP-101', agent: 'first-agent', folder: '/shop', state: { kind: 'working' }, since: 1, conversation: null };
-const WISH: Wish = { agent: 'first-agent', folder: tmpdir(), name: 'the test', words: 'run it', answers: ['passed', 'failed'], closes: false };
+const WISH: Wish = { agent: 'first-agent', folder: tmpdir(), name: 'the test', words: 'run it', answers: ['passed', 'failed'], closes: false, model: null, effort: null, about: {} };
 const WAITS = 'Do not wait for it: when it answers, Gripterm writes that here. If nothing comes, the person will tell you. Do not end your turn with a question that can wait, it would hold the answer back.';
 const NOT_AGAIN = 'Do not open it again. Tell the person.';
 const WRITE = 'To write to it, call send_message with to "t12".';
@@ -31,12 +31,12 @@ interface Around {
 }
 
 /** The desk with the first terminal, and an agent in it that opens another one. */
-function around(over: Partial<Wish> = {}, { isGone = false, looksAt = true } = {}): Around {
+function around(over: Partial<Wish> = {}, { isGone = false, looksAt = true, withWhat = async (): Promise<NotNow | Works> => await Promise.resolve({ model: null, effort: null }) } = {}): Around {
   let desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 12, terminals: [SHOP] };
   const journal: string[] = [];
   const looked: { number: number | null } = { number: null };
   const requests = new Requests({
-    isInView: ({ number }) => number === looked.number,
+    isInView: ({ number }) => number === looked.number, withWhat: { find: withWhat },
     version: '1', agents: () => ['first-agent'], desk: () => desk, journal: (line) => { journal.push(line); },
     looksAt: async () => await Promise.resolve(looksAt),
     learn: (terminal, news) => { hear(terminal.number, news); },
@@ -91,6 +91,44 @@ describe('an agent that has opened a terminal hears', () => {
     const answered = requests.answer(at(12), 'failed');
     expect(await words(said)).toBe('Terminal t12, "the test", has answered already: failed.');
     expect([await answered, desk().terminals[0]?.owed]).toStrictEqual([{ text: 'Whoever has opened this terminal hears it. Do not end your turn with a question that can wait.', isError: false }, []]);
+  });
+});
+
+describe('the model of the new terminal', () => {
+  const BIG = { id: 'big', full: 'maker-big-5', title: 'Big' };
+
+  it('is found before it opens. It is chosen for that one then, and the agent hears which one it is', async () => {
+    const asked: unknown[] = [];
+    const { said, is, desk } = around({ model: 'big', effort: 'high', about: { turn: 7 } }, { withWhat: async (...what: readonly unknown[]) => { asked.push(what); return await Promise.resolve({ model: BIG, effort: 'high' }); } });
+    await settled();
+    is('working');
+    expect(await words(said)).toBe(`Terminal t12, "the test", is open and working. It works with Big, high. ${WAITS} ${OR_CLOSE}`);
+    expect([desk().terminals[1]?.works, asked]).toStrictEqual([{ model: BIG, effort: 'high', at: 1 }, [[SHOP, { ...WISH, model: 'big', effort: 'high', about: { turn: 7 } }]]]);
+  });
+
+  it('is nothing to talk about when that terminal is gone already', async () => {
+    const { said, hear, desk } = around({}, { withWhat: async () => await Promise.resolve({ model: BIG, effort: null }) });
+    await settled();
+    hear(12, { kind: 'ended', code: 1, why: null });
+    expect([await words(said), desk().terminals[1]?.works?.model]).toStrictEqual([`Terminal t12, "the test", has ended at once, with code 1. ${NOT_AGAIN}`, BIG]);
+  });
+
+  it('may be one that is not there. Then nothing opens, and the agent hears what there is. Nobody looks for it when the folder is refused already', async () => {
+    let looked = 0;
+    const withWhat = async (): Promise<NotNow> => { looked += 1; return await Promise.resolve({ refused: 'There is no model "x". There are: big.' }); };
+    const strange = around({ model: 'x' }, { withWhat });
+    expect([await strange.said, strange.desk().terminals.length, looked]).toStrictEqual([{ text: 'There is no model "x". There are: big.', isError: true }, 1, 1]);
+    expect([(await around({ model: 'x' }, { withWhat, looksAt: false }).said).isError, looked]).toStrictEqual([true, 1]);
+  });
+
+  it('takes its time to be found, and the agent waits no longer for that', async () => {
+    const { said, desk } = around({}, { withWhat: async () => { await new Promise((resolve) => { setTimeout(resolve, 15_000); }); return { model: null, effort: null }; } });
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(desk().terminals).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const from = Date.now();
+    await vi.runAllTimersAsync();
+    expect([await words(said), Date.now() - from]).toStrictEqual([`Terminal t12, "the test", is open and still starting. ${NOT_AGAIN} When it answers, Gripterm writes that here.`, 1]);
   });
 });
 

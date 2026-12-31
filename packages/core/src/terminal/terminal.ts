@@ -1,3 +1,4 @@
+import type { Chosen } from '../agent/works';
 import type { Address } from './address';
 import type { Places } from './places';
 import type { Reason } from './reason';
@@ -85,6 +86,8 @@ export interface Terminal {
   readonly held?: readonly Held[];
   /** Which agent runs here, by its short word. */
   readonly agent: string;
+  /** With which model it was started the last time, and how much that thinks. Left out when nobody has chosen one, or the other. */
+  readonly works?: Chosen;
   readonly folder: string;
   /** Left out when there are none beside that folder. */
   readonly places?: Places;

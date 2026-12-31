@@ -1,5 +1,6 @@
 import type { TerminalState } from '../terminal/state';
 import type { Conversation } from '../terminal/terminal';
+import type { Model, Worked, Works } from './works';
 
 /** What becomes known about an agent that runs. Its end is told by the terminal, not by the agent. */
 export type AgentNews =
@@ -124,6 +125,18 @@ export interface Monogram {
   readonly ink: string;
 }
 
+/** How the model of an agent is chosen, and how it is known which one it is. */
+export interface OfModels {
+  /** All that its program offers just now; null when it cannot say. For that it may ask its service, and then it takes its time. */
+  readonly all: (where: Pick<LaunchPlan, 'ask' | 'env'>) => Promise<readonly Model[] | null>;
+  /** What makes its program work with these for one run. The settings of the person stay as they are. */
+  readonly start: (works: Works) => Pick<Launch, 'args' | 'env'>;
+  /** What it has worked with in this conversation after that time, the last turn first. Null for what nobody has written down. */
+  readonly last: (conversation: string, after: number, env: LaunchPlan['env']) => Promise<Worked>;
+  /** What the agent works with that calls a tool of Gripterm just now. `about` is what its program has sent along with that. */
+  readonly caller: (about: Readonly<Record<string, unknown>>, conversation: string | null, env: LaunchPlan['env']) => Promise<Worked>;
+}
+
 /** Everything the program needs to know about one kind of agent. */
 export interface Agent {
   /** The short word for files and letters. */
@@ -135,6 +148,8 @@ export interface Agent {
   /** The program to look for on this computer. */
   readonly command: string;
   readonly launch: (plan: LaunchPlan) => Promise<Launch | NotNow>;
+  /** Left out when nobody can choose its model at the start. */
+  readonly models?: OfModels;
   /** What gives its program the words it is to begin with, behind all other arguments. Left out when it takes none at its start. */
   readonly beginsWith?: (words: string) => readonly string[];
   /** Its commands, without the slash, that change the settings of the person, their account or their rights. No other agent may set it to these. Left out when nobody knows them. */

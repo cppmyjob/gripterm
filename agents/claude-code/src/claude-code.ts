@@ -7,6 +7,7 @@ import { homeOf } from './home';
 import { lineOnScreen } from './line';
 import { saidOnScreen } from './said';
 import { LISTING, WITH_THE_VIEW, readListing } from './listing';
+import { models } from './models';
 import { ownList } from './own-list';
 import { plansFolder } from './plans-folder';
 
@@ -68,6 +69,7 @@ export const claudeCode: Agent = {
       follow: followWith({ env, folder, conversation: goOnWith ?? freshId, isNamed: named.length > 0 }),
     };
   },
+  models,
   beginsWith: (words) => ['--', A_COMMAND.test(words) ? `${words} ` : words],
   guarded: GUARDED,
   door,

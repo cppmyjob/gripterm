@@ -8,6 +8,7 @@ import { Keys } from './keys';
 const at = (number: number): Address => ({ machine: 'home', number });
 const PAGE = { policy: '', files: new Map() };
 const PAGE_KEY = 'the-key-of-the-page';
+const UNNAMED = { model: null, effort: null, about: {} };
 
 let link: LocalLink;
 let keys: Keys;
@@ -71,6 +72,23 @@ describe('the door for agents', () => {
   });
 });
 
+describe('an agent that opens a terminal', () => {
+  const NEEDED = { agent: 'first-agent', folder: '/tests', name: 'the test' };
+  const USUAL = { ...NEEDED, words: '', answers: [], closes: false, ...UNNAMED };
+
+  it('may name a model and an effort. What its program sends along goes on with them: that says what it works with itself', async () => {
+    const about = { 'maker/turn': { model: 'big' } };
+    await ask('tools/call', { name: 'open_terminal', arguments: { ...NEEDED, model: 'small', reasoning_effort: 'high' }, _meta: about });
+    await ask('tools/call', { name: 'open_terminal', arguments: NEEDED, _meta: 'strange' });
+    expect(asked).toStrictEqual([[1, { ...USUAL, model: 'small', effort: 'high', about }, false], [1, USUAL, false]]);
+  });
+
+  it('hears it when these are no texts', async () => {
+    expect(JSON.stringify(await call('open_terminal', { ...NEEDED, model: 7 }))).toContain('first_words, model and reasoning_effort are texts too');
+    expect(asked).toStrictEqual([]);
+  });
+});
+
 describe('whatever happens at the door, the program goes on', () => {
   it('when a caller hangs up in the middle of a letter', async () => {
     await new Promise<void>((resolve) => {
@@ -111,7 +129,7 @@ describe('what an agent hears there', () => {
     expect(await call('open_terminal', { agent: 'first-agent', folder: 'C:\\shop', name: 'test', first_words: 'go', wait_for: ['passed'] })).toStrictEqual({ jsonrpc: '2.0', id: 7, result: { resultType: 'complete', content: [{ type: 'text', text: 'It is open.' }], isError: false } });
     expect(await call('open_terminal', { agent: 'first-agent', folder: 'C:\\shop', name: 'test' })).toMatchObject({ result: { isError: false } });
     expect(await call('answer', { word: 'failed' })).toMatchObject({ result: { content: [{ text: 'Nobody waits for that.' }], isError: true } });
-    expect(asked).toStrictEqual([[1, { agent: 'first-agent', folder: 'C:\\shop', name: 'test', words: 'go', answers: ['passed'], closes: false }, false], [1, { agent: 'first-agent', folder: 'C:\\shop', name: 'test', words: '', answers: [], closes: false }, false], [1, 'failed']]);
+    expect(asked).toStrictEqual([[1, { agent: 'first-agent', folder: 'C:\\shop', name: 'test', words: 'go', answers: ['passed'], closes: false, ...UNNAMED }, false], [1, { agent: 'first-agent', folder: 'C:\\shop', name: 'test', words: '', answers: [], closes: false, ...UNNAMED }, false], [1, 'failed']]);
   });
 
   it('is what others have written, and that its own words go to the terminal it has named, or to the one that has opened its own', async () => {
@@ -133,7 +151,7 @@ describe('what an agent hears there', () => {
   });
 
   it('is what a call has to look like when it is another one', async () => {
-    expect(await call('open_terminal', { agent: 'first-agent' })).toMatchObject({ result: { isError: true, content: [{ text: 'Name agent, folder and name, each as a text. first_words is a text too, wait_for a list of texts, and when_done is stay or close.' }] } });
+    expect(await call('open_terminal', { agent: 'first-agent' })).toMatchObject({ result: { isError: true, content: [{ text: 'Name agent, folder and name, each as a text. first_words, model and reasoning_effort are texts too, wait_for a list of texts, and when_done is stay or close.' }] } });
     for (const args of [{}, { text: 'x', to: 'the test' }, { text: 'x', to: 12 }]) expect(await call('send_message', args)).toMatchObject({ result: { isError: true, content: [{ text: 'Write a text. In "to" name a terminal by its number, for example t12.' }] } });
     expect(await call('answer', {})).toMatchObject({ result: { isError: true, content: [{ text: 'Name the word.' }] } });
     for (const args of [{}, { terminal: 'the test' }, { terminal: 't12', how: 'soon' }]) expect(await call('close_terminal', args)).toMatchObject({ result: { isError: true, content: [{ text: 'Name the terminal by its number, for example t12. how is when_done or now.' }] } });

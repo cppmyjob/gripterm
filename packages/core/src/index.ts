@@ -1,5 +1,6 @@
-export type { Agent, AgentNews, Ask, Door, Earlier, EnvChange, Launch, LaunchPlan, Monogram, NotNow, Running, Said, Seen, Talk } from './agent/agent';
+export type { Agent, AgentNews, Ask, Door, Earlier, EnvChange, Launch, LaunchPlan, Monogram, NotNow, OfModels, Running, Said, Seen, Talk } from './agent/agent';
 export { lastRowsOf, paragraphsOf } from './agent/paragraphs';
+export { type Chosen, type Model, type ModelName, type Worked, type Works, asWorked, asWorks, choose, effortsWith, goneOnWith, worksInWords } from './agent/works';
 export { beginningOf, questionIn, whatRuns } from './agent/last-words';
 export type { Author, Command, Deed } from './command/command';
 export { type Desk, type Machine, find, holderOf, sameConversation } from './desk/desk';

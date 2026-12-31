@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Address, Agent, Deed } from '@gripterm/core';
+import type { Address, Agent, Deed, Model } from '@gripterm/core';
 import { type DeskLetter, type PageLetter, type ProgramLetter, type Question, readProgramLetter, writeLetter } from '@gripterm/protocol';
 import { WebSocket } from 'ws';
 import { type UpOptions, up } from '../up';
@@ -15,8 +15,12 @@ const LOOK_EVERY_MS = 10;
 
 /** A small program in the place of an agent: it writes its state into its title and answers every key. */
 const SCRIPT = `const say = (state) => process.stdout.write('\\x1b]0;' + state + '\\x07');
-process.stdin.setRawMode(true); process.stdout.write('hello ' + process.argv[1] + ' pid ' + process.pid + '. door ' + process.argv[2] + ' key ' + process.env[process.argv[3]] + '.'); say('idle');
+process.stdin.setRawMode(true); process.stdout.write('hello ' + process.argv[1] + ' pid ' + process.pid + '. door ' + process.argv[2] + ' key ' + process.env[process.argv[3]] + '. effort ' + process.env.STAND_IN_EFFORT + '.'); say('idle');
 process.stdin.on('data', (key) => { if (String(key) === 'q') process.exit(7); say('working'); process.stdout.write('got ' + key + '.'); });`;
+
+/** The model it offers. Whoever has chosen it finds the effort in its first words. */
+export const BIG: Model = { id: 'big', full: 'maker-big-5', title: 'Big', efforts: ['low', 'high'] };
+const NOTHING = { model: null, effort: null };
 
 export const STAND_IN: Agent = {
   kind: 'stand-in', title: 'Stand-in', mark: { letters: 'SI', ground: '#102030', ink: '#c0d0e0' }, command: 'node',
@@ -30,6 +34,10 @@ export const STAND_IN: Agent = {
   ...SILENT,
   line: ({ rows }) => (rows.join('').includes('hello') ? '' : null),
   guarded: new Set(['model']),
+  models: {
+    all: async () => await Promise.resolve([BIG]), start: ({ effort }) => ({ args: [], env: { STAND_IN_EFFORT: effort } }),
+    last: async () => await Promise.resolve(NOTHING), caller: async () => await Promise.resolve(NOTHING),
+  },
   door: { args: ({ url, keyIn }) => [url, keyIn] },
   earlier: async ({ folder }) => await Promise.resolve([{ id: 'c1', called: `said in ${path.basename(folder)}`, isNamed: false, at: 0 }]),
 };

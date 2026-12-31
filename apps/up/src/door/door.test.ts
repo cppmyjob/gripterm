@@ -15,13 +15,13 @@ afterEach(finish);
 it('a program that may not hear of the door gets no key, and the one before it has none any more', async () => {
   const learned: unknown[] = [];
   const desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 2, terminals: [{ address: ONE, name: 'one', agent: 'first-agent', folder: '/', state: { kind: 'idle' }, since: 1, conversation: null }] };
-  const door = new Door({ keeper: { desk, command: async (_by, { kind }) => await Promise.resolve({ refused: null, opened: kind === 'open' ? { ...ONE, number: 2 } : null }), learn: (terminal, news) => { learned.push([terminal.number, news]); }, isInView: () => false }, url: () => link.agents, version: '1', agents: () => [], looksAt: async () => await Promise.resolve(true), journal: () => undefined });
+  const door = new Door({ keeper: { desk, command: async (_by, deed) => { if (deed.kind === 'open') learned.push(deed.works); return await Promise.resolve({ refused: null, opened: deed.kind === 'open' ? { ...ONE, number: 2 } : null }); }, learn: (terminal, news) => { learned.push([terminal.number, news]); }, isInView: () => false }, withWhat: { find: async () => await Promise.resolve({ model: null, effort: 'low' }) }, url: () => link.agents, version: '1', agents: () => [], looksAt: async () => await Promise.resolve(true), journal: () => undefined });
   const link = new LocalLink({ policy: '', files: new Map() }, 'x', () => undefined, (request, response) => { door.hear(request, response); });
   await link.open();
   const way = door.wayFor(ONE, true) ?? { url: '', key: '' };
   const before = await call(way, 'answer', { word: 'x' });
   // The new one is closed already. Its opener has heard that, and it is not to be told again.
-  expect([await call(way, 'open_terminal', { agent: 'a', folder: home, name: 'x' }), learned]).toStrictEqual(['Terminal t2, "x", was closed by the person. Do not open it again. Tell the person.', [[1, { kind: 'heard', from: 2 }]]]);
+  expect([await call(way, 'open_terminal', { agent: 'a', folder: home, name: 'x' }), learned]).toStrictEqual(['Terminal t2, "x", was closed by the person. Do not open it again. Tell the person.', [{ model: null, effort: 'low' }, [1, { kind: 'heard', from: 2 }]]]);
   expect(await call(way, 'close_terminal', { terminal: 't2' })).toBe('t2 is not there any more.');
   expect([before, door.wayFor(ONE, false), await call(way, 'answer', { word: 'x' })]).toStrictEqual(['Whoever has opened this terminal hears it. Do not end your turn with a question that can wait.', null, '401']);
   await link.close();

@@ -49,7 +49,7 @@ interface Beside {
 export const textOf = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value : null);
 const inOneLine = (text: string): string | null => textOf(text.replaceAll(/\s+/gu, ' ').trim());
 
-function parsed(text: string): Line | null {
+export function parsed(text: string): Line | null {
   try {
     const value: unknown = JSON.parse(text);
     return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Line : null;

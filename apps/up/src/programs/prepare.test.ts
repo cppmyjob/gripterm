@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Agent, Door, LaunchPlan } from '@gripterm/core';
+import type { Agent, Door, LaunchPlan, OfModels, Terminal } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
 import { SILENT } from '../testing/silent';
 import { cannotStart, prepare } from './prepare';
@@ -55,6 +55,30 @@ describe('before a program is started', () => {
     expect(await started(hears, way)).toStrictEqual([args, { ...plain, GRIPTERM_KEY: 'k1' }, true]);
     expect(await started(hears, way, proxy)).toStrictEqual([args, { ...plain, ...proxy, GRIPTERM_KEY: 'k1', NO_PROXY: '127.0.0.1' }, true]);
     expect([await started(hears, null, proxy), await started({}, way)]).toStrictEqual([[['go'], { ...plain, ...proxy }, false], [[], plain, false]]);
+  });
+
+  it('goes on with the model that was chosen, or with the one its last turn went with since: in this conversation, or in the one before', async () => {
+    const [BIG, SMALL] = [{ id: 'big', full: 'maker-big-5', title: 'Big' }, { id: 'small', full: 'maker-small-5', title: 'Small' }];
+    const NONE = { model: null, effort: null };
+    const asked: unknown[] = [];
+    const started = async (terminal: Partial<Terminal>, turns: Readonly<Record<string, { model: string | null; effort: string | null }>> = {}, has = true): Promise<unknown> => {
+      const models: OfModels = {
+        all: async () => await Promise.resolve(null), caller: async () => await Promise.resolve(NONE),
+        start: ({ model, effort }) => ({ args: [`--model=${model?.id ?? ''}`, `--effort=${effort ?? ''}`], env: { NEW: null } }),
+        last: async (conversation, after) => { asked.push([conversation, after]); return await Promise.resolve(turns[conversation] ?? NONE); },
+      };
+      const ready = await prepare(agent(has ? { models } : {}), { ...WANTED, ...terminal }, { env: ENV, find: found, known: () => [{ ...SMALL, efforts: [] }] });
+      return 'refused' in ready ? ready : [ready.program.args.slice(1), ready.program.env, ready.works];
+    };
+    const works = { model: BIG, effort: 'high', at: 7 };
+    const chosen = [['--go', '--model=big', '--effort=high'], { HOME: '/me' }, { model: BIG, effort: 'high' }];
+    expect([await started({ works }), await started({ works }, { c1: { model: 'maker-big-5', effort: 'high' } })]).toStrictEqual([chosen, chosen]);
+    expect(await started({ works: { ...works, before: 'c0' } }, { c0: { model: 'maker-small-5', effort: 'low' } })).toStrictEqual([['--go', '--model=small', '--effort=low'], { HOME: '/me' }, { model: SMALL, effort: 'low' }]);
+    expect(asked).toStrictEqual([['c1', 7], ['c1', 7], ['c1', 7], ['c0', 7]]);
+    // Started over: nothing was said yet in the new one.
+    expect(await started({ conversation: null, works })).toStrictEqual(chosen);
+    // Where nobody has chosen anything, the agent works with what is usual, and nobody looks into its files.
+    expect([await started({}), await started({ works }, {}, false), asked.length]).toStrictEqual([[['--go'], { HOME: '/me', NEW: '1' }, null], [['--go'], { HOME: '/me', NEW: '1' }, null], 4]);
   });
 
   it('the agent can ask its own program, in the same folder, with a change of its own', async () => {

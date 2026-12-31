@@ -21,6 +21,12 @@ describe('what an agent is told at its start', () => {
   });
 });
 
+it('the tool that opens a terminal says that a model can be named, and which ones there are says only a refusal: the program of an agent reads this once, at its start', () => {
+  const [open] = toolsFor({ agents: ['first-agent'], standing: ALONE });
+  expect(Object.keys(open?.inputSchema.properties ?? {})).toStrictEqual(['agent', 'folder', 'name', 'first_words', 'model', 'reasoning_effort', 'wait_for', 'when_done']);
+  expect(open?.description).toContain('It works with the model and the effort you work with, when it is an agent of your kind. You may name others: when there is no such one, you hear which there are.');
+});
+
 describe('the tools', () => {
   it('to answer has only the one from whom an answer is expected, with those words to choose from. It is harmless, and to open a terminal is not', () => {
     const [open] = toolsFor({ agents: ['first-agent', 'second-agent'], standing: ALONE });

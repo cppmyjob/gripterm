@@ -18,6 +18,7 @@ import { withNote } from './left-behind';
 import { asNote, nameFor } from './names';
 import { NOT_FROM_THERE, bringBack, mayStart, open } from './open';
 import { NOT_HERE, type Now, type Outcome, done, refused } from './outcome';
+import { comingFrom } from './started-with';
 import { withPart } from './took-part';
 import { withoutTurn } from './turns';
 import { withoutVisited } from './visited';
@@ -81,7 +82,7 @@ function dropFolder(desk: Desk, { address, folder: own, places = NO_PLACES }: Te
 /** In a fresh conversation nobody has said a word, so it is not called anything yet. One that has never got its first words is still the one that was opened for them. */
 function anew(desk: Desk, terminal: Terminal): Partial<Terminal> {
   const { firstWords = null, expects = null, folder, written } = terminal;
-  return { conversation: null, ...NOTHING_SAID, restedSince: null, ...(written ? {} : { name: nameFor('', folder, namesBeside(desk, terminal)) }), ...(firstWords === null ? apart(terminal) : { expects }) };
+  return { ...comingFrom(terminal), conversation: null, ...NOTHING_SAID, restedSince: null, ...(written ? {} : { name: nameFor('', folder, namesBeside(desk, terminal)) }), ...(firstWords === null ? apart(terminal) : { expects }) };
 }
 
 /** Whoever starts it again has a use for it, so it does not close by itself any more. */

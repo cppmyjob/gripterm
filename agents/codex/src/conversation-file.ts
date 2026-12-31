@@ -16,9 +16,12 @@ export function bornAt(id: string): number | null {
   return first === undefined || second === undefined ? null : Number.parseInt(`${first}${second}`, HEX);
 }
 
-/** The whole number of a conversation by its beginning; null when nothing has been said in it yet, so there is no file. */
-export function wholeId(beginning: string, env: Readonly<Record<string, string | undefined>>): string | null {
+/** Where a conversation is written down, by its number or the beginning of it; null when nothing has been said in it yet. */
+export function fileOf(beginning: string, env: Readonly<Record<string, string | undefined>>): string | null {
   if (!PART_OF_AN_ID.test(beginning)) return null;
-  const [file = ''] = globSync(`sessions/*/*/*/rollout-*-${beginning}*.jsonl`, { cwd: homeOf(env) });
-  return WHOLE_ID.exec(file)?.[1] ?? null;
+  const [file] = globSync(`sessions/*/*/*/rollout-*-${beginning}*.jsonl`, { cwd: homeOf(env) });
+  return file === undefined ? null : path.join(homeOf(env), file);
 }
+
+/** The whole number of a conversation by its beginning; null when there is no file. */
+export const wholeId = (...what: Parameters<typeof fileOf>): string | null => WHOLE_ID.exec(fileOf(...what) ?? '')?.[1] ?? null;

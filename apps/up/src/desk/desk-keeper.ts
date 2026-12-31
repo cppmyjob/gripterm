@@ -310,13 +310,19 @@ export class DeskKeeper {
     this._early.delete(key);
     if (this._over || this._find(address) === undefined) return;
     if ('refused' in ready) { this.learn(address, { kind: 'ended', code: null, why: ready.refused }); return; }
-    if (ready.launch.conversation !== null) this.learn(address, { kind: 'conversation', id: ready.launch.conversation });
+    this._isReady(address, ready);
     const place = this._placeOf(address);
     if (ready.hasWords) this._given.add(key);
     if (ready.hasDoor) this._hasDoor.add(key);
     else this._hasDoor.delete(key);
     place.run(ready.program, { follow: ready.launch.follow, ask: ready.ask, reads: ready.reads });
     for (const text of early) place.type(text);
+  }
+
+  /** What is known of it before its agent has said a word. */
+  private _isReady(address: Address, { launch: { conversation }, works }: Ready): void {
+    if (conversation !== null) this.learn(address, { kind: 'conversation', id: conversation });
+    if (works !== null) this.learn(address, { kind: 'started-with', works });
   }
 
   private async _prepare(terminal: Terminal): Promise<NotNow | Ready> {

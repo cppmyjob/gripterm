@@ -10,7 +10,7 @@ const AGENT: Agent = { kind: 'first-agent', title: 'First Agent', command: 'firs
 
 /** A terminal that was opened with words, and what is left of them after each of these states. */
 async function leftAfter(hasWords: boolean, ...states: readonly TerminalState['kind'][]): Promise<readonly unknown[]> {
-  const ready: Ready = { program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords, hasDoor: false, launch: { args: [], env: {}, conversation: null, follow: () => nothing } };
+  const ready: Ready = { program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords, hasDoor: false, works: null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } };
   const hears: ((news: News) => void)[] = [];
   const desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 1, terminals: [] };
   const keeper = new DeskKeeper(desk, {

@@ -4,6 +4,7 @@ import { Called } from './called';
 import { bornAt, homeOf, wholeId } from './conversation-file';
 import { GUARDED, door } from './door';
 import { lineOnScreen } from './line';
+import { models } from './models';
 import { saidOnScreen } from './said';
 import { threads } from './threads';
 import { SAY_IT_IN_THE_TITLE, readTitle } from './title';
@@ -41,6 +42,7 @@ export const codex: Agent = {
       },
     };
   }),
+  models,
   beginsWith: (words) => ['--', words],
   guarded: GUARDED,
   door,

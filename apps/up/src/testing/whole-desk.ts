@@ -68,7 +68,7 @@ export async function wholeDesk(conversations: ConstructorParameters<typeof Desk
   const keeper = new DeskKeeper(NOBODY, {
     agents: [FIRST], conversations, changed: nothing,
     save: (desk) => { saved.push(desk); },
-    prepare: async (_agent, { firstWords = null }) => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: nobody, reads: SILENT, hasWords: firstWords !== null, hasDoor: false, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
+    prepare: async (_agent, { firstWords = null }) => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: nobody, reads: SILENT, hasWords: firstWords !== null, hasDoor: false, works: null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
     cannotStart: nobody,
     place: (_size, hears, { number }) => {
       const { agent, isInUse, quietMs, run, stop } = played(hears);

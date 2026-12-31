@@ -1,3 +1,4 @@
+import { canBeTold } from '../agent/works';
 import { notForAnAgent } from '../command/begun-by-an-agent';
 import type { Author, Deed } from '../command/command';
 import { asExpected } from '../command/expected';
@@ -11,6 +12,7 @@ import { openerOf, withAnAgent } from './links';
 import { asName, nameFor } from './names';
 import { NOT_HERE, type Now, type Outcome, done, refused } from './outcome';
 import { MOST_IN_ALL, noRoom } from './room';
+import { chosenAt } from './started-with';
 import { withPart } from './took-part';
 import { withVisited } from './visited';
 
@@ -22,7 +24,7 @@ const MOST_OF_A_NAME = 1000;
 export const mayStart = (by: Author): boolean => by.kind === 'person' && by.at === 'here';
 export const NOT_FROM_THERE = 'Only a person at this computer can start this.';
 
-function newTerminal({ machine, nextNumber }: Desk, { name, agent, folder, conversation, words = '' }: Opening, { taken, now }: { readonly taken: readonly Terminal[]; readonly now: number }): Terminal {
+function newTerminal({ machine, nextNumber }: Desk, { name, agent, folder, conversation, works, words = '' }: Opening, { taken, now }: { readonly taken: readonly Terminal[]; readonly now: number }): Terminal {
   const written = name.trim();
   const id = conversation?.id ?? null;
   return {
@@ -35,6 +37,7 @@ function newTerminal({ machine, nextNumber }: Desk, { name, agent, folder, conve
     conversation: id === null ? null : { id },
     ...(written === '' ? {} : { written: { name: written, at: now, conversation: id, isKnown: false } }),
     ...(words === '' ? {} : { firstWords: words }),
+    ...chosenAt(works, now),
   };
 }
 
@@ -115,5 +118,6 @@ function openForThePerson(desk: Desk, deed: Opening, { now }: Now): Outcome {
 export function open(desk: Desk, by: Author, deed: Opening, now: Now): Outcome {
   if (by.kind !== 'agent' && !mayStart(by)) return refused(NOT_FROM_THERE);
   if (!now.agents.includes(deed.agent)) return refused(`This program does not know the agent "${deed.agent}".`);
+  if (deed.works !== undefined && !canBeTold(deed.works)) return refused('This is no name of a model or an effort.');
   return by.kind === 'agent' ? openForAnAgent(desk, by.terminal, deed, now) : openForThePerson(desk, deed, now);
 }

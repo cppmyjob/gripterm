@@ -226,6 +226,27 @@ Seen with `--mcp-config=<json>`: `type: http` on 127.0.0.1, a key in a header th
 - `NO_PROXY` without a proxy changes other programs: Python 3.12 finds something in the environment
   then, and does not look at the proxy in the settings of Windows any more.
 
+### Its models, 2026-12-31
+
+- `claude -p` with `--input-format stream-json --output-format stream-json --verbose` answers the
+  control request `initialize` with the list of its models, and asks no model for that. Each has the
+  word for `--model` (`value`), the whole name (`resolvedModel`), one for people and its efforts.
+  That took 0.9 to 2.3 s. With a key and without the network it took 20.6 s, and without a key it
+  came at once.
+- With `--strict-mcp-config`, `--setting-sources user` and `{"disableAllHooks":true}` the question
+  starts no server and no hook of the person. Without `--setting-sources user` a folder that names an
+  `apiKeyHelper` has it run by the question alone. With `--no-session-persistence` no conversation is
+  left behind.
+- The row `default` does not say which model the person has set there.
+- `--model` and `--effort` hold for one run. A model nobody knows is refused at the first question,
+  and an effort nobody knows is passed over without a word. `CLAUDE_CODE_EFFORT_LEVEL` is stronger
+  than `--effort` (by its documentation, not tried).
+- `--resume` goes on with the last model of the conversation, and not with its effort.
+- Every answer in the file of a conversation names `requestedModel` and `effort`. What the program
+  says itself (`<synthetic>`) has no model. A large window (`[1m]`) is not written there.
+- With the call of a tool it sends its number (`claudecode/toolUseId`). The line with that number is
+  in the file 70 to 80 ms later, and names the model of just this turn, also after `/model`.
+
 ## Codex 0.129.0 and 0.180.0, Windows 11, 2026-12-27
 
 Where no version is named it was seen with 0.129.0. Both pass the exam. 0.129.0 offers the
@@ -374,6 +395,24 @@ Seen in both versions with `-c mcp_servers.<name>.url="…"` and
   like `--`, and 7889 signs.
 - 0.180.0 offers a newer model before it begins (`Try new model`, `Use existing model`), without a
   title of its own. The first words wait behind that and arrive after the answer.
+
+### Its models, 2026-12-31
+
+- Its own server (`app-server`) answers `model/list` in 1.3 to 4.3 s: the name for `-m`, one for
+  people, the efforts and whether it is hidden. Without the network it names those its version knows.
+- With `features.plugins=false` and `features.remote_control=false` it called nobody as long as
+  nobody was signed in. As it is it calls chatgpt.com and github.com. What it calls when somebody is
+  signed in was not looked at.
+- `-m` and `-c model_reasoning_effort="high"` hold for one run. 0.129.0 does not start with an effort
+  it does not know, and 0.180.0 starts and sends it as it is.
+- `resume` of 0.129.0 forgets both, and 0.180.0 goes on with the last ones.
+- At the beginning of every turn it writes both into the file of the conversation (`turn_context`), and
+  sends both with the call of a tool (`x-codex-turn-metadata`), also from a script of its own.
+- Asked for a yes to a tool it shows the first three fields by the alphabet and no more. So the field
+  is called `reasoning_effort`: `effort` would push out the folder.
+- 0.180.0 with a model that has a newer one asks the person once whether they want that.
+- Two of its servers that began at the same time in an empty home both answered, 28 times of 28 with
+  each other. Once before one had failed with "failed to initialize state runtime".
 
 ## Keys the agents use with Alt, 2026-12-27
 

@@ -6,6 +6,7 @@ import { type AgentView, type DeskLetter, type ProgramLetter, type Version, type
 import { DeskKeeper } from './desk/desk-keeper';
 import { startOrder } from './desk/start-order';
 import { Door } from './door/door';
+import { WithWhat } from './door/with-what';
 import { committed } from './files/committed';
 import { copies, tidyCopies } from './files/copies';
 import { deeds } from './files/deeds';
@@ -28,6 +29,7 @@ import { serve } from './link/serve';
 import { type FullEnv, ownEnvironment } from './programs/environment';
 import { type Found, findProgram } from './programs/find-program';
 import { earlier } from './programs/earlier';
+import { Models } from './programs/models';
 import { cannotStart, prepare } from './programs/prepare';
 import { Conversations } from './storage/conversations';
 import { Drafts } from './storage/drafts';
@@ -134,7 +136,7 @@ function longName(folder: string): string {
 }
 
 /** The files of this computer, as they are seen from the terminals. */
-function filesAround({ keeper, conversations, drafts, data }: { readonly keeper: DeskKeeper; readonly conversations: Conversations; readonly drafts: Drafts; readonly data: string }, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
+function filesAround({ keeper, conversations, drafts, models, data }: { readonly keeper: DeskKeeper; readonly conversations: Conversations; readonly drafts: Drafts; readonly models: Models; readonly data: string }, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
   const env = ownEnvironment(given);
   const { locale } = Intl.DateTimeFormat().resolvedOptions();
   const reach = new Reach(() => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? [])]));
@@ -158,6 +160,7 @@ function filesAround({ keeper, conversations, drafts, data }: { readonly keeper:
   const roots = (): readonly string[] => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? []), ...(places?.found ?? [])]);
   return { works, reach, errands, answer: answersFrom({
     ...texts({ reach, home, locale, drafts }), ...copies(data), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, notesOf: (kind) => conversations.notesOf(kind), around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
+    models: async (asked) => await models.models(asked),
     folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
     names: async ({ folders }) => ({ folders: await allNames(folders, { git, reach, keepers: new Keepers(home) }) }),
   }) };
@@ -167,7 +170,8 @@ function filesAround({ keeper, conversations, drafts, data }: { readonly keeper:
 async function openDesk(options: UpOptions, data: string, { journal, complain, tell }: Told, doorAt: () => string): Promise<OpenDesk> {
   const { env: given, agents, version, windowsBuild, folder, machineName, keeperFile } = options;
   const env = ownEnvironment(given);
-  const around = { env, find: lookIn(env) };
+  const models: Models = new Models({ agents, around: { env, find: lookIn(env) }, folder: data });
+  const around = { env, find: lookIn(env), known: (kind: string) => models.known(kind) };
   const views = await viewsOf(agents, around.find);
   const file = new DeskFile(data, machineName);
   const { desk, running, putAside } = file.read(Date.now());
@@ -194,10 +198,10 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
       door.changed();
     },
   });
-  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), data }, options, { journal, complain, tell });
+  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), models, data }, options, { journal, complain, tell });
   const door: Door = new Door({
     keeper, url: doorAt, version: version.number, agents: () => views.filter(({ found }) => found).map(({ kind }) => kind),
-    looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },
+    withWhat: new WithWhat({ agents, env, models }), looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },
   });
   const end = (): void => {
     settled.end();

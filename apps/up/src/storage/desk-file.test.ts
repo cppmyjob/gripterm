@@ -168,6 +168,11 @@ describe('the morning after', () => {
     expect([true, false, undefined].map((hadPerson) => morning({ state: IDLE, ...(hadPerson === undefined ? {} : { hadPerson }) }).hadPerson)).toStrictEqual([true, false, undefined]);
   });
 
+  it('the model that was chosen for it is there, with the conversation where the person may have changed it, and nothing where nobody has chosen one', () => {
+    const works = { model: { id: 'big', full: 'maker-big-5', title: 'Big' }, effort: null, at: 5 };
+    expect([morning({ works }).works, morning({ works: { ...works, model: null, effort: 'high', before: 'c0' } }).works, 'works' in morning({})]).toStrictEqual([works, { model: null, effort: 'high', at: 5, before: 'c0' }, false]);
+  });
+
   it('since when an agent is at rest is known, and since when one has ended', () => {
     const times = (over: Partial<Terminal>): readonly unknown[] => { const { since, restedSince } = morning(over); return [since, restedSince]; };
     expect([times({ state: IDLE, since: 8 }), times({ state: { kind: 'background' }, since: 8 }), times({ state: { kind: 'starting' }, since: 9, restedSince: 8 }), times({ state: WORKS, since: 8 })]).toStrictEqual([[NOW, 8], [NOW, 8], [NOW, 8], [NOW, undefined]]);

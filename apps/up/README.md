@@ -147,6 +147,10 @@ When to do this and what to wait for your own rules say, in `CLAUDE.md` for Clau
 The new agent knows what stands in its folder and its first words. It knows nothing of the
 conversation it comes from.
 
+**The new agent works with the same model and effort** as the first one just then, when both are of one
+kind. Another agent takes its usual ones. You can say which it should be: "let Haiku run the test, with
+low effort". Then the first one names them, and hears which there are when there is none of that name.
+
 **Whether you are asked** is a matter of your permissions, as with everything an agent does. In
 Claude Code the name to use is `mcp__gripterm__open_terminal`. Under `permissions` in its settings
 `ask` asks you every time, `allow` never does, and `deny` takes it away. In Codex these lines in
