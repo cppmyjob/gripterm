@@ -1,0 +1,33 @@
+$ pnpm --filter @gripterm/panel build && pnpm --filter @gripterm/up build
+$ ng build
+❯ Building...
+✔ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main.js             | main          | 748.65 kB |               172.40 kB
+styles.css          | styles        |  11.40 kB |                 2.74 kB
+
+                    | Initial total | 760.05 kB |               175.14 kB
+
+Lazy chunk files    | Names         |  Raw size | Estimated transfer size
+chunk-DEeEWrb9.js   | editor        | 390.53 kB |               108.47 kB
+chunk-JCjHjvem.js   | document      | 107.90 kB |                38.91 kB
+chunk-CFc1lgOt.js   | index         | 104.14 kB |                26.77 kB
+chunk-BSalaquI.js   | index         |  98.69 kB |                22.55 kB
+chunk-BwBsktNH.js   | -             |  84.93 kB |                27.51 kB
+chunk-BSA8oEkT.js   | index         |  83.82 kB |                24.36 kB
+chunk-D9yTobeW.js   | index         |  52.93 kB |                16.59 kB
+chunk-Cs8qSezt.js   | index         |  45.70 kB |                14.50 kB
+chunk-0OgOVBBe.js   | index         |  44.94 kB |                15.45 kB
+chunk-C6LDw2p1.js   | sql           |  36.96 kB |                 9.51 kB
+chunk-CMZNrM-L.js   | index         |  32.58 kB |                11.36 kB
+chunk-CfGPJ7mO.js   | index         |  31.47 kB |                11.13 kB
+chunk-jq2axOxD.js   | -             |  29.02 kB |                10.30 kB
+chunk-CuENh7g0.js   | -             |  28.49 kB |                11.05 kB
+chunk-RKgRhqIo.js   | -             |  27.20 kB |                 8.28 kB
+...and 109 more lazy chunks files. Use "--verbose" to show all the files.
+
+Application bundle generation complete. [16.996 seconds] - 2026-12-31T17:29:38.872Z
+
+Output location: /Users/runner/work/gripterm/gripterm/apps/up/dist/page
+
+$ node build.mjs

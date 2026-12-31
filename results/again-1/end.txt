@@ -1,0 +1,160 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/Users/runner/work/gripterm/gripterm[39m
+
+ [32m✓[39m tests/list.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 79997[2mms[22m[39m
+   [33m[2m✓[22m[39m a program that is killed takes its agents and its window with it, and the next one finds the same list[33m 14169[2mms[22m[39m
+   [33m[2m✓[22m[39m a question before the start is seen, and so is the answer: { title: 'Claude Code', …(3) }[33m 2917[2mms[22m[39m
+   [33m[2m✓[22m[39m a question before the start is seen, and so is the answer: { title: 'Codex', …(3) }[33m 2146[2mms[22m[39m
+   [32m✓[39m the list in the real window, with a real agent [2m(11)[22m
+     [33m[2m✓[22m[39m one that is not in front asks: the count and the title say so, and Alt+J leads there[33m 14468[2mms[22m[39m
+     [33m[2m✓[22m[39m a terminal is dragged above another one, and a key brings it back[33m 2198[2mms[22m[39m
+     [33m[2m✓[22m[39m a name is changed in its place, and typing goes on in the terminal[33m 2252[2mms[22m[39m
+     [33m[2m✓[22m[39m the right button pastes what was copied and copies what is marked, and the browser asks nothing[33m 370[2mms[22m[39m
+     [33m[2m✓[22m[39m every sign reaches the agent, typed and pasted, also one that is on no key of the keyboard[33m 1338[2mms[22m[39m
+     [33m[2m✓[22m[39m one that is free is closed with a press, and comes back as it was: with what was written and not sent[33m 2423[2mms[22m[39m
+     [33m[2m✓[22m[39m one whose agent is busy is asked about below the button, and "Keep it" keeps it[33m 6305[2mms[22m[39m
+     [33m[2m✓[22m[39m what somebody has begun to write to Claude Code is not lost: closing the window asks, and from another terminal the header leads there[33m 7272[2mms[22m[39m
+     [33m[2m✓[22m[39m what somebody has begun to write to Codex is not lost: closing the window asks, and from another terminal the header leads there[33m 8449[2mms[22m[39m
+     [33m[2m✓[22m[39m one that has ended says so and is closed without a question[33m 1163[2mms[22m[39m
+ [31m❯[39m tests/files.test.ts [2m([22m[2m19 tests[22m[2m | [22m[31m6 failed[39m[2m | [22m[33m1 skipped[39m[2m)[22m[33m 1009448[2mms[22m[39m
+   [33m[2m✓[22m[39m a file with a long name keeps to its place, and nothing pushes the window aside[33m 3731[2mms[22m[39m
+   [33m[2m✓[22m[39m in half of a wide screen with large letters nothing that can be pressed is beside the window[33m 19255[2mms[22m[39m
+   [33m[2m✓[22m[39m a path in a document leads to the project beside, while it is written and while it is read, and back again[33m 7760[2mms[22m[39m
+   [31m❯[39m Claude Code [2m(7)[22m
+[31m     [31m×[31m works in two repositories: both are found when the panel is opened, and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it[39m[33m 300005[2mms[22m[39m
+[31m     [31m×[31m a word on its screen is marked although it listens to the mouse, and the right button copies it, with one key held[39m[33m 100872[2mms[22m[39m
+[31m     [31m×[31m a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent[39m[33m 60003[2mms[22m[39m
+[31m     [31m×[31m Escape takes the file away that has come from its screen, and the agent works on. It hears neither of that nor of the click, and the next Escape stops it[39m[33m 300006[2mms[22m[39m
+     [33m[2m✓[22m[39m a path that is written where the mouse stands already is found as soon as the mouse moves[33m 58485[2mms[22m[39m
+[31m     [31m×[31m a path gets into its line with the keys and with the mouse, and nobody has pressed Enter[39m[33m 30008[2mms[22m[39m
+[31m     [31m×[31m beside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question[39m[33m 30007[2mms[22m[39m
+   [32m✓[39m Codex [2m(7)[22m
+     [33m[2m✓[22m[39m works in two repositories: both are found when the panel is opened, and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it[33m 44810[2mms[22m[39m
+     [2m[90m↓[39m[22m a word on its screen is marked although it listens to the mouse, and the right button copies it, with one key held
+     [33m[2m✓[22m[39m a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent[33m 16016[2mms[22m[39m
+     [33m[2m✓[22m[39m Escape takes the file away that has come from its screen, and the agent works on. It hears neither of that nor of the click, and the next Escape stops it[33m 3456[2mms[22m[39m
+     [33m[2m✓[22m[39m a path that is written where the mouse stands already is found as soon as the mouse moves[33m 3023[2mms[22m[39m
+     [33m[2m✓[22m[39m a path gets into its line with the keys and with the mouse, and nobody has pressed Enter[33m 8556[2mms[22m[39m
+     [33m[2m✓[22m[39m beside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question[33m 8391[2mms[22m[39m
+   [33m[2m✓[22m[39m text 10 and the rest 80: a click in the editor meets the word it points at[33m 1827[2mms[22m[39m
+   [33m[2m✓[22m[39m text 18 and the rest 120: a click in the editor meets the word it points at[33m 2120[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 6 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/files.test.ts[2m > [22mClaude Code[2m > [22mworks in two repositories: both are found when the panel is opened, and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it
+[31m[1mTestTimeoutError[22m: Test timed out in 300000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+[36m [2m❯[22m tests/files.test.ts:[2m184:3[22m[39m
+    [90m182|[39m
+    [90m183|[39m describe[33m.[39m[34meach[39m([33mBOTH[39m)([32m'%s'[39m[33m,[39m (name[33m,[39m agent) [33m=>[39m {
+    [90m184|[39m   it('works in two repositories: both are found when the panel is open…
+    [90m   |[39m   [31m^[39m
+    [90m185|[39m     [35mconst[39m { page } [33m=[39m window[33m;[39m
+    [90m186|[39m     [35mawait[39m window[33m.[39m[34mnewTerminal[39m({ name[33m,[39m agent[33m:[39m agent[33m.[39mtitle })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/files.test.ts[2m > [22mClaude Code[2m > [22ma word on its screen is marked although it listens to the mouse, and the right button copies it, with one key held
+[31m[1mError[22m: page.evaluate: Error: It is not there: please
+    at eval (eval at evaluate (:377:30), <anonymous>:12:13)
+    at eval (eval at evaluate (:377:30), <anonymous>:13:7)
+    at eval (<anonymous>)
+    at UtilityScript.evaluate (<anonymous>:377:30)
+    at UtilityScript.<anonymous> (<anonymous>:1:47)[39m
+[36m [2m❯[22m tests/files.test.ts:[2m215:14[22m[39m
+    [90m213|[39m       [35mawait[39m page[33m.[39mkeyboard[33m.[39m[34mup[39m([33mFOR_THE_WINDOW[39m)[33m;[39m
+    [90m214|[39m       return await page.evaluate<string>('navigator.clipboard.readText…
+    [90m215|[39m     }[33m,[39m [33mSOON[39m)[33m.[39m[34mtoContain[39m([32m'please'[39m)[33m;[39m
+    [90m   |[39m              [31m^[39m
+    [90m216|[39m   })[33m;[39m
+    [90m217|[39m
+
+[31m[1mCaused by: Error[22m: Matcher did not succeed in time.[39m
+[36m [2m❯[22m tests/files.test.ts:[2m208:5[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/files.test.ts[2m > [22mClaude Code[2m > [22ma path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent
+[31m[1mError[22m: page.evaluate: Error: It is not there: src/a.ts:3
+    at eval (eval at evaluate (:377:30), <anonymous>:12:13)
+    at eval (eval at evaluate (:377:30), <anonymous>:13:7)
+    at eval (<anonymous>)
+    at UtilityScript.evaluate (<anonymous>:377:30)
+    at UtilityScript.<anonymous> (<anonymous>:1:47)[39m
+[36m [2m❯[22m tests/files.test.ts:[2m220:67[22m[39m
+    [90m218|[39m   it('a path on its screen leads to the file with Ctrl and a click, al…
+    [90m219|[39m     [35mconst[39m { page } [33m=[39m window[33m;[39m
+    [90m220|[39m     await expect.poll(async () => await over('src/a.ts:3'), SOON).toCo…
+    [90m   |[39m                                                                   [31m^[39m
+    [90m221|[39m     [35mawait[39m window[33m.[39m[34mnewTerminal[39m({ name[33m:[39m [32m'second'[39m[33m,[39m agent[33m:[39m agent[33m.[39mtitle })[33m;[39m
+    [90m222|[39m     [35mawait[39m [34mbecomes[39m([32m'second'[39m[33m,[39m [32m'idle'[39m)[33m;[39m
+
+[31m[1mCaused by: Error[22m: Matcher did not succeed in time.[39m
+[36m [2m❯[22m tests/files.test.ts:[2m220:5[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/files.test.ts[2m > [22mClaude Code[2m > [22mEscape takes the file away that has come from its screen, and the agent works on. It hears neither of that nor of the click, and the next Escape stops it
+[31m[1mTestTimeoutError[22m: Test timed out in 300000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+[36m [2m❯[22m tests/files.test.ts:[2m244:3[22m[39m
+    [90m242|[39m   })[33m;[39m
+    [90m243|[39m
+    [90m244|[39m   it('Escape takes the file away that has come from its screen, and th…
+    [90m   |[39m   [31m^[39m
+    [90m245|[39m     [35mconst[39m { page } [33m=[39m window[33m;[39m
+    [90m246|[39m     await handsOf(window, agent, name).write(`order:think for:${agent.…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/files.test.ts[2m > [22mClaude Code[2m > [22ma path gets into its line with the keys and with the mouse, and nobody has pressed Enter
+[31m[1mTimeoutError[22m: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByRole('tab', { name: 'All files' })
+[39m
+[36m [2m❯[22m tests/files.test.ts:[2m277:56[22m[39m
+    [90m275|[39m   it('a path gets into its line with the keys and with the mouse, and …
+    [90m276|[39m     [35mconst[39m { page } [33m=[39m window[33m;[39m
+    [90m277|[39m     [35mawait[39m page[33m.[39m[34mgetByRole[39m([32m'tab'[39m[33m,[39m { name[33m:[39m [32m'All files'[39m })[33m.[39m[34mclick[39m()[33m;[39m
+    [90m   |[39m                                                        [31m^[39m
+    [90m278|[39m     [35mif[39m ([35mawait[39m [34minTree[39m([33mPLAN[39m)[33m.[39m[34mcount[39m() [33m===[39m [34m0[39m) [35mawait[39m [34minTree[39m([32m'docs'[39m)[33m.[39m[34mclick[39m()[33m;[39m
+    [90m279|[39m     [35mawait[39m [34minTree[39m([33mPLAN[39m)[33m.[39m[34mfocus[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/files.test.ts[2m > [22mClaude Code[2m > [22mbeside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question
+[31m[1mTimeoutError[22m: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('g-all-files li button').filter({ hasText: 'a.ts' }).first()
+[39m
+[36m [2m❯[22m tests/files.test.ts:[2m294:26[22m[39m
+    [90m292|[39m     [35mconst[39m reply [33m=[39m page[33m.[39m[34mlocator[39m([32m'g-reply input'[39m)[33m;[39m
+    [90m293|[39m     const say = async (words: string): Promise<void> => { await reply.…
+    [90m294|[39m     [35mawait[39m [34minTree[39m([32m'a.ts'[39m)[33m.[39m[34mclick[39m()[33m;[39m
+    [90m   |[39m                          [31m^[39m
+    [90m295|[39m     [35mawait[39m page[33m.[39mkeyboard[33m.[39m[34mpress[39m([32m'Alt+k'[39m)[33m;[39m
+    [90m296|[39m     // The order stands at the end: a reply that is cut brings no answ…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m26 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (33)[39m
+[2m   Start at [22m 17:30:02
+[2m   Duration [22m 1010.92s[2m (tests 100%)[22m
+
+
+::error file=/Users/runner/work/gripterm/gripterm/tests/files.test.ts,title=tests/files.test.ts > Claude Code > works in two repositories%3A both are found when the panel is opened%2C and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it,line=184,column=3::TestTimeoutError: Test timed out in 300000ms.%0AIf this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".%0A ❯ tests/files.test.ts:184:3%0A%0A
+
+::error file=/Users/runner/work/gripterm/gripterm/tests/files.test.ts,title=tests/files.test.ts > Claude Code > a word on its screen is marked although it listens to the mouse%2C and the right button copies it%2C with one key held,line=215,column=14::Error: page.evaluate: Error: It is not there: please%0A    at eval (eval at evaluate (:377:30), <anonymous>:12:13)%0A    at eval (eval at evaluate (:377:30), <anonymous>:13:7)%0A    at eval (<anonymous>)%0A    at UtilityScript.evaluate (<anonymous>:377:30)%0A    at UtilityScript.<anonymous> (<anonymous>:1:47)%0A ❯ tests/files.test.ts:215:14%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { log: [] }%0ACaused by: Caused by: Error: Matcher did not succeed in time.%0A ❯ tests/files.test.ts:208:5%0A%0A
+
+::error file=/Users/runner/work/gripterm/gripterm/tests/files.test.ts,title=tests/files.test.ts > Claude Code > a path on its screen leads to the file with Ctrl and a click%2C also after another terminal was in front. The person goes on writing to the agent,line=220,column=67::Error: page.evaluate: Error: It is not there: src/a.ts:3%0A    at eval (eval at evaluate (:377:30), <anonymous>:12:13)%0A    at eval (eval at evaluate (:377:30), <anonymous>:13:7)%0A    at eval (<anonymous>)%0A    at UtilityScript.evaluate (<anonymous>:377:30)%0A    at UtilityScript.<anonymous> (<anonymous>:1:47)%0A ❯ tests/files.test.ts:220:67%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { log: [] }%0ACaused by: Caused by: Error: Matcher did not succeed in time.%0A ❯ tests/files.test.ts:220:5%0A%0A
+
+::error file=/Users/runner/work/gripterm/gripterm/tests/files.test.ts,title=tests/files.test.ts > Claude Code > Escape takes the file away that has come from its screen%2C and the agent works on. It hears neither of that nor of the click%2C and the next Escape stops it,line=244,column=3::TestTimeoutError: Test timed out in 300000ms.%0AIf this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".%0A ❯ tests/files.test.ts:244:3%0A%0A
+
+::error file=/Users/runner/work/gripterm/gripterm/tests/files.test.ts,title=tests/files.test.ts > Claude Code > a path gets into its line with the keys and with the mouse%2C and nobody has pressed Enter,line=277,column=56::TimeoutError: locator.click: Timeout 30000ms exceeded.%0ACall log:%0A  - waiting for getByRole('tab', { name: 'All files' })%0A%0A ❯ tests/files.test.ts:277:56%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { log: [ '  - waiting for getByRole('tab', { name: 'All files' })' ] }%0A
+
+::error file=/Users/runner/work/gripterm/gripterm/tests/files.test.ts,title=tests/files.test.ts > Claude Code > beside a file in the whole width a reply of 500 signs reaches it%2C and nothing answers its question,line=294,column=26::TimeoutError: locator.click: Timeout 30000ms exceeded.%0ACall log:%0A  - waiting for locator('g-all-files li button').filter({ hasText: 'a.ts' }).first()%0A%0A ❯ tests/files.test.ts:294:26%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { log: [ '  - waiting for locator('g-all-files li button').filter({ hasText: 'a.ts' }).first()' ] }%0A
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/Users/runner/work/gripterm/gripterm[39m
+

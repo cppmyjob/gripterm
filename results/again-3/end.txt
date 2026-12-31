@@ -1,0 +1,132 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/Users/runner/work/gripterm/gripterm[39m
+
+ [32m✓[39m tests/list.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 66991[2mms[22m[39m
+   [33m[2m✓[22m[39m a program that is killed takes its agents and its window with it, and the next one finds the same list[33m 12150[2mms[22m[39m
+   [33m[2m✓[22m[39m a question before the start is seen, and so is the answer: { title: 'Claude Code', …(3) }[33m 3409[2mms[22m[39m
+   [33m[2m✓[22m[39m a question before the start is seen, and so is the answer: { title: 'Codex', …(3) }[33m 3163[2mms[22m[39m
+   [32m✓[39m the list in the real window, with a real agent [2m(11)[22m
+     [33m[2m✓[22m[39m one that is not in front asks: the count and the title say so, and Alt+J leads there[33m 5187[2mms[22m[39m
+     [33m[2m✓[22m[39m a terminal is dragged above another one, and a key brings it back[33m 772[2mms[22m[39m
+     [33m[2m✓[22m[39m a name is changed in its place, and typing goes on in the terminal[33m 738[2mms[22m[39m
+     [33m[2m✓[22m[39m the right button pastes what was copied and copies what is marked, and the browser asks nothing[33m 1094[2mms[22m[39m
+     [33m[2m✓[22m[39m every sign reaches the agent, typed and pasted, also one that is on no key of the keyboard[33m 871[2mms[22m[39m
+     [33m[2m✓[22m[39m one that is free is closed with a press, and comes back as it was: with what was written and not sent[33m 2451[2mms[22m[39m
+     [33m[2m✓[22m[39m one whose agent is busy is asked about below the button, and "Keep it" keeps it[33m 5273[2mms[22m[39m
+     [33m[2m✓[22m[39m what somebody has begun to write to Claude Code is not lost: closing the window asks, and from another terminal the header leads there[33m 8167[2mms[22m[39m
+     [33m[2m✓[22m[39m what somebody has begun to write to Codex is not lost: closing the window asks, and from another terminal the header leads there[33m 7140[2mms[22m[39m
+     [33m[2m✓[22m[39m one that has ended says so and is closed without a question[33m 1414[2mms[22m[39m
+ [32m✓[39m tests/files.test.ts [2m([22m[2m19 tests[22m[2m | [22m[33m1 skipped[39m[2m)[22m[33m 112009[2mms[22m[39m
+   [33m[2m✓[22m[39m a file with a long name keeps to its place, and nothing pushes the window aside[33m 3714[2mms[22m[39m
+   [33m[2m✓[22m[39m in half of a wide screen with large letters nothing that can be pressed is beside the window[33m 4453[2mms[22m[39m
+   [33m[2m✓[22m[39m a path in a document leads to the project beside, while it is written and while it is read, and back again[33m 5854[2mms[22m[39m
+   [32m✓[39m Claude Code [2m(7)[22m
+     [33m[2m✓[22m[39m works in two repositories: both are found when the panel is opened, and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it[33m 15088[2mms[22m[39m
+     [33m[2m✓[22m[39m a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent[33m 10904[2mms[22m[39m
+     [33m[2m✓[22m[39m Escape takes the file away that has come from its screen, and the agent works on. It hears neither of that nor of the click, and the next Escape stops it[33m 4970[2mms[22m[39m
+     [33m[2m✓[22m[39m a path that is written where the mouse stands already is found as soon as the mouse moves[33m 5211[2mms[22m[39m
+     [33m[2m✓[22m[39m a path gets into its line with the keys and with the mouse, and nobody has pressed Enter[33m 3073[2mms[22m[39m
+     [33m[2m✓[22m[39m beside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question[33m 6559[2mms[22m[39m
+   [32m✓[39m Codex [2m(7)[22m
+     [33m[2m✓[22m[39m works in two repositories: both are found when the panel is opened, and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it[33m 12254[2mms[22m[39m
+     [33m[2m✓[22m[39m a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent[33m 5715[2mms[22m[39m
+     [33m[2m✓[22m[39m Escape takes the file away that has come from its screen, and the agent works on. It hears neither of that nor of the click, and the next Escape stops it[33m 3556[2mms[22m[39m
+     [33m[2m✓[22m[39m a path that is written where the mouse stands already is found as soon as the mouse moves[33m 4592[2mms[22m[39m
+     [33m[2m✓[22m[39m a path gets into its line with the keys and with the mouse, and nobody has pressed Enter[33m 4533[2mms[22m[39m
+     [33m[2m✓[22m[39m beside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question[33m 5082[2mms[22m[39m
+   [33m[2m✓[22m[39m text 10 and the rest 80: a click in the editor meets the word it points at[33m 1215[2mms[22m[39m
+   [33m[2m✓[22m[39m text 18 and the rest 120: a click in the editor meets the word it points at[33m 3304[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m32 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (33)[39m
+[2m   Start at [22m 17:30:15
+[2m   Duration [22m 113.34s[2m (tests 99%, import 1%)[22m
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/Users/runner/work/gripterm/gripterm[39m
+
+ [32m✓[39m tests/list.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 57540[2mms[22m[39m
+   [33m[2m✓[22m[39m a program that is killed takes its agents and its window with it, and the next one finds the same list[33m 12048[2mms[22m[39m
+   [33m[2m✓[22m[39m a question before the start is seen, and so is the answer: { title: 'Claude Code', …(3) }[33m 2723[2mms[22m[39m
+   [33m[2m✓[22m[39m a question before the start is seen, and so is the answer: { title: 'Codex', …(3) }[33m 2701[2mms[22m[39m
+   [32m✓[39m the list in the real window, with a real agent [2m(11)[22m
+     [33m[2m✓[22m[39m one that is not in front asks: the count and the title say so, and Alt+J leads there[33m 4212[2mms[22m[39m
+     [33m[2m✓[22m[39m a terminal is dragged above another one, and a key brings it back[33m 662[2mms[22m[39m
+     [33m[2m✓[22m[39m a name is changed in its place, and typing goes on in the terminal[33m 683[2mms[22m[39m
+     [33m[2m✓[22m[39m the right button pastes what was copied and copies what is marked, and the browser asks nothing[33m 430[2mms[22m[39m
+     [33m[2m✓[22m[39m every sign reaches the agent, typed and pasted, also one that is on no key of the keyboard[33m 879[2mms[22m[39m
+     [33m[2m✓[22m[39m one that is free is closed with a press, and comes back as it was: with what was written and not sent[33m 842[2mms[22m[39m
+     [33m[2m✓[22m[39m one whose agent is busy is asked about below the button, and "Keep it" keeps it[33m 4737[2mms[22m[39m
+     [33m[2m✓[22m[39m what somebody has begun to write to Claude Code is not lost: closing the window asks, and from another terminal the header leads there[33m 8740[2mms[22m[39m
+     [33m[2m✓[22m[39m what somebody has begun to write to Codex is not lost: closing the window asks, and from another terminal the header leads there[33m 8487[2mms[22m[39m
+     [33m[2m✓[22m[39m one that has ended says so and is closed without a question[33m 1322[2mms[22m[39m
+ [32m✓[39m tests/files.test.ts [2m([22m[2m19 tests[22m[2m | [22m[33m1 skipped[39m[2m)[22m[33m 102646[2mms[22m[39m
+   [33m[2m✓[22m[39m a file with a long name keeps to its place, and nothing pushes the window aside[33m 3204[2mms[22m[39m
+   [33m[2m✓[22m[39m in half of a wide screen with large letters nothing that can be pressed is beside the window[33m 4825[2mms[22m[39m
+   [33m[2m✓[22m[39m a path in a document leads to the project beside, while it is written and while it is read, and back again[33m 6918[2mms[22m[39m
+   [32m✓[39m Claude Code [2m(7)[22m
+     [33m[2m✓[22m[39m works in two repositories: both are found when the panel is opened, and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it[33m 13024[2mms[22m[39m
+     [33m[2m✓[22m[39m a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent[33m 11623[2mms[22m[39m
+     [33m[2m✓[22m[39m Escape takes the file away that has come from its screen, and the agent works on. It hears neither of that nor of the click, and the next Escape stops it[33m 7002[2mms[22m[39m
+     [33m[2m✓[22m[39m a path that is written where the mouse stands already is found as soon as the mouse moves[33m 3404[2mms[22m[39m
+     [33m[2m✓[22m[39m a path gets into its line with the keys and with the mouse, and nobody has pressed Enter[33m 4542[2mms[22m[39m
+     [33m[2m✓[22m[39m beside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question[33m 5639[2mms[22m[39m
+   [32m✓[39m Codex [2m(7)[22m
+     [33m[2m✓[22m[39m works in two repositories: both are found when the panel is opened, and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it[33m 12276[2mms[22m[39m
+     [33m[2m✓[22m[39m a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent[33m 7729[2mms[22m[39m
+     [33m[2m✓[22m[39m Escape takes the file away that has come from its screen, and the agent works on. It hears neither of that nor of the click, and the next Escape stops it[33m 3377[2mms[22m[39m
+     [33m[2m✓[22m[39m a path that is written where the mouse stands already is found as soon as the mouse moves[33m 2748[2mms[22m[39m
+     [33m[2m✓[22m[39m a path gets into its line with the keys and with the mouse, and nobody has pressed Enter[33m 2825[2mms[22m[39m
+     [33m[2m✓[22m[39m beside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question[33m 5178[2mms[22m[39m
+   [33m[2m✓[22m[39m text 10 and the rest 80: a click in the editor meets the word it points at[33m 1577[2mms[22m[39m
+   [33m[2m✓[22m[39m text 18 and the rest 120: a click in the editor meets the word it points at[33m 2250[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m32 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (33)[39m
+[2m   Start at [22m 17:32:09
+[2m   Duration [22m 103.53s[2m (tests 99%, import 1%)[22m
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/Users/runner/work/gripterm/gripterm[39m
+
+ [32m✓[39m tests/list.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 52984[2mms[22m[39m
+   [33m[2m✓[22m[39m a program that is killed takes its agents and its window with it, and the next one finds the same list[33m 10549[2mms[22m[39m
+   [33m[2m✓[22m[39m a question before the start is seen, and so is the answer: { title: 'Claude Code', …(3) }[33m 2955[2mms[22m[39m
+   [33m[2m✓[22m[39m a question before the start is seen, and so is the answer: { title: 'Codex', …(3) }[33m 2826[2mms[22m[39m
+   [32m✓[39m the list in the real window, with a real agent [2m(11)[22m
+     [33m[2m✓[22m[39m one that is not in front asks: the count and the title say so, and Alt+J leads there[33m 5798[2mms[22m[39m
+     [33m[2m✓[22m[39m a terminal is dragged above another one, and a key brings it back[33m 940[2mms[22m[39m
+     [33m[2m✓[22m[39m a name is changed in its place, and typing goes on in the terminal[33m 575[2mms[22m[39m
+     [33m[2m✓[22m[39m the right button pastes what was copied and copies what is marked, and the browser asks nothing[33m 434[2mms[22m[39m
+     [33m[2m✓[22m[39m every sign reaches the agent, typed and pasted, also one that is on no key of the keyboard[33m 765[2mms[22m[39m
+     [33m[2m✓[22m[39m one that is free is closed with a press, and comes back as it was: with what was written and not sent[33m 762[2mms[22m[39m
+     [33m[2m✓[22m[39m one whose agent is busy is asked about below the button, and "Keep it" keeps it[33m 2992[2mms[22m[39m
+     [33m[2m✓[22m[39m what somebody has begun to write to Claude Code is not lost: closing the window asks, and from another terminal the header leads there[33m 8177[2mms[22m[39m
+     [33m[2m✓[22m[39m what somebody has begun to write to Codex is not lost: closing the window asks, and from another terminal the header leads there[33m 6967[2mms[22m[39m
+     [33m[2m✓[22m[39m one that has ended says so and is closed without a question[33m 1587[2mms[22m[39m
+ [32m✓[39m tests/files.test.ts [2m([22m[2m19 tests[22m[2m | [22m[33m1 skipped[39m[2m)[22m[33m 99666[2mms[22m[39m
+   [33m[2m✓[22m[39m a file with a long name keeps to its place, and nothing pushes the window aside[33m 3254[2mms[22m[39m
+   [33m[2m✓[22m[39m in half of a wide screen with large letters nothing that can be pressed is beside the window[33m 5838[2mms[22m[39m
+   [33m[2m✓[22m[39m a path in a document leads to the project beside, while it is written and while it is read, and back again[33m 6389[2mms[22m[39m
+   [32m✓[39m Claude Code [2m(7)[22m
+     [33m[2m✓[22m[39m works in two repositories: both are found when the panel is opened, and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it[33m 14802[2mms[22m[39m
+     [33m[2m✓[22m[39m a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent[33m 7915[2mms[22m[39m
+     [33m[2m✓[22m[39m Escape takes the file away that has come from its screen, and the agent works on. It hears neither of that nor of the click, and the next Escape stops it[33m 4103[2mms[22m[39m
+     [33m[2m✓[22m[39m a path that is written where the mouse stands already is found as soon as the mouse moves[33m 4369[2mms[22m[39m
+     [33m[2m✓[22m[39m a path gets into its line with the keys and with the mouse, and nobody has pressed Enter[33m 4569[2mms[22m[39m
+     [33m[2m✓[22m[39m beside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question[33m 5713[2mms[22m[39m
+   [32m✓[39m Codex [2m(7)[22m
+     [33m[2m✓[22m[39m works in two repositories: both are found when the panel is opened, and until then nobody has asked git. A file it has only named is no recent one until somebody writes into it[33m 12811[2mms[22m[39m
+     [33m[2m✓[22m[39m a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent[33m 6460[2mms[22m[39m
+     [33m[2m✓[22m[39m Escape takes the file away that has come from its screen, and the agent works on. It hears neither of that nor of the click, and the next Escape stops it[33m 3396[2mms[22m[39m
+     [33m[2m✓[22m[39m a path that is written where the mouse stands already is found as soon as the mouse moves[33m 3110[2mms[22m[39m
+     [33m[2m✓[22m[39m a path gets into its line with the keys and with the mouse, and nobody has pressed Enter[33m 3437[2mms[22m[39m
+     [33m[2m✓[22m[39m beside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question[33m 5251[2mms[22m[39m
+   [33m[2m✓[22m[39m text 10 and the rest 80: a click in the editor meets the word it points at[33m 1389[2mms[22m[39m
+   [33m[2m✓[22m[39m text 18 and the rest 120: a click in the editor meets the word it points at[33m 2351[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m32 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (33)[39m
+[2m   Start at [22m 17:33:54
+[2m   Duration [22m 101.06s[2m (tests 99%, import 1%)[22m
+
