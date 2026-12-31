@@ -76,6 +76,8 @@ export class Turns {
   /** It rests, and a question with answers to choose from stands on its screen. */
   private _hasChoice = false;
   private _asked: string | null = null;
+  /** The last question of this wait, also when nobody can see it just now. */
+  private _askedLast: string | null = null;
   /** The agent itself has asked that, and not its program. Whoever chooses an answer there takes part in the work. */
   private _isAskedByTheAgent = false;
   /** The last key of the person was pressed at a question, before the agent was there. */
@@ -193,7 +195,10 @@ export class Turns {
     this._state = state;
     this._spelled = 0;
     this._isThere ||= state === 'working' || AT_REST.has(state);
-    if (!MAY_ASK.has(state)) this._ask(null);
+    if (!MAY_ASK.has(state)) {
+      this._ask(null);
+      this._askedLast = null;
+    }
     if (AT_REST.has(state) && this._hasSentEarly) this._arrive();
     if (state === 'working') this._begin();
     else if (this._isUnderWay && AT_REST.has(state)) this._end();
@@ -280,6 +285,9 @@ export class Turns {
     if (words === this._asked) return;
     this._asked = words;
     this._around.asks(words);
+    // One after the other without any work between them: its state says nothing of that.
+    if (words !== null && words !== this._askedLast && this._askedLast !== null) this._around.tell({ kind: 'asks-anew' }, null);
+    this._askedLast = words ?? this._askedLast;
     clearTimeout(this._doubt ?? undefined);
     if (this._isThere) return;
     // Its program says nothing about itself before it is there, so its state is told from here.

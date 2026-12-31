@@ -14,7 +14,7 @@ async function leftAfter(hasWords: boolean, ...states: readonly TerminalState['k
   const hears: ((news: News) => void)[] = [];
   const desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 1, terminals: [] };
   const keeper = new DeskKeeper(desk, {
-    keepWorkflows: () => null,
+    keepWorkflows: () => null, isLost: () => false,
     conversations: FORGETS,
     agents: [AGENT], prepare: async () => await Promise.resolve(ready), cannotStart: async () => await Promise.resolve(null), save: nothing, changed: nothing,
     place: (_size, { learn }) => {

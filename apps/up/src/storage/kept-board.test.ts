@@ -69,3 +69,15 @@ describe('something about the board that nobody can read', () => {
     expect([desk.terminals.map(({ name }) => name), copied]).toStrictEqual([['task 1'], { refused: expect.stringMatching(/Error/u) as unknown }]);
   });
 });
+
+it('whom the person waits for is there the next time too, since when, and what they have passed on; and that a place is only lent', () => {
+  const stands = { at: spot('plan'), awaits: [{ who: 'PM', since: 5 }, { who: 'release 2', since: 6 }], passedAt: 7 };
+  const loose = { at: null, awaits: [{ who: 'PM', since: 5 }], passedAt: 5 };
+  save([terminal(1, { stands }), terminal(2, { stands: { at: spot('code'), isLent: true } }), terminal(3, { stands: loose })], { closed: [{ ...CLOSED, address: at(5), conversation: { id: 'c5' }, stands, isLost: true }] });
+  const { desk, copied } = open().read(2);
+  expect([copied, desk.terminals.map((one) => one.stands)]).toStrictEqual([null, [stands, { at: spot('code'), isLent: true }, loose]]);
+  // That its agent has thrown the conversation away is looked for anew.
+  expect(boardOf(desk).closed.map((one) => [one.stands, one.isLost])).toStrictEqual([[stands, undefined]]);
+  change(({ terminals }) => { Object.assign(terminals[0] ?? {}, { stands: { at: spot('plan'), awaits: ['PM'] } }); });
+  expect(open().read(2).desk.terminals.map((one) => one.stands)).toStrictEqual([undefined, { at: spot('code'), isLent: true }, loose]);
+});

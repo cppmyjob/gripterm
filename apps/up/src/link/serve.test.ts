@@ -9,7 +9,7 @@ const TERMINAL = { machine: 'home', number: 1 };
 const SIZE = { cols: 80, rows: 24 };
 const USUAL: ProgramLetter = { kind: 'settings', settings: USUAL_SETTINGS };
 const DESK: DeskLetter = { kind: 'desk', version: { number: '0.1.0', commit: 'abc1234' }, machine: { id: 'home', name: 'Home' }, system: 'windows', windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
-const BOARD: BoardLetter = { kind: 'board', lanes: [], cards: [{ address: TERMINAL, at: null, isGone: false, closed: null }], canUndo: false };
+const BOARD: BoardLetter = { kind: 'board', lanes: [], cards: [{ address: TERMINAL, at: null, isGone: false, awaits: [], closed: null }], canUndo: false };
 const ERRANDS: ProgramLetter = { kind: 'errands', errands: [{ folder: '/work', what: 'push', state: 'runs', words: 'Writing objects' }] };
 
 it('letters become commands of the person here, and what happens becomes letters', async () => {

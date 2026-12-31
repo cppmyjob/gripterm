@@ -4,7 +4,7 @@ import { bringBack } from '../desk/open';
 import { type Outcome, done } from '../desk/outcome';
 import type { Standing, Step } from './board';
 import { asFile } from './workflow';
-import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameSpot, onBoard, withBoard, withPlaceBefore, withStanding, withWorkflow } from './cards';
+import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameStanding, onBoard, withBoard, withPlaceBefore, withStanding, withWorkflow } from './cards';
 
 /** Nobody remembers more of what they have done. */
 const MOST = 20;
@@ -38,7 +38,7 @@ export function withClosings(before: Desk, after: Desk, { by, deed }: Command): 
 /** Why that cannot be taken back any more; null when it can. */
 function whyStays(desk: Desk, now: OnBoard | null, { name, before: { closed, stands }, after }: Extract<Step, { kind: 'card' }>): string | null {
   if (now === null) return closed === null ? `"${name}" is closed for good, so that stays as it is.` : null;
-  if (!isSameSpot(now.stands, after)) return `"${name}" has moved since, so it stays where it is.`;
+  if (!isSameStanding(now.stands, after)) return `"${name}" has moved since, so it stays where it is.`;
   // It was in the list then, and closed there it would have left no card.
   return now.closed !== null && closed === null && isDoneAt(desk, stands) ? `"${name}" is closed, so its card stays where it is.` : null;
 }

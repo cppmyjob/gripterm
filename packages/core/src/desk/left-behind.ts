@@ -1,3 +1,5 @@
+import type { ClosedCard } from '../board/board';
+import { boardOf, withBoard } from '../board/cards';
 import { sameAddress } from '../terminal/address';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, find, sameConversation } from './desk';
@@ -16,9 +18,16 @@ export interface Memory {
 const isIn = (terminal: Terminal | undefined, id: string): boolean => (terminal?.conversation ?? null) !== null && sameConversation(terminal?.conversation?.id ?? '', id);
 const areTogether = (one: Terminal, other: Terminal): boolean => sameAddress(one.address, other.address) || (one.agent === other.agent && one.conversation !== null && isIn(other, one.conversation.id));
 
-/** A note is about a conversation, so it stands at every terminal that is in that one, and there is only one. */
+/** The cards of closed terminals that were in this conversation. */
+function atCards(desk: Desk, { agent, conversation }: Terminal, note: string | null): Desk {
+  const { closed } = boardOf(desk);
+  const isOne = (card: ClosedCard): boolean => card.agent === agent && card.conversation !== null && conversation !== null && sameConversation(card.conversation.id, conversation.id);
+  return closed.some(isOne) ? withBoard(desk, { closed: closed.map((card) => (isOne(card) ? { ...card, note } : card)) }) : desk;
+}
+
+/** A note is about a conversation, so it stands at every terminal that is in that one, and at what is left of closed ones, and there is only one. */
 function atAll(desk: Desk, terminal: Terminal, noted: Pick<Terminal, 'isNoteAhead' | 'note'>): Desk {
-  return everybody(desk).filter((one) => areTogether(terminal, one)).reduce((now, { address }) => withChange(now, address, noted), desk);
+  return everybody(desk).filter((one) => areTogether(terminal, one)).reduce((now, { address }) => withChange(now, address, noted), atCards(desk, terminal, noted.note ?? null));
 }
 
 /** The person has written this. Where nobody has said anything yet it is about what comes. */

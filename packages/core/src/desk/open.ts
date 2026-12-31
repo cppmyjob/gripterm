@@ -62,13 +62,13 @@ export function bringBack(desk: Desk, wanted: Address): Outcome {
 }
 
 /** Whoever goes on with a conversation that is there already is led to it. What they wanted to say first is not lost on the way: they hear where it belongs. */
-function leadTo(desk: Desk, there: Terminal, words: string): Outcome {
+export function leadTo(desk: Desk, there: Terminal, words: string): Outcome {
   if (words !== '') return refused(`This conversation is open already, in "${there.name}". Write your words there.`);
   return find(desk, there.address) === undefined ? bringBack(desk, there.address) : { ...done(desk), opened: there.address };
 }
 
 /** The desk with this one in it, at the end of the list or below another one, and its program to start. */
-function start(desk: Desk, terminal: Terminal, under?: { readonly above: Terminal; readonly origin: Origin }): Outcome {
+export function start(desk: Desk, terminal: Terminal, under?: { readonly above: Terminal; readonly origin: Origin }): Outcome {
   const { address, folder, since } = terminal;
   const terminals = under === undefined ? [...desk.terminals, terminal] : withUnder(desk.terminals, under.above, { ...terminal, origin: under.origin });
   return { kind: 'done', desk: { ...desk, nextNumber: desk.nextNumber + 1, terminals, visited: withVisited(desk, folder, since) }, effects: [{ kind: 'start', terminal: address }], opened: address };

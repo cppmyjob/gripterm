@@ -19,10 +19,22 @@ export interface Spot {
   readonly stage: string;
 }
 
+/** Somebody the person waits for: one of those who take part in the workflow, or whoever or whatever they have written. */
+export interface Awaited {
+  readonly who: string;
+  readonly since: number;
+}
+
 /** Where a terminal stands on the board. */
 export interface Standing {
   /** Null in no workflow. A stage that is gone from the file is remembered: it may come back. */
   readonly at: Spot | null;
+  /** The first one first: the card stands with them. Left out when the person waits for nobody. */
+  readonly awaits?: readonly Awaited[];
+  /** All that was said there until then waits for them too, and not for the person. */
+  readonly passedAt?: number;
+  /** The one above it was closed, and it stands there for that one. The person has not said so. */
+  readonly isLent?: true;
 }
 
 /** What stays of a terminal that was closed before its work was done. */
@@ -37,6 +49,8 @@ export interface ClosedCard {
   readonly note?: string | null | undefined;
   readonly stands: Standing;
   readonly closedAt: number;
+  /** Its agent does not have the conversation any more. That is known only since the person has wanted to go on with it, and is written down nowhere. */
+  readonly isLost?: true;
 }
 
 /** Something the person has done here, and what it takes to take it back. */

@@ -26,6 +26,8 @@ interface World {
   /** `hasDoor` says that the agent may hear where Gripterm is. */
   readonly prepare: (agent: Agent, terminal: Terminal, hasDoor: boolean) => Promise<NotNow | Ready>;
   readonly cannotStart: (agent: Agent, wanted: { readonly folder: string; readonly words: string }) => Promise<string | null>;
+  /** The conversation somebody wants to go on with is gone. */
+  readonly isLost: (desk: Desk, deed: Deed) => boolean;
   readonly place: (size: Size, hears: PlaceHears, whose: Address) => Stage;
   /** Remembers what was noted about a conversation when no terminal is in it any more. */
   readonly conversations: Pick<Conversations, 'keep' | 'notesOf'>;
@@ -47,6 +49,8 @@ const THE_PERSON_HERE: Author = { kind: 'person', at: 'here' };
 const BY_ITSELF: Author = { kind: 'rule', name: 'closes by itself' };
 /** Before it is there an agent may ask something, whether it may work in this folder for example. What nobody can read is no proof either. */
 const NOT_THERE_YET: ReadonlySet<TerminalState['kind']> = new Set(['starting', 'unclear', 'waiting']);
+/** With these a program is to run in a folder that may be gone. */
+const STARTS_ONE: ReadonlySet<Deed['kind']> = new Set(['go-on', 'open']);
 
 /**
  * Holds the desk. The core decides, this does what was decided: starts and stops
@@ -212,7 +216,7 @@ export class DeskKeeper {
 
   private _obey(by: Author, deed: Deed): ReturnType<typeof obey> {
     const { agents } = this._world;
-    return obey(this._desk, { by, deed }, { now: Date.now(), agents: agents.map(({ kind }) => kind), guarded: Object.fromEntries(agents.flatMap(({ kind, guarded }) => (guarded === undefined ? [] : [[kind, guarded]]))) });
+    return obey(this._desk, { by, deed }, { now: Date.now(), agents: agents.map(({ kind }) => kind), guarded: Object.fromEntries(agents.flatMap(({ kind, guarded }) => (guarded === undefined ? [] : [[kind, guarded]]))), isLost: this._world.isLost(this._desk, deed) });
   }
 
   /** The rules first and the disk after them: a stranger does not learn which folders there are. */
@@ -220,10 +224,13 @@ export class DeskKeeper {
     if (this._over) return 'Gripterm is closing.';
     const outcome = this._obey(by, deed);
     if (outcome.kind === 'refused') return outcome.why;
-    const agent = deed.kind === 'open' ? this._agent(deed.agent) : undefined;
-    if (agent === undefined || deed.kind !== 'open') return null;
-    const words = outcome.opened === null ? null : find(outcome.desk, outcome.opened)?.firstWords;
-    return await this._world.cannotStart(agent, { folder: deed.folder, words: words ?? '' });
+    const terminal = outcome.opened === null || !STARTS_ONE.has(deed.kind) ? undefined : find(outcome.desk, outcome.opened);
+    return terminal === undefined || find(this._desk, terminal.address) !== undefined ? null : await this._cannotStart(terminal);
+  }
+
+  private async _cannotStart({ agent: kind, folder, firstWords }: Terminal): Promise<string | null> {
+    const agent = this._agent(kind);
+    return agent === undefined ? null : await this._world.cannotStart(agent, { folder, words: firstWords ?? '' });
   }
 
   private _find(address: Address): Terminal | undefined {

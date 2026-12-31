@@ -21,6 +21,8 @@ type Shown = Pick<Reason, 'isUrgent' | 'kind'>;
 export interface Listed<Why extends Shown = Shown> {
   readonly state: TerminalState;
   readonly reason?: Why | null;
+  /** Those who have the turn there instead of the person. Nothing in it calls then. Null, or left out, when nobody has. */
+  readonly turn?: object | null;
 }
 
 /** Whoever works, waits, has ended or cannot be read says so with the own word of the agent. The reason waits below it. */
@@ -38,11 +40,15 @@ const GIVES_WAY: Readonly<Record<TerminalState['kind'], boolean>> = {
 const isTooEarly = ({ state, reason }: Listed): boolean => state.kind === 'background' && reason?.kind === 'unseen' && reason.isUrgent !== true;
 
 /** The one that stands in the list now. */
-export const reasonShown = <Why extends Shown>({ state, reason = null }: Listed<Why>): Why | null => (GIVES_WAY[state.kind] && !isTooEarly({ state, reason }) ? reason : null);
+export const reasonShown = <Why extends Shown>({ state, reason = null, turn = null }: Listed<Why>): Why | null => (turn === null && GIVES_WAY[state.kind] && !isTooEarly({ state, reason }) ? reason : null);
 
 const ASKS: ReadonlySet<Reason['kind'] | undefined> = new Set(['asks', 'writes-on']);
 /** The agent says that it waits, or it has asked in plain words, or the program asks for it. So many are counted above the list. */
-export const needsThePerson = (terminal: Listed): boolean => terminal.state.kind === 'waiting' || ASKS.has(reasonShown(terminal)?.kind);
+export const needsThePerson = (terminal: Listed): boolean => (terminal.turn ?? null) === null && (terminal.state.kind === 'waiting' || ASKS.has(reasonShown(terminal)?.kind));
 
 /** Since when it calls the person, for whatever reason; null when it does not. By that somebody tells one call from the next. */
-export const callsSince = (terminal: Listed<Reason> & { readonly since: number }): number | null => (terminal.state.kind === 'waiting' ? terminal.since : reasonShown(terminal)?.since ?? null);
+export function callsSince(terminal: Listed<Reason> & { readonly since: number; readonly asked?: number | null }): number | null {
+  const { state, since, asked, turn = null } = terminal;
+  if (state.kind !== 'waiting') return reasonShown(terminal)?.since ?? null;
+  return turn === null ? asked ?? since : null;
+}

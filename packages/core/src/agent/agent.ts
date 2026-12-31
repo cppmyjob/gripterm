@@ -177,6 +177,8 @@ export interface Agent {
   readonly clears?: string;
   /** The last conversations it has had in a folder, and no more than `most`: the newest first, and those alone that its own list shows. Null when it cannot say. */
   readonly earlier?: (where: Pick<LaunchPlan, 'ask' | 'env' | 'folder'>, most: number) => Promise<readonly Earlier[] | null>;
+  /** Whether it still has this conversation. Old ones it may have thrown away. Left out when it cannot say. */
+  readonly hasConversation?: (id: string, env: LaunchPlan['env']) => boolean;
   /** The folder of the texts it writes for the person outside their projects, plans for example. It may show no more than the end of their names. */
   readonly papers?: (where: Pick<LaunchPlan, 'env' | 'folder'>) => Promise<string>;
   /** A file it keeps for itself: a conversation, or what a command has printed. Nobody works on these, although it names them now and then. */

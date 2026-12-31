@@ -39,7 +39,7 @@ const VERSION = 1;
 /** More than that nobody sees at once. */
 const MOST_STAGES = 24;
 const MOST_PEOPLE = 12;
-const LONGEST_NAME = 48;
+export const LONGEST_NAME = 48;
 /** What is sent to an agent from outside of its terminal is one line, and no longer than this. */
 export const LONGEST_LINE = 500;
 const OFTEN = { least: 2, most: 99 };
@@ -47,7 +47,7 @@ const OFTEN = { least: 2, most: 99 };
 const WIDEST = 10_000;
 
 /** The words of a person as somebody sees them, when they are one line with something in it; or why not. */
-function oneLine(text: string, what: string, most: number): { readonly words: string } | { readonly refused: string } {
+export function oneLine(text: string, what: string, most: number): { readonly words: string } | { readonly refused: string } {
   const read = asWords(text);
   if ('refused' in read) return read;
   if (/\p{Cc}/u.test(read.words)) return { refused: `${what} has to be one line.` };

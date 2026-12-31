@@ -20,7 +20,7 @@ const NOWHERE: Standing = { at: null };
 const numberOf = ({ address }: Pick<Terminal, 'address'>): number => address.number;
 
 /** The terminal with this number, as long as it is in the list. */
-const terminalWith = (desk: Desk, number: number): Terminal | undefined => desk.terminals.find((one) => numberOf(one) === number);
+export const terminalWith = (desk: Desk, number: number): Terminal | undefined => desk.terminals.find((one) => numberOf(one) === number);
 export const closedWith = (desk: Desk, number: number): ClosedCard | undefined => boardOf(desk).closed.find((one) => numberOf(one) === number);
 
 /** Whoever has a place on the board: a terminal in the list, or the card of a closed one. */
@@ -46,9 +46,15 @@ export function withStanding(desk: Desk, number: number, stands: Standing): Desk
 export const withoutClosed = (desk: Desk, number: number): Desk => withBoard(desk, { closed: boardOf(desk).closed.filter((one) => numberOf(one) !== number) });
 
 /** The same place, whatever else is known about it. */
-export function isSameSpot({ at: one }: Standing, { at: other }: Standing): boolean {
+function isSameSpot({ at: one }: Standing, { at: other }: Standing): boolean {
   const isSame = (what: keyof Spot): boolean => isSameName(one?.[what] ?? '', other?.[what] ?? '');
   return isSame('workflow') && isSame('stage');
+}
+
+/** And the same ones are waited for there, whatever was said since. */
+export function isSameStanding(one: Standing, other: Standing): boolean {
+  const [mine, theirs] = [one.awaits ?? [], other.awaits ?? []];
+  return isSameSpot(one, other) && mine.length === theirs.length && mine.every(({ who }, place) => isSameName(who, theirs[place]?.who ?? ''));
 }
 
 /** Everybody on the board as the person has put them, and behind them the others in the order they were opened. */
@@ -73,15 +79,15 @@ export function behind(desk: Desk, number: number): readonly number[] {
   return all.slice(all.indexOf(number) + 1);
 }
 
-/** The work is done there: nobody has to come back to it. A stage that is gone from the file says nothing of that. */
-export function isDoneAt(desk: Desk, { at }: Standing): boolean {
-  return at === null || findSpot(boardOf(desk).lanes, at)?.isLast === true;
+/** The work is done there, and the person waits for nobody: nobody has to come back to it. A stage that is gone from the file says nothing of that. */
+export function isDoneAt(desk: Desk, { at, awaits = [] }: Standing): boolean {
+  return awaits.length === 0 && (at === null || findSpot(boardOf(desk).lanes, at)?.isLast === true);
 }
 
-/** It was opened by itself, stands at a stage, and somebody has said something there: then there is something to go on with. */
+/** It is no part of another one, or the person has said themselves where it stands, and somebody has said something there: then there is something to go on with. */
 function leavesCard(desk: Desk, terminal: Terminal): boolean {
-  const { stands = NOWHERE, isSilent = false, origin } = terminal;
-  return !isDoneAt(desk, stands) && !isSilent && origin === undefined && !isUnder(desk.terminals, terminal);
+  const { stands = NOWHERE, isSilent = false } = terminal;
+  return !isDoneAt(desk, stands) && !isSilent && stands.isLent === undefined && !isUnder(desk.terminals, terminal);
 }
 
 const asClosed = ({ address, name, written, agent, folder, conversation, works, note, stands = NOWHERE }: Terminal, closedAt: number): ClosedCard => ({ address, name, written, agent, folder, conversation, works, note, stands, closedAt });

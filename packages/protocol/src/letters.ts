@@ -1,6 +1,7 @@
-import { type Address, type Arrangement, type BoardArrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, type Works, asksToWrite, callsSince, closingOf, finishedIn, hearsWhen, nameOf, visitedOn, whyCome, worksInWords } from '@gripterm/core';
+import { type Address, type Arrangement, type BoardArrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, asksToWrite, callsSince, closingOf, finishedIn, hearsWhen, nameOf, turnOf, visitedOn, whyCome, worksInWords } from '@gripterm/core';
 import { address } from './address';
-import { type BoardLetter, isBoardLetter, isSpot, isWorkflowChange } from './board';
+import { type AwaitedView, type BoardLetter, awaitedView, isAwaited, isBoardLetter } from './board';
+import { deed } from './deeds';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
 import { type Check, between, count, listOf, oneOf, orMissing, orNull, record, text, whole, word, yesOrNo } from './shape';
@@ -72,6 +73,8 @@ export interface TerminalView {
   readonly begun: boolean;
   /** Why the person should come, by what the program has concluded; null when there is no reason. */
   readonly reason: ReasonView | null;
+  /** Those who have the turn there instead of the person. That stands in the list then, and nothing there calls. Null when nobody has. */
+  readonly turn: readonly AwaitedView[] | null;
   /** Another number with everything new that calls the person there, and null when nothing does. It is a time by the clock of that machine, so it says nothing more. */
   readonly call: number | null;
   /** What the person has noted down about it. */
@@ -214,31 +217,6 @@ const board = record<BoardArrangement>({ open: yesOrNo, folded: listOf(text), or
 export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown, board: orMissing(board), inFront: orMissing(address) });
 const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
-const works = record<Works>({ model: orNull(record<NonNullable<Works['model']>>({ id: text, full: text, title: text })), effort: orNull(text) });
-const deed: Check<Deed> = oneOf<Deed>(
-  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text, conversation: orMissing(record<{ readonly id: string; readonly called: string }>({ id: text, called: text })), works: orMissing(works), words: orMissing(text), under: orMissing(address), answers: orMissing(listOf(text)), closes: orMissing(yesOrNo) }),
-  record<Extract<Deed, { kind: 'forget-folder' }>>({ kind: word('forget-folder'), folder: text }),
-  record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
-  record<Extract<Deed, { kind: 'let-go' }>>({ kind: word('let-go'), terminal: address }),
-  record<Extract<Deed, { kind: 'close-finished' }>>({ kind: word('close-finished'), terminal: address }),
-  record<Extract<Deed, { kind: 'bring-back' }>>({ kind: word('bring-back'), terminal: address }),
-  record<Extract<Deed, { kind: 'rename' }>>({ kind: word('rename'), terminal: address, name: text }),
-  record<Extract<Deed, { kind: 'note' }>>({ kind: word('note'), terminal: address, note: text }),
-  record<Extract<Deed, { kind: 'dismiss' }>>({ kind: word('dismiss'), terminal: address }),
-  record<Extract<Deed, { kind: 'drop-owed' }>>({ kind: word('drop-owed'), terminal: address, from: count }),
-  record<Extract<Deed, { kind: 'let-write' }>>({ kind: word('let-write'), terminal: address, to: count, allowed: yesOrNo }),
-  record<Extract<Deed, { kind: 'move' }>>({ kind: word('move'), terminal: address, before: orNull(address) }),
-  record<Extract<Deed, { kind: 'add-folder' | 'drop-folder' }>>({ kind: word('add-folder', 'drop-folder'), terminal: address, folder: text }),
-  record<Extract<Deed, { kind: 'seen-folders' }>>({ kind: word('seen-folders'), terminal: address }),
-  record<Extract<Deed, { kind: 'restart' }>>({ kind: word('restart'), terminal: address, fresh: yesOrNo, byItself: orMissing(yesOrNo) }),
-  record<Extract<Deed, { kind: 'place' }>>({ kind: word('place'), terminal: address, at: orNull(isSpot), before: orMissing(orNull(address)) }),
-  record<Extract<Deed, { kind: 'take-off' }>>({ kind: word('take-off'), terminal: address }),
-  record<Extract<Deed, { kind: 'undo' }>>({ kind: word('undo') }),
-  record<Extract<Deed, { kind: 'change-workflow' }>>({ kind: word('change-workflow'), workflow: text, change: isWorkflowChange }),
-  record<Extract<Deed, { kind: 'type' }>>({ kind: word('type'), terminal: address, text }),
-  record<Extract<Deed, { kind: 'put' }>>({ kind: word('put'), terminal: address, text, send: yesOrNo }),
-);
-
 const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'command' }>>({ kind: word('command'), id: text, deed }),
   record<Extract<PageLetter, { kind: 'room' }>>({ kind: word('room'), size }),
@@ -278,7 +256,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), turn: orNull(listOf(isAwaited)), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count), by: orMissing(text), isOver: orMissing(yesOrNo), byItself: orMissing(yesOrNo) })),
   }),
@@ -339,8 +317,8 @@ function wordsBetween(terminals: readonly Terminal[], terminal: Terminal): Pick<
 
 function terminalView(terminals: readonly Terminal[], terminal: Terminal, now: number): TerminalView {
   const { address: where, name, agent, works: chosen, folder, state: what, since, begun = false, firstWords = null, note = null } = terminal;
-  const why = whyCome(terminals, terminal);
-  return { address: where, name, agent, works: chosen === undefined ? null : worksInWords(chosen), folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), call: callsSince({ ...terminal, reason: why }), note, ...placeIn(terminals, terminal), ...wordsBetween(terminals, terminal) };
+  const [why, turn] = [whyCome(terminals, terminal), turnOf(terminals, terminal)];
+  return { address: where, name, agent, works: chosen === undefined ? null : worksInWords(chosen), folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), turn: turn === null ? null : turn.map((one) => awaitedView(one, now)), call: callsSince({ ...terminal, reason: why, turn }), note, ...placeIn(terminals, terminal), ...wordsBetween(terminals, terminal) };
 }
 
 /** The desk as a page may see it. The conversation stays at home: nobody else can use its number. Whoever wants to know about folders asks. */

@@ -5,12 +5,13 @@ import { type PageLetter, deskLetter, readPageLetter, readProgramLetter, writeLe
 
 const HOME = { machine: 'home', number: 1 };
 const SHOP = laneOf('shop', '{"name":"Shop","people":["PM"],"widths":{"PM":150},"team":7,"stages":[{"id":"plan","name":"Plan","colour":"red"},{"name":"Code","say":"/code","optional":true,"backTo":"plan","tooOften":3,"askMe":true,"with":{"PM":"answers"}}]}', undefined);
-const terminal = (number: number, stage?: string): Terminal => ({ address: { machine: 'home', number }, name: `task ${number}`, agent: 'first', folder: '/work/secret', state: { kind: 'idle' }, since: 1, conversation: { id: 'c1' }, ...(stage === undefined ? {} : { stands: { at: { workflow: 'SHOP', stage } } }) });
+const terminal = (number: number, stage?: string, over: Partial<Terminal> = {}): Terminal => ({ address: { machine: 'home', number }, name: `task ${number}`, agent: 'first', folder: '/work/secret', state: { kind: 'idle' }, since: 1, conversation: { id: 'c1' }, ...(stage === undefined ? {} : { stands: { at: { workflow: 'SHOP', stage } } }), ...over });
 const deskOf = (terminals: readonly Terminal[], board: Partial<Board> = {}): Desk => ({ machine: { id: 'home', name: 'Home' }, nextNumber: 10, terminals, board: { ...NO_BOARD, lanes: [SHOP], ...board } });
 const closed = { address: { machine: 'home', number: 2 }, name: 'closed', agent: 'first', folder: '/work/secret', conversation: { id: 'c2' }, stands: { at: { workflow: 'shop', stage: 'code' } }, closedAt: 4000 };
 
 describe('the letter about the board', () => {
-  const letter = boardLetter(deskOf([terminal(3), terminal(1, 'Plan'), terminal(4, 'test')], { closed: [{ ...closed, note: 'ask Ann' }], order: [4] }), 5000);
+  const awaits = [{ who: 'PM', since: 3000 }, { who: 'release 2', since: 4500 }];
+  const letter = boardLetter(deskOf([terminal(3), terminal(1, undefined, { stands: { at: { workflow: 'SHOP', stage: 'Plan' }, awaits, passedAt: 4500 } }), terminal(4, 'test')], { closed: [{ ...closed, note: 'ask Ann', isLost: true }], order: [4] }), 5000);
 
   it('says what the stages are and where everybody stands, in their order', () => {
     expect(letter.lanes).toStrictEqual([{ id: 'shop', wrong: null, workflow: { name: 'Shop', agentsMove: true, people: ['PM'], widths: { PM: 150 }, stages: [
@@ -18,10 +19,10 @@ describe('the letter about the board', () => {
       { id: 'code', name: 'Code', say: '/code', optional: true, backTo: 'plan', tooOften: 3, askMe: true, with: { PM: 'answers' } },
     ] } }]);
     expect(letter.cards).toStrictEqual([
-      { address: { machine: 'home', number: 4 }, at: null, isGone: true, closed: null },
-      { address: HOME, at: { workflow: 'shop', stage: 'plan' }, isGone: false, closed: null },
-      { address: { machine: 'home', number: 2 }, at: { workflow: 'shop', stage: 'code' }, isGone: false, closed: { name: 'closed', agent: 'first', note: 'ask Ann', forMs: 1000 } },
-      { address: { machine: 'home', number: 3 }, at: null, isGone: false, closed: null },
+      { address: { machine: 'home', number: 4 }, at: null, isGone: true, awaits: [], closed: null },
+      { address: HOME, at: { workflow: 'shop', stage: 'plan' }, isGone: false, awaits: [{ who: 'PM', forMs: 2000 }, { who: 'release 2', forMs: 500 }], closed: null },
+      { address: { machine: 'home', number: 2 }, at: { workflow: 'shop', stage: 'code' }, isGone: false, awaits: [], closed: { name: 'closed', agent: 'first', note: 'ask Ann', forMs: 1000, isLost: true } },
+      { address: { machine: 'home', number: 3 }, at: null, isGone: false, awaits: [], closed: null },
     ]);
   });
 
@@ -31,7 +32,7 @@ describe('the letter about the board', () => {
 
   it('arrives as it was written, also about a file nobody can read and a card nobody has written on', () => {
     const broken = boardLetter(deskOf([], { lanes: [laneOf('a', '{', undefined), { ...SHOP, wrong: { why: 'It cannot be opened', line: null } }], closed: [closed], steps: [{ kind: 'closing', numbers: [2], name: 'x' }] }), 0);
-    expect(broken).toMatchObject({ canUndo: true, lanes: [{ id: 'a', workflow: null, wrong: { line: 1 } }, { id: 'shop', workflow: { name: 'Shop' }, wrong: { line: null } }], cards: [{ closed: { note: null, forMs: 0 } }] });
+    expect(broken).toMatchObject({ canUndo: true, lanes: [{ id: 'a', workflow: null, wrong: { line: 1 } }, { id: 'shop', workflow: { name: 'Shop' }, wrong: { line: null } }], cards: [{ closed: { note: null, forMs: 0, isLost: false } }] });
     expect([letter, broken].map((one) => readProgramLetter(writeLetter(one)))).toStrictEqual([{ ok: true, letter }, { ok: true, letter: broken }]);
   });
 
@@ -56,10 +57,19 @@ it('who has closed a terminal is said with it, when it was not the person', () =
   expect([letter.leaving.map(({ byItself }) => byItself), readProgramLetter(writeLetter(letter))]).toStrictEqual([[true, undefined], { ok: true, letter }]);
 });
 
+it('whoever has the turn instead of the person is said with the terminal, and then nothing there calls', () => {
+  const stands = { at: { workflow: 'shop', stage: 'plan' }, awaits: [{ who: 'PM', since: 3000 }], passedAt: 3000 };
+  const asks = { reason: { kind: 'asks', since: 2000 } } as const;
+  const letter = deskLetter(deskOf([terminal(1, undefined, { stands, ...asks }), terminal(2, undefined, asks), terminal(3, undefined, { stands, reason: { kind: 'asks', since: 4000 } })]), { now: 5000, version: { number: '0', commit: 'x' }, system: 'windows', windowsBuild: null, folder: '/', agents: [] });
+  expect(letter.terminals.map(({ turn, call, reason }) => [turn, call, reason?.kind])).toStrictEqual([[[{ who: 'PM', forMs: 2000 }], null, 'asks'], [null, 2000, 'asks'], [null, 4000, 'asks']]);
+  expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
+});
+
 it('what a person does on the board arrives as it was written', () => {
   const at = { workflow: 'shop', stage: 'plan' };
   const letters: readonly PageLetter[] = ([
     { kind: 'place', terminal: HOME, at }, { kind: 'place', terminal: HOME, at: null, before: null }, { kind: 'place', terminal: HOME, at, before: { machine: 'home', number: 2 } }, { kind: 'take-off', terminal: HOME }, { kind: 'undo' },
+    { kind: 'place', terminal: HOME, at, who: null }, { kind: 'place', terminal: HOME, at, who: 'PM' }, { kind: 'wait-for', terminal: HOME, who: 'release 2', isOver: true }, { kind: 'go-on', terminal: HOME, fresh: true },
     { kind: 'change-workflow', workflow: 'shop', change: { what: 'widths', widths: { PM: 150, stages: null } } },
   ] as const).map((deed) => ({ kind: 'command', id: 'a1', deed }));
   expect(letters.map((one) => readPageLetter(writeLetter(one)))).toStrictEqual(letters.map((letter) => ({ ok: true, letter })));

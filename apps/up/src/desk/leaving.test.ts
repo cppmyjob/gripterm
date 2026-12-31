@@ -22,7 +22,7 @@ beforeEach(async () => {
   [did, saved, shown, looking] = [[], [], [], Promise.resolve()];
   kept.clear();
   keeper = new DeskKeeper(EMPTY, {
-    keepWorkflows: () => null,
+    keepWorkflows: () => null, isLost: () => false,
     agents: [AGENT],
     prepare: async () => { await looking; return { program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, hasDoor: false, works: null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }; },
     cannotStart: async () => await Promise.resolve(null),

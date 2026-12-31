@@ -151,7 +151,22 @@ describe('what it asks while it waits', () => {
     is('working');
     shows(choice('late'));
     await seconds(1);
-    expect([asked, told]).toStrictEqual([['npm run build', `git push ${'x'.repeat(60)}\u2026`, null], []]);
+    // The second one has come without any work between them, and nothing else would say so.
+    expect([asked, told]).toStrictEqual([['npm run build', `git push ${'x'.repeat(60)}\u2026`, null], ['asks-anew']]);
+  });
+
+  it('is the same one when it has only been out of sight for a while, and the first one after some work is no second one', async () => {
+    const { is, shows, told } = watched();
+    is('working', 'waiting');
+    for (const seen of [choice('npm run build'), answer('Something else.'), choice('npm run build')]) { shows(seen); await seconds(1); }
+    expect(told).not.toContain('asks-anew');
+    is('working', 'waiting');
+    shows(choice('git push'));
+    await seconds(1);
+    expect(told).not.toContain('asks-anew');
+    shows(choice('git push --force'));
+    await seconds(1);
+    expect(told.filter((one) => one === 'asks-anew').length).toBe(1);
   });
 
   it('is read also while a picture moves above it', async () => {

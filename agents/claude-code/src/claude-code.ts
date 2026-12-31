@@ -78,6 +78,7 @@ export const claudeCode: Agent = {
   sends: ['\r'],
   clears: '\u0015',
   earlier: async ({ folder, env }, most) => await ownList(folder, env, most),
+  hasConversation: (id, env) => fileOf(id, env) !== null,
   papers: plansFolder,
   isItsOwn: (file, env) => {
     const [, place = NOTES] = wayTo(path.join(homeOf(env), 'projects'), file)?.split('/') ?? [];

@@ -56,7 +56,7 @@ const emptyDesk = (...states: readonly TerminalState[]): Desk => ({
   terminals: states.map((state, index) => ({ address: at(index + 1), name: `task ${index + 1}`, agent: 'first-agent', folder: '/', state, since: 0, conversation: { id: `old ${index + 1}` } })),
 });
 const keep = (desk = emptyDesk()): DeskKeeper => new DeskKeeper(desk, {
-  keepWorkflows: () => null, agents: [AGENT],
+  keepWorkflows: () => null, isLost: () => false, agents: [AGENT],
   prepare: async (_agent, { name }) => { await looking; return ready(name); },
   cannotStart: async () => await Promise.resolve(cannot),
   place: (size, hears, whose) => { const place = new PretendPlace(size, hears, whose); places.push(place); return place; },

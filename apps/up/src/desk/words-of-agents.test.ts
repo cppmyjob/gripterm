@@ -21,7 +21,7 @@ const words = (): readonly string[] => keeper.words.map((one) => one.words);
 beforeEach(async () => {
   [saved, told, reasons] = [[], [], []];
   keeper = new DeskKeeper(EMPTY, {
-    keepWorkflows: () => null,
+    keepWorkflows: () => null, isLost: () => false,
     agents: [AGENT],
     prepare: async () => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, hasDoor: false, works: null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
     cannotStart: async () => await Promise.resolve(null),

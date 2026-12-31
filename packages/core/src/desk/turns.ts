@@ -8,6 +8,8 @@ export type NewsOfTurns =
   | { readonly kind: 'answered' }
   /** The person has pressed a key at something the agent itself has asked. */
   | { readonly kind: 'took-part' }
+  /** Another question stands on the screen of an agent that waits than the one it has waited with. */
+  | { readonly kind: 'asks-anew' }
   /** A question with answers to choose from has left the screen of an agent at rest. */
   | { readonly kind: 'question-gone' }
   /**
@@ -93,6 +95,7 @@ const answer = ({ answered, reason = null }: Turned): Turned | null => (answered
 export function learnTurn(terminal: Turned, news: NewsOfTurns): Turned | null {
   switch (news.kind) {
     case 'answered': return answer(terminal);
+    case 'asks-anew':
     case 'took-part': return null;
     case 'question-gone': return without('asks', terminal);
     case 'looked': return seen(terminal, news.isComing === true);

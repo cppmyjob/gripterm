@@ -7,7 +7,7 @@ const SIZE = { cols: 120, rows: 40 };
 const VERSION = { number: '0.1.0', commit: 'abc1234' };
 /** A terminal in the list, whatever it does. */
 const ALONE = { works: null, group: null, openedBy: null, opener: null, canGo: false, closes: null, owed: [], mail: [], hears: null, asks: null };
-const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0, begun: false, reason: null, call: null, note: null, ...ALONE };
+const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0, begun: false, reason: null, turn: null, call: null, note: null, ...ALONE };
 const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, system: 'windows', windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 
 const FROM_A_PAGE: readonly PageLetter[] = [
@@ -46,7 +46,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
     kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, system: 'windows', windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', mark: { letters: 'FA', ground: '#102030', ink: '#c0d0e0' }, found: true }, { kind: 'second-agent', title: 'Second Agent', found: false }],
-    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', works: 'Big, high', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', opener: 2, canGo: true, closes: 'later', mail: [{ from: 9, words: 'It is slow' }], hears: 'after-its-turn', asks: { to: 12, name: 'the test', words: 'Once more' }, owed: [{ from: 12, answer: 'failed' }, { from: 13, answer: null }] }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', works: 'Big, high', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, turn: [{ who: 'Ben', forMs: 5 }], call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', opener: 2, canGo: true, closes: 'later', mail: [{ from: 9, words: 'It is slow' }], hears: 'after-its-turn', asks: { to: 12, name: 'the test', words: 'Once more' }, owed: [{ from: 12, answer: 'failed' }, { from: 13, answer: null }] }],
     visited: [{ folder: '/work', agoMs: 20 }, { folder: '/old', agoMs: null }],
     leaving: [{ address: HOME, name: 'x', leftMs: 7000, together: 1 }],
   },
@@ -172,7 +172,7 @@ describe('the desk in a letter', () => {
   const around = { now: 9000, version: VERSION, system: 'windows' as const, windowsBuild: null, folder: '/work', agents: [] };
 
   it('says how long a state has lasted, because two machines may disagree about the time, and keeps the rest at home', () => {
-    expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null, note: null, ...ALONE }]);
+    expect(deskLetter(desk, around).terminals).toStrictEqual([{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, turn: null, call: null, note: null, ...ALONE }]);
   });
 
   it('says in words which model was chosen for it, and nothing of one for which nobody has', () => {
@@ -187,7 +187,7 @@ describe('the desk in a letter', () => {
     if (terminal === undefined) throw new Error('nobody is there');
     const reasonOf = (over: Partial<typeof terminal>): unknown => deskLetter({ ...desk, terminals: [{ ...terminal, ...over }] }, around).terminals[0]?.reason;
     expect([reasonOf({ reason: { kind: 'asks', since: 8000 } }), reasonOf({ reason: { kind: 'cut-off', since: 9500, isEarlier: true } }), reasonOf({ reason: { kind: 'unseen', since: 7000, isUrgent: true } })]).toStrictEqual([{ kind: 'asks', isEarlier: false, forMs: 1000 }, { kind: 'cut-off', isEarlier: true, forMs: 0 }, { kind: 'unseen', isUrgent: true, isEarlier: false, forMs: 2000 }]);
-    expect(deskLetter({ ...desk, terminals: [{ ...terminal, note: 'waits for Ben', answered: { before: null }, isInTurn: true, restedSince: 7 }] }, around).terminals[0]).toStrictEqual({ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, call: null, note: 'waits for Ben', ...ALONE });
+    expect(deskLetter({ ...desk, terminals: [{ ...terminal, note: 'waits for Ben', answered: { before: null }, isInTurn: true, restedSince: 7 }] }, around).terminals[0]).toStrictEqual({ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'working' }, forMs: 5000, begun: false, reason: null, turn: null, call: null, note: 'waits for Ben', ...ALONE });
   });
 
   it('words that the agent has not taken yet count as a message somebody has begun, and which ones they are stays at home', () => {

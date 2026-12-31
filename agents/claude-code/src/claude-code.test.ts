@@ -80,6 +80,11 @@ describe('an old conversation', () => {
     expect(launched(answer).args[0]).toBe('--resume');
   });
 
+  it('is there as long as its file is', () => {
+    const { env } = plan(SAID);
+    expect([claudeCode.hasConversation?.(SAID, env), claudeCode.hasConversation?.('00000000-0000-4000-8000-000000000000', env)]).toStrictEqual([true, false]);
+  });
+
   it('is gone on with when nobody can say who has it open', async () => {
     expect(launched(await claudeCode.launch(plan(SAID, null))).args[0]).toBe('--resume');
   });

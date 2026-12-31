@@ -1,6 +1,7 @@
 import type { AgentNews } from '../agent/agent';
 import type { Works } from '../agent/works';
 import { withLatest } from '../board/cards';
+import { withRevived } from '../board/go-on';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
@@ -72,9 +73,15 @@ const spokenTo = ({ isSilent = false }: Terminal, { kind }: TerminalState): Part
 /** For the person it is the same work, whoever does it. */
 const goesOn = (before: TerminalState['kind'], after: TerminalState['kind']): boolean => before === after || (before === 'working' && after === 'background');
 
+/** Whoever goes on waiting asks something else now. */
+function askedWith({ state: before, asked = null }: Terminal, { kind }: TerminalState, now: number): Partial<Terminal> {
+  if (kind === 'waiting' && before.kind === 'waiting') return { asked: now };
+  return asked === null ? {} : { asked: null };
+}
+
 function enter(desk: Desk, terminal: Terminal, state: TerminalState, now: number): Desk {
   if (sameState(terminal.state, state)) return desk;
-  return change(desk, terminal.address, { state, since: goesOn(terminal.state.kind, state.kind) ? terminal.since : restSince(terminal, state, now), ...turnWith(terminal, state), ...spokenTo(terminal, state) });
+  return change(desk, terminal.address, { state, since: goesOn(terminal.state.kind, state.kind) ? terminal.since : restSince(terminal, state, now), ...turnWith(terminal, state), ...spokenTo(terminal, state), ...askedWith(terminal, state, now) });
 }
 
 const isAboutPlaces = (news: News): news is NewsOfPlaces => news.kind === 'works-in' || news.kind === 'folder-gone';
@@ -133,7 +140,7 @@ function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
   return written ? change(desk, address, { written: { ...written, conversation: conversation?.id ?? null, isKnown: true } }) : desk;
 }
 
-const isAboutTurns = (news: News): news is NewsOfTurns => news.kind === 'answered' || news.kind === 'question-gone' || news.kind === 'looked' || news.kind === 'left' || news.kind === 'took-part' || news.kind === 'turn-over';
+const isAboutTurns = (news: News): news is NewsOfTurns => news.kind === 'answered' || news.kind === 'asks-anew' || news.kind === 'question-gone' || news.kind === 'looked' || news.kind === 'left' || news.kind === 'took-part' || news.kind === 'turn-over';
 
 /** They take part here, so it does not close by itself any more, and what it writes to others is not without them. */
 const withThePerson = ({ closes = null, writes, opens = 0 }: Terminal): Partial<Terminal> => ({ ...(closes === null ? {} : { closes: null }), ...(writes === undefined ? {} : { writes: {} }), ...(opens === 0 ? {} : { opens: 0 }) });
@@ -143,7 +150,8 @@ const MOST_TOLD = 2;
 const isForgotten = (one: Message): boolean => !isDue(one) && (one.told ?? 0) < MOST_TOLD;
 const withUnread = ({ mail = [] }: Terminal): Partial<Terminal> => (mail.some(isForgotten) ? { mail: mail.map((one) => (isForgotten(one) ? { ...one, isTold: false } : one)) } : {});
 
-function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns): Desk {
+function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns, now: number): Desk {
+  if (news.kind === 'asks-anew') return terminal.state.kind === 'waiting' ? change(desk, terminal.address, { asked: now }) : desk;
   // While its program only starts there is nothing on the screen that somebody could see.
   if (news.kind === 'looked' && terminal.state.kind === 'starting') return desk;
   const difference = { ...learnTurn(terminal, news), ...doneAfter(terminal, news), ...(news.kind === 'answered' ? withThePerson(terminal) : {}), ...(news.kind === 'turn-over' && news.how !== 'shortened' ? withUnread(terminal) : {}) };
@@ -190,7 +198,7 @@ function learnLeaving(desk: Desk, address: Address, news: News, now: number): De
 }
 
 /** News about a terminal and the desk before it: the desk after it. The very same desk when nothing is new. */
-export const learn = (desk: Desk, address: Address, news: News, now: number): Desk => withoutOldQuestions(withPartOf(learnOne(desk, address, news, now), address, news));
+export const learn = (desk: Desk, address: Address, news: News, now: number): Desk => withRevived(desk, withoutOldQuestions(withPartOf(learnOne(desk, address, news, now), address, news)));
 
 function learnOne(desk: Desk, address: Address, news: News, now: number): Desk {
   const terminal = find(desk, address);
@@ -200,7 +208,7 @@ function learnOne(desk: Desk, address: Address, news: News, now: number): Desk {
   if (news.kind === 'in-vain') return withStop(desk, terminal);
   // After the end only a new start counts: what comes now was said before it.
   if (terminal.state.kind === 'stopped') return desk;
-  if (isAboutTurns(news)) return learnTurns(desk, terminal, news);
+  if (isAboutTurns(news)) return learnTurns(desk, terminal, news, now);
   if (isAboutTellings(news)) return learnTellings(desk, terminal, news);
   return isAboutNames(news) ? learnNames(desk, terminal, news) : learnRun(desk, terminal, news, now);
 }

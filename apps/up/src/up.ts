@@ -6,6 +6,7 @@ import { type AgentView, type BoardLetter, type DeskLetter, type Version, type W
 import { boardChanges } from './board/board-changes';
 import { WorkflowFiles } from './board/workflow-files';
 import { Workflows } from './board/workflows';
+import { isLost } from './desk/lost';
 import { DeskKeeper } from './desk/desk-keeper';
 import { changes } from './desk/log-lines';
 import { startOrder } from './desk/start-order';
@@ -183,6 +184,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     agents,
     prepare: async (agent, terminal, hasDoor) => await prepare(agent, terminal, around, door.wayFor(terminal.address, hasDoor)),
     cannotStart: async (agent, wanted) => await cannotStart(agent, wanted, around),
+    isLost: (now, deed) => isLost(now, deed, { agents, env }),
     place: (size, tells, whose) => new Place({ size, windowsBuild, ...tells, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
     conversations,
     save: (now) => { settled.write(now); },

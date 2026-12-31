@@ -90,7 +90,8 @@ describe('a terminal that is closed', () => {
     ['it stood at the last stage: the work is done', deskOf(terminal(1, 'pr'))],
     ['nobody has said a word there', deskOf(terminal(1, 'plan', { isSilent: true }))],
     ['it was opened below another one', deskOf(terminal(2, null, { group: 2 }), terminal(1, 'plan', { group: 2, origin: { by: 'person' } }))],
-    ['it was opened by an agent, and stands first now', deskOf(terminal(1, 'plan', { group: 2, origin: { by: 'agent', number: 2, name: 'x' } }))],
+    ['it was opened by an agent, and stands first now', deskOf(terminal(1, null, { group: 2, origin: { by: 'agent', number: 2, name: 'x' }, stands: { at: spot('plan'), isLent: true } }))],
+    ['it stands there only for the one above it, which was closed', deskOf(terminal(1, null, { stands: { at: spot('plan'), isLent: true } }))],
   ])('leaves none when %s', (_why, desk) => {
     expect(boardOf(does(desk, letsGo(1))).closed).toStrictEqual([]);
   });

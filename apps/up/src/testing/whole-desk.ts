@@ -66,7 +66,7 @@ export async function wholeDesk(conversations: ConstructorParameters<typeof Desk
   const saved: Desk[] = [];
   const all = new Map<number, Played>();
   const keeper = new DeskKeeper(NOBODY, {
-    keepWorkflows: () => null,
+    keepWorkflows: () => null, isLost: () => false,
     agents: [FIRST], conversations, changed: nothing,
     save: (desk) => { saved.push(desk); },
     prepare: async (_agent, { firstWords = null }) => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: nobody, reads: SILENT, hasWords: firstWords !== null, hasDoor: false, works: null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),

@@ -52,8 +52,12 @@ export type Deed =
   | { readonly kind: 'let-write'; readonly terminal: Address; readonly to: number; readonly allowed: boolean }
   /** The person has said it themselves: nobody has to be told any more what came of the terminal with this number. */
   | { readonly kind: 'drop-owed'; readonly terminal: Address; readonly from: number }
-  /** Its card goes to this stage, or into no workflow, and before that one when somebody says so. That tells nobody anything and starts nothing. */
-  | { readonly kind: 'place'; readonly terminal: Address; readonly at: Spot | null; readonly before?: Address | null | undefined }
+  /** Its card goes to this stage, or into no workflow, and before that one when somebody says so. That tells nobody anything and starts nothing. With `who` it goes to the column of that one too, and the person waits for them from now on; null is the own column. */
+  | { readonly kind: 'place'; readonly terminal: Address; readonly at: Spot | null; readonly before?: Address | null | undefined; readonly who?: string | null | undefined }
+  /** The person waits for this one there, and for what was said there until now; or not any more, when it `isOver`. */
+  | { readonly kind: 'wait-for'; readonly terminal: Address; readonly who: string; readonly isOver: boolean }
+  /** The conversation of a closed terminal goes on in a new one, which has its card from now on; or a `fresh` one begins there. */
+  | { readonly kind: 'go-on'; readonly terminal: Address; readonly fresh: boolean }
   /** The card of a closed terminal goes from the board. */
   | { readonly kind: 'take-off'; readonly terminal: Address }
   /** A workflow is another one from now on, and so is its file. */

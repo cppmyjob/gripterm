@@ -1,8 +1,8 @@
-import { type Address, type Board, type ClosedCard, type Desk, NO_BOARD, type Spot, type Standing, type Terminal, type Written, boardOf } from '@gripterm/core';
+import { type Address, type Awaited, type Board, type ClosedCard, type Desk, NO_BOARD, type Spot, type Standing, type Terminal, type Written, boardOf } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
 import { type KeptWorks, isWorks, isWritten, worksAgain } from './kept-parts';
 
-const { record, text, count, orNull, orMissing } = shape;
+const { record, text, count, listOf, orNull, orMissing } = shape;
 
 interface KeptCard {
   readonly number: number;
@@ -24,17 +24,17 @@ interface KeptBoard {
   readonly order?: readonly number[];
 }
 
-const isStanding = record<Standing>({ at: orNull(record<Spot>({ workflow: text, stage: text })) });
+const isStanding = record<Standing>({ at: orNull(record<Spot>({ workflow: text, stage: text })), awaits: orMissing(listOf(record<Awaited>({ who: text, since: count }))), passedAt: orMissing(count), isLent: orMissing((value): value is true => value === true) });
 const isCard = record<KeptCard>({ number: count, name: text, written: orMissing(orNull(isWritten)), agent: text, folder: text, conversation: orNull(text), works: orMissing(isWorks), note: orMissing(text), stands: isStanding, closedAt: count });
 
-const cardAsKept = ({ address, conversation, note = null, ...rest }: ClosedCard): KeptCard => ({ ...rest, number: address.number, conversation: conversation?.id ?? null, ...(note === null ? {} : { note }) });
+const cardAsKept = ({ address, name, written, agent, folder, conversation, works, note = null, stands, closedAt }: ClosedCard): KeptCard => ({ number: address.number, name, written, agent, folder, conversation: conversation?.id ?? null, works, ...(note === null ? {} : { note }), stands, closedAt });
 
 export function boardAsKept(desk: Desk): KeptBoard {
   const { closed, order } = boardOf(desk);
   return { ...(closed.length === 0 ? {} : { closed: closed.map(cardAsKept) }), ...(order.length === 0 ? {} : { order }) };
 }
 /** Where a terminal stands, and that nobody has said a word there. */
-export const placeAsKept = ({ stands, isSilent = false }: Terminal): object => ({ ...((stands?.at ?? null) === null ? {} : { stands }), ...(isSilent ? { silent: true } : {}) });
+export const placeAsKept = ({ stands, isSilent = false }: Terminal): object => ({ ...(stands === undefined || (stands.at === null && stands.awaits === undefined) ? {} : { stands }), ...(isSilent ? { silent: true } : {}) });
 
 function cardAgain({ number, conversation, works, ...rest }: KeptCard, at: (number: number) => Address): ClosedCard {
   return { ...rest, address: at(number), conversation: conversation === null ? null : { id: conversation }, works: works === undefined ? undefined : worksAgain(works) };

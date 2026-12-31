@@ -11,7 +11,7 @@ const AGENT: Agent = { kind: 'first', title: 'First', command: 'first', launch: 
 /** It is to hear of the terminal it has opened, and its screen was scrolled up ten seconds ago. */
 const WAITS: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 3, terminals: [{ address: OPENER, name: 'shop', agent: 'first', folder: '/', state: { kind: 'idle' }, since: 0, conversation: null, isDone: true, owed: [{ from: 2, answer: 'passed' }] }] };
 const keep = (): DeskKeeper => new DeskKeeper(WAITS, {
-  keepWorkflows: () => null,
+  keepWorkflows: () => null, isLost: () => false,
   agents: [AGENT], conversations: FORGETS, save: nothing, changed: nothing,
   prepare: async () => await Promise.resolve({ refused: 'not used here' }), cannotStart: async () => await Promise.resolve(null),
   place: () => ({ isInUse: false, quietMs: 10_000, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), paste: (text) => { did.push(text); line = text; }, resize: nothing, run: nothing, seen: nothing, type: () => { line = ''; }, unwatch: nothing, watch: nothing }),

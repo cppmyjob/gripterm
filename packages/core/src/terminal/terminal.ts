@@ -99,6 +99,8 @@ export interface Terminal {
   readonly state: TerminalState;
   /** When this state began, by the clock of the machine. */
   readonly since: number;
+  /** When the question has come that stands there now, and another one stood there right before it. Null, or left out, for the first one: that has come with its state. */
+  readonly asked?: number | null;
   readonly conversation: Conversation | null;
   /** What its agent is to begin with. Null when it has taken that, and left out when there is nothing. It is written down nowhere. */
   readonly firstWords?: string | null;
