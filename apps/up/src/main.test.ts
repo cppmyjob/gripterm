@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AGENTS } from './agents';
 import { FolderWindow } from './system/windows/folder-window';
@@ -18,7 +21,7 @@ vi.mock('./update/update', () => ({ update }));
 const { main } = await import('./main');
 
 /** Said to be there, and it is not: no test opens a window in front of somebody. */
-const EDGE = 'C:\\nowhere\\Microsoft\\Edge\\Application\\msedge.exe';
+const EDGE = path.join('C:\\nowhere', 'Microsoft/Edge/Application/msedge.exe');
 const ENV = { 'ProgramFiles(x86)': 'C:\\nowhere' };
 
 async function run(args: readonly string[], env: Readonly<Record<string, string>> = ENV): Promise<{ readonly code: number; readonly said: string; readonly options: UpOptions | undefined }> {
@@ -81,8 +84,10 @@ describe('the command line', () => {
 
   it('the window is drawn by the browser that was found', async () => {
     const { options } = await run(['up'], { ...ENV, GRIPTERM_WINDOW_ARGS: ' --one  --two ' });
-    const end = await new Promise((resolve) => { options?.openWindow('http://127.0.0.1:1/', 'C:\\nowhere').onEnd(resolve); });
+    const data = mkdtempSync(path.join(tmpdir(), 'gripterm-window-'));
+    const end = await new Promise((resolve) => { options?.openWindow('http://127.0.0.1:1/', data).onEnd(resolve); });
     expect(end).toBeNull();
+    rmSync(data, { recursive: true, force: true });
   });
 
   it('speaks to the person in the console', async () => {

@@ -94,8 +94,9 @@ describe('the Git tab', () => {
     git('others', 'push', '-q', 'origin', 'main');
     await handsOf(window, CLAUDE, 'work').write('order:answer for:work message:1');
     await expect.poll(async () => await window.kind('work'), SOON).toBe('working');
-    await expect.poll(async () => await window.kind('work'), SOON).toBe('idle');
+    // Git is asked once more when the turn is over.
     git('work', 'commit', '-q', '--allow-empty', '-m', 'One more');
+    await expect.poll(async () => await window.kind('work'), SOON).toBe('idle');
     // The mouse is still over the list, so nothing moves there until somebody wants to see it.
     await expect.poll(tab, SOON).toMatch(/^1 new work main .*Change the limit/u);
     await window.page.locator('g-git .fresh').click();
