@@ -711,6 +711,10 @@ off on those computers, so nobody was asked whether a program may look into a fo
   other. `/cd` goes to another folder without a question.
 - **Codex 0.129.0** has a sandbox of its own there. A command it asks about on Windows it tries in that
   first, and asks when the model wants to be out of it (`require_escalated`).
+- **Codex 0.180.0** draws its header and its empty line first, with `loading` where the folder will stand, and
+  sets no title before the rest of it is there. On a busy Mac that took up to a minute in 3 of 4 starts,
+  0.129.0 a second or two. What it waits for is not known. Its sources show such a draft without a title
+  (`tui/src/startup_draft.rs`, read, 2026-12-31).
 - **Keys.** `Option` with `N`, `E` or `I` begins an accent although the page has taken the key. `Ctrl` and
   `Cmd` together with a letter, a digit or `←` come to the page and print nothing.
 - **The only one on a folder.** A file opened with `O_EXLOCK` is held as long as its program runs, however

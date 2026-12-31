@@ -6,7 +6,8 @@ import { keysHere } from './this-system.ts';
 import { onDesktop } from './unseen-desktop.ts';
 
 const PROGRAM = path.join(import.meta.dirname, '../apps/up/dist/gripterm.mjs');
-const TRIES = 200;
+/** Together forty seconds. The first browsers of a computer take longer than ten when six of them start at once. */
+const TRIES = 800;
 const PAUSE_MS = 50;
 const ANSWERS_WITHIN_MS = 2000;
 const STEP_OF_THE_REST = 10;
