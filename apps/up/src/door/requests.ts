@@ -178,7 +178,7 @@ export class Requests implements Behind {
     const after = 'It goes when they look at something else.';
     if (when === 'now') return `The person is at t${address.number} just now, so it is still there. ${after}`;
     if (closingOf(this._world.desk().terminals, terminal) === 'now') return `t${address.number} has done its work and closes in a moment.${isLookedAt ? ` The person looks at it just now. ${after}` : ''}`;
-    return `t${address.number} closes by itself when its work is done${expects === null ? '' : ' and it has answered'}. Now ${whatItDoes(terminal)}.`;
+    return `t${address.number} closes by itself when its work is done${expects === null ? '' : ' and it has answered'}. Now ${whatItDoes(this._world.desk().terminals, terminal)}.`;
   }
 
   private _look(by: Address, opened: Address, hasWords: boolean): Came {

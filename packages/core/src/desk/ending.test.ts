@@ -35,6 +35,15 @@ describe('an agent wants a terminal closed that it has opened', () => {
     expect(toClose(hears(does(does(WORKS, ...ends('done')), { kind: 'answer', terminal: at(12), answer: 'passed' }, agentIn(12)), 12, ...RESTS))).toStrictEqual([at(12)]);
   });
 
+  it('when the work there comes to an end without an answer later, and that is known then', () => {
+    const silent = hears(does(WORKS, ...ends('done')), 12, ...RESTS);
+    const [told, heard] = [hears(silent, 12, { kind: 'in-vain' }), hears(silent, 1, { kind: 'heard', from: 12 })];
+    expect([silent, told, heard].map((desk) => [of(desk, 12)?.closes, toClose(desk).length])).toStrictEqual([['done', 0], ['answered', 1], ['answered', 1]]);
+    // One that was only opened so stays: its answer is still waited for, and the person may want to see why there is none.
+    const opened = { ...WORKS, terminals: WORKS.terminals.map((one) => (one.address.number === 12 ? { ...one, closes: 'done' as const } : one)) };
+    expect(of(hears(opened, 12, ...RESTS, { kind: 'in-vain' }), 12)?.closes).toBe('done');
+  });
+
   it('at once, and then nothing but the person keeps it', () => {
     const wanted = does(WORKS, ...ends('now'));
     expect([toCloseAtOnce(WORKS), toCloseAtOnce(wanted), closingOf(wanted.terminals, of(wanted, 12) ?? START.terminals[0] as Terminal)]).toStrictEqual([[], [at(12)], 'wanted']);

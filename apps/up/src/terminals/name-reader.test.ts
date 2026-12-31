@@ -59,6 +59,24 @@ describe('names on the screen of a terminal', () => {
     expect(told).toStrictEqual([['src/last.ts']]);
   });
 
+  it('those in the last words are read before the next turn can push them off the screen, and what is drawn late is read too', () => {
+    becomes('working');
+    becomes('idle');
+    screen = ['Look at src/last.ts'];
+    reader.moved();
+    vi.advanceTimersByTime(400);
+    becomes('working');
+    screen = ['A long answer that names nothing.'];
+    reader.moved();
+    vi.advanceTimersByTime(60_000);
+    becomes('idle');
+    vi.advanceTimersByTime(400);
+    screen = ['Look at src/late.ts'];
+    reader.moved();
+    vi.advanceTimersByTime(60_000);
+    expect(told).toStrictEqual([['src/last.ts'], [], [], ['src/late.ts']]);
+  });
+
   it('the last ones are read when the program ends, and none when the terminal is closed', () => {
     becomes('working');
     screen = ['src/a.ts'];

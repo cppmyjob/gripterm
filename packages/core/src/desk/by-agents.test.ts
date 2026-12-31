@@ -5,6 +5,7 @@ import type { Terminal } from '../terminal/terminal';
 import type { Desk } from './desk';
 import { isUnder } from './groups';
 import { type Outcome, obey } from './obey';
+import { whatItDoes } from './room';
 
 const at = (number: number): { machine: string; number: number } => ({ machine: 'home', number });
 const terminal = (number: number, over: Partial<Terminal> = {}): Terminal => ({ address: at(number), name: `task ${number}`, agent: 'first-agent', folder: '/work', state: { kind: 'idle' }, since: 100, conversation: { id: `c${number}` }, ...over });
@@ -86,6 +87,18 @@ describe('how many agents may open', () => {
     expect(why(command(full, open()))).toBe('8 terminals that agents have opened are not done yet, and that is the most: "task 10" is working, "task 11" waits for the person, "task 12" has asked the person something, "task 13" has not begun or was stopped, "task 14" has a command running, "task 15" has ended, "task 16" has a note of the person, "task 17" has something begun in its line. Do not try again. Tell the person.');
     const one = { ...full, terminals: full.terminals.map((other) => (other.address.number === 10 ? { ...other, state: { kind: 'idle' } as const, isDone: true } : other)) };
     expect(command(one, open()).kind).toBe('done');
+  });
+
+  it.each<[string, Partial<Terminal>, Partial<Terminal>]>([
+    ['was refused by its service', { isDone: true, isRefused: true }, {}],
+    ['waits until the person lets it write on', { held: [{ to: 1, text: 'x', since: 1 }] }, {}],
+    ['is about to read what others have written to it', { mail: [{ from: 1, text: 'x' }] }, {}],
+    ['waits for a reply of the one who has opened it', { wrote: 'asked' }, { state: { kind: 'working' } }],
+    ['has come to an end without the answer that is waited for', { expects: ['passed'] }, {}],
+    ['waits for those it has opened itself', {}, {}],
+  ])('and what holds one of them that is at rest: it %s', (words, over, opener) => {
+    const one = by(10, { isDone: true, ...over });
+    expect(whatItDoes([terminal(1, { group: 1, ...opener }), one], one)).toBe(`"task 10" ${words}`);
   });
 
   it('those the person has put there do not count, and neither do the ones that stand alone', () => {

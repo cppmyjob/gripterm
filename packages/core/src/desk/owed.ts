@@ -42,10 +42,14 @@ export function withTold(desk: Desk, { address, mail = [], owed = [], reason, is
   });
 }
 
+/** Whoever has opened it has heard that no answer comes. If they have wanted it closed when its work is done, nothing holds it any more. */
+const heardNone = ({ closes, closedBy }: Terminal): Partial<Terminal> => ({ saidStop: true, ...(closes === 'done' && closedBy !== undefined ? { closes: 'answered' } : {}) });
+
 /** Its agent has heard from Gripterm at once what came of the terminal with this number, or that it will not come so far. Nobody has to say so later. */
 export function withHeard(desk: Desk, terminal: Terminal, from: number): Desk {
   const after = withoutOwed(desk, terminal, from);
-  return after === desk ? withChange(desk, { ...terminal.address, number: from }, { saidStop: true }) : after;
+  const other = everybody(desk).find(({ address }) => address.number === from);
+  return after === desk && other !== undefined ? withChange(desk, other.address, heardNone(other)) : after;
 }
 
 /** Nobody waits any more for those the terminal with this number has opened, and neither side has anything to say to the other. */
@@ -59,7 +63,7 @@ export const inVain = (desk: Desk): readonly Address[] => desk.terminals.filter(
 
 /** This one has looked so for long enough. Whoever waits for it is told, once. */
 export function withStop(desk: Desk, terminal: Terminal): Desk {
-  return isWaitedFor(terminal) && hasStopped(everybody(desk), terminal) ? withOwed(change(desk, terminal.address, { saidStop: true }), terminal, null) : desk;
+  return isWaitedFor(terminal) && hasStopped(everybody(desk), terminal) ? withOwed(change(desk, terminal.address, heardNone(terminal)), terminal, null) : desk;
 }
 
 /** The desk after something was closed. From those who are gone for good no answer comes any more. */

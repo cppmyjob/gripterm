@@ -12,7 +12,8 @@ const REASONS: Readonly<Record<string, string>> = {
   2: 'It is not there any more.', 3: 'It is not there any more.',
   5: 'Windows does not let anybody here change this name. A program may hold it.', 32: 'Another program holds it. Try again in a moment.',
   80: 'This name is taken.', 183: 'This name is taken.',
-  206: 'This name is too long for Windows.',
+  // The first of these is said of any name it cannot have, and all but a too long one are not even asked for.
+  123: 'This name is too long for Windows, or has a sign in it that no name can have.', 206: 'This name is too long for Windows.',
 };
 
 /** Beyond the usual length a path has to say that it is written as it is meant. */

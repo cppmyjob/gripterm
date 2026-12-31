@@ -43,6 +43,7 @@ describe.runIf(ON_WINDOWS)('another name', () => {
     expect(await moveTo(at('held.txt'), at('free.txt'), ENV)).toStrictEqual({ refused: 'Another program holds it. Try again in a moment.' });
     await holder.close();
     expect(await moveTo(at('nowhere.txt'), at('free.txt'), ENV)).toStrictEqual({ refused: 'It is not there any more.' });
-    expect(await moveTo(at('a.txt'), at('a?.txt'), ENV)).toStrictEqual({ refused: 'Windows did not do it, for a reason with the number 123.' });
+    const names = ['a?.txt', `${'x'.repeat(260)}.txt`];
+    expect(await Promise.all(names.map(async (name) => await moveTo(at('a.txt'), at(name), ENV)))).toStrictEqual(names.map(() => ({ refused: 'This name is too long for Windows, or has a sign in it that no name can have.' })));
   });
 });
