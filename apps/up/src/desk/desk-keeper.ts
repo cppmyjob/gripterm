@@ -6,6 +6,7 @@ import { here } from '../system/here';
 import type { Place } from '../terminals/place';
 import { Lines } from '../terminals/put-in';
 import { LastWords } from './last-words';
+import { StartQueue } from './start-queue';
 import { Stops } from './stops';
 import { Teller } from './teller';
 import { Whereabouts } from './whereabouts';
@@ -38,9 +39,6 @@ const terminalOn = (desk: Desk, address: Address): Terminal | undefined => find(
 
 /** Until a page has said how much room it has. */
 const USUAL_SIZE: Size = { cols: 120, rows: 30 };
-const AT_ONCE = 2;
-/** One that has not said a word by then may be asking something, and the others should not wait for the answer. */
-const LONGEST_START_MS = 10_000;
 const LOOK_AGAIN_MS = 500;
 const THE_PERSON_HERE: Author = { kind: 'person', at: 'here' };
 /** Before it is there an agent may ask something, whether it may work in this folder for example. What nobody can read is no proof either. */
@@ -73,10 +71,11 @@ export class DeskKeeper {
   private readonly _forbidden = new Set<string>();
   /** Those that are closed when their time is over. */
   private readonly _leaving = new Map<string, ReturnType<typeof setTimeout>>();
-  /** Already "starting" on the desk, and waiting for their turn. */
-  private readonly _queue: Address[] = [];
-  /** Those being started from the queue, and how each of them stops being one. */
-  private readonly _starting = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly _queue = new StartQueue((address) => {
+    const terminal = this._find(address);
+    if (terminal !== undefined) void this._start(terminal);
+    return terminal !== undefined;
+  });
   /** Looks once more whether what an agent wants closed is still in use. */
   private _wanted: ReturnType<typeof setTimeout> | undefined;
   private _over = false;
@@ -120,14 +119,14 @@ export class DeskKeeper {
       this._early.set(keyOf(terminal), []);
       this._queue.push(terminal);
     }
-    this._startNext();
+    this._queue.next();
   }
 
   /** So much room there is for a terminal on the page that shows it. */
   public room(size: Size): void {
     this._size = size;
     for (const key of new Set([...this._looking.values()].flatMap((keys) => [...keys]))) this._places.get(key)?.resize(size);
-    this._startNext();
+    this._queue.open();
   }
 
   public watch(page: string, address: Address, send: (part: ScreenPart) => void): void {
@@ -195,6 +194,7 @@ export class DeskKeeper {
     this._teller.stop();
     this._stops.stop();
     this._closings.stop();
+    this._queue.stop();
     clearTimeout(this._wanted);
     for (const timer of this._leaving.values()) clearTimeout(timer);
     for (const place of this._places.values()) place.close();
@@ -252,7 +252,7 @@ export class DeskKeeper {
     this._places.delete(key);
     this._early.delete(key);
     this._words.forget(terminal);
-    this._started(key);
+    this._queue.started(key);
   }
 
   /** Not under the hands of the person: whoever writes there keeps it. */
@@ -288,7 +288,7 @@ export class DeskKeeper {
 
   /** The next one in the queue can start, and this one gets what was kept for it as soon as it is there. */
   private _comesUp(address: Address, news: News): void {
-    if (this._find(address)?.state.kind !== 'starting') this._started(keyOf(address));
+    if (this._find(address)?.state.kind !== 'starting') this._queue.started(keyOf(address));
     if (news.kind === 'state' && !NOT_THERE_YET.has(news.state.kind)) this._arrives(address);
   }
 
@@ -371,23 +371,5 @@ export class DeskKeeper {
     this._stops.look(desk);
     this._closings.look(desk);
     this._closeWanted();
-  }
-
-  private _startNext(): void {
-    while (this._size !== null && !this._over && this._starting.size < AT_ONCE) {
-      const next = this._queue.shift();
-      if (next === undefined) return;
-      const terminal = this._find(next);
-      if (terminal === undefined) continue;
-      const key = keyOf(next);
-      this._starting.set(key, setTimeout(() => { this._started(key); }, LONGEST_START_MS));
-      void this._start(terminal);
-    }
-  }
-
-  /** Its place in the queue is free: it has said something, or has gone, or has been silent for too long. */
-  private _started(key: string): void {
-    clearTimeout(this._starting.get(key));
-    if (this._starting.delete(key)) this._startNext();
   }
 }

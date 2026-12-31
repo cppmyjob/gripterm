@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { type Address, type Agent, type Arrangement, type DIALS, type Desk, type Settings, type Terminal, USUAL_SETTINGS, type Way, keyOf, sameAddress, toClose, turned } from '@gripterm/core';
-import { type AgentView, type DeskLetter, type ProgramLetter, type Version, type WordsView, deskLetter } from '@gripterm/protocol';
+import type { Address, Agent } from '@gripterm/core';
+import { type AgentView, type DeskLetter, type Version, type WordsView, deskLetter } from '@gripterm/protocol';
 import { DeskKeeper } from './desk/desk-keeper';
+import { changes } from './desk/log-lines';
 import { startOrder } from './desk/start-order';
 import { Door } from './door/door';
 import { WithWhat } from './door/with-what';
@@ -37,14 +38,15 @@ import { dataFolder } from './storage/data-folder';
 import { DeskFile } from './storage/desk-file';
 import { Memo } from './storage/memo';
 import { onlyOne } from './storage/only-one';
-import { SettingsFile } from './storage/settings-file';
 import { Settled } from './storage/settled';
 import { here } from './system/here';
 import type { Elsewhere, Folders, Tortoises } from './system/system';
 import { KeptProgram } from './terminals/kept-program';
 import { Place } from './terminals/place';
+import type { Told } from './told';
 import { inWords } from './version';
 import { forgetTheAccount } from './window/browser';
+import { openSettings } from './window/open-settings';
 import { type AppWindow, WindowKeeper } from './window/window-keeper';
 
 const KEY_BYTES = 32;
@@ -68,23 +70,6 @@ export interface UpOptions {
   readonly say: (line: string) => void;
   /** Gives away how to stop the program from outside. */
   readonly onStop: (stop: (code: number, why?: string) => void) => void;
-}
-
-/** What a log may know about a terminal. */
-const inLog = ({ address, state }: Terminal): string => `terminal ${address.number}: ${state.kind}${state.kind === 'stopped' ? ` (code ${state.code ?? 'none'}${state.why === null ? '' : `, ${state.why}`})` : ''}`;
-
-/** Tells which terminals changed what they do, and which are not on the list any more. */
-function changes(): (desk: Desk) => readonly string[] {
-  let before = new Map<string, string>();
-  let due: readonly string[] = [];
-  return (desk) => {
-    const now = new Map(desk.terminals.map((terminal) => [keyOf(terminal.address), inLog(terminal)]));
-    const fresh = [...now].filter(([key, line]) => before.get(key) !== line).map(([, line]) => line);
-    const gone = [...before].filter(([key]) => !now.has(key)).map(([key, line]) => `${line.slice(0, line.indexOf(':'))}: closed${due.includes(key) ? ' by itself' : ''}`);
-    before = now;
-    due = toClose(desk).map(keyOf);
-    return [...fresh, ...gone];
-  };
 }
 
 /** Tells only what is not the same as the last time. */
@@ -112,12 +97,6 @@ async function gitOf(env: FullEnv): Promise<string | null> {
   return found !== null && await here.isRealGit(found.file, env) ? found.file : null;
 }
 
-interface Told {
-  readonly journal: Journal;
-  readonly complain: (words: string) => void;
-  /** To every page that is open. */
-  readonly tell: (letter: ProgramLetter) => void;
-}
 interface OpenDesk {
   readonly keeper: DeskKeeper;
   /** Answers what a page asks about the files of this computer. */
@@ -215,59 +194,6 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     conversations.end();
   };
   return { keeper, letter, running, answer, errands, door, end };
-}
-
-/** What was chosen the last time; null when somebody else holds the file. That costs the sizes, and nobody has to go without the agents for it. */
-function chosenBefore(file: SettingsFile, complain: (words: string) => void): Settings | null {
-  const usual = 'The settings could not be read, so everything has its usual size.';
-  try {
-    const { settings, putAside } = file.read(Date.now());
-    if (putAside !== null) complain(`${usual} They were put aside: ${putAside}`);
-    return settings;
-  } catch (error) {
-    complain(`${usual} What is changed now holds until the window is closed. ${String(error)}`);
-    return null;
-  }
-}
-
-interface OpenSettings {
-  readonly letter: () => ProgramLetter;
-  readonly inFront: () => Address | undefined;
-  readonly bringToFront: (terminal: Address) => void;
-  /** Nothing is written down any more. */
-  readonly end: () => void;
-  readonly turn: (setting: keyof typeof DIALS, way: Way) => void;
-  readonly arrange: (files: Arrangement) => void;
-  readonly openMarkdown: (how: Settings['markdown']) => void;
-}
-
-/** How big things are in the window, where they are and how they open. It holds for every page, and it is there the next time. */
-function openSettings(data: string, { complain, tell }: Told): OpenSettings {
-  const file = new SettingsFile(data);
-  const before = chosenBefore(file, complain);
-  // What could not be read is still there, and nobody writes over it.
-  const memo = new Memo('The settings', before === null ? { write: (): void => undefined } : file, complain);
-  let settings = before ?? USUAL_SETTINGS;
-  const letter = (): ProgramLetter => ({ kind: 'settings', settings });
-  const become = (next: Settings): void => {
-    settings = next;
-    memo.write(settings);
-    tell(letter());
-  };
-  // The page knows where it is, so nobody is told.
-  const bringToFront = (inFront: Address): void => {
-    if (settings.inFront !== undefined && sameAddress(settings.inFront, inFront)) return;
-    settings = { ...settings, inFront };
-    memo.write(settings);
-  };
-  return {
-    letter, bringToFront,
-    inFront: () => settings.inFront,
-    end: () => { memo.end(); },
-    turn: (setting, way) => { become(turned(settings, setting, way)); },
-    arrange: (files) => { become({ ...settings, files }); },
-    openMarkdown: (markdown) => { become({ ...settings, markdown }); },
-  };
 }
 
 /**
