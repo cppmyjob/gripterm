@@ -55,7 +55,7 @@ describe('the board', () => {
     await layBoard([cardWith(2, 'shop/code'), closedCard(9, 'shop/code', { note: 'ask Ann', forMs: 180_000 }), cardWith(1, 'blog/draft')]);
     await key('KeyA', ALT);
     expect(cells(root())).toStrictEqual(['shop/code: 2 9*', 'blog/draft: 1', '-: 4']);
-    expect([wordsIn(card(1)), wordsIn(card(2)), wordsIn(card(9)), wordsIn(card(4))]).toStrictEqual(['1 task 1 First Agent waits for you now Move', '2 task 2 First Agent free now Move First Agent tester free now', 'closed 9 First Agent closed 3 min ask Ann Move', '3 task 4 First Agent free now Put on a stage']);
+    expect([wordsIn(card(1)), wordsIn(card(2)), wordsIn(card(9)), wordsIn(card(4))]).toStrictEqual(['1 task 1 First Agent waits for you now Move', '2 task 2 First Agent free now Move First Agent tester free now', 'closed 9 First Agent closed 3 min ask Ann Go on Move', '3 task 4 First Agent free now Put on a stage']);
     expect([wordsIn(find('g-board .tools')), wordsIn(find('g-lane header', 'Shop')), wordsIn(find('.loose header'))]).toStrictEqual(['Board 4 terminals, 2 workflows', 'Shop 1 terminal, 1 closed ⋯', 'In no workflow Drag one to a stage']);
     expect([...root().querySelectorAll('g-board .calls:not(g-state-of)')].map((one) => (one as HTMLElement).dataset.card)).toStrictEqual(['1']);
     // The one below it asks now, and its card calls.

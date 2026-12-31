@@ -5,7 +5,8 @@ import { Sizes } from '../settings/sizes';
 import { isFirst } from '../terminals/presses';
 import { Board } from './board';
 import { CardView } from './card';
-import { type Card, isAt } from './cards';
+import { type Card, isAt, nameOf } from './cards';
+import { OTHER, OTHER_NAME, columnFor, inCounts, othersIn } from './columns';
 import { Carry } from './carry';
 import { Menu } from './menu';
 import { Moves } from './moves';
@@ -46,9 +47,9 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
     </header>
     @if (lane().wrong; as wrong) { <p class="wrong" role="alert"><strong>{{ lane().id }}.json cannot be read{{ wrong.line === null ? '' : ', line ' + wrong.line }}.</strong> {{ wrong.why }}{{ lane().workflow === null ? '' : ' The board shows it as it was before.' }}</p> }
     @if (isFolded()) {
-      <p class="folded">{{ inShort() }}</p>
+      <p class="folded">{{ inShort() }}{{ awaited() === '' ? '' : '. You wait for ' + awaited() }}</p>
     } @else if (lane().workflow; as flow) {
-      <div class="table" [class.stacked]="isStacked()" [class.pulled]="pull() !== null" [style.--cols]="tracks()" [style.--stages]="flow.stages.length" [class.alone]="flow.people.length === 0">
+      <div class="table" [class.stacked]="isStacked()" [class.pulled]="pull() !== null" [style.--cols]="tracks()" [style.--stages]="flow.stages.length" [class.alone]="others().length === 0">
         <div class="rails">
           @for (column of columns(); track $index; let place = $index) {
             <i class="rail" [class.own]="column.kind === 'own'">
@@ -56,20 +57,22 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
             </i>
           }
         </div>
-        @if (flow.people.length > 0) {
-          <div class="heads"><span></span><span class="who own" [class.busy]="cards().length > 0" title="It is your turn, or that of your agent">You</span>@for (who of flow.people; track who) { <span class="who" [title]="'It waits for ' + who">{{ who }}</span> }</div>
+        @if (others().length > 0) {
+          <div class="heads"><span></span>@for (head of heads(); track head.name) { <span class="who" [class.own]="$first" [class.busy]="head.isBusy" [title]="head.about">{{ head.name }}</span> }</div>
         }
         @for (stage of flow.stages; track stage.id; let place = $index) {
           <div class="step" [attr.data-stage]="stage.id" [style.grid-row]="place + 2">
-            <div class="stage" [class.optional]="stage.optional" [class.asks-first]="stage.askMe" [class.last]="$last" [class.hot]="isHot(stage.id)">
+            <div class="stage" [class.optional]="stage.optional" [class.asks-first]="stage.askMe" [class.last]="$last" [class.hot]="hot()?.stage === stage.id">
               <div class="box" [title]="toldOf(stage)"><span class="num">{{ place + 1 }}</span><b>{{ stage.name }}</b><span class="say">{{ stage.say }}</span></div>
             </div>
-            <ul class="cards own" data-cell="" [class.hot]="isHot(stage.id)" [attr.aria-label]="stage.name">
-              @for (card of cardsAt(stage.id); track card.number) { <li><g-card [card]="card" (enters)="enters.emit($event)" /></li> }
+            <ul class="cards own" data-cell="" [class.hot]="isHot(stage.id, null)" [attr.aria-label]="stage.name">
+              @for (card of cardsAt(stage.id, null); track card.number) { <li><g-card [card]="card" (enters)="enters.emit($event)" /></li> }
             </ul>
-            @for (who of flow.people; track who) {
-              <ul class="cards with" [attr.data-name]="who" [attr.aria-label]="stage.name + ', with ' + who">
+            @for (who of others(); track who) {
+              <ul class="cards with" [attr.data-cell]="who" [attr.data-name]="called(who)" [class.hot]="isHot(stage.id, who)" [attr.aria-label]="stage.name + (who === OTHER ? ', waits for something else' : ', with ' + who)">
                 @if (stage.with[who] !== undefined) { <li class="does" [class.part]="stage.with[who] === ''" [title]="stage.with[who] === '' ? who + ' takes part here' : ''">{{ stage.with[who] }}</li> }
+                @for (card of cardsAt(stage.id, who); track card.number) { <li><g-card [card]="card" (enters)="enters.emit($event)" /></li> }
+                @for (card of alsoAt(stage.id, who); track card.number) { <li><button type="button" class="stub" [title]="'It waits for ' + (who === OTHER ? 'something else' : who) + ' too. Its card stands with ' + card.awaits[0]?.who" (click)="isFirst($event) && board.show(card)">{{ nameOf(card) }}</button></li> }
               </ul>
             }
           </div>
@@ -89,12 +92,25 @@ export class Lane {
   protected readonly moves = inject(Moves);
   protected readonly isFirst = isFirst;
   protected readonly usualAt = usualAt;
+  protected readonly nameOf = nameOf;
+  protected readonly OTHER = OTHER;
   /** While somebody pulls at an edge. */
   protected readonly pull = signal<Pull | null>(null);
   protected readonly name = computed(() => this.lane().workflow?.name ?? this.lane().id);
   protected readonly isFolded = computed(() => this.board.folded().has(this.lane().id));
   protected readonly cards = computed(() => this.board.cards().filter(({ at }) => at?.workflow === this.lane().id));
-  protected readonly columns = computed(() => { const { workflow } = this.lane(); return workflow === null ? [] : columnsOf(workflow); });
+  /** Those who have a column beside that of the person. */
+  protected readonly others = computed(() => { const { workflow } = this.lane(); return workflow === null ? [] : othersIn(workflow, this.cards()); });
+  protected readonly columns = computed(() => (this.lane().workflow === null ? [] : columnsOf(this.others())));
+  /** What stands above the columns. */
+  protected readonly heads = computed(() => [
+    { name: 'You', about: 'It is your turn, or that of your agent', isBusy: this.cards().some((card) => this.board.columnOf(card) === null) },
+    ...this.others().map((who) => ({ name: this.called(who), about: who === OTHER ? 'It waits for something else: a release, another ticket' : `It waits for ${who}`, isBusy: this.cards().some((card) => this._isFor(card, who)) })),
+  ]);
+  /** "PM 2, QA": whom those here wait for. */
+  protected readonly awaited = computed(() => inCounts(this.cards()));
+  /** Where a card would go in this lane that is let go now. */
+  protected readonly hot = computed(() => { const target = this._carry.target(); return target?.at?.workflow === this.lane().id ? { stage: target.at.stage, who: target.who ?? null } : null; });
   protected readonly tracks = computed(() => tracksOf(this.columns(), { ...this.lane().workflow?.widths, ...this._pulled() }));
   protected readonly isStacked = computed(() => this._width() > 0 && this._width() < leastWidth(this.columns()));
   protected readonly counts = computed(() => {
@@ -131,14 +147,22 @@ export class Lane {
     inject(DestroyRef).onDestroy(() => { room.disconnect(); });
   }
 
-  protected cardsAt(stage: string): readonly Card[] {
-    return this.cards().filter((card) => isAt(card, this.lane().id, stage));
+  protected cardsAt(stage: string, who: string | null): readonly Card[] {
+    return this.cards().filter((card) => isAt(card, this.lane().id, stage) && this.board.columnOf(card) === who);
   }
 
-  /** A card would go here that is let go now. */
-  protected isHot(stage: string): boolean {
-    const at = this._carry.target()?.at;
-    return at?.workflow === this.lane().id && at.stage === stage;
+  /** Those who wait for this one too, but stand with another one. */
+  protected alsoAt(stage: string, who: string): readonly Card[] {
+    return this.cards().filter((card) => isAt(card, this.lane().id, stage) && this.board.columnOf(card) !== who && this._isFor(card, who));
+  }
+
+  protected isHot(stage: string, who: string | null): boolean {
+    const hot = this.hot();
+    return hot?.stage === stage && hot.who === who;
+  }
+
+  protected called(who: string): string {
+    return who === OTHER ? OTHER_NAME : who;
   }
 
   protected toldOf({ name, say, optional, askMe }: WorkflowView['stages'][number]): string {
@@ -185,6 +209,10 @@ export class Lane {
     const pull = this.pull();
     const held = pull === null || pull.isLetGo ? { place, from: null, was: this._now(), by: 0, isLetGo: false } : pull;
     this.pull.set({ ...held, by: held.by + by });
+  }
+
+  private _isFor({ awaits }: Card, who: string): boolean {
+    return awaits.some((one) => columnFor({ people: this.lane().workflow?.people ?? [] }, one.who) === who);
   }
 
   /** How wide the columns are now, whatever the file says. */

@@ -31,7 +31,7 @@ describe('the menu of a card', () => {
   it('has the stages with their numbers, the other workflows, and what else can be done. The card is there at once, and it is said with a way back', async () => {
     find('g-card[data-card="1"] .move').click();
     await page.whenStable();
-    expect([find('g-menu p').textContent, menu()]).toStrictEqual(['task 1 → Shop', ['Plan 1 it is here (off)', 'Code 2', 'Review 3', 'PR 4', 'Blog another workflow', 'In no workflow', 'Close the terminal Alt+X']]);
+    expect([find('g-menu p').textContent, menu()]).toStrictEqual(['task 1 → Shop', ['Plan 1 it is here (off)', 'Code 2', 'Review 3', 'PR 4', 'Blog another workflow', 'Waits for…', 'In no workflow', 'Close the terminal Alt+X']]);
     expect(document.activeElement?.textContent).toContain('Code');
     await choose('Review');
     expect([cells(root()), program.deeds, note()]).toStrictEqual([['shop/plan: 2', 'shop/code: 9*', 'shop/review: 1', '-: 3'], [{ kind: 'place', terminal: at(1), at: spot('review') }], null]);
@@ -57,7 +57,7 @@ describe('the menu of a card', () => {
     await page.whenStable();
     find('g-menu button', 'Review').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
     await page.whenStable();
-    expect([menu().length, program.deeds]).toStrictEqual([7, []]);
+    expect([menu().length, program.deeds]).toStrictEqual([8, []]);
   });
 
   it('is gone through with the arrows, and Escape, Tab or a press somewhere else shuts it. That press leads nowhere', async () => {
@@ -71,7 +71,7 @@ describe('the menu of a card', () => {
     await key('Digit1');
     (document.activeElement as HTMLElement).click();
     await key('KeyQ');
-    expect(menu().length).toBe(7);
+    expect(menu().length).toBe(8);
     await key('Escape');
     expect([menu(), document.activeElement === title(1), program.deeds]).toStrictEqual([[], true, []]);
     await key('KeyM');
@@ -89,7 +89,7 @@ describe('the menu of a card', () => {
     card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }));
     card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     await page.whenStable();
-    expect(menu().length).toBe(7);
+    expect(menu().length).toBe(8);
     card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
     card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     await page.whenStable();
@@ -108,7 +108,7 @@ describe('the menu of a card', () => {
   it('of a closed card has no terminal to close, and takes the card off the board', async () => {
     find('g-card[data-card="9"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     await page.whenStable();
-    expect(menu().slice(-2)).toStrictEqual(['Blog another workflow', 'Take it off the board']);
+    expect(menu().slice(-2)).toStrictEqual(['Waits for…', 'Take it off the board']);
     await choose('Take it off');
     expect(program.deeds).toStrictEqual([{ kind: 'take-off', terminal: at(9) }]);
     await layBoard([]);
@@ -314,5 +314,5 @@ it('without a workflow that can be read the menu has only what is about the card
   await layBoard([cardWith(1)], [{ ...SHOP, workflow: null, wrong: { why: 'It breaks off here.', line: 3 } }]);
   find('g-card[data-card="1"] .move').click();
   await page.whenStable();
-  expect([find('g-menu p').textContent, menu()]).toStrictEqual(['task 1', ['Close the terminal Alt+X']]);
+  expect([find('g-menu p').textContent, menu()]).toStrictEqual(['task 1', ['Waits for…', 'Close the terminal Alt+X']]);
 });

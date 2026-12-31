@@ -1,4 +1,4 @@
-import type { WorkflowView } from '@gripterm/protocol';
+import { OTHER, OTHER_NAME } from './columns';
 
 /** One column of a lane: the stages, the turn of the person, and that of each who takes part. */
 export interface Column {
@@ -16,7 +16,8 @@ const GUTTER = 14;
 /** Of a lane beside its columns, on both sides together. */
 const PADDING = 22;
 
-export const columnsOf = ({ people }: Pick<WorkflowView, 'people'>): readonly Column[] => [{ kind: 'stages', name: 'stages' }, { kind: 'own', name: 'own' }, ...people.map((name) => ({ kind: 'each', name } as const))];
+/** `others` are those who have a column beside that of the person. */
+export const columnsOf = (others: readonly string[]): readonly Column[] => [{ kind: 'stages', name: 'stages' }, { kind: 'own', name: 'own' }, ...others.map((who) => ({ kind: 'each', name: who === OTHER ? OTHER_NAME : who } as const))];
 
 const leastOf = ({ kind }: Column): number => (kind === 'own' ? USUAL.own : LEAST);
 

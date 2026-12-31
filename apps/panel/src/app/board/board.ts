@@ -4,6 +4,7 @@ import type { BoardLetter } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
 import { type Card, type Move, type Stand, cardsOf, lanesIn, standsOf, withMove } from './cards';
+import { holderOf } from './columns';
 
 /** A mouse that has not moved for so long rests. */
 const RESTS_AFTER_MS = 2000;
@@ -88,6 +89,23 @@ export class Board {
 
   public find(number: number | null): Card | null {
     return this.cards().find((card) => card.number === number) ?? null;
+  }
+
+  /** Those who take part where this card stands. */
+  public peopleAt({ at }: Pick<Card, 'at'>): readonly string[] {
+    return this.lanes().find(({ id }) => id === at?.workflow)?.workflow?.people ?? [];
+  }
+
+  /** In whose column it stands; null in the own one. */
+  public columnOf(card: Card): string | null {
+    return holderOf(card, { people: this.peopleAt(card) });
+  }
+
+  /** The person is led to this card. Its lane may be folded. */
+  public show({ number, at }: Card): void {
+    if (at !== null && this.folded().has(at.workflow)) this.fold(at.workflow);
+    this.chosen.set(number);
+    this.wantsKeys.set(number);
   }
 
   /** The mouse is on its way. */

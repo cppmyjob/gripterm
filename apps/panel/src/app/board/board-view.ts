@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, output } from '@angular/core';
 import type { Address } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { Keys } from '../look/this-system';
@@ -7,6 +7,7 @@ import { isFirst } from '../terminals/presses';
 import { Board } from './board';
 import { ByKeys } from './by-keys';
 import { CardView } from './card';
+import { inCounts } from './columns';
 import { Carry } from './carry';
 import { glides } from './glide';
 import { Lane } from './lane';
@@ -22,7 +23,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
   imports: [CardView, Keys, Lane, MenuList],
   template: `
     <div class="rolls" #rolls (scroll)="board.scrolledTo = rolls.scrollTop">
-      <div class="tools"><h2>Board</h2><p>{{ counts() }}</p></div>
+      <div class="tools"><h2>Board</h2><p>{{ counts() }}</p>@if (awaited(); as whom) { <button type="button" class="quiet" title="From one to the next" (click)="isFirst($event) && toNextAwaited()">You wait for {{ whom }}</button> }</div>
       @for (lane of board.lanes(); track lane.id) { <g-lane [lane]="lane" (enters)="enters.emit($event)" /> }
       <section class="loose" data-lane="" aria-label="In no workflow">
         <header><h3>In no workflow</h3><p>{{ hint() }}</p></header>
@@ -79,6 +80,9 @@ export class BoardView {
   protected readonly isHot = computed(() => this.carry.target()?.at === null && this.carry.ghost()?.card.closed === null);
   protected readonly hint = computed(() => (this.loose().length > 0 && this.board.lanes().some(({ workflow }) => workflow !== null) ? 'Drag one to a stage' : ''));
 
+  /** "PM 2, QA": whom the person waits for. */
+  protected readonly awaited = computed(() => inCounts(this.board.cards()));
+
   private readonly _desk = inject(Desk);
 
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -91,12 +95,18 @@ export class BoardView {
       // Without a card that has the keyboard the arrows are heard from here.
       if (!this._host.contains(document.activeElement)) this._host.focus({ preventScroll: true });
     });
+    effect(() => {
+      const opened = this.moves.opened();
+      if (opened !== null) this.enters.emit(opened);
+    });
     // Whatever was begun there has come to an end when they are somewhere else.
     inject(DestroyRef).onDestroy(() => {
       this.carry.drop();
       this.keys.letGo();
       this.menu.asked.set(null);
       this.moves.asking.set(null);
+      this.moves.leaveUnnamed();
+      this.moves.opened.set(null);
     });
   }
 
@@ -104,6 +114,13 @@ export class BoardView {
   protected pressed(event: KeyboardEvent): void {
     const isHere = event.target === document.body || (event.target instanceof Node && this._host.contains(event.target));
     if (isHere && this.keys.pressed(event)) event.preventDefault();
+  }
+
+  /** From one card that waits for somebody to the next one, round and round. */
+  protected toNextAwaited(): void {
+    const all = this.board.cards().filter(({ awaits }) => awaits.length > 0);
+    const next = all[(all.findIndex(({ number }) => number === this.board.chosen()) + 1) % all.length];
+    if (next !== undefined) this.board.show(next);
   }
 
   /** The window is another one, and nobody hears any more that Shift is let go. */

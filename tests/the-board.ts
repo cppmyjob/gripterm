@@ -50,7 +50,8 @@ const BEFORE = { x: 14, y: -4 };
 interface How { readonly before?: number; readonly holds?: boolean }
 
 const CARD = (number: number): string => `g-board [data-lane] [data-card="${number}"]`;
-const cellOf = (where: string): string => { const [lane = '', stage] = where.split('/'); return `g-board [data-lane="${lane}"] ${stage === undefined ? '' : `[data-stage="${stage}"] `}[data-cell]`; };
+/** "shop/plan" is the column of the person there, and "shop/plan/PM" that of PM. The last column is *. */
+const cellOf = (where: string): string => { const [lane = '', stage, who = ''] = where.split('/'); return `g-board [data-lane="${lane}"] ${stage === undefined ? '' : `[data-stage="${stage}"] `}[data-cell="${who}"]`; };
 
 /** What a person sees on the board and does there. */
 export class BoardHands {
@@ -64,12 +65,13 @@ export class BoardHands {
     return await this._window.page.locator('g-board').count() === 1;
   }
 
-  /** Who stands where, by the order of the board: "shop/code: 2 3", and "-: 5" for those in no workflow. A closed one has a star. */
+  /** Who stands where, by the order of the board: "shop/code: 2 3", "shop/code/PM: 4" with somebody else, and "-: 5" for those in no workflow. A closed one has a star. */
   public async cells(): Promise<readonly string[]> {
     return await this._window.page.evaluate(`[...document.querySelectorAll('g-board [data-cell]')].map((cell) => {
       const [lane, stage] = [cell.closest('[data-lane]').dataset.lane, cell.closest('[data-stage]')?.dataset.stage];
       const cards = [...cell.querySelectorAll('g-card')].map((card) => card.dataset.card + (card.classList.contains('closed') ? '*' : ''));
-      return cards.length === 0 ? '' : (stage === undefined ? '-' : lane + '/' + stage) + ': ' + cards.join(' ');
+      const who = cell.dataset.cell === '' ? '' : '/' + cell.dataset.cell;
+      return cards.length === 0 ? '' : (stage === undefined ? '-' : lane + '/' + stage + who) + ': ' + cards.join(' ');
     }).filter((cell) => cell !== '')`);
   }
 

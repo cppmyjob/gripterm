@@ -2,17 +2,20 @@ import { DOCUMENT, Injectable, inject } from '@angular/core';
 import type { Spot } from '@gripterm/core';
 import { Board } from './board';
 import { CardMenu } from './card-menu';
-import type { Card } from './cards';
+import { type Card, type Move, isAt } from './cards';
+import { OTHER } from './columns';
 import { Moves } from './moves';
 import { neighbour } from './where';
 
 /** These have keys of their own. */
 const OWN_KEYS = 'input, textarea, select, button:not(.title), [role=menu], [role=alertdialog], [role=separator]';
 const STEPS: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1 };
+/** To the column of the one before, or of the next. */
+const TURNS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
 
 const isHeldWithAnother = ({ altKey, ctrlKey, metaKey }: KeyboardEvent): boolean => altKey || ctrlKey || metaKey;
 
-/** What the keys do on the board: the arrows go from card to card, and with Shift they carry one. */
+/** What the keys do on the board: the arrows go from card to card, and with Shift they carry one: up and down to another stage, to the side to somebody else. */
 @Injectable()
 export class ByKeys {
   private readonly _document = inject(DOCUMENT);
@@ -28,7 +31,7 @@ export class ByKeys {
     if (isHeldWithAnother(event) || !(target instanceof Element) || target.closest(OWN_KEYS) !== null) return false;
     if (code === 'KeyM' && !shiftKey) return this._ask();
     if (!key.startsWith('Arrow')) return false;
-    if (shiftKey) this._carry(STEPS[key] ?? 0);
+    if (shiftKey) this._carry(key);
     else this._go(key);
     return true;
   }
@@ -38,10 +41,15 @@ export class ByKeys {
     const [card, move] = [this._carried, this._board.move()];
     this._carried = null;
     if (card === null || move?.number !== card.number) return;
-    const isBack = card.at?.workflow === move.at?.workflow && card.at?.stage === move.at?.stage;
-    if (isBack) this._board.move.set(null);
-    else void this._moves.put(card, move.at);
+    if (this._isBack(card, move)) this._board.move.set(null);
+    else void this._moves.put(card, { at: move.at, who: move.who });
     this._board.wantsKeys.set(card.number);
+  }
+
+  /** They have carried it to and fro, and it stands where it stood. */
+  private _isBack(card: Card, { at, who }: Move): boolean {
+    const isThere = at === null ? card.at === null : isAt(card, at.workflow, at.stage);
+    return isThere && (who === undefined || who === this._columnOf(card));
   }
 
   private _ask(): boolean {
@@ -59,14 +67,32 @@ export class ByKeys {
     this._board.wantsKeys.set(this._board.chosen());
   }
 
-  /** One stage up or down in its lane. It is seen there at once, and the program hears of it when Shift is let go. */
-  private _carry(by: number): void {
+  /** One stage up or down in its lane, or one column to the side. It is seen there at once, and the program hears of it when Shift is let go. */
+  private _carry(key: string): void {
     const card = this._board.outlined();
-    const next = card === null || by === 0 ? null : this._stageAfter(card, by);
+    const next = card === null || card.at === null ? null : this._next(card, key);
     if (card === null || next === null) return;
     this._carried ??= card;
-    this._board.move.set({ number: card.number, at: next });
+    this._board.move.set({ number: card.number, at: card.at, who: this._board.move()?.who, ...next });
     this._board.wantsKeys.set(card.number);
+  }
+
+  private _next(card: Card, key: string): Pick<Move, 'who'> | { readonly at: Spot } | null {
+    if (key in TURNS) return this._columnAfter(card, TURNS[key] ?? 0);
+    const at = this._stageAfter(card, STEPS[key] ?? 0);
+    return at === null ? null : { at };
+  }
+
+  /** Beside the person those who take part. What something else is that it waits for no arrow can say, so to the right of them there is nothing. */
+  private _columnAfter(card: Card, by: number): Pick<Move, 'who'> | null {
+    const all = [null, ...this._board.peopleAt(card)];
+    const column = this._columnOf(card);
+    const who = all[(column === OTHER ? all.length : all.indexOf(column)) + by];
+    return who === undefined ? null : { who };
+  }
+
+  private _columnOf(card: Card): string | null {
+    return this._board.columnOf(card);
   }
 
   /** Null when there is none in its lane, or when it stands in none. */

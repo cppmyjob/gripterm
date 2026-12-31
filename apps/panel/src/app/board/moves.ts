@@ -1,9 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { type Deed, type Spot, inTheMiddle } from '@gripterm/core';
+import { type Address, type Deed, type Spot, inTheMiddle, isSameName } from '@gripterm/core';
 import type { LaneView, TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { Board } from './board';
-import { type Card, isAt, nameOf } from './cards';
+import { type Card, type Move, isAt, nameOf } from './cards';
+import { OTHER } from './columns';
 
 /** Long enough to see that it was the wrong one. */
 const SHOWN_FOR_MS = 10_000;
@@ -15,27 +16,82 @@ interface Note {
   readonly at: number;
 }
 
+/** Where a card is put, before which other one, and into whose column. */
+export type Where = Omit<Move, 'number'>;
+
+/** The person is to write whom or what this card waits for, as it was before that. With a place it goes there when they have. */
+export interface Unnamed {
+  readonly card: Card;
+  readonly where: Where | null;
+}
+
 /** What a person does with the cards of the board. Each is one step that they can take back. */
 @Injectable()
 export class Moves {
   public readonly note = computed(() => { const note = this._note(); return note !== null && this._desk.clock().now - note.at < SHOWN_FOR_MS ? note : null; });
   /** The terminal of this card is in the middle of something, and the person is asked whether it shall really be closed. */
   public readonly asking = signal<number | null>(null);
+  public readonly naming = signal<Unnamed | null>(null);
+  /** A closed terminal goes on in this one, and nobody has led the person there yet. */
+  public readonly opened = signal<Address | null>(null);
 
   private readonly _desk = inject(Desk);
   private readonly _board = inject(Board);
   private readonly _note = signal<Note | null>(null);
 
-  /** The card is there at once. Among the others it goes before that one, to the end with null, or stays as it is when nothing is said. */
-  public async put(card: Card, at: Spot | null, before?: number | null): Promise<void> {
-    const move = { number: card.number, at, before };
-    const isThere = at === null ? card.at === null : isAt(card, at.workflow, at.stage);
+  /** The card is there at once. Among the others it goes before that one, to the end with null, or stays as it is when nothing is said. Nobody knows yet what something else is that it waits for: that is asked first, and it stands there meanwhile. */
+  public async put(card: Card, where: Where): Promise<boolean> {
+    const { at, before, who } = where;
+    const move = { number: card.number, ...where };
     // A closed one goes into no workflow only by leaving the board, and the program says so.
     if (at !== null || card.closed === null) this._board.move.set(move);
+    if (who === OTHER) { this.naming.set({ card, where }); return true; }
     const { machine } = card.address;
-    await this._do({ kind: 'place', terminal: card.address, at, ...(before === undefined ? {} : { before: before === null ? null : { machine, number: before } }) }, () => (isThere ? null : `${nameOf(card)} ${this._whereItIs(card, at)}`));
+    const isDone = await this._do({ kind: 'place', terminal: card.address, at, ...(before === undefined ? {} : { before: before === null ? null : { machine, number: before } }), ...(who === undefined ? {} : { who }) }, () => {
+      const said = this._whatHappens(card, where);
+      return said === '' ? null : `${nameOf(card)} ${said}`;
+    });
     // They may have moved the next one by now.
     this._board.move.update((now) => (now === move ? null : now));
+    return isDone;
+  }
+
+  /** The person waits for this one there from now on, or not any more. */
+  public async waitFor(card: Card, who: string, isOver: boolean): Promise<boolean> {
+    const isDone = await this._do({ kind: 'wait-for', terminal: card.address, who, isOver }, () => {
+      if (this._board.find(card.number) === null) return `${nameOf(card)} is done, and leaves the board`;
+      return `${nameOf(card)} ${isOver ? `does not wait for ${who} any more` : `waits for ${this._called(card, who)}`}`;
+    });
+    // It may stand in another column now.
+    this._board.wantsKeys.set(card.number);
+    return isDone;
+  }
+
+  /** They have written it. What the program does not take they can mend. */
+  public async nameIt({ card, where }: Unnamed, words: string): Promise<void> {
+    const isDone = where === null ? await this.waitFor(card, words, false) : await this.put(card, { ...where, who: words });
+    if (!isDone && where !== null) this._board.move.set({ number: card.number, ...where });
+    if (!isDone) return;
+    this.naming.set(null);
+    this._board.wantsKeys.set(card.number);
+  }
+
+  /** Without an answer nothing is noted, and the card is where it was. */
+  public leaveUnnamed(): void {
+    const naming = this.naming();
+    if (naming === null) return;
+    this.naming.set(null);
+    this._board.move.set(null);
+    this._board.wantsKeys.set(naming.card.number);
+  }
+
+  /** The conversation of a closed terminal goes on, or a fresh one begins in its place. */
+  public async goOn({ address }: Card, fresh: boolean): Promise<void> {
+    this._note.set(null);
+    const { refused, opened } = await this._desk.ask({ kind: 'go-on', terminal: address, fresh });
+    if (refused !== null) this._note.set({ words: refused, canUndo: false, at: Date.now() });
+    // Its card has gone by now, so that cannot lead there.
+    this.opened.set(opened);
   }
 
   public async undo(): Promise<void> {
@@ -67,10 +123,28 @@ export class Moves {
     await this._do({ kind: 'change-workflow', workflow: lane.id, change: { what: 'widths', widths } }, () => null);
   }
 
-  private _whereItIs({ closed }: Card, at: Spot | null): string {
-    if (at === null) return 'is in no workflow';
-    if (closed !== null && this._isLast(at)) return 'is done, and leaves the board';
-    return `is at \u201C${this._stages(at).find(({ id }) => id === at.stage)?.name ?? at.stage}\u201D`;
+  /** Empty when it is where it was. */
+  private _whatHappens(card: Card, { at, who }: Where): string {
+    const isThere = at === null ? card.at === null : isAt(card, at.workflow, at.stage);
+    const isWaiting = who === undefined ? card.awaits.length > 0 : who !== null;
+    if (card.closed !== null && this._isLast(at) && !isWaiting) return 'is done, and leaves the board';
+    return [isThere ? '' : this._whereItIs(at), this._whoseTurn(card, who)].filter((words) => words !== '').join(', and ');
+  }
+
+  private _whereItIs(at: Spot | null): string {
+    return at === null ? 'is in no workflow' : `is at \u201C${this._stages(at).find(({ id }) => id === at.stage)?.name ?? at.stage}\u201D`;
+  }
+
+  private _whoseTurn(card: Card, who: string | null | undefined): string {
+    const [first] = card.awaits;
+    if (who === undefined || (who === null && first === undefined)) return '';
+    if (who === null) return 'is with you again';
+    return first !== undefined && isSameName(first.who, who) ? '' : `waits for ${this._called(card, who)}`;
+  }
+
+  /** Somebody who takes part may be written with other large letters. */
+  private _called({ number }: Card, who: string): string {
+    return this._board.find(number)?.awaits.find((one) => isSameName(one.who, who))?.who ?? who;
   }
 
   private _stages(at: Spot): NonNullable<LaneView['workflow']>['stages'] {
@@ -81,8 +155,8 @@ export class Moves {
     return at !== null && this._stages(at).at(-1)?.id === at.stage;
   }
 
-  /** `words` are asked for when it is done and the board has changed. */
-  private async _do(deed: Deed, words: () => string | null): Promise<void> {
+  /** `words` are asked for when it is done and the board has changed. Tells whether it is. */
+  private async _do(deed: Deed, words: () => string | null): Promise<boolean> {
     this._note.set(null);
     this._board.rests();
     const { refused } = await this._desk.ask(deed);
@@ -90,5 +164,6 @@ export class Moves {
     this._board.rests();
     const said = refused ?? words();
     this._note.set(said === null ? null : { words: said, canUndo: refused === null, at: Date.now() });
+    return refused === null;
   }
 }

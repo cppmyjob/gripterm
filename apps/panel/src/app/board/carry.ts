@@ -1,6 +1,7 @@
 import { DOCUMENT, DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Board } from './board';
 import type { Card } from './cards';
+import { OTHER } from './columns';
 import { Moves } from './moves';
 import { type Point, type Target, targetAt } from './where';
 
@@ -96,7 +97,10 @@ export class Carry {
   private _letGo(card: Card): void {
     const [target, isLifted] = [this.target(), this.ghost() !== null];
     this.drop();
-    if (isLifted && target !== null) void this._moves.put(card, target.at, target.before);
+    if (!isLifted || target === null) return;
+    const { at, before, who } = target;
+    // In the last column it waits for something already, and that is not asked again.
+    void this._moves.put(card, { at, before, ...(who === undefined || (who === OTHER && this._board.columnOf(card) === OTHER) ? {} : { who }) });
   }
 
   /** Also while the mouse rests there. */

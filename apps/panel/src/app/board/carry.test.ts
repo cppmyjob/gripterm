@@ -45,7 +45,7 @@ describe('a card in the hand', () => {
     await moves(140, 210);
     expect([ghost(), hot(), find('g-card[data-card="1"]').classList.contains('lifted'), find('.gap').style.top]).toStrictEqual(['130px 200px 200px', ['stage hot', 'cards own hot'], true, '195px']);
     await letsGo();
-    expect([ghost(), hot(), cells(root()), placed()]).toStrictEqual([null, [], ['shop/code: 1 2', '-: 3'], [{ kind: 'place', terminal: at(1), at: { workflow: 'shop', stage: 'code' }, before: at(2) }]]);
+    expect([ghost(), hot(), cells(root()), placed()]).toStrictEqual([null, [], ['shop/code: 1 2', '-: 3'], [{ kind: 'place', terminal: at(1), at: { workflow: 'shop', stage: 'code' }, before: at(2), who: null }]]);
   });
 
   it('to let go is no press: it leads into no terminal, and the next press does', async () => {

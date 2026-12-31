@@ -1,5 +1,5 @@
 import { type TerminalState, reasonShown } from '@gripterm/core';
-import type { ReasonView, TerminalView } from '@gripterm/protocol';
+import type { AwaitedView, ReasonView, TerminalView } from '@gripterm/protocol';
 
 const SECOND = 1000;
 const MINUTE = 60_000;
@@ -91,7 +91,10 @@ export function toHear(terminal: ToHear, passed: number): string | null {
 
 /** It was opened for some work, and that is done. */
 export const FINISHED = 'finished';
-type Said = Pick<TerminalView, 'forMs' | 'reason' | 'state'> & Partial<Pick<TerminalView, 'canGo'>>;
+type Said = Pick<TerminalView, 'forMs' | 'reason' | 'state'> & Partial<Pick<TerminalView, 'canGo' | 'turn'>>;
+
+const NAMES = new Intl.ListFormat('en');
+export const namesOf = (awaits: readonly AwaitedView[]): string => NAMES.format(awaits.map(({ who }) => who));
 
 /** What the agent says of itself, in one word. Whether it works or a command it has left behind makes no difference to somebody who waits for the end. */
 function wordOf({ state, canGo = false }: Said, isAskedBelow: boolean): string {
@@ -100,8 +103,10 @@ function wordOf({ state, canGo = false }: Said, isAskedBelow: boolean): string {
   return wordsFor(state.kind === 'waiting' && isAskedBelow ? { ...state, about: null } : state);
 }
 
-/** What stands beside a name: why the person should come, or what the agent says of itself; and for how long that has been so. What it asks may stand below that, and then it is not said twice. */
+/** What stands beside a name: whom the person waits for there, why they should come, or what the agent says of itself; and for how long that has been so. What it asks may stand below that, and then it is not said twice. */
 export function inWords(terminal: Said, { now, passed }: { readonly now: number; readonly passed: number }, isAskedBelow = false): { readonly word: string; readonly time: string } {
+  const { turn = null } = terminal;
+  if (turn !== null) return { word: `waits for ${namesOf(turn)}`, time: howLong(Math.max(...turn.map(({ forMs }) => forMs)) + passed) };
   const why = reasonShown(terminal);
   const ms = (why?.forMs ?? terminal.forMs) + passed;
   const time = howLong(ms);

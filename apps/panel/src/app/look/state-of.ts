@@ -28,7 +28,7 @@ import { FINISHED, inOneRow, inWords } from '../terminals/words';
     :host(.calls) { color: var(--wait); font-weight: 600; }
     :host(.calls) i { border: 2px solid var(--wait); background: var(--wait); }
   `,
-  host: { '[attr.data-state]': 'terminal().state.kind', '[class.marked]': 'isMarked()', '[class.calls]': 'calls()', '[class.finished]': 'says().word === FINISHED' },
+  host: { '[attr.data-state]': 'terminal().turn === null ? terminal().state.kind : "idle"', '[class.marked]': 'isMarked()', '[class.calls]': 'calls()', '[class.finished]': 'says().word === FINISHED' },
 })
 export class StateOf {
   public readonly terminal = input.required<TerminalView>();

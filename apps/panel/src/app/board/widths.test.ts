@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { columnsOf, leastWidth, pulled, tracksOf, usualAt } from './widths';
 
-const COLUMNS = columnsOf({ people: ['PM', 'QA'] });
+const COLUMNS = columnsOf(['PM', 'QA']);
 
 describe('the columns of a lane', () => {
   it('are the stages, that of the person, and one for everybody who takes part. The own one has what the others leave', () => {
     expect(COLUMNS.map(({ name }) => name)).toStrictEqual(['stages', 'own', 'PM', 'QA']);
     expect(tracksOf(COLUMNS, { PM: 200, QA: 5 })).toBe('minmax(104px, 210px) minmax(236px, 1fr) minmax(104px, 200px) minmax(104px, 104px)');
-    expect([leastWidth(COLUMNS), leastWidth(columnsOf({ people: [] }))]).toStrictEqual([22 + 14 + 104 + 236 + 104 + 104, 22 + 14 + 104 + 236]);
+    expect([leastWidth(COLUMNS), leastWidth(columnsOf([]))]).toStrictEqual([22 + 14 + 104 + 236 + 104 + 104, 22 + 14 + 104 + 236]);
   });
 
   it.each<[string, number, number, readonly number[], object]>([

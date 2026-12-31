@@ -1,5 +1,5 @@
-import { type Address, type Spot, groupOf, mainsOf } from '@gripterm/core';
-import type { BoardLetter, CardView, LaneView, TerminalView } from '@gripterm/protocol';
+import { type Address, type Spot, groupOf, isSameName, mainsOf, needsThePerson } from '@gripterm/core';
+import type { AwaitedView, BoardLetter, CardView, LaneView, TerminalView } from '@gripterm/protocol';
 
 /** Where a card stands, by the number of its terminal. */
 export interface Stand {
@@ -8,6 +8,8 @@ export interface Stand {
   readonly at: Spot | null;
   /** It stands there only because its stage is gone from the file. */
   readonly isGone: boolean;
+  /** Whom the person waits for there. It stands in the column of the first of them. */
+  readonly awaits: readonly AwaitedView[];
 }
 
 /** A terminal that stands in the list by itself, or first in its group; or what is left of one that was closed. */
@@ -27,6 +29,8 @@ export interface Move {
   readonly number: number;
   readonly at: Spot | null;
   readonly before?: number | null | undefined;
+  /** To the column of this one: null is that of the person, and it stays in its own when nothing is said. */
+  readonly who?: string | null | undefined;
 }
 
 const numberOf = ({ address }: { readonly address: Address }): number => address.number;
@@ -36,7 +40,7 @@ export function standsOf(terminals: readonly TerminalView[], letter: BoardLetter
   const [mains, live] = [new Set(mainsOf(terminals).map(numberOf)), new Set(terminals.map(numberOf))];
   const told = (letter?.cards ?? []).filter((card) => mains.has(numberOf(card)) || (card.closed !== null && !live.has(numberOf(card))));
   const known = new Set(told.map(numberOf));
-  return [...told.map(({ address, at, isGone }) => ({ number: address.number, at, isGone })), ...[...mains].filter((number) => !known.has(number)).map((number) => ({ number, at: null, isGone: false }))];
+  return [...told.map(({ address, at, isGone, awaits }) => ({ number: address.number, at, isGone, awaits })), ...[...mains].filter((number) => !known.has(number)).map((number) => ({ number, at: null, isGone: false, awaits: [] }))];
 }
 
 /** The same with what is known about each now. */
@@ -51,11 +55,19 @@ export function cardsOf(stands: readonly Stand[], terminals: readonly TerminalVi
   });
 }
 
+/** From the one who had it first to this one, as the program will have it. */
+function handedTo(awaits: readonly AwaitedView[], who: string): readonly AwaitedView[] {
+  const isIt = (one: AwaitedView): boolean => isSameName(one.who, who);
+  const [first, ...others] = awaits;
+  return first !== undefined && isIt(first) ? awaits : [awaits.find(isIt) ?? { who, forMs: 0 }, ...others.filter((one) => !isIt(one))];
+}
+
 /** As it will be when the program has heard of this. */
-export function withMove(stands: readonly Stand[], { number, at, before }: Move): readonly Stand[] {
+export function withMove(stands: readonly Stand[], { number, at, before, who }: Move): readonly Stand[] {
   const one = stands.find((stand) => stand.number === number);
   if (one === undefined) return stands;
-  const moved = { ...one, at, isGone: false };
+  const awaits = typeof who === 'string' ? handedTo(one.awaits, who) : who === null ? [] : one.awaits;
+  const moved = { ...one, at, isGone: false, awaits };
   if (before === undefined || before === number) return stands.map((stand) => (stand === one ? moved : stand));
   const rest = stands.filter((stand) => stand !== one);
   const next = rest.findIndex((stand) => stand.number === before);
@@ -70,4 +82,6 @@ export function lanesIn(lanes: readonly LaneView[], order: readonly string[]): r
 
 /** The name of a card, whether its terminal is there or not. */
 export const nameOf = ({ terminal, closed }: Pick<Card, 'closed' | 'terminal'>): string => terminal?.name ?? closed?.name ?? '';
+/** It needs the person, or one of those below it does. */
+export const callsOf = ({ terminal, under }: Pick<Card, 'terminal' | 'under'>): boolean => [...(terminal === null ? [] : [terminal]), ...under].some((one) => needsThePerson(one));
 export const isAt = ({ at }: Stand, lane: string, stage: string): boolean => at?.workflow === lane && at.stage === stage;

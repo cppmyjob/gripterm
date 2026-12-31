@@ -19,7 +19,7 @@ describe('who has a card', () => {
 
   it('knows its number in the list, and those below it', () => {
     const terminals = [terminal(3), terminal(1, undefined, { group: 1 }), terminal(2, undefined, { group: 1 })];
-    const cards = cardsOf([...standsOf(terminals, letter), { number: 77, at: null, isGone: false }], terminals, letter);
+    const cards = cardsOf([...standsOf(terminals, letter), { number: 77, at: null, isGone: false, awaits: [] }], terminals, letter);
     expect(cards.map(({ number, place, under, closed }) => [number, place, under.map(({ name }) => name), closed?.name])).toStrictEqual([[3, 1, [], undefined], [9, null, [], 'closed 9'], [1, 2, ['task 2'], undefined]]);
     expect(cards.map(nameOf)).toStrictEqual(['task 3', 'closed 9', 'task 1']);
     expect(cards.map((card) => isAt(card, 'shop', 'plan'))).toStrictEqual([false, true, false]);
@@ -27,14 +27,22 @@ describe('who has a card', () => {
 });
 
 describe('a card that is put somewhere is there before the program has heard of it', () => {
-  const stands = [1, 2, 3].map((number) => ({ number, at: null, isGone: number === 1 }));
+  const stands = [1, 2, 3].map((number) => ({ number, at: null, isGone: number === 1, awaits: [] }));
   const at = { workflow: 'shop', stage: 'code' };
 
   it.each([
     [{ number: 1, at }, [1, 2, 3]], [{ number: 1, at, before: 1 }, [1, 2, 3]], [{ number: 1, at, before: 3 }, [2, 1, 3]], [{ number: 3, at, before: 1 }, [3, 1, 2]], [{ number: 1, at, before: null }, [2, 3, 1]], [{ number: 1, at, before: 8 }, [2, 3, 1]],
   ])('%o', (move, order) => {
     const after = withMove(stands, move);
-    expect([numbers(after), after.find(({ number }) => number === move.number)]).toStrictEqual([order, { number: move.number, at, isGone: false }]);
+    expect([numbers(after), after.find(({ number }) => number === move.number)]).toStrictEqual([order, { number: move.number, at, isGone: false, awaits: [] }]);
+  });
+
+  it('in the column of somebody else: from the one who had it first to this one, and nobody is waited for in that of the person', () => {
+    const waits = (...who: readonly string[]): object => ({ number: 1, at, isGone: false, awaits: who.map((one, place) => ({ who: one, forMs: place })) });
+    const two = [waits('PM', 'QA')] as Parameters<typeof withMove>[0];
+    expect(['PM', 'qa', 'Ann', null, undefined].map((who) => withMove(two, { number: 1, at, who })[0]?.awaits)).toStrictEqual([
+      [{ who: 'PM', forMs: 0 }, { who: 'QA', forMs: 1 }], [{ who: 'QA', forMs: 1 }], [{ who: 'Ann', forMs: 0 }, { who: 'QA', forMs: 1 }], [], [{ who: 'PM', forMs: 0 }, { who: 'QA', forMs: 1 }],
+    ]);
   });
 
   it('and one that has gone is not there', () => {

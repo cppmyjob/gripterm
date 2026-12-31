@@ -10,6 +10,8 @@ type Box = Pick<DOMRect, 'height' | 'left' | 'top' | 'width'>;
 /** Where a card would go that is let go now. */
 export interface Target {
   readonly at: Spot | null;
+  /** Whose column that is: null is that of the person. Left out in no workflow, where nobody has one. */
+  readonly who?: string | null;
   /** The card it would stand before; null behind all of them. */
   readonly before: number | null;
   /** A line between the cards there; null where there is no other. */
@@ -35,15 +37,32 @@ function gapIn(cell: Element, { x, y }: Point, carried: number): Pick<Target, 'b
   return { before: next?.number ?? null, gap: isStack ? { left, top: across, width, height: LINE } : { left: along, top, width: LINE, height } };
 }
 
+/** The stage at this height. Below the last one it is that one. */
+function stepAt(lane: Element, { y }: Point): HTMLElement | undefined {
+  const steps = [...lane.querySelectorAll<HTMLElement>('[data-stage]')];
+  return steps.find((one) => y < one.getBoundingClientRect().bottom) ?? steps.at(-1);
+}
+
+/** The column at this point. Beside all of them, and between two rows, it is that of the person. */
+function cellAt(step: Element, { x, y }: Point): HTMLElement | null {
+  const cells = [...step.querySelectorAll<HTMLElement>('[data-cell]')];
+  const isIn = (cell: Element): boolean => { const { left, right, top, bottom } = cell.getBoundingClientRect(); return x >= left && x < right && y >= top && y < bottom; };
+  return cells.find(isIn) ?? cells[0] ?? null;
+}
+
+const spotOf = (lane: HTMLElement, step: HTMLElement): Spot => ({ workflow: lane.dataset.lane ?? '', stage: step.dataset.stage ?? '' });
+
 /** What lies there: a stage of a lane, or the lane of those that are in no workflow; null where no card can stand. */
 export function targetAt(document: Document, point: Point, carried: number): Target | null {
   const lane = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-lane]');
   if (lane === null || lane === undefined) return null;
-  const steps = [...lane.querySelectorAll<HTMLElement>('[data-stage]')];
-  const step = steps.find((one) => point.y < one.getBoundingClientRect().bottom) ?? steps.at(-1);
-  const cell = (step ?? lane).querySelector('[data-cell]');
+  const step = stepAt(lane, point);
+  const cell = cellAt(step ?? lane, point);
   if (cell === null) return null;
-  return { at: step === undefined ? null : { workflow: lane.dataset.lane ?? '', stage: step.dataset.stage ?? '' }, ...gapIn(cell, point, carried) };
+  const gap = gapIn(cell, point, carried);
+  if (step === undefined) return { at: null, ...gap };
+  const { cell: who = '' } = cell.dataset;
+  return { at: spotOf(lane, step), who: who === '' ? null : who, ...gap };
 }
 
 const WAYS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
