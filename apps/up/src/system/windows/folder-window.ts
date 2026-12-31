@@ -1,7 +1,7 @@
 import type { FolderChoice } from '@gripterm/protocol';
-import type { FullEnv } from '../programs/environment';
+import type { FullEnv } from '../../programs/environment';
 import { CHOOSE } from './choose-folder';
-import { askWindows } from './windows';
+import { askWindows } from './ask-windows';
 
 const NOT_OPENED: FolderChoice = { folder: null, refused: 'Windows did not open its window for folders. Write the folder here instead.' };
 

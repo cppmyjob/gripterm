@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { askWindows } from './windows';
+import { askWindows } from './ask-windows';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'gripterm-windows-'));
 afterAll(() => { rmSync(folder, { recursive: true, force: true }); });

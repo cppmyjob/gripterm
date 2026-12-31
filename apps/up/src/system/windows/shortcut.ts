@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import type { FullEnv } from '../programs/environment';
-import { askWindows } from './windows';
+import type { FullEnv } from '../../programs/environment';
+import { askWindows } from './ask-windows';
 
 /** The usual way to make a shortcut writes question marks for every letter that is not of the alphabet of this Windows. The Explorer knows them all, but it only changes a shortcut that is there. */
 const MAKE = `$folder = if ($env:GRIPTERM_DESKTOP) { $env:GRIPTERM_DESKTOP } else { [Environment]::GetFolderPath('Desktop') }

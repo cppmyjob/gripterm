@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { FolderWindow } from './folder-window';
-import type { askWindows as realAsk } from './windows';
+import type { askWindows as realAsk } from './ask-windows';
 
 /** No test opens a window in front of somebody. The real one is tried in tests/folder-window.test.ts, where nobody sees it. */
 const askWindows = vi.hoisted(() => vi.fn<typeof realAsk>());
-vi.mock('./windows', () => ({ askWindows }));
+vi.mock('./ask-windows', () => ({ askWindows }));
 
 let folders = new FolderWindow({}, '');
 beforeEach(() => {

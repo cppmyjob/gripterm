@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises';
 import type { NotNow } from '@gripterm/core';
-import type { FullEnv } from '../programs/environment';
-import { askWindows } from './windows';
+import type { FullEnv } from '../../programs/environment';
+import { askWindows } from './ask-windows';
 
 /**
  * The Recycle Bin of Windows, asked in the way that can only move a file there.

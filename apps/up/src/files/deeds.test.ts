@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import * as bin from '../system/recycle';
+import * as bin from '../system/windows/recycle';
 import { deeds } from './deeds';
 import { Reach } from './reach';
 

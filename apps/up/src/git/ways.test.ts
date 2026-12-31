@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import type { NotNow } from '@gripterm/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FullEnv } from '../programs/environment';
-import type { Login } from '../system/tortoise';
+import type { Login } from '../system/windows/tortoise';
 import { NOBODY, at, closeShops, copy, openShops, others, set, standsAt } from '../testing/shops';
 import { AboutServers } from './about-servers';
 import { Git } from './git';

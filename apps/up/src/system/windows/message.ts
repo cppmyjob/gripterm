@@ -1,5 +1,5 @@
-import type { FullEnv } from '../programs/environment';
-import { askWindows } from './windows';
+import type { FullEnv } from '../../programs/environment';
+import { askWindows } from './ask-windows';
 
 const WARNING = 48;
 const ABOVE_THE_OTHERS = 4096;

@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { NotNow } from '@gripterm/core';
 import type { Question } from '@gripterm/protocol';
-import type { FullEnv } from '../programs/environment';
+import type { FullEnv } from '../../programs/environment';
 
 /** Editors that go to a line, by the command a person would type and by the program that is behind it. */
 const EDITORS = [['code.cmd', 'Code.exe'], ['cursor.cmd', 'Cursor.exe'], ['windsurf.cmd', 'Windsurf.exe'], ['codium.cmd', 'VSCodium.exe']] as const;

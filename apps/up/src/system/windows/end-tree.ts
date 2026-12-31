@@ -1,5 +1,5 @@
-import type { FullEnv } from '../programs/environment';
-import { askWindows } from './windows';
+import type { FullEnv } from '../../programs/environment';
+import { askWindows } from './ask-windows';
 
 /**
  * A program that was started out of sight has a console of its own, which nobody sees, and

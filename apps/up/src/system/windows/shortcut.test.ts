@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { shortcut } from './shortcut';
-import { askWindows } from './windows';
+import { askWindows } from './ask-windows';
 
 /** Letters no single alphabet of Windows has together. */
 const NAME = 'a \u043F\u0430\u043F\u043A\u0430 \u4F60';

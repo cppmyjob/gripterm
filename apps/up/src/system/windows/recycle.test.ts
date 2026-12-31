@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recycle } from './recycle';
-import * as windows from './windows';
+import * as windows from './ask-windows';
 
 const ENV = process.env as Record<string, string>;
 let root = '';

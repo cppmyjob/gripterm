@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { ask } from '../programs/ask';
-import type { FullEnv } from '../programs/environment';
+import { ask } from '../../programs/ask';
+import type { FullEnv } from '../../programs/environment';
 
 const SHELL = 'System32/WindowsPowerShell/v1.0';
 /** Somebody may be reading or choosing. */

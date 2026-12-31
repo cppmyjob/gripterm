@@ -1,6 +1,6 @@
 import type { NotNow } from '@gripterm/core';
 import type { FullEnv } from '../programs/environment';
-import type { Login } from '../system/tortoise';
+import type { Login } from '../system/windows/tortoise';
 import type { AboutServers } from './about-servers';
 import { type Git, NO_TIDYING, STOPPED, goingEnvironment } from './git';
 import { ASKS_FOR_BRANCHES, branchesIn, withoutGone } from './history';

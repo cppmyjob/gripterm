@@ -1,7 +1,7 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endTree } from './end-tree';
-import { PATIENT } from '../testing/patience';
+import { PATIENT } from '../../testing/patience';
 
 vi.setConfig(PATIENT);
 

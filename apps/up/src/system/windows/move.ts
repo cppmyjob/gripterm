@@ -1,6 +1,6 @@
 import type { NotNow } from '@gripterm/core';
-import type { FullEnv } from '../programs/environment';
-import { askWindows } from './windows';
+import type { FullEnv } from '../../programs/environment';
+import { askWindows } from './ask-windows';
 
 /** The usual ways of Node put a folder in the place of a file without a word. This one, without the sign to replace, moves nothing to a name that is taken, whoever took it a moment ago. */
 const MOVE = `Add-Type -Namespace Gripterm -Name Files -MemberDefinition '[DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern bool MoveFileExW(string from, string to, uint how);'

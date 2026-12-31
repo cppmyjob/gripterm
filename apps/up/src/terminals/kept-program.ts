@@ -1,7 +1,7 @@
 import { type ChildProcess, fork } from 'node:child_process';
 import type { Size } from '@gripterm/protocol';
 import type { Program } from '../programs/ask';
-import { Keys } from './as-keys';
+import { Keys } from '../system/windows/as-keys';
 import type { FromKeeper, ToKeeper } from './keeper-messages';
 
 /** A keeper that has not gone by then is taken away, and its terminal with it. */

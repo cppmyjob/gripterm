@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AGENTS } from './agents';
-import { FolderWindow } from './system/folder-window';
-import type { showMessage as realMessage } from './system/message';
-import type { shortcut as realShortcut } from './system/shortcut';
+import { FolderWindow } from './system/windows/folder-window';
+import type { showMessage as realMessage } from './system/windows/message';
+import type { shortcut as realShortcut } from './system/windows/shortcut';
 import type { UpOptions } from './up';
 import type { update as realUpdate } from './update/update';
 
@@ -11,8 +11,8 @@ const update = vi.hoisted(() => vi.fn<typeof realUpdate>());
 /** No test puts anything on the desktop of somebody, or a message in front of them. */
 const shortcut = vi.hoisted(() => vi.fn<typeof realShortcut>());
 const showMessage = vi.hoisted(() => vi.fn<typeof realMessage>());
-vi.mock('./system/shortcut', () => ({ shortcut }));
-vi.mock('./system/message', () => ({ showMessage }));
+vi.mock('./system/windows/shortcut', () => ({ shortcut }));
+vi.mock('./system/windows/message', () => ({ showMessage }));
 vi.mock('./up', () => ({ up }));
 vi.mock('./update/update', () => ({ update }));
 const { main } = await import('./main');

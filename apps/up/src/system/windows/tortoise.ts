@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { NotNow } from '@gripterm/core';
-import { ask } from '../programs/ask';
-import type { FullEnv } from '../programs/environment';
+import { ask } from '../../programs/ask';
+import type { FullEnv } from '../../programs/environment';
 import { starter } from './elsewhere';
 
 /** Which of the two: one for git, one for Subversion. */

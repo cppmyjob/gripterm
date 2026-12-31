@@ -1,7 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import type { NotNow } from '@gripterm/core';
 import type { FullEnv } from '../programs/environment';
-import { endTree } from '../system/end-tree';
+import { endTree } from '../system/windows/end-tree';
 import { Turns } from './turns';
 import { inWords } from './words';
 

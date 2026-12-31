@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Tortoises, registryOf } from './tortoise';
-import { PATIENT } from '../testing/patience';
+import { PATIENT } from '../../testing/patience';
 
 vi.setConfig(PATIENT);
 
