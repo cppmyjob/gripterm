@@ -1,137 +1,47 @@
-name: check
-on: [push, pull_request]
+name: mac-trial
+on:
+  push:
+    branches: [mac-trial]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  check:
+  codex:
     strategy:
       fail-fast: false
       matrix:
-        # Linux joins with the relay.
-        os: [windows-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      # The one action here that is not GitHub's own, so it is held to a commit: v4.4.0.
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
-      # No library runs a script while it is installed, so this one has not got the right it needs.
-      - if: runner.os == 'macOS'
-        run: chmod +x node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds/darwin-*/spawn-helper
-      - run: pnpm check
-
-  package:
-    # Not on Windows: a file that is made there forgets which program in it may be run on a Mac.
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      file: ${{ steps.package.outputs.file }}
-      releases: ${{ steps.package.outputs.releases }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          # What is built here is published, so nothing comes from an earlier run.
-          package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - id: package
-        run: node harness/release/run.ts pack "$ADDRESS" "$BEFORE"
-        env:
-          ADDRESS: ${{ github.server_url }}/${{ github.repository }}
-          BEFORE: ${{ github.event.before }}
-      - uses: actions/upload-artifact@v7
-        with:
-          path: ${{ steps.package.outputs.file }}
-          archive: false
-          if-no-files-found: error
-
-  clean:
-    # What a person has who installs it: the oldest Node we promise, with the npm it brings, and nothing of ours.
-    needs: package
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-15-intel, macos-26-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps: &installed
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - uses: actions/download-artifact@v8
-        with:
-          name: ${{ needs.package.outputs.file }}
-      - run: |
-          npm install --global "./$FILE"
-          version="${FILE#gripterm-}"
-          node tests/clean-machine.ts "${version%.tgz}" "$GITHUB_SHA"
-        shell: bash
-        env:
-          FILE: ${{ needs.package.outputs.file }}
-
-  apple:
-    # The same on a Mac with an Apple processor. GitHub has few of them, and one that does not come in a quarter of an hour is given up: so no version waits for this.
-    needs: package
-    runs-on: macos-26
-    continue-on-error: true
-    timeout-minutes: 15
-    steps: *installed
-
-  whole:
-    # The program as a person has it, with the real agents and an invented model. On Windows the computer of the owner does this before the push, and nobody has a Mac.
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3]
-    # The Intel ones with macOS 26 stop answering now and then (actions/runner-images#15596).
+        again: [1, 2, 3, 4]
     runs-on: macos-15-intel
-    timeout-minutes: 40
+    timeout-minutes: 24
+    env:
+      OUT: ${{ github.workspace }}/out/again-${{ matrix.again }}
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
       - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          package-manager-cache: false
+        with: { node-version: 24, package-manager-cache: false }
       - run: pnpm install --frozen-lockfile
-      - run: chmod +x node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds/darwin-*/spawn-helper
-      - run: pnpm build
-      # The ones docs/MEASURED.md tells of. A new version of somebody else holds up no release.
-      - run: npm install --global @anthropic-ai/claude-code@2.1.358 @openai/codex@0.129.0
-      - run: node node_modules/vitest/vitest.mjs run --config harness/whole.config.ts --maxWorkers=2 --shard="$PART/3"
-        env:
-          PART: ${{ matrix.part }}
-
-  publish:
-    # The only job npm takes a version from. It builds nothing, has no library, and serves one branch.
-    needs: [check, package, clean, whole]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.package.outputs.releases == 'true'
+      - shell: bash
+        timeout-minutes: 18
+        run: |
+          mkdir -p "$OUT"
+          chmod +x node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds/darwin-*/spawn-helper
+          pnpm build > "$OUT/build.log" 2>&1 || true
+          npm install -g @anthropic-ai/claude-code@2.1.358 @openai/codex@0.129.0 > "$OUT/install.log" 2>&1
+          for n in 1 2 3; do node node_modules/vitest/vitest.mjs run --config harness/whole.config.ts --maxWorkers=2 tests/files.test.ts tests/list.test.ts >> "$OUT/end.txt" 2>&1 || true; done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "again-${{ matrix.again }}", path: out }
+  collect:
+    needs: codex
+    if: always()
     runs-on: ubuntu-latest
-    # npm looks at a new version for minutes, and at times for much longer.
-    timeout-minutes: 75
-    permissions:
-      contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          # npm of Node 22 does not know this way of publishing yet.
-          node-version: 24
-          package-manager-cache: false
       - uses: actions/download-artifact@v8
-        with:
-          name: ${{ needs.package.outputs.file }}
-      - run: node harness/release/run.ts publish "./$FILE"
-        env:
-          FILE: ${{ needs.package.outputs.file }}
+        with: { path: found, merge-multiple: true }
+      - shell: bash
+        run: |
+          rm -rf results && mkdir results && cp -r found/* results/ && rm -rf found
+          git add -A results
+          git -c user.name=cpp -c user.email= commit -q -m "What the trial has found" --author="cpp <>"
+          git push
