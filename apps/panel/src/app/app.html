@@ -7,7 +7,7 @@
   @if (sheets.unsaved(); as unsaved) {
     @if (unsaved.length > 0) { <button type="button" class="settings unsaved" [title]="unsaved.join('\n')" (click)="showUnsaved()">{{ unsaved.length }} not saved</button> }
   }
-  @if (unsent()[0]; as next) { <button type="button" class="settings unsent" [title]="unsentOf()" (click)="showUnsent(next)">{{ unsent().length }} {{ unsent().length === 1 ? 'message' : 'messages' }} not sent</button> }
+  @if (unsent.all()[0]; as next) { <button type="button" class="settings unsent" [title]="unsent.names()" (click)="showUnsent(next)">{{ unsent.all().length }} {{ unsent.all().length === 1 ? 'message' : 'messages' }} not sent</button> }
   <button type="button" class="settings" [attr.aria-pressed]="files().open" (mousedown)="$event.preventDefault()" (click)="showFiles(!files().open)">Files @if (errands.words(); as words) { <span class="busy">{{ words }}</span> } <kbd>{{ 'Alt+F' | keys }}</kbd></button>
   <button type="button" class="settings" [attr.aria-expanded]="doing.adjusting()" (mousedown)="$event.preventDefault()" (click)="doing.adjusting.set(!doing.adjusting())">Settings <kbd>{{ 'Ctrl+,' | keys }}</kbd></button>
 </header>
