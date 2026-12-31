@@ -9,7 +9,7 @@ const ones: TheOne[] = [];
 const somewhere = (): string => path.join(tmpdir(), `gripterm-one-${randomUUID()}`);
 afterEach(async () => { await Promise.all(ones.splice(0).map(async (one) => { await one.leave(); })); });
 
-async function first(folder: string, asked: () => void = () => undefined): Promise<TheOne> {
+async function first(folder: string, asked: Parameters<typeof onlyOne>[1] = () => undefined): Promise<TheOne> {
   const one = await onlyOne(folder, asked);
   if (one === null) throw new Error('somebody is there already');
   ones.push(one);
@@ -20,8 +20,17 @@ it('the second one asks the first to show itself, and is told that it is not alo
   const folder = somewhere();
   let asked = 0;
   await first(folder, () => { asked += 1; });
-  expect(await onlyOne(folder, () => undefined)).toBeNull();
+  const stays = vi.fn();
+  expect(await onlyOne(folder, () => undefined, stays)).toBeNull();
   await expect.poll(() => asked, { timeout: 40_000 }).toBe(1);
+  expect(stays.mock.calls).toStrictEqual([[false]]);
+});
+
+it('the second one hears that the window of the first stands before the person now', async () => {
+  const folder = somewhere();
+  await first(folder, async () => await Promise.resolve(true));
+  const stays = vi.fn();
+  expect([await onlyOne(folder, () => undefined, stays), stays.mock.calls, await somebodyStays(folder)]).toStrictEqual([null, [[true]], true]);
 });
 
 it('the second one waits for a first that is on its way out, and then takes its place', async () => {

@@ -5,11 +5,19 @@ import type { Readable, Writable } from 'node:stream';
 import { writeWhole } from '../../storage/whole-file';
 import type { AppWindow } from '../../window/window-keeper';
 import type { BrowserStart } from '../system';
+import { toFront } from './to-front';
 
 /** The browser hears here, and there it speaks. Nobody else on this computer can. */
 const PIPES = { hears: 3, speaks: 4 };
 const END_OF_A_LETTER = '\0';
-const WATCH = { id: 1, method: 'Target.setDiscoverTargets', params: { discover: true } };
+const WATCH = { method: 'Target.setDiscoverTargets', params: { discover: true } };
+/** A window that lies in the Dock comes out of it. */
+const show = (targetId: string): Question => ({ method: 'Target.activateTarget', params: { targetId } });
+
+interface Question {
+  readonly method: string;
+  readonly params: object;
+}
 
 interface Letter {
   readonly method?: string;
@@ -57,15 +65,25 @@ export function startBrowser({ browser, args, env, folder, address }: BrowserSta
     isClosed = true;
     program.kill();
   });
+  let asked = 0;
+  const ask = (question: Question): void => {
+    asked += 1;
+    into.write(`${JSON.stringify({ id: asked, ...question })}${END_OF_A_LETTER}`);
+  };
   // It may be gone already, or may never have been there.
   into.on('error', () => undefined);
-  into.write(`${JSON.stringify(WATCH)}${END_OF_A_LETTER}`);
+  ask(WATCH);
   return {
     onEnd: (listener) => {
       program.once('error', () => { listener(null); });
       program.once('exit', () => { listener(isClosed ? 0 : null); });
     },
     close: () => { program.kill(); },
+    comes: async () => {
+      if (ours === null || program.pid === undefined) return false;
+      ask(show(ours));
+      return await toFront(program.pid);
+    },
     // A company may have forbidden that line.
     saysNothing: () => ours === null,
   };

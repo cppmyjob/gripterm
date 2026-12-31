@@ -98,9 +98,16 @@ describe('when the program ends', () => {
 });
 
 describe('somebody asks for the window again', () => {
-  it('the old one goes away without a word and a new one opens', () => {
+  it('the window comes before all others where a program may do that, and stays where it is where only the person may', async () => {
+    const may = new WindowKeeper({ open: () => ({ onEnd: () => undefined, close: () => undefined, comes: async () => await Promise.resolve(true) }), closed: () => undefined, failed: () => undefined });
+    expect([await may.comes(true), await keeper.comes(true), opened.length]).toStrictEqual([false, false, 1]);
+    may.start();
+    expect(await may.comes(true)).toBe(true);
+  });
+
+  it('the old one goes away without a word and a new one opens', async () => {
     keeper.connected();
-    keeper.again();
+    expect(await keeper.comes(false)).toBe(false);
     opened[0]?.end(0);
     expect(opened[0]?.closed).toBe(true);
     expect([happened, opened.length]).toStrictEqual([[], 2]);

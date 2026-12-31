@@ -278,9 +278,9 @@ export async function up(options: UpOptions): Promise<number> {
   const data = dataFolder(options.env, options.home);
   const journal = new Journal(data);
   const complain = (words: string): void => { options.say(words); journal.write(words); };
-  let showItself: (() => void) | null = null;
-  const one = await onlyOne(data, () => { showItself?.(); });
-  if (one === null) { options.say('Gripterm is open already, or it is being updated.'); return 0; }
+  let showItself: (() => Promise<boolean>) | null = null;
+  const one = await onlyOne(data, (): Promise<boolean> | undefined => showItself?.(), (isShown) => { if (!isShown) options.say('Gripterm is open already, or it is being updated.'); });
+  if (one === null) return 0;
 
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
@@ -311,7 +311,7 @@ export async function up(options: UpOptions): Promise<number> {
     },
     failed: (why) => { complain(why); end(1); },
   });
-  showItself = (): void => { if (visitors.size === 0) window.again(); };
+  showItself = async () => await window.comes(visitors.size > 0);
   options.onStop((code, why) => {
     if (why !== undefined) complain(`Gripterm has to stop: ${why}`);
     end(code);

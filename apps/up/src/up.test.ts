@@ -128,7 +128,10 @@ describe('what may go wrong', () => {
     void start();
     await openPage();
     await start();
-    expect(windows).toHaveLength(1);
+    expect([windows.length, said]).toStrictEqual([1, ['Gripterm is open already, or it is being updated.']]);
+    for (const window of windows) window.comes = true;
+    await start();
+    expect([windows.length, said.length]).toStrictEqual([1, 1]);
   });
 
   it('the list cannot be read: the person hears where it is now', async () => {

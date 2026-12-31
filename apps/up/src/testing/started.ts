@@ -46,6 +46,8 @@ interface TestWindow {
   readonly address: string;
   readonly end: (code: number) => void;
   closed: boolean;
+  /** It may come before all others when somebody looks for it. */
+  comes: boolean;
 }
 
 /** A page, as far as the program can tell. */
@@ -96,9 +98,9 @@ export async function start(over: Partial<UpOptions> = {}): Promise<number> {
     keeperFile: fileURLToPath(new URL('raw-keeper.mjs', import.meta.url)), pageFolder: path.join(home, 'page'),
     openWindow: (address) => {
       const listeners: ((code: number) => void)[] = [];
-      const window = { address, end: (code: number): void => { for (const listener of listeners) listener(code); }, closed: false };
+      const window = { address, end: (code: number): void => { for (const listener of listeners) listener(code); }, closed: false, comes: false };
       windows.push(window);
-      return { onEnd: (listener) => { listeners.push(listener); }, close: () => { window.closed = true; } };
+      return { onEnd: (listener) => { listeners.push(listener); }, close: () => { window.closed = true; }, comes: async () => await Promise.resolve(window.comes) };
     },
     folders: { ask: async (near) => { chooses.push(near); return await Promise.resolve({ folder: `${near}/chosen`, refused: null }); }, close: () => { chooses.push('nobody'); } },
     tortoises: { nameFor: async (keeper) => await Promise.resolve(keeper === 'git' ? 'TortoiseGit' : null), login: async () => await Promise.resolve(null), open: async (keeper, folder) => { opened.push(`${keeper} ${folder}`); return await Promise.resolve({}); } },
