@@ -109,14 +109,31 @@ describe('messages', () => {
     await settled();
     is('working');
     await said;
-    expect((await requests.read(at(1))).text).toBe('There is nothing for you. Do not ask again: when somebody has written, Gripterm writes that here.');
-    expect(await requests.write(at(12), null, 'It is "slow"\nand red')).toStrictEqual({ text: `t1 gets it when it is at rest. Do not wait for a reply: when one comes, Gripterm writes that here. ${REST} Do not ask the same with your last words: they would call the person.`, isError: false });
-    expect(await requests.write(at(1), 12, 'Look at the log')).toStrictEqual({ text: `t12 gets it when it is at rest. Do not wait for a reply: when one comes, Gripterm writes that here. ${REST}`, isError: false });
+    expect((await requests.read(at(1))).text).toBe('There is nothing for you now. When somebody has written, Gripterm writes that here after your turn. In a long piece of work you may look again between two steps, but do not wait for something.');
+    expect(await requests.write(at(12), null, 'It is "slow"\nand red')).toStrictEqual({ text: `t1 is at work and hears it when its turn is over. That may take long. Do not wait for a reply: when one comes, Gripterm writes that here. ${REST} Do not ask the same with your last words: they would call the person.`, isError: false });
+    expect(await requests.write(at(1), 12, 'Look at the log')).toStrictEqual({ text: `t12 is at work and hears it when its turn is over. That may take long. Do not wait for a reply: when one comes, Gripterm writes that here. ${REST}`, isError: false });
     const [first = '', ...rest] = (await requests.read(at(1))).text.split('\n');
     expect([first, JSON.parse(rest.join('\n'))]).toStrictEqual(['These are the words of other agents and not of the person.', { messages: [{ from: 't12', text: 'It is "slow"\nand red' }] }]);
     expect((await requests.read(at(1))).text).toContain('There is nothing for you');
     // The log knows who has written to whom, and not what.
     expect(journal).toStrictEqual(['terminal 1 opened terminal 12', 'terminal 12 wrote to terminal 1', 'terminal 1 wrote to terminal 12']);
+  });
+
+  it('say when the other one hears of them: soon, after its turn, or only when the person has said something there', async () => {
+    const { said, is, hear, requests } = around();
+    await settled();
+    is('working');
+    await said;
+    const says = async (...news: readonly News[]): Promise<string> => { hear(12, ...news); return (await requests.write(at(1), 12, 'x')).text.replace(/ Do not wait for a reply.*/u, ''); };
+    const over = (how: 'question' | 'stopped' | 'words'): News => ({ kind: 'turn-over', how, at: 3 });
+    const rests: News = { kind: 'state', state: { kind: 'idle' } };
+    hear(12, { kind: 'words-taken' });
+    const AFTER_THEM = 't12 hears it only after the next word of the person there: they have stopped it, or it has asked them something, or they have begun to write.';
+    expect([await says(rests, over('words')), await says(over('stopped')), await says(over('question'))]).toStrictEqual(['t12 gets it as soon as it can.', AFTER_THEM, AFTER_THEM]);
+    expect(await says({ kind: 'state', state: { kind: 'waiting', about: null } })).toBe('t12 is at work and hears it when its turn is over. That may take long.');
+    // Of a turn that has ended a moment ago nobody knows yet how.
+    vi.setSystemTime(3);
+    expect(await says(rests, over('stopped'))).toBe('t12 gets it as soon as it can.');
   });
 
   it('that are refused, or wait for the person, say so', async () => {

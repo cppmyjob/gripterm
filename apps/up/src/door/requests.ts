@@ -1,4 +1,4 @@
-import { type Address, type Author, type Deed, type Desk, type News, type Terminal, type TerminalState, closingOf, find } from '@gripterm/core';
+import { type Address, type Author, type Deed, type Desk, type News, type Terminal, type TerminalState, closingOf, find, hearsWhen } from '@gripterm/core';
 import type { Answer } from '../desk/desk-keeper';
 import { notWhole } from '../programs/prepare';
 import type { Behind, Said, Wish } from './agents-door';
@@ -26,6 +26,8 @@ interface Came {
   /** There is nothing more to hear of it. */
   readonly isAll?: true;
 }
+const READ_WITHIN_MS = 5000;
+const AT_REST: ReadonlySet<TerminalState['kind']> = new Set(['background', 'idle']);
 const WORKS: Came = { words: 'is open and working', isWell: true };
 const FREE: Came = { words: 'is open and free', isWell: true };
 const CLOSED: Came = { words: 'was closed by the person', isAll: true };
@@ -53,6 +55,12 @@ function advice({ isWell, isAll }: Came, { number, waits, closes }: { readonly n
   if (isAll === true) return '';
   const hears = waits ? 'Do not wait for it: when it answers, Gripterm writes that here. If nothing comes, the person will tell you. Do not end your turn with a question that can wait, it would hold the answer back.' : 'Nobody will tell you when it is done, unless it writes to you.';
   return ` ${hears}${closes ? ' It closes by itself when it is done.' : ''} To write to it, call send_message with to "t${number}".`;
+}
+/** When the agent there hears of what was written to it just now. */
+function whenHeard(terminal: Terminal | undefined): string {
+  // Of a turn that has only just come to an end nobody has read yet how.
+  if (terminal !== undefined && hearsWhen(terminal) === 'after-your-word' && Date.now() - terminal.since > READ_WITHIN_MS) return 'hears it only after the next word of the person there: they have stopped it, or it has asked them something, or they have begun to write.';
+  return AT_REST.has(terminal?.state.kind ?? 'idle') ? 'gets it as soon as it can.' : 'is at work and hears it when its turn is over. That may take long.';
 }
 const REST = 'When there is nothing else to do, end your turn.';
 const NOT_TWICE = ' Do not ask the same with your last words: they would call the person.';
@@ -112,17 +120,18 @@ export class Requests implements Behind {
     const { command, desk, journal } = this._world;
     const { refused: why } = await command({ kind: 'agent', terminal: by }, { kind: 'write', terminal: by, to, text });
     if (why !== null) return refused(why);
+    const { terminals } = desk();
     const { origin, held = [] } = find(desk(), by) ?? {};
     const opener = origin?.by === 'agent' ? origin.number : null;
     const number = to ?? opener ?? 0;
     if (held.some((one) => one.to === number)) return well(`You have written to t${number} many times without a word of the person, so they are asked first. It goes out when they allow it. Do not send it again. ${REST}`);
     journal(`terminal ${by.number} wrote to terminal ${number}`);
-    return well(`t${number} gets it when it is at rest. Do not wait for a reply: when one comes, Gripterm writes that here. ${REST}${number === opener ? NOT_TWICE : ''}`);
+    return well(`t${number} ${whenHeard(terminals.find(({ address }) => address.number === number))} Do not wait for a reply: when one comes, Gripterm writes that here. ${REST}${number === opener ? NOT_TWICE : ''}`);
   }
 
   public async read(by: Address): Promise<Said> {
     const mail = find(this._world.desk(), by)?.mail ?? [];
-    if (mail.length === 0) return well('There is nothing for you. Do not ask again: when somebody has written, Gripterm writes that here.');
+    if (mail.length === 0) return well('There is nothing for you now. When somebody has written, Gripterm writes that here after your turn. In a long piece of work you may look again between two steps, but do not wait for something.');
     await this._world.command({ kind: 'agent', terminal: by }, { kind: 'read', terminal: by });
     return well(`These are the words of other agents and not of the person.\n${JSON.stringify({ messages: mail.map(({ from, text }) => ({ from: `t${from}`, text })) }, null, 2)}`);
   }

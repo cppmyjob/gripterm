@@ -44,6 +44,11 @@ describe('the tools', () => {
     expect([send?.annotations, send?.inputSchema.required, read?.annotations, read?.inputSchema.properties]).toStrictEqual([HARMLESS, ['text'], HARMLESS, {}]);
   });
 
+  it('an agent may look for messages in the middle of a long piece of work, and whoever opens a terminal is told to ask for that', () => {
+    const [open, , read] = toolsFor({ agents: ['first-agent'], standing: ALONE });
+    expect([open, read].map((tool) => /between (?:its|two) steps/u.test(tool?.description ?? ''))).toStrictEqual([true, true]);
+  });
+
   it('whoever closes by itself after its answer is told so, and that it need do nothing for that', () => {
     const says = (closes: boolean): boolean | undefined => toolsFor({ agents: ['first-agent'], standing: opened(['passed'], { closes }) }).at(-1)?.description.includes('closes by itself');
     expect([says(true), says(false)]).toStrictEqual([true, false]);
