@@ -28,6 +28,9 @@ const answers = (desk: Desk, number = 12): Desk => does(desk, { kind: 'answer', 
 const numbers = (desk: Desk): readonly number[] => toClose(desk).map(({ number }) => number);
 const closing = ({ terminals }: Desk): ReturnType<typeof closingOf> => { const one = terminals.find(({ address }) => address.number === 12); return one === undefined ? null : closingOf(terminals, one); };
 
+/** Number 12 has opened one in the days when it still could. */
+const withAnOldOne = (desk: Desk): Desk => ({ ...desk, terminals: [...desk.terminals, { address: at(20), name: 'older', agent: 'first-agent', folder: '/', state: { kind: 'working' }, since: 1, conversation: null, group: 1, origin: { by: 'agent', number: 12, name: 'the test' } }] });
+
 describe('a terminal that is to close by itself', () => {
   it('does so when its answer is given and its turn is over, whatever it has left running there, and also when its program has ended, in the middle of that turn or later', () => {
     const answered = answers(opened());
@@ -52,7 +55,7 @@ describe('a terminal that is to close by itself', () => {
     ['the person has said something there', hears(answers(opened()), 12, { kind: 'answered' }, ...rests())],
     ['the person has begun to write there', hears(answers(opened()), 12, ...rests(), { kind: 'line', isBegun: true })],
     ['the person has noted something on it', hears(does(answers(opened()), { kind: 'note', terminal: at(12), note: 'look at this' }), 12, ...rests())],
-    ['one that it has opened itself is not done', hears(does(answers(opened()), opens({ closes: undefined }), agentIn(12)), 12, ...rests())],
+    ['one that it has opened itself, before that was forbidden, is not done', hears(withAnOldOne(answers(opened())), 12, ...rests())],
     ['the person has brought it back', does(does(hears(answers(opened()), 12, ...rests()), { kind: 'let-go', terminal: at(12) }), { kind: 'bring-back', terminal: at(12) })],
     ['the person has started its program again', does(hears(answers(opened()), 12, ...rests(), { kind: 'ended', code: 0, why: null }), { kind: 'restart', terminal: at(12), fresh: false })],
     ['the person has gone to another conversation there', hears(answers(opened()), 12, ...rests(), { kind: 'conversation', id: 'one' }, { kind: 'conversation', id: 'other', byThePerson: true })],

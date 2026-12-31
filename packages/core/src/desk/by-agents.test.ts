@@ -21,8 +21,6 @@ describe('a terminal an agent opens', () => {
     const after = deskAfter(command(desk(terminal(1, { name: 'SHOP-101' }), terminal(2)), open({ answers: ['passed', 'failed'] })));
     expect(read(after)).toBe('1 (50) 2');
     expect(after.terminals[1]).toMatchObject({ name: 'the test', agent: 'second-agent', folder: '/tests', firstWords: '/run-it SHOP-101', origin: { by: 'agent', number: 1, name: 'SHOP-101' }, expects: ['passed', 'failed'], written: { name: 'the test' } });
-    const third = deskAfter(command(after, open(), agentIn(50)));
-    expect([read(third), third.terminals[2]?.origin, third.terminals[2]?.expects]).toStrictEqual(['1 (50) (51) 2', { by: 'agent', number: 50, name: 'the test' }, undefined]);
   });
 
   it('needs a name, and one that somebody has gets a number, also when that one was closed a moment ago', () => {

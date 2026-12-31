@@ -258,11 +258,6 @@ describe('an agent that writes again and again without the person', () => {
     const thirty = times(30, DESK, once);
     expect(why(command(thirty, opens, agentIn(2)))).toBe('Agents have opened 30 terminals here one after the other without a word of the person. Do not try again. Tell them.');
     expect(why(command(hears(thirty, 2, { kind: 'answered' }), opens, agentIn(2)))).toBeNull();
-    // Nor can they go on for ever when each of them opens the next one and closes.
-    const next = (desk: Desk): Desk => { const last = desk.nextNumber - 1; const after = does(desk, opens, agentIn(last === 20 ? 2 : last)); return last === 20 ? after : does(after, { kind: 'close', terminal: at(last) }); };
-    const chain = times(30, { ...DESK, nextNumber: 21 }, next);
-    const newest = chain.nextNumber - 1;
-    expect([newest, why(command(chain, opens, agentIn(newest))) !== null, why(command(hears(chain, newest, { kind: 'answered' }), opens, agentIn(newest)))]).toStrictEqual([50, true, null]);
   });
 
   it('does not ask as long as its own program has ended: there it would have to go on first', () => {
