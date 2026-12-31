@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inTheTerminal } from '../testing/look';
-import { ALT, find, key, lay, openPage, page, press, program, root } from '../testing/open-page';
+import { ALT, find, inFront, key, lay, openPage, page, press, program, root } from '../testing/open-page';
 import { marked, terminal } from '../testing/pretend-connection';
 
 beforeEach(async () => {
@@ -58,6 +58,16 @@ describe('a question nobody will answer', () => {
     expect([offered().length, program.deeds]).toStrictEqual([2, []]);
     await click();
     expect([offered(), program.deeds]).toStrictEqual([[], [{ kind: 'dismiss', terminal: HERE }]]);
+  });
+
+  it('takes no second press with it: the next row or "New terminal" has come under the mouse by then, and does nothing', async () => {
+    await lay([marked(1, 'asks'), terminal(2)]);
+    await click();
+    for (const words of ['task 2', 'New terminal']) {
+      find('g-terminal-list button', words).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+      await page.whenStable();
+    }
+    expect([inFront(), root().querySelector('g-new-terminal')]).toStrictEqual(['task 1', null]);
   });
 
   it('and the way to do so are in sight, also in a list that is longer than the window', async () => {

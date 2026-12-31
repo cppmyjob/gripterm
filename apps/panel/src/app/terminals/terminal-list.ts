@@ -32,7 +32,7 @@ interface Offers {
         <li #row draggable="true" [class.under]="number === 0" [class.lifted]="isLifted(terminal)" [class.gap]="gap() === place" [class.gap-after]="$last && gap() === place + 1" (dragstart)="lift($event, terminal)" (dragend)="letGo()">
           @let words = below().get(keyOf(terminal.address));
           @let says = inWords(terminal, desk.clock(), words !== undefined || number === 0);
-          <button type="button" class="row" [gIntoSight]="terminal === desk.chosen()" [attr.aria-current]="terminal === desk.chosen()" [attr.data-state]="terminal.state.kind" [class.marked]="reasonShown(terminal) !== null" [class.calls]="needsThePerson(terminal)" [class.finished]="says.word === FINISHED" [title]="terminal.name + ' (t' + terminal.address.number + ')'" (click)="choose.emit(terminal.address)">
+          <button type="button" class="row" [gIntoSight]="terminal === desk.chosen()" [attr.aria-current]="terminal === desk.chosen()" [attr.data-state]="terminal.state.kind" [class.marked]="reasonShown(terminal) !== null" [class.calls]="needsThePerson(terminal)" [class.finished]="says.word === FINISHED" [title]="terminal.name + ' (t' + terminal.address.number + ')'" (click)="isFirst($event) && choose.emit(terminal.address)">
             @if (number > 0) { <span class="place">{{ number }}</span> }
             <span class="name">{{ terminal.name }}</span>
             @let agent = desk.agentOf(terminal.agent);
@@ -61,7 +61,7 @@ interface Offers {
         }
       }
     </ol>
-    <button type="button" class="new" (click)="startNew.emit()">New terminal <kbd>Alt+N</kbd></button>
+    <button type="button" class="new" (click)="isFirst($event) && startNew.emit()">New terminal <kbd>Alt+N</kbd></button>
   `,
   styles: `
     :host { display: flex; flex-direction: column; min-height: 0; background: var(--side); }
@@ -132,6 +132,7 @@ export class TerminalList {
   public readonly gathered = output<Address>();
 
   protected readonly desk = inject(Desk);
+  protected readonly isFirst = isFirst;
   protected readonly keyOf = keyOf;
   protected readonly reasonShown = reasonShown;
   protected readonly needsThePerson = needsThePerson;
