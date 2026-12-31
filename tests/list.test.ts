@@ -179,7 +179,8 @@ describe('the list in the real window, with a real agent', () => {
     await page.keyboard.press('Backspace');
     await page.waitForTimeout(1500);
     await page.keyboard.press('Alt+1');
-    expect(await unsent.count()).toBe(0);
+    // On a busy computer the agent takes its time to draw its line without the letter.
+    await expect.poll(async () => await unsent.count(), SOON).toBe(0);
     await goThere();
     await page.keyboard.type('fix the cart', { delay: 45 });
     await page.keyboard.press('Alt+1');
