@@ -4,6 +4,10 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fileNamed } from './named-files';
 import { Reach } from './reach';
+import { ON_WINDOWS } from '../testing/this-system';
+
+/** Elsewhere that stroke may stand in the middle of a name. */
+const AS_WINDOWS_WRITES = (way: string): string => (ON_WINDOWS ? way.replaceAll('/', '\\') : way);
 
 let root = '';
 const at = (way: string): string => path.join(root, way);
@@ -25,21 +29,21 @@ const named = async (words: string, over: Partial<Parameters<typeof fileNamed>[1
 
 describe('which file somebody means', () => {
   it('a whole path, one from the home, one from the folder', async () => {
-    expect(await Promise.all([at('api/README.md'), '~/notes.md', 'docs/plan.md', 'docs\\plan.md'].map(async (words) => await named(words)))).toStrictEqual(['api/README.md', 'home/notes.md', 'shop/docs/plan.md', 'shop/docs/plan.md']);
+    expect(await Promise.all([at('api/README.md'), '~/notes.md', 'docs/plan.md', AS_WINDOWS_WRITES('docs/plan.md')].map(async (words) => await named(words)))).toStrictEqual(['api/README.md', 'home/notes.md', 'shop/docs/plan.md', 'shop/docs/plan.md']);
   });
 
-  it.runIf(process.platform === 'win32')('a drive as the shell of git writes it', async () => {
+  it.runIf(ON_WINDOWS)('a drive as the shell of git writes it', async () => {
     expect(await named(at('api/README.md').replace(/^([A-Z]):/u, (_, drive: string) => `/${drive.toLowerCase()}`).replaceAll('\\', '/'))).toBe('api/README.md');
   });
 
   it('one that is not in the folder may be in another one, when it is there alone', async () => {
     expect([await named('src/cart.ts'), await named('README.md'), await named('README.md', { folder: at('home') })]).toStrictEqual(['api/src/cart.ts', 'shop/README.md', null]);
-    expect(await named('README.md', { folder: at('home'), others: [at('api'), at('API')] })).toBe(process.platform === 'win32' ? 'api/README.md' : null);
+    expect(await named('README.md', { folder: at('home'), others: [at('api'), at('API')] })).toBe('api/README.md');
   });
 
   it('one that begins with the name of another project lies beside this one. A name alone says nothing of that, and what is in the projects counts first', async () => {
     const beside = async (...all: readonly string[]): Promise<unknown> => await Promise.all(all.map(async (words) => await named(words, { others: [], beside: root })));
-    expect(await beside('api/src/cart.ts', 'api\\src\\cart.ts', 'b/api/src/cart.ts', 'src/page.ts')).toStrictEqual(['api/src/cart.ts', 'api/src/cart.ts', 'api/src/cart.ts', 'src/page.ts']);
+    expect(await beside('api/src/cart.ts', AS_WINDOWS_WRITES('api/src/cart.ts'), 'b/api/src/cart.ts', 'src/page.ts')).toStrictEqual(['api/src/cart.ts', 'api/src/cart.ts', 'api/src/cart.ts', 'src/page.ts']);
     expect(await beside('loose.md', './loose.md', 'b/loose.md', 'api/nowhere.ts', 'api/src')).toStrictEqual([null, null, null, null, null]);
     expect(await named('src/page.ts', { beside: root })).toBe('web/src/page.ts');
   });

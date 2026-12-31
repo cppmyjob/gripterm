@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { freeProfile } from './browser';
 import { openWindow } from './open-window';
 import { clear } from '../testing/patience';
+import { ON_WINDOWS } from '../testing/this-system';
 
+/** There a browser ends with its window, and says by its code how. On a Mac it has another way to say so. */
 let home = '';
 beforeEach(() => { home = mkdtempSync(path.join(tmpdir(), 'gripterm-open-')); });
 afterEach(async () => { await clear(home); });
@@ -14,20 +16,20 @@ const NODE = async (script: string): Promise<number | null> => await new Promise
   openWindow({ browser: process.execPath, extra: ['-e', script, '--'] }, 'http://127.0.0.1:1/#key', home).onEnd(resolve);
 });
 
-it('a window is a program with its own end', async () => {
+it.runIf(ON_WINDOWS)('a window is a program with its own end', async () => {
   // Node takes the script and passes over the rest, as a browser would pass over what it does not know.
   expect(await NODE('process.exit(4)')).toBe(4);
 });
 
-it('is told where to go and which folder is its own', async () => {
+it.runIf(ON_WINDOWS)('is told where to go and which folder is its own', async () => {
   expect(await NODE(`process.exit(process.argv.includes('--app=http://127.0.0.1:1/#key') && process.argv.some((flag) => flag.startsWith('--user-data-dir=')) ? 0 : 1)`)).toBe(0);
 });
 
-it('may paste from the first moment', async () => {
+it.runIf(ON_WINDOWS)('may paste from the first moment', async () => {
   expect(await NODE(`process.exit(require('fs').existsSync(${JSON.stringify(path.join(home, 'browser/Default/Preferences'))}) ? 0 : 1)`)).toBe(0);
 });
 
-it('a browser may hand its window over to another process of its own: the window ends with that one', async () => {
+it.runIf(ON_WINDOWS)('a browser may hand its window over to another process of its own: the window ends with that one', async () => {
   const lock = path.join(home, 'browser/lockfile');
   const holder = path.join(home, 'holder.ps1');
   writeFileSync(holder, `$file = [IO.File]::Open('${lock}', 'OpenOrCreate', 'ReadWrite', 'None'); 'held'; Start-Sleep -Milliseconds 700; $file.Close()`);
@@ -38,7 +40,7 @@ it('a browser may hand its window over to another process of its own: the window
   expect(freeProfile(home).folder).toBe(path.join(home, 'browser'));
 });
 
-it('has the environment it was given and no other', async () => {
+it.runIf(ON_WINDOWS)('has the environment it was given and no other', async () => {
   vi.stubEnv('GRIPTERM_OF_SOMEBODY', 'yes');
   const end = await new Promise((resolve) => {
     openWindow({ browser: process.execPath, extra: ['-e', "process.exit(process.env.MINE === 'yes' && process.env.GRIPTERM_OF_SOMEBODY === undefined ? 5 : 6)", '--'], env: { MINE: 'yes' } }, 'x', home).onEnd(resolve);

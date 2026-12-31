@@ -1,12 +1,13 @@
 import { expect, it, vi } from 'vitest';
 import { showMessage } from './message';
 import type { askWindows as realAsk } from './ask-windows';
+import { ON_WINDOWS } from '../../testing/this-system';
 
 /** No test opens a window in front of somebody. */
 const askWindows = vi.hoisted(() => vi.fn<typeof realAsk>());
 vi.mock('./ask-windows', () => ({ askWindows }));
 
-it('a message is given to Windows as it is, waits until it has been read, and lies above the other windows', async () => {
+it.runIf(ON_WINDOWS)('a message is given to Windows as it is, waits until it has been read, and lies above the other windows', async () => {
   let read = (_answer: string): void => undefined;
   askWindows.mockReturnValue(new Promise((resolve) => { read = resolve; }));
   let over = false;

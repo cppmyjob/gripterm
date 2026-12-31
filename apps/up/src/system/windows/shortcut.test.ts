@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { shortcut } from './shortcut';
 import { askWindows } from './ask-windows';
+import { ON_WINDOWS } from '../../testing/this-system';
 
 /** Letters no single alphabet of Windows has together. */
 const NAME = 'a \u043F\u0430\u043F\u043A\u0430 \u4F60';
@@ -28,7 +29,7 @@ afterEach(() => {
 const env = (): Record<string, string> => ({ ...process.env as Record<string, string>, GRIPTERM_DESKTOP: desktop });
 const make = async (folder: string): Promise<number> => await shortcut({ env: env(), folder, program: path.join(root, 'installed'), say: (line) => { said.push(line); } });
 
-it('opens the window without a console, by the very Node and the very program that have made it', async () => {
+it.runIf(ON_WINDOWS)('opens the window without a console, by the very Node and the very program that have made it', async () => {
   expect(await make(desktop)).toBe(0);
   const read = await askWindows({ words: READ, given: { AT: desktop }, env: env() });
   const program = path.join(root, 'installed');
@@ -39,7 +40,7 @@ it('opens the window without a console, by the very Node and the very program th
   expect(said.join('\n')).toContain(`New terminals start in ${desktop}`);
 });
 
-it('names Node by its own place: the link it was started by may lead to another one tomorrow, or nowhere', async () => {
+it.runIf(ON_WINDOWS)('names Node by its own place: the link it was started by may lead to another one tomorrow, or nowhere', async () => {
   const [real, link] = [path.join(root, 'version 24'), path.join(root, 'current')];
   mkdirSync(real);
   writeFileSync(path.join(real, 'node.exe'), '');
@@ -49,13 +50,13 @@ it('names Node by its own place: the link it was started by may lead to another 
   expect((await askWindows({ words: READ, given: { AT: desktop }, env: env() }))?.split('|')[1]).toContain(`--headless "${path.join(real, 'node.exe')}" `);
 });
 
-it('made once more takes the place of the first one', async () => {
+it.runIf(ON_WINDOWS)('made once more takes the place of the first one', async () => {
   await make(root);
   expect(await make(desktop)).toBe(0);
   expect((await askWindows({ words: READ, given: { AT: desktop }, env: env() }))?.split('|')[2]).toBe(desktop);
 });
 
-it('says so when there is no place for it', async () => {
+it.runIf(ON_WINDOWS)('says so when there is no place for it', async () => {
   desktop = path.join(root, 'nowhere');
   expect(await make(root)).toBe(1);
   expect(said).toStrictEqual(['Windows did not let Gripterm put a shortcut on the desktop.']);

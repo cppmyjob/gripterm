@@ -6,6 +6,7 @@ import type { Locator } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CLAUDE, CODEX, handsOf, realAgents } from './real-agents.ts';
+import { WITH_A_CLICK } from './this-system.ts';
 import { OpenedWindow } from './window.ts';
 
 vi.setConfig(PATIENT);
@@ -36,7 +37,7 @@ beforeAll(async () => {
   mkdirSync(at('temp'));
   agents = await realAgents(root, [at('work')], { tui: 'fullscreen' }, { told: `Look at src/a.ts:3 and at ${FAR} please.` });
   // What lies in the folder for things nobody needs tomorrow is no work, and this test lies there: so it moves that folder. Every git writes down what it was asked.
-  window = await OpenedWindow.open({ data: at('data'), folder: at('work'), env: { ...agents.env, TEMP: at('temp'), TMP: at('temp'), GIT_TRACE2_EVENT: at('trace') } });
+  window = await OpenedWindow.open({ data: at('data'), folder: at('work'), env: { ...agents.env, TEMP: at('temp'), TMP: at('temp'), TMPDIR: at('temp'), GIT_TRACE2_EVENT: at('trace') } });
   await window.page.setViewportSize({ width: 1536, height: 900 });
 });
 afterAll(async () => {
@@ -86,9 +87,9 @@ async function over(words: string, part?: string): Promise<string> {
 
 const pressWithCtrl = async (words: string, part?: string): Promise<void> => {
   const { x, y } = await window.middleOf(words, part);
-  await window.page.keyboard.down('Control');
+  await window.page.keyboard.down(WITH_A_CLICK.key);
   await window.page.mouse.click(x, y);
-  await window.page.keyboard.up('Control');
+  await window.page.keyboard.up(WITH_A_CLICK.key);
 };
 const inTheTerminal = async (): Promise<boolean> => await window.page.evaluate("document.activeElement.classList.contains('xterm-helper-textarea')");
 /** What the person writes now stands in the line of the agent. */
@@ -157,7 +158,7 @@ it('a path in a document leads to the project beside, while it is written and wh
   await page.keyboard.press('Alt+f');
   await page.locator('g-recent-files .name', { hasText: 'findings.md' }).click({ timeout: SOON.timeout });
   await page.locator(EDITOR, { hasText: 'nowhere else' }).waitFor(SOON);
-  await expect.poll(async () => await over(`${NAMED}:1`, EDITOR), SOON).toBe(`Ctrl+click opens ${FAR}, line 1`);
+  await expect.poll(async () => await over(`${NAMED}:1`, EDITOR), SOON).toBe(`${WITH_A_CLICK.words} opens ${FAR}, line 1`);
   await pressWithCtrl(`${NAMED}:1`, EDITOR);
   await expect.poll(openFile, SOON).toBe(FAR);
   const isInTheFile = async (): Promise<boolean> => await page.evaluate("document.activeElement.matches('g-file-view .cm-content, g-document')");
@@ -202,7 +203,7 @@ describe.each(BOTH)('%s', (name, agent) => {
 
   it('a path on its screen leads to the file with Ctrl and a click, also after another terminal was in front. The person goes on writing to the agent', async () => {
     const { page } = window;
-    await expect.poll(async () => await over('src/a.ts:3'), SOON).toContain(`Ctrl+click opens ${at('work/src/a.ts')}, line 3`);
+    await expect.poll(async () => await over('src/a.ts:3'), SOON).toContain(`${WITH_A_CLICK.words} opens ${at('work/src/a.ts')}, line 3`);
     await window.newTerminal({ name: 'second', agent: agent.title });
     await becomes('second', 'idle');
     const places = await window.names();
@@ -253,7 +254,7 @@ describe.each(BOTH)('%s', (name, agent) => {
     // By then it is known that nothing stands there.
     await new Promise((resolve) => { setTimeout(resolve, 500); });
     await page.keyboard.type('src/a.ts:2');
-    await expect.poll(async () => await over('src/a.ts:2'), SOON).toContain(`Ctrl+click opens ${at('work/src/a.ts')}, line 2`);
+    await expect.poll(async () => await over('src/a.ts:2'), SOON).toContain(`${WITH_A_CLICK.words} opens ${at('work/src/a.ts')}, line 2`);
     await wipe('src');
   });
 
@@ -264,11 +265,11 @@ describe.each(BOTH)('%s', (name, agent) => {
     await inTree(PLAN).focus();
     await page.keyboard.press('Alt+i');
     await expect.poll(lastWords, SOON).toContain(plain(`"${at(`work/docs/${PLAN}`)}"`));
-    await wipe(root.slice(0, 2));
+    await wipe(plain(PLAN));
     if (await inTree('a.ts').count() === 0) await inTree('src').click();
     await inTree('a.ts').dragTo(page.locator('g-screen-view'));
     await expect.poll(lastWords, SOON).toContain(plain(at('work/src/a.ts')));
-    await wipe(root.slice(0, 2));
+    await wipe('a.ts');
     expect(await window.kind(name)).toBe('idle');
   });
 

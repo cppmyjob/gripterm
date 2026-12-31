@@ -4,6 +4,9 @@ import { here } from '../system/here';
 import type { FromKeeper, ToKeeper } from './keeper-messages';
 import { KeptProgram } from './kept-program';
 
+/** What is looked at here is how Windows has it, on whichever system the test runs. */
+vi.mock('../system/here', async (original) => ({ ...await original<object>(), here: (await import('../system/windows')).WINDOWS }));
+
 /** A keeper that is no process at all, so that things can happen to it in any order. */
 const keeper = vi.hoisted(() => ({ now: null as EventEmitter | null, told: [] as ToKeeper[] }));
 vi.mock('node:child_process', () => ({

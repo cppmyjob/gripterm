@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CLAUDE, CODEX, realAgents } from './real-agents.ts';
+import { ON_A_MAC } from './this-system.ts';
 import { OpenedWindow } from './window.ts';
 
 vi.setConfig(PATIENT);
@@ -12,7 +13,7 @@ vi.setConfig(PATIENT);
 const RULE = /\u2500{20,}/gu;
 const WORDS = 'alpha bravo charlie delta';
 
-const root = mkdtempSync(path.join(tmpdir(), 'gripterm-settings-'));
+const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-settings-')));
 const folder = path.join(root, 'work');
 const data = path.join(root, 'data');
 let agents: Agents;
@@ -86,7 +87,7 @@ it('the numero sign comes from a font that draws it large enough to be read', as
   for (const part of ['DOM.enable', 'CSS.enable', 'DOM.getDocument'] as const) await talk.send(part);
   const { searchId } = await talk.send('DOM.performSearch', { query: "//span[contains(., '\u2116')]" });
   const { nodeIds: [nodeId = 0] } = await talk.send('DOM.getSearchResults', { searchId, fromIndex: 0, toIndex: 1 });
-  expect((await talk.send('CSS.getPlatformFontsForNode', { nodeId })).fonts).toMatchObject([{ familyName: 'Consolas' }]);
+  expect((await talk.send('CSS.getPlatformFontsForNode', { nodeId })).fonts).toMatchObject([{ familyName: ON_A_MAC ? 'Menlo' : 'Consolas' }]);
 });
 
 /** What the next start of the program shows and says. */

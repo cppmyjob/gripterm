@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Elsewhere, starter } from './elsewhere';
+import { ON_WINDOWS } from '../../testing/this-system';
 
 const FILE = 'C:\\work\\my shop\\a.ts';
 let root = '';
@@ -20,7 +21,7 @@ beforeAll(() => {
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 beforeEach(() => { started = []; });
 
-describe('a file in the editor of the person', () => {
+describe.runIf(ON_WINDOWS)('a file in the editor of the person', () => {
   it('goes to the program itself, at the line: the command beside it needs a shell', async () => {
     expect(await elsewhere('lonely', 'code/bin').open({ what: 'editor', path: FILE, line: 12 })).toStrictEqual({});
     await elsewhere('cursor/resources/app/bin').open({ what: 'editor', path: FILE, line: null });
@@ -33,12 +34,12 @@ describe('a file in the editor of the person', () => {
   });
 });
 
-it('a file is shown in its folder: this program wants its quotes in the middle of a word', async () => {
+it.runIf(ON_WINDOWS)('a file is shown in its folder: this program wants its quotes in the middle of a word', async () => {
   await elsewhere().open({ what: 'folder', path: FILE, line: null });
   expect(started).toStrictEqual([['C:\\Windows\\explorer.exe', [`/select,"${FILE}"`], true]]);
 });
 
-describe('a page of the web', () => {
+describe.runIf(ON_WINDOWS)('a page of the web', () => {
   it('opens in the browser of the person', async () => {
     await elsewhere().open({ what: 'browser', path: 'https://example.com/a?b=1&c=2', line: null });
     expect(started).toStrictEqual([['C:\\Windows\\System32\\rundll32.exe', ['url.dll,FileProtocolHandler', 'https://example.com/a?b=1&c=2'], false]]);
@@ -50,12 +51,12 @@ describe('a page of the web', () => {
   });
 });
 
-it('a program that does not start says so', async () => {
+it.runIf(ON_WINDOWS)('a program that does not start says so', async () => {
   const broken = new Elsewhere({}, async () => await Promise.resolve('There is no such program.'));
   expect(await broken.open({ what: 'folder', path: FILE, line: null })).toStrictEqual({ refused: 'There is no such program.' });
 });
 
-it('a program is started without what another editor has left, and one that is not there is no surprise', async () => {
+it.runIf(ON_WINDOWS)('a program is started without what another editor has left, and one that is not there is no surprise', async () => {
   const start = starter({ ...process.env as Record<string, string>, VSCODE_IPC_HOOK: 'pipe', ELECTRON_RUN_AS_NODE: '1' });
   const file = at('seen.txt');
   expect(await start(process.execPath, ['-e', `require('node:fs').writeFileSync(${JSON.stringify(file)}, String(Object.keys(process.env).filter((name) => /^(?:VSCODE|ELECTRON)/.test(name)).length))`], false)).toBeNull();

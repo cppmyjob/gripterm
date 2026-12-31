@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Drives } from './drives';
 
+/** What is looked at here is how Windows has it, on whichever system the test runs. */
+vi.mock('../system/here', async (original) => ({ ...await original<object>(), here: (await import('../system/windows')).WINDOWS }));
+
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 

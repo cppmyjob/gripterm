@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Tortoises, registryOf } from './tortoise';
 import { PATIENT } from '../../testing/patience';
+import { ON_WINDOWS } from '../../testing/this-system';
 
 vi.setConfig(PATIENT);
 
@@ -14,7 +15,7 @@ function withPlaces(places: Readonly<Record<string, string>>, why: string | null
   return { asked, started, tortoises: new Tortoises(ENV, read, async (...all) => { started.push(all); return await Promise.resolve(why); }) };
 }
 
-describe('TortoiseGit and TortoiseSVN', () => {
+describe.runIf(ON_WINDOWS)('TortoiseGit and TortoiseSVN', () => {
   it('are there or not, and Windows is asked once', async () => {
     const { tortoises, asked } = withPlaces(HERE);
     expect([await tortoises.nameFor('git'), await tortoises.nameFor('svn'), await tortoises.nameFor('git')]).toStrictEqual(['TortoiseGit', null, 'TortoiseGit']);
@@ -54,7 +55,7 @@ describe('TortoiseGit and TortoiseSVN', () => {
   });
 });
 
-it.runIf(process.platform === 'win32')('what Windows has written down is read as it stands there, and what it does not have is nothing', async () => {
+it.runIf(ON_WINDOWS)('what Windows has written down is read as it stands there, and what it does not have is nothing', async () => {
   const read = registryOf(ENV);
   // A busy computer may not answer in time, and then it is asked again.
   await expect.poll(async () => await read(['HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', 'ProductName']), SOON).toMatch(/^Windows \S.*\S$/u);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recycle } from './recycle';
 import * as windows from './ask-windows';
+import { ON_WINDOWS } from '../../testing/this-system';
 
 const ENV = process.env as Record<string, string>;
 let root = '';
@@ -12,7 +13,7 @@ beforeAll(() => { root = mkdtempSync(path.join(tmpdir(), 'gripterm-recycle-')); 
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
 /** Nothing is put into the real bin by a test: it belongs to the person at this computer. */
-describe('the Recycle Bin', () => {
+describe.runIf(ON_WINDOWS)('the Recycle Bin', () => {
   it.each([
     ['off', 'The Recycle Bin is switched off for this disk. It stays where it is.'],
     ['80270037', 'It is too large for the Recycle Bin. It stays where it is.'],
@@ -37,7 +38,7 @@ describe('the Recycle Bin', () => {
     asks.mockRestore();
   });
 
-  it.runIf(process.platform === 'win32')('a file far too large for any of them is really refused, and is still there', async () => {
+  it('a file far too large for any of them is really refused, and is still there', async () => {
     // A terabyte that takes no room: only its end is written down.
     const { open } = await import('node:fs/promises');
     const { execFileSync } = await import('node:child_process');

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { moveTo } from './move';
+import { ON_WINDOWS } from '../../testing/this-system';
 
 const ENV = process.env as Record<string, string>;
 let root = '';
@@ -15,7 +16,7 @@ beforeAll(() => {
 });
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
-describe.runIf(process.platform === 'win32')('another name', () => {
+describe.runIf(ON_WINDOWS)('another name', () => {
   it.each([
     ['a file to one that is taken', 'a.txt', 'taken.txt'], ['a folder to one a file has', 'one', 'taken.txt'], ['a folder to one another folder has', 'one', 'two'],
   ])('nobody is written over: %s', async (_what, from, to) => {

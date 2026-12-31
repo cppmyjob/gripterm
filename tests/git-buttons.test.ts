@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CLAUDE, handsOf, realAgents } from './real-agents.ts';
+import { ON_A_MAC } from './this-system.ts';
 import { OpenedWindow } from './window.ts';
 
 vi.setConfig(PATIENT);
@@ -32,7 +33,7 @@ function joe(title: string, files: Readonly<Record<string, string>>): void {
 const onTheServer = (): string => git('server', 'log', '-1', '--format=%s', 'main');
 const read = (way: string): string => readFileSync(at(way), 'utf8');
 const locks = (): readonly string[] => readdirSync(at('work/.git'), { recursive: true }).map(String).filter((name) => name.endsWith('.lock'));
-const waiting = (): number => Number(execFileSync('powershell.exe', ['-NoProfile', '-Command', `@(Get-CimInstance Win32_Process -Filter "Name='sleep.exe'" | Where-Object { $_.CommandLine -like '*47.${process.pid}*' }).Count`], { windowsHide: true }).toString());
+const waiting = (): number => (ON_A_MAC ? execFileSync('/bin/ps', ['-axo', 'command='], { encoding: 'utf8' }).split('\n').filter((row) => row.includes(`sleep 47.${process.pid}`)).length : Number(execFileSync('powershell.exe', ['-NoProfile', '-Command', `@(Get-CimInstance Win32_Process -Filter "Name='sleep.exe'" | Where-Object { $_.CommandLine -like '*47.${process.pid}*' }).Count`], { windowsHide: true }).toString()));
 
 beforeAll(async () => {
   for (const folder of ['server', 'temp', 'hooks']) mkdirSync(at(folder));
@@ -116,7 +117,7 @@ describe('Push and Pull', () => {
 describe('what takes long', () => {
   it('is there again when the page is loaded anew, and Cancel ends it with everything it has started', async () => {
     commit('work', 'Fourth', { 'mine.txt': 'mine\n' });
-    writeFileSync(at('hooks/pre-push'), `#!/bin/sh\necho "looks at it" >&2\n${WAITS} &\n${WAITS}\n`);
+    writeFileSync(at('hooks/pre-push'), `#!/bin/sh\necho "looks at it" >&2\n${WAITS} &\n${WAITS}\n`, { mode: 0o755 });
     git('work', 'config', 'core.hooksPath', at('hooks'));
     await comeBack();
     await press('Push 1 to origin/main');
@@ -133,7 +134,7 @@ describe('what takes long', () => {
 
   it('when the files are being changed that goes to its end, also after the window is closed, and nobody is left', async () => {
     rmSync(at('hooks/pre-push'));
-    writeFileSync(at('hooks/post-merge'), `#!/bin/sh\n${WAITS} &\n${WAITS}\n`);
+    writeFileSync(at('hooks/post-merge'), `#!/bin/sh\n${WAITS} &\n${WAITS}\n`, { mode: 0o755 });
     git('work', 'push', '-q');
     joe('Slow', { 'large.slow': 'large\n' });
     git('work', 'config', 'filter.slow.smudge', 'sleep 6; cat');

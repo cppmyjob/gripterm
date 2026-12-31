@@ -27,6 +27,8 @@ type Reply = (asked: Asked) => Promise<Move | null> | Move | null;
 
 /** The versions of the program have different tools for a command: a newer one names it so, and takes one line of text. */
 const NEWER_TOOL = 'exec_command';
+/** On a Mac the program has a sandbox and tries every command in it without a question. It asks only when the model wants to get out. */
+const OUT_OF_ITS_SANDBOX = process.platform === 'darwin' ? { sandbox_permissions: 'require_escalated', justification: 'It writes a file.' } : {};
 
 interface Question {
   readonly input?: readonly Item[];
@@ -62,8 +64,8 @@ function itemOf(move: Exclude<Move, { type: 'error' }>, id: string, { tools = []
     return found === undefined ? { type: 'message', role: 'assistant', id, content: [{ type: 'output_text', text: `I have no ${move.name}.` }] } : { type: 'function_call', call_id: `call_${id}`, ...found, arguments: JSON.stringify(move.input) };
   }
   const call = tools.some(({ name }) => name === NEWER_TOOL)
-    ? { name: NEWER_TOOL, arguments: JSON.stringify({ cmd: move.command.join(' ') }) }
-    : { name: 'shell', arguments: JSON.stringify({ command: move.command }) };
+    ? { name: NEWER_TOOL, arguments: JSON.stringify({ cmd: move.command.join(' '), ...OUT_OF_ITS_SANDBOX }) }
+    : { name: 'shell', arguments: JSON.stringify({ command: move.command, ...OUT_OF_ITS_SANDBOX }) };
   return { type: 'function_call', call_id: `call_${id}`, ...call };
 }
 

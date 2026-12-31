@@ -3,7 +3,10 @@ import { type Address, type Desk, type News, type NotNow, type Terminal, type Te
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Said, Wish } from './agents-door';
 import { Requests } from './requests';
+import { ON_WINDOWS } from '../testing/this-system';
 
+/** On another computer. */
+const FAR = ON_WINDOWS ? '\\\\far\\share' : '/net/far/share';
 const at = (number: number): Address => ({ machine: 'home', number });
 const SHOP: Terminal = { address: at(1), name: 'SHOP-101', agent: 'first-agent', folder: '/shop', state: { kind: 'working' }, since: 1, conversation: null };
 const WISH: Wish = { agent: 'first-agent', folder: tmpdir(), name: 'the test', words: 'run it', answers: ['passed', 'failed'], closes: false, model: null, effort: null, about: {} };
@@ -306,8 +309,8 @@ describe('when it does not come so far', () => {
 
 describe('what is refused', () => {
   it('is a folder on another computer. Nobody has looked there', async () => {
-    const { said, desk, journal } = around({ folder: '\\\\far\\share' }, { looksAt: false });
-    expect(await said).toStrictEqual({ text: 'Gripterm opens nothing in "\\\\far\\share": it does not look at folders of other computers where the person has opened no terminal, nor at drives that do not answer. Ask the person to open it.', isError: true });
+    const { said, desk, journal } = around({ folder: FAR }, { looksAt: false });
+    expect(await said).toStrictEqual({ text: `Gripterm opens nothing in "${FAR}": it does not look at folders of other computers where the person has opened no terminal, nor at drives that do not answer. Ask the person to open it.`, isError: true });
     expect([desk().terminals.length, journal]).toStrictEqual([1, []]);
   });
 

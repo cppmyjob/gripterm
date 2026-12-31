@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { forgetTheAccount, freeProfile, prepare, windowArguments } from './browser';
+import { ON_WINDOWS } from '../testing/this-system';
 
 let home = '';
 beforeEach(() => { home = mkdtempSync(path.join(tmpdir(), 'gripterm-browser-')); });
@@ -28,7 +29,7 @@ describe('the folder of the window', () => {
     expect(freeProfile(home).folder).toBe(path.join(home, 'browser'));
   });
 
-  it('is another one while a window of an earlier program still has it', async () => {
+  it.runIf(ON_WINDOWS)('is another one while a window of an earlier program still has it', async () => {
     const { letGo } = await hold(put('browser/lockfile'));
     expect(freeProfile(home)).toStrictEqual({ folder: path.join(home, 'browser-2'), fresh: true });
     await letGo();
@@ -61,7 +62,7 @@ describe('the folders of the first windows, where the browser had signed in by i
     expect(readdirSync(path.join(home, 'window'))).toStrictEqual(['letter to my landlord.txt']);
   });
 
-  it('stay whole while a window still has them, and go the next time', async () => {
+  it.runIf(ON_WINDOWS)('stay whole while a window still has them, and go the next time', async () => {
     put('window/Local State');
     const { letGo } = await hold(put('window/lockfile'));
     expect(await forgetTheAccount(home)).toStrictEqual([]);
@@ -71,7 +72,7 @@ describe('the folders of the first windows, where the browser had signed in by i
     expect(readdirSync(home)).toStrictEqual([]);
   });
 
-  it('are no reason to fall when something in them cannot be deleted yet', async () => {
+  it.runIf(ON_WINDOWS)('are no reason to fall when something in them cannot be deleted yet', async () => {
     put('window/Local State');
     const { letGo } = await hold(put('window/Default/History'));
     expect(await forgetTheAccount(home)).toStrictEqual([]);

@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { askWindows } from './ask-windows';
+import { ON_WINDOWS } from '../../testing/this-system';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'gripterm-windows-'));
 afterAll(() => { rmSync(folder, { recursive: true, force: true }); });
 const env = process.env as Record<string, string>;
 
-describe('a question to Windows', () => {
+describe.runIf(ON_WINDOWS)('a question to Windows', () => {
   it('brings back what the words have left as their answer, in any language', async () => {
     const words = '$answer = "$env:GIVEN and `u" + [char]0x2116';
     expect(await askWindows({ words, given: { GIVEN: '\u043F\u0430\u043F\u043A\u0430 "x" & $(1+1)' }, env })).toBe('\u043F\u0430\u043F\u043A\u0430 "x" & $(1+1) and u\u2116');

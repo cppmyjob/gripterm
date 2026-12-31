@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { here } from '../system/here';
 import { deeds } from './deeds';
 import { Reach } from './reach';
+import { ON_WINDOWS } from '../testing/this-system';
 
 let root = '';
 const at = (...ways: readonly string[]): string => path.join(root, ...ways);
@@ -19,7 +20,9 @@ beforeAll(() => {
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
 const TAKEN = { refused: 'This name is taken.' };
-const WRONG = { refused: 'Windows has no such names: without < > : " | ? * and without a point or a space at the end.' };
+const WRONG = { refused: here.says.wrongName };
+/** A Mac lets a file be called so. */
+const ONLY_ON_A_MAC = ['con', 'a?.txt', 'point.'];
 const KEPT = { refused: 'What keeps the versions of the files stays as it is.' };
 const WORKS = { refused: 'A terminal works in this folder, so it stays as it is.' };
 
@@ -32,7 +35,7 @@ describe('something new', () => {
     expect(readFileSync(at('shop/taken.txt'), 'utf8')).toBe('shop/taken.txt');
   });
 
-  it.each(['', '  ', '..', '../a.txt', 'a//b', 'con', 'a?.txt', 'point.'])('not with a name that is none: "%s"', async (name) => {
+  it.each(['', '  ', '..', '../a.txt', 'a//b', ...(ON_WINDOWS ? ONLY_ON_A_MAC : [])])('not with a name that is none: "%s"', async (name) => {
     expect(await knows.make({ folder: at('shop'), name, what: 'file' })).toStrictEqual(WRONG);
   });
 

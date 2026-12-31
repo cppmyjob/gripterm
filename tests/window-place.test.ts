@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { CDPSession } from 'playwright-core';
 import { afterAll, expect, it, vi } from 'vitest';
 import { PATIENT, SOON } from './patience.ts';
+import { ON_A_MAC } from './this-system.ts';
 import { OpenedWindow } from './window.ts';
 
 vi.setConfig(PATIENT);
@@ -23,7 +24,8 @@ async function whileOpen(does: (browser: CDPSession) => Promise<void>): Promise<
 }
 const place = async (browser: CDPSession): Promise<unknown> => (await browser.send('Browser.getWindowForTarget')).bounds;
 
-it('the window stands where it was closed and is as large as it was, also over the whole screen, and small again it is what it was before', async () => {
+// A desktop nobody sees there is only on Windows.
+it.runIf(!ON_A_MAC)('the window stands where it was closed and is as large as it was, also over the whole screen, and small again it is what it was before', async () => {
   const HERE = { left: 200, top: 100, width: 900, height: 700 };
   await whileOpen(async (browser) => {
     const { windowId } = await browser.send('Browser.getWindowForTarget');

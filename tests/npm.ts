@@ -1,13 +1,13 @@
 import { execFile } from 'node:child_process';
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { NPM } from './this-system.ts';
 
-const NPM = path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
 const PACKAGE = path.join(import.meta.dirname, '../apps/up/dist/package');
 
 /** An npm with an empty memory and a folder of its own for the programs it installs, so nothing of the person's is touched. */
 export class Npm {
-  /** Where its programs lie. On Windows that folder is in the PATH. */
+  /** Under this folder its programs lie. On Windows that one is in the PATH, and on a Mac one inside of it. */
   public readonly programs: string;
   /** Whoever starts the real npm with this gets the same one. */
   public readonly env: Readonly<Record<string, string>>;

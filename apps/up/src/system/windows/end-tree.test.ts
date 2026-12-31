@@ -2,6 +2,7 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endTree } from './end-tree';
 import { PATIENT } from '../../testing/patience';
+import { ON_WINDOWS } from '../../testing/this-system';
 
 vi.setConfig(PATIENT);
 
@@ -25,7 +26,7 @@ async function begun(code: string): Promise<{ readonly program: ChildProcess; re
   return { program, pid: program.pid ?? 0, child: Number(said.slice(0, -1)), since };
 }
 
-describe.runIf(process.platform === 'win32')('ending a program with everything it has started', () => {
+describe.runIf(ON_WINDOWS)('ending a program with everything it has started', () => {
   it('takes its children with it, and nobody else', async () => {
     const other = await begun(parent(WAITS));
     const { pid, child, since } = await begun(parent(WAITS));

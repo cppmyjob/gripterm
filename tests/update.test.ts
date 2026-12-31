@@ -1,5 +1,5 @@
 import { exec } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
@@ -7,11 +7,12 @@ import { Npm } from './npm.ts';
 import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CODEX, answerFor, handsOf, realAgents } from './real-agents.ts';
 import { Registry } from './registry.ts';
+import { commandIn } from './this-system.ts';
 import { OpenedWindow } from './window.ts';
 
 vi.setConfig(PATIENT);
 
-const root = mkdtempSync(path.join(tmpdir(), 'gripterm-newer-'));
+const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-newer-')));
 const folder = path.join(root, 'work');
 const data = path.join(root, 'data');
 const temp = path.join(root, 'temp');
@@ -39,7 +40,7 @@ afterAll(async () => {
 });
 
 /** The command npm has made, as a console finds it. */
-const command = (): string => `"${path.join(npm.programs, 'gripterm.cmd')}"`;
+const command = (): string => commandIn(npm.programs);
 async function gripterm(words: string, home = data): Promise<{ readonly code: number; readonly says: string }> {
   return await new Promise((resolve) => {
     exec(`${command()} ${words}`, { env: { ...env, GRIPTERM_HOME: home }, cwd: folder, windowsHide: true }, (error, out, complaints) => { resolve({ code: error === null ? 0 : Number(error.code), says: `${out}${complaints}` }); });

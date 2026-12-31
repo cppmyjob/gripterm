@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, type Page, chromium } from 'playwright-core';
+import { keysHere } from './this-system.ts';
 import { onDesktop } from './unseen-desktop.ts';
 
 const PROGRAM = path.join(import.meta.dirname, '../apps/up/dist/gripterm.mjs');
@@ -83,6 +84,9 @@ export class OpenedWindow {
     this._data = data;
     this._browser = browser;
     this.page = page;
+    // A Mac has other keys for the same things.
+    const press = page.keyboard.press.bind(page.keyboard);
+    page.keyboard.press = async (keys, options) => { await press(keysHere(keys), options); };
     this._ended = new Promise((resolve) => { program.once('exit', resolve); });
     for (const output of [program.stdout, program.stderr]) output?.on('data', (text: Buffer) => { this.said += text.toString(); });
   }

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -16,7 +16,7 @@ describe.concurrent('the real programs, one by one, each in a window of its own'
     ['Claude Code in full screen', CLAUDE, { tui: 'fullscreen' }],
     ['Codex', CODEX, {}],
   ])('%s passes the exam', async (_what, agent, settings) => {
-    const root = mkdtempSync(path.join(tmpdir(), 'gripterm-exam-'));
+    const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-exam-')));
     const folder = path.join(root, 'work');
     mkdirSync(folder);
     const agents = await realAgents(root, [folder], settings);

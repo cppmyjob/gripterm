@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { FolderWindow } from './folder-window';
 import type { askWindows as realAsk } from './ask-windows';
+import { ON_WINDOWS } from '../../testing/this-system';
 
 /** No test opens a window in front of somebody. The real one is tried in tests/folder-window.test.ts, where nobody sees it. */
 const askWindows = vi.hoisted(() => vi.fn<typeof realAsk>());
@@ -12,13 +13,13 @@ beforeEach(() => {
   folders = new FolderWindow({ A: '1' }, '/gripterm.ico');
 });
 
-it('opens at the folder that was named, and brings back the one the person has chosen', async () => {
+it.runIf(ON_WINDOWS)('opens at the folder that was named, and brings back the one the person has chosen', async () => {
   askWindows.mockResolvedValue('/other');
   expect(await folders.ask('/work')).toStrictEqual({ folder: '/other', refused: null });
   expect(askWindows.mock.lastCall?.[0]).toMatchObject({ given: { GRIPTERM_NEAR: '/work', GRIPTERM_ICON: '/gripterm.ico' }, env: { A: '1' } });
 });
 
-it('gives the place in front to Gripterm after the choice and before its own window goes. Whether Windows does it is seen in tests/folder-window.test.ts', async () => {
+it.runIf(ON_WINDOWS)('gives the place in front to Gripterm after the choice and before its own window goes. Whether Windows does it is seen in tests/folder-window.test.ts', async () => {
   askWindows.mockResolvedValue('');
   await folders.ask('/work');
   const { words = '' } = askWindows.mock.lastCall?.[0] ?? {};
@@ -26,17 +27,17 @@ it('gives the place in front to Gripterm after the choice and before its own win
   expect([places.includes(-1), places]).toStrictEqual([false, places.toSorted((one, other) => one - other)]);
 });
 
-it('somebody who thinks better of it has chosen nothing, and nobody complains', async () => {
+it.runIf(ON_WINDOWS)('somebody who thinks better of it has chosen nothing, and nobody complains', async () => {
   askWindows.mockResolvedValue('');
   expect(await folders.ask('/work')).toStrictEqual({ folder: null, refused: null });
 });
 
-it('says what to do when Windows does not open it', async () => {
+it.runIf(ON_WINDOWS)('says what to do when Windows does not open it', async () => {
   askWindows.mockResolvedValue(null);
   expect(await folders.ask('/work')).toStrictEqual({ folder: null, refused: 'Windows did not open its window for folders. Write the folder here instead.' });
 });
 
-it('there is one at a time: the next question closes the window of the one before, and that is no failure', async () => {
+it.runIf(ON_WINDOWS)('there is one at a time: the next question closes the window of the one before, and that is no failure', async () => {
   const closed: string[] = [];
   askWindows.mockImplementation(async ({ given, taken }) => await new Promise((resolve) => {
     taken?.addEventListener('abort', () => { closed.push(given.GRIPTERM_NEAR ?? ''); resolve(null); });

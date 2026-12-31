@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { OpenedWindow } from './window.ts';
 
 vi.setConfig(PATIENT);
 
-const root = mkdtempSync(path.join(tmpdir(), 'gripterm-list-'));
+const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-list-')));
 const folder = path.join(root, 'work');
 let agents: Agents;
 let window: OpenedWindow;

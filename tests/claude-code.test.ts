@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import { type Model, scriptedAnthropic } from './models/anthropic.ts';
 import { claudeEnvironment } from './models/claude-profile.ts';
 import { PATIENT, SOON, SOON_MS } from './patience.ts';
 import { CLAUDE, handsOf } from './real-agents.ts';
+import { ON_A_MAC } from './this-system.ts';
 import { WatchedList } from './watched-list.ts';
 import { OpenedWindow } from './window.ts';
 
@@ -20,9 +21,9 @@ const SIDE_WORK_MS = 5000;
 const BUILD_MS = 15_000;
 /** Far more than fits on a screen. */
 const STORY = Array.from({ length: 80 }, (_, line) => `Line ${line} of a long story.`).join('\n\n');
-const PLAN_FILE = /[A-Za-z]:[^\s"'`]*plans[\\/][\w-]+\.md/u;
+const PLAN_FILE = /(?:[A-Za-z]:|\/)[^\s"'`]*plans[\\/][\w-]+\.md/u;
 
-const root = mkdtempSync(path.join(tmpdir(), 'gripterm-claude-'));
+const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-claude-')));
 const folder = path.join(root, 'work');
 const planned = path.join(root, 'planned');
 const data = path.join(root, 'data');
@@ -181,9 +182,7 @@ it('has the name in the list that the person gives the conversation, also in the
   await expect.poll(async () => await window.kind('one'), SOON).not.toBe('working');
 });
 
-it('goes on in the folder the person has moved it to, also after the next start', async () => {
-  const where = async ({ page }: OpenedWindow): Promise<string> => await page.locator('g-terminal-head').innerText();
-  await say('one', `/cd ${planned}`);
+async function answersThatItMoves(): Promise<void> {
   // The first of the two answers is to stay.
   await expect.poll(async () => await window.screen(), SOON).toContain('Yes, move here');
   await window.page.keyboard.press('ArrowDown');
@@ -192,6 +191,13 @@ it('goes on in the folder the person has moved it to, also after the next start'
   await pause(1000);
   await window.page.keyboard.press('Enter');
   await expect.poll(async () => await window.screen(), SOON).not.toContain('Yes, move here');
+}
+
+it('goes on in the folder the person has moved it to, also after the next start', async () => {
+  const where = async ({ page }: OpenedWindow): Promise<string> => await page.locator('g-terminal-head').innerText();
+  await say('one', `/cd ${planned}`);
+  // On a Mac it goes there without a question.
+  if (!ON_A_MAC) await answersThatItMoves();
   // Nothing more is said to it: the window may be closed right after the move. The agent writes the path in another form than Windows does for a test.
   const moved = path.join(path.basename(root), 'planned');
   await expect.poll(async () => await where(window), SOON).toContain(moved);

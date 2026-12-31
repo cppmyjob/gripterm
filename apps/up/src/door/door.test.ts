@@ -6,11 +6,15 @@ import { LocalLink } from '../link/local-link';
 import { call, offered, wayIn } from '../testing/at-the-door';
 import { begin, finish, home, start, withOneTerminal } from '../testing/started';
 import { Door } from './door';
+import { ON_WINDOWS } from '../testing/this-system';
 
 const SOON = { timeout: 40_000 };
 const ONE: Address = { machine: 'home', number: 1 };
 beforeEach(begin);
 afterEach(finish);
+
+/** On another computer. */
+const FAR = ON_WINDOWS ? '\\\\far\\share' : '/net/far/share';
 
 it('a program that may not hear of the door gets no key, and the one before it has none any more', async () => {
   const learned: unknown[] = [];
@@ -54,6 +58,6 @@ it('an agent opens a terminal with the key it was started with, and the new one 
   expect(page.desk()?.leaving.map(({ name, by }) => [name, by])).toStrictEqual([['the next', 'task']]);
   await page.ask({ kind: 'type', terminal: second, text: 'q' });
   await expect.poll(async () => await call(own, 'answer', { word: 'passed' }), SOON).toBe('401');
-  expect(await call(first, 'open_terminal', { agent: 'stand-in', folder: '\\\\far\\share', name: 'x' })).toContain('Gripterm opens nothing in "\\\\far\\share"');
+  expect(await call(first, 'open_terminal', { agent: 'stand-in', folder: FAR, name: 'x' })).toContain(`Gripterm opens nothing in "${FAR}"`);
   expect(readFileSync(path.join(home, 'data/log.txt'), 'utf8')).toContain('terminal 1 opened terminal 2\n');
 });
