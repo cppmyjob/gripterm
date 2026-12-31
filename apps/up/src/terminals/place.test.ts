@@ -245,18 +245,18 @@ describe('what becomes known', () => {
     expect(news).toStrictEqual([{ kind: 'state', state: { kind: 'working' } }]);
   });
 
-  it('a screen that stands still before the agent has said a word is a question', () => {
+  it('a screen that stands still before the agent has said a word is a question', async () => {
     vi.useFakeTimers();
     run().hears.text('Do you trust this folder?');
-    vi.advanceTimersByTime(2600);
+    await vi.advanceTimersByTimeAsync(2600);
     expect(news).toStrictEqual([{ kind: 'state', state: { kind: 'waiting', about: 'asks something before it starts' } }]);
   });
 
-  it('is a question also when only the number of the conversation is known: that says nothing about what the agent does', () => {
+  it('is a question also when only the number of the conversation is known: that says nothing about what the agent does', async () => {
     vi.useFakeTimers();
     run().hears.text('Resume this conversation?');
     agent.tell({ kind: 'conversation', id: 'one' });
-    vi.advanceTimersByTime(2600);
+    await vi.advanceTimersByTimeAsync(2600);
     expect(news.at(-1)).toStrictEqual({ kind: 'state', state: { kind: 'waiting', about: 'asks something before it starts' } });
   });
 
