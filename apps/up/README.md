@@ -11,9 +11,10 @@ This is an early version, made to be tried.
 
 ## What it needs
 
-- Windows 11 on an ordinary 64-bit processor (x64);
+- Windows 11 on an ordinary 64-bit processor (x64), or a Mac with macOS 15 or newer. On a Mac this
+  is the first version: see [On a Mac](#on-a-mac);
 - Node 22 or newer;
-- Microsoft Edge or Google Chrome, which draws the window;
+- Microsoft Edge or Google Chrome, which draws the window. A Mac comes with neither;
 - the agents themselves: Claude Code, Codex or both;
 - git, for what has changed in a file. Without it the files are there all the same.
 
@@ -213,15 +214,48 @@ terminal to the list, to the file and back. In a file `Ctrl` and a click follow 
 with `Read` a click alone. The button before the name of a file leads to the one you have looked
 at before it, and so does `Alt+←` in the file.
 
+## On a Mac
+
+The keys above are those of Windows. On a Mac hold `⌃` and `⌘` together where `Alt` stands, and the
+window shows them so everywhere:
+
+| On Windows | On a Mac |
+|---|---|
+| `Alt` with a letter or a digit | `⌃⌘` with the same one |
+| `Alt+Shift+X` | `⌃⇧⌘X` |
+| `Alt+PageUp`, `Alt+PageDown` | `⌃⌘↑`, `⌃⌘↓` |
+| `Alt+←` | `⌃⌘←` |
+| `Ctrl+S`, `Ctrl+F`, `Ctrl+,` | `⌘S`, `⌘F`, `⌘,` |
+| `Ctrl` and a click on a path | `⌘` and a click |
+| `Ctrl+C`, `Ctrl+V` | `⌘C`, `⌘V`. With `Ctrl` a letter is always for the agent |
+| `Shift` and the mouse, to mark a text while the agent listens to the mouse | `⌥` and the mouse |
+| `F6`, `F2`, `Shift+F10` | the same with `fn` |
+| `Delete` in the list of files | `⌘⌫` |
+
+- When npm may not write into its folder, `sudo npm install -g gripterm` installs it.
+- `gripterm shortcut` puts Gripterm among your programs, in `Applications` in your own folder. When you
+  start it from there, it asks your shell which programs you have, so the agents are found as in a console.
+- The window is drawn by Chrome or Edge, so their icon stands in the Dock and their name in the menu
+  above. How many agents wait stands in the window only.
+- What you throw away goes to the Trash.
+- The window is a second Chrome, or Edge, beside your own. When your own is not running, or was started
+  after it, a link you click in another program may open in that one: without your accounts, and gone
+  when you close Gripterm. Links you follow in Gripterm itself go to your own browser as always.
+
+Nobody has worked with it for a day on a Mac yet. It was tried on Macs without anybody before them,
+where the system asks no questions: yours may ask whether Gripterm may look into a folder, move
+something to the Trash or show a window for folders. Tell us what you meet:
+[issues](https://github.com/cppmyjob/gripterm/issues).
+
 ## On the desktop
 
     gripterm shortcut
 
-puts Gripterm on your desktop. From there it opens its window and no console beside it. New
+puts Gripterm on your desktop, on a Mac among your programs. From there it opens its window and no console beside it. New
 terminals start in the folder where you have typed this, unless you say otherwise. An update
 leaves the shortcut as it is.
 
-It starts Gripterm through `conhost.exe --headless`, so that no console is seen. Malware hides
+On Windows it starts Gripterm through `conhost.exe --headless`, so that no console is seen. Malware hides
 in the same way, and what guards a computer of a company may ask about it.
 
 ## Update

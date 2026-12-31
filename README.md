@@ -13,8 +13,10 @@ takes you there.
     npm install -g gripterm
     gripterm up
 
-It needs Windows 11, Node 22 or newer, Microsoft Edge or Google Chrome to draw the window, and the
-agents you work with: Claude Code, Codex or both. This is an early version, made to be tried.
+It needs Windows 11 or a Mac with macOS 15 or newer, Node 22 or newer, Microsoft Edge or Google
+Chrome to draw the window, and the agents you work with: Claude Code, Codex or both. This is an early
+version, made to be tried, and on a Mac the very first one. The keys below are those of Windows: on a
+Mac hold `⌃` and `⌘` where `Alt` stands.
 
 ## What it does
 

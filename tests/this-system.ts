@@ -13,6 +13,9 @@ export function keysHere(keys: string): string {
 /** What is held for a click on a path, and how that is called. */
 export const WITH_A_CLICK = ON_A_MAC ? { key: 'Meta', words: '\u2318click' } : { key: 'Control', words: 'Ctrl+click' };
 
+/** What is held so that the mouse is for the window and not for an agent that listens to it. */
+export const FOR_THE_WINDOW = ON_A_MAC ? 'Alt' : 'Shift';
+
 /** Where npm lies beside its Node, and where it puts the programs of everybody. */
 export const NPM = path.join(path.dirname(process.execPath), ON_A_MAC ? '../lib/node_modules/npm/bin/npm-cli.js' : 'node_modules/npm/bin/npm-cli.js');
 export const installedIn = (prefix: string): string => path.join(prefix, ON_A_MAC ? 'lib/node_modules' : 'node_modules');

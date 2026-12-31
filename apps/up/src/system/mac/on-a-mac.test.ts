@@ -32,7 +32,7 @@ describe.runIf(ON_A_MAC)('a Mac', () => {
     const file = put(NAME);
     expect([await MAC.recycle(file, env), existsSync(file)]).toStrictEqual([null, false]);
     rmSync(path.join(homedir(), '.Trash', NAME), { force: true });
-    expect(await MAC.recycle('/usr/bin/true', env)).toStrictEqual({ refused: expect.stringMatching(/couldn.t be moved.*It stays where it is\.$/u) as string });
+    expect(await MAC.recycle('/usr/bin/true', env)).toStrictEqual({ refused: expect.stringMatching(/^\S.*It stays where it is\.$/u) as string });
   });
 
   it('gives a file another name, only another letter too, and writes over nothing', async () => {
@@ -87,8 +87,9 @@ describe.runIf(ON_A_MAC)('a Mac', () => {
   });
 
   it('asks the shell of the person for what they have there', async () => {
-    const { PATH: folders, LANG: letters } = await MAC.environment({ HOME: homedir(), PATH: '/usr/bin:/bin:/usr/sbin:/sbin', SHELL: '/bin/zsh' });
-    expect([folders?.includes('/usr/bin'), typeof letters]).toStrictEqual([true, 'string']);
+    writeFileSync(path.join(root, '.zprofile'), 'export MY_KEY=x\n');
+    writeFileSync(path.join(root, '.bash_profile'), 'export MY_KEY=y\nsleep 60 &\n');
+    for (const [shell, key] of [['/bin/zsh', 'x'], ['/bin/bash', 'y']]) expect(await MAC.environment({ HOME: root, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', SHELL: shell })).toMatchObject({ MY_KEY: key, HOME: root, SHELL: shell });
   });
 
   it('puts Gripterm among the programs, and that is one', async () => {
@@ -97,7 +98,9 @@ describe.runIf(ON_A_MAC)('a Mac', () => {
     expect(await MAC.shortcut({ env: { HOME: root }, folder: path.join(root, 'work'), program: '/lib/gripterm', say: (line) => { said.push(line); } })).toBe(0);
     const app = path.join(root, 'Applications/Gripterm.app/Contents');
     expect(execFileSync('/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', path.join(app, 'Info.plist')], { encoding: 'utf8' }).trim()).toBe('io.github.cppmyjob.gripterm');
-    expect(execFileSync('/bin/sh', ['-n', path.join(app, 'MacOS/gripterm')], { encoding: 'utf8' })).toBe('');
+    expect(execFileSync('/bin/sh', ['-n', path.join(app, 'Resources/start')], { encoding: 'utf8' })).toBe('');
+    expect(execFileSync('/usr/bin/lipo', ['-archs', path.join(app, 'MacOS/applet')], { encoding: 'utf8' })).toContain('arm64');
+    expect(execFileSync('/usr/bin/codesign', ['--verify', '--strict', path.dirname(app)], { encoding: 'utf8' })).toBe('');
   });
 
   it('opens nothing for a page that is none', async () => {

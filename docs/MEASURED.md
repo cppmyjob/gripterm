@@ -692,3 +692,49 @@ the right arrow does the same there, in Claude Code 2.1.358 and in Codex 0.129.0
   2026-07-28; npm/cli#9889; not seen here).
 - PowerShell with the policy `Restricted`, as a new Windows has it, refuses `npm` and `gripterm`.
   `npm.cmd` and `gripterm.cmd` work there.
+
+## On a Mac: macOS 15.7 and 26.7 on GitHub's computers, Chrome and Edge 159, 2026-12-31
+
+Intel and Apple processors did the same wherever both were asked. The protection of the system is
+off on those computers, so nobody was asked whether a program may look into a folder.
+
+- **The window.** The browser lives on when its window is closed, so its end says nothing. With
+  `--remote-debugging-pipe` it tells over that line within 0.2 s that the page is gone, and ends by
+  itself when the other end of the line does. A page that is loaded again keeps its number, and one
+  that has fallen is still there.
+- **Terminals.** The helper of node-pty 1.1.0, `spawn-helper`, comes from npm without the right to
+  run, and then no terminal opens (`posix_spawnp failed`). A terminal that goes takes nobody along:
+  Claude Code with a command in the background, and Codex, left within 0.1 s, and a program that did
+  not want to go stayed. A command in the background of Claude Code has a group of processes of its own.
+- **Claude Code 2.1.358** sets `⏺` before what it says, where Windows has `●`. Both agents name a folder
+  by its real name, `/private/var/…` for `/var/…`, and do not know one again that was trusted by the
+  other. `/cd` goes to another folder without a question.
+- **Codex 0.129.0** has a sandbox of its own there. A command it asks about on Windows it tries in that
+  first, and asks when the model wants to be out of it (`require_escalated`).
+- **Keys.** `Option` with `N`, `E` or `I` begins an accent although the page has taken the key. `Ctrl` and
+  `Cmd` together with a letter, a digit or `←` come to the page and print nothing.
+- **The only one on a folder.** A file opened with `O_EXLOCK` is held as long as its program runs, however
+  that ends. A socket is a file that stays when its program was killed.
+- **git.** Where the tools of the developers are missing `/usr/bin/git` is only a stand-in that offers to
+  install them. `xcode-select -p` says where they are (read, not tried).
+- **npm** refuses to write where the folder belongs to the administrator (`EACCES`), and the version before
+  stays. An update that fails may leave the folder without either: npm says `ENOTEMPTY` when it puts the
+  old one back.
+- **Starting from an icon.** A program whose only file to run is a script goes by the translator for Intel
+  on a Mac with an Apple processor, and so does every universal program that is started from there:
+  Chrome showed no window for more than half a minute. One that `osacompile` has made is a real program
+  for both processors and runs by itself, and so does what it starts. With `LSArchitecturePriority` a
+  script did too, on a Mac that had never seen it.
+- What was clicked has `/usr/bin:/bin:/usr/sbin:/sbin` for its `PATH`, `SHELL` and no `LANG`. The shell of the
+  person told their environment in 0.1 to 1.5 s, `bash` and `zsh`, with `-ilc`.
+- **To the front.** `Target.activateTarget` over the line to the browser takes a window out of the Dock and
+  brings it before all others, on macOS 15 and 26. `SetFrontProcessWithOptions` brings the program to the
+  front and leaves its window in the Dock. Without a window to show, `activateWithOptions` changed nothing
+  on macOS 26.
+- **Cmd+Q.** Chrome wants it to be held as long as `browser.confirm_to_quit` in its `Local State` is not
+  `false`. With that a press of 0.12 s closed the window of Gripterm on both.
+- **Links.** What another program opens in Chrome with `open -a` came into the browser of our window when no
+  other Chrome was running, and on macOS 26 also when the other one had been started after it. A Chrome
+  that was there before got them itself. They go when the window is closed.
+- A computer of GitHub with macOS 26 and an Intel processor stopped answering in the middle of a build, as
+  others have reported (actions/runner-images#15596). Those with macOS 15 did not.
