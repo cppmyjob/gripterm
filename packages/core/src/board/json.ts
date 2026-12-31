@@ -21,8 +21,11 @@ const NOTHING: ReadonlyMap<string, Located> = new Map();
 
 /** Something in a text that cannot stay as somebody has written it. */
 export class Unfit extends Error {
-  constructor(public readonly wrong: Wrong) {
+  public readonly wrong: Wrong;
+
+  constructor(wrong: Wrong) {
     super(wrong.why);
+    this.wrong = wrong;
   }
 }
 /** Whatever goes wrong while a text is read costs that text and nothing else, also when it is a mistake of this program. */
