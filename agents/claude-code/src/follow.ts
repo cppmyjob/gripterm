@@ -20,6 +20,8 @@ const TYPED = { firstMs: 300, secondMs: 700 };
 const OPENED_WITHIN_MS = 5000;
 /** The mark tells more than a screen that moves: a status line alone may move it every two seconds. */
 const MOVED = { withMarkMs: 30_000, withoutMs: 2000 };
+/** Whoever has turned the mark for so long has worked. A command like /clear turns it for 40 ms. */
+const A_TURN_MS = 500;
 const FAILED = { afterMs: 500, times: 3, thenMs: 5000 };
 const MISSING = { afterMs: 1000, once: 2, never: 5 };
 /** The program writes down the number of a new conversation first, and up to 0.2 s later the name it has made up for it. */
@@ -38,6 +40,10 @@ class Follower {
   private _mark: Mark | null = null;
   /** The title has shown a sign of work that we know. */
   private _hasWorked = false;
+  /** Since when it does, as long as nobody has told of that work; null when somebody has. */
+  private _untoldSince: number | null = null;
+  /** It has worked and rests again, and the listing was too slow to say so. */
+  private _hasPassed = false;
   private _state: State | null = null;
   private _conversation: string | null = null;
   private _folder: string | null = null;
@@ -88,10 +94,18 @@ class Follower {
     this._words = words;
     if (mark === this._mark) return;
     this._mark = mark;
+    this._turned(mark);
     this._hasWorked ||= mark === 'work';
     this._disputes = 0;
     this._believed = null;
     this._ask();
+  }
+
+  /** On a busy computer a short turn is over before the listing has told of it, and nobody would look at how it has ended. */
+  private _turned(mark: Mark): void {
+    if (mark === 'work') { this._untoldSince = this._state?.kind === 'working' ? null : Date.now(); return; }
+    this._hasPassed = this._untoldSince !== null && this._believed === null && Date.now() - this._untoldSince >= A_TURN_MS;
+    this._untoldSince = null;
   }
 
   private _moved(flow: 'moves' | 'quiet'): void {
@@ -211,6 +225,11 @@ class Follower {
   }
 
   private _become(state: State): void {
+    if (this._hasPassed) {
+      this._hasPassed = false;
+      this._become({ kind: 'working' });
+    }
+    if (state.kind === 'working') this._untoldSince = null;
     const before = this._state;
     this._state = state;
     const same = before?.kind === state.kind && (state.kind !== 'waiting' || before.kind !== 'waiting' || before.about === state.about);
