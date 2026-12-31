@@ -6,7 +6,8 @@ import type { Address } from '../terminal/address';
 import type { Origin, Terminal } from '../terminal/terminal';
 import { type Desk, change, find, holderOf } from './desk';
 import { backIn, withUnder } from './groups';
-import { type Leaving, findLeaving, withoutLeaving } from './leaving';
+import { type Leaving, everybody, findLeaving, withoutLeaving } from './leaving';
+import { openerOf, withAnAgent } from './links';
 import { asName, nameFor } from './names';
 import { NOT_HERE, type Now, type Outcome, done, refused } from './outcome';
 import { MOST_IN_ALL, noRoom } from './room';
@@ -76,18 +77,28 @@ function askedFor(desk: Desk, { name, agent, words = '', answers = [] }: Opening
   return why === null ? { name: asName(called.words), ...first, ...waits } : { refused: why };
 }
 
+/** Whoever was opened by an agent opens none itself, as long as that one is there: only the first of them does. Null when it may. */
+function whyNoneFrom(desk: Desk, terminal: Terminal): string | null {
+  const opener = openerOf(everybody(desk), terminal);
+  if (opener === undefined) return null;
+  const { number } = opener.address;
+  const isThere = withAnAgent(desk.terminals, number) !== undefined;
+  return `Another agent has opened this terminal, so none is opened from here. ${isThere ? `Ask that one in t${number} for it: call send_message.` : `Nobody is in t${number} any more to ask for it. Tell the person.`}`;
+}
+
 function openForAnAgent(desk: Desk, by: Address, deed: Opening, around: Now): Outcome {
   const above = find(desk, by);
   if (above === undefined) return refused(NOT_HERE);
+  const whyNone = whyNoneFrom(desk, above);
+  if (whyNone !== null) return refused(whyNone);
   const { opens = 0 } = above;
   if (opens >= MOST_IN_ALL) return refused(`Agents have opened ${MOST_IN_ALL} terminals here one after the other without a word of the person. Do not try again. Tell them.`);
   const asked = askedFor(desk, deed, around);
   if ('refused' in asked) return refused(asked.refused);
   const taken = [...desk.terminals, ...(desk.leaving ?? []).map(({ terminal }) => terminal)];
   const terminal = newTerminal(desk, { ...deed, ...asked, conversation: undefined }, { taken, now: around.now });
-  const count = { opens: opens + 1 };
-  const after = change(desk, by, count);
-  return start(after, { ...terminal, ...count, ...(asked.expected.length === 0 ? {} : { answers: asked.expected, expects: asked.expected }), ...(deed.closes === true ? { closes: 'done' as const } : {}) }, { above: find(after, by) ?? above, origin: { by: 'agent', number: by.number, name: above.name } });
+  const after = change(desk, by, { opens: opens + 1 });
+  return start(after, { ...terminal, ...(asked.expected.length === 0 ? {} : { answers: asked.expected, expects: asked.expected }), ...(deed.closes === true ? { closes: 'done' as const } : {}) }, { above: find(after, by) ?? above, origin: { by: 'agent', number: by.number, name: above.name } });
 }
 
 function openForThePerson(desk: Desk, deed: Opening, { now }: Now): Outcome {

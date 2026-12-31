@@ -13,7 +13,7 @@ export { asName, isOfTheFolder, nameToTell } from './desk/names';
 export { type Effect, type Outcome, obey } from './desk/obey';
 export { type Round, goRound } from './desk/round';
 export { inVain } from './desk/owed';
-export { asksToWrite, nameOf } from './desk/links';
+export { asksToWrite, nameOf, openerOf } from './desk/links';
 export { MOST_ALONE, whyCome } from './desk/messages';
 export { hearsWhen, isToTell, phraseFor, toTell } from './desk/telling';
 export { type Visited, visitedOn } from './desk/visited';

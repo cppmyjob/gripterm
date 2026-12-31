@@ -23,6 +23,19 @@ describe('a terminal an agent opens', () => {
     expect(after.terminals[1]).toMatchObject({ name: 'the test', agent: 'second-agent', folder: '/tests', firstWords: '/run-it SHOP-101', origin: { by: 'agent', number: 1, name: 'SHOP-101' }, expects: ['passed', 'failed'], written: { name: 'the test' } });
   });
 
+  it('opens none itself as long as the one that has opened it is there: it asks that one. After that it stands for itself', () => {
+    const HERE: Author = { kind: 'person', at: 'here' };
+    const after = deskAfter(command(desk(terminal(1), terminal(2)), open()));
+    const from = (before: Desk): string | null => why(command(before, open(), agentIn(50)));
+    expect(from(after)).toBe('Another agent has opened this terminal, so none is opened from here. Ask that one in t1 for it: call send_message.');
+    const NOBODY = 'Another agent has opened this terminal, so none is opened from here. Nobody is in t1 any more to ask for it. Tell the person.';
+    const ended = { ...after, terminals: after.terminals.map((one) => (one.address.number === 1 ? { ...one, state: { kind: 'stopped', code: 0, why: null } as const } : one)) };
+    // One that is closed may come back for ten seconds.
+    expect([from(ended), from(deskAfter(command(after, { kind: 'let-go', terminal: at(1) }, HERE)))]).toStrictEqual([NOBODY, NOBODY]);
+    const alone = deskAfter(command(deskAfter(command(after, { kind: 'close', terminal: at(1) }, HERE)), open(), agentIn(50)));
+    expect([read(alone), alone.terminals[1]?.origin]).toStrictEqual(['50 (51) 2', { by: 'agent', number: 50, name: 'the test' }]);
+  });
+
   it('needs a name, and one that somebody has gets a number, also when that one was closed a moment ago', () => {
     expect(why(command(desk(terminal(1)), open({ name: ' ' })))).toBe('Give the terminal a name: one line of at most 60 signs.');
     const closed = deskAfter(command(desk(terminal(1), terminal(2, { name: 'the test' })), { kind: 'let-go', terminal: at(2) }, { kind: 'person', at: 'here' }));

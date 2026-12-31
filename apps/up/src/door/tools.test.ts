@@ -12,7 +12,7 @@ describe('what an agent is told at its start', () => {
   it.each([[null], [['passed', 'failed']], [EIGHT]])('stands in one line that every model sees whole, also with the longest answers: %j', (expects) => {
     for (const closes of [false, true]) {
       const line = instructionsFor(opened(expects, { closes }));
-      expect([line.length <= 247, line.includes('\n'), line.includes('open_terminal'), line.includes('send_message'), (expects ?? []).every((one) => line.includes(one)), line.includes('answer with') === (expects !== null), line.includes('closes')]).toStrictEqual([true, false, true, true, true, true, closes]);
+      expect([line.length <= 247, line.includes('\n'), line.includes('another terminal') && !line.includes('open_terminal'), line.includes('send_message'), (expects ?? []).every((one) => line.includes(one)), line.includes('answer with') === (expects !== null), line.includes('closes')]).toStrictEqual([true, false, true, true, true, true, closes]);
     }
   });
 
@@ -23,8 +23,10 @@ describe('what an agent is told at its start', () => {
 
 describe('the tools', () => {
   it('to answer has only the one from whom an answer is expected, with those words to choose from. It is harmless, and to open a terminal is not', () => {
-    const [open, , , answer] = toolsFor({ agents: ['first-agent', 'second-agent'], standing: opened(['passed', 'failed']) });
-    expect([open?.name, answer?.name, names(ALONE), names(opened())]).toStrictEqual(['open_terminal', 'answer', ['open_terminal', 'send_message', 'read_messages'], ['open_terminal', 'send_message', 'read_messages']]);
+    const [open] = toolsFor({ agents: ['first-agent', 'second-agent'], standing: ALONE });
+    const answer = toolsFor({ agents: ['first-agent'], standing: opened(['passed', 'failed']) }).at(-1);
+    // Whoever was opened by an agent opens none itself.
+    expect([open?.name, answer?.name, names(ALONE), names(opened())]).toStrictEqual(['open_terminal', 'answer', ['open_terminal', 'send_message', 'read_messages'], ['send_message', 'read_messages']]);
     // It may have answered already. When somebody writes to it another answer is expected, and an agent looks for its tools only once.
     expect(names(opened(['passed'], { expects: null }))).toContain('answer');
     expect([open?.annotations, answer?.annotations]).toStrictEqual([{ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }]);

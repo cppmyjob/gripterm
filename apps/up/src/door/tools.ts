@@ -12,7 +12,7 @@ export interface Tool {
 
 /** How the terminal of an agent stands to the one of another agent. */
 export interface Standing {
-  /** Another agent has opened it. */
+  /** Another agent has opened it, and is still there. So it opens none itself: it asks that one. */
   readonly isOpened: boolean;
   /** The words it can answer that one with; null when nobody has ever waited for one. */
   readonly answers: readonly string[] | null;
@@ -31,9 +31,9 @@ interface For {
 /** The first line an agent reads about Gripterm. What is expected of it comes first. */
 export function instructionsFor({ isOpened, expects, closes }: Standing): string {
   if (!isOpened) return 'You run in Gripterm. When the person wants a terminal opened, or work handed to another agent, call open_terminal.';
-  if (expects === null) return `Another agent has opened this terminal. send_message tells it something.${closes ? ' It closes by itself when your work is done.' : ''} To open one for another agent, call open_terminal.`;
-  const long = `Whoever opened this terminal waits for one word: when this work is done, call answer with ${expects.join(' or ')}.${closes ? ' It closes by itself then.' : ''} send_message tells more. To open one for another agent, call open_terminal.`;
-  return long.length <= LONGEST_LINE ? long : `This work done, call answer with ${expects.join(' ')}.${closes ? ' It closes then.' : ''} send_message tells more. open_terminal opens a terminal.`;
+  if (expects === null) return `Another agent has opened this terminal. send_message tells it something, and asks it when you need another terminal: only that one opens any.${closes ? ' It closes by itself when your work is done.' : ''}`;
+  const long = `Whoever opened this terminal waits for one word: when this work is done, call answer with ${expects.join(' or ')}.${closes ? ' It closes by itself then.' : ''} send_message tells more, and asks for another terminal when you need one.`;
+  return long.length <= LONGEST_LINE ? long : `This work done, call answer with ${expects.join(' ')}.${closes ? ' It closes then.' : ''} send_message tells more and asks for another terminal.`;
 }
 
 const openTerminal = (agents: readonly string[]): Tool => ({
@@ -91,4 +91,4 @@ const answer = (words: readonly string[], closes: boolean): Tool => ({
 });
 
 /** An agent looks for them only once, so the one to answer is there also when nobody waits just now. */
-export const toolsFor = ({ agents, standing: { answers, closes } }: For): readonly Tool[] => [openTerminal(agents), sendMessage, readMessages, ...(answers === null ? [] : [answer(answers, closes)])];
+export const toolsFor = ({ agents, standing: { answers, closes, isOpened } }: For): readonly Tool[] => [...(isOpened ? [] : [openTerminal(agents)]), sendMessage, readMessages, ...(answers === null ? [] : [answer(answers, closes)])];

@@ -75,7 +75,7 @@ export interface Terminal {
   readonly isApart?: boolean;
   /** So often it has written to each of those it has opened, by their numbers, since the person has said something here. */
   readonly writes?: Readonly<Record<number, number>>;
-  /** So many terminals agents have opened since then: its own one, and before it those it comes from. Else each of them could open the next one for ever. */
+  /** So many terminals its agent has opened since then. */
   readonly opens?: number;
   /** What was too often, and waits for the person. */
   readonly held?: readonly Held[];

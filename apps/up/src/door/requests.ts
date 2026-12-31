@@ -1,4 +1,4 @@
-import { type Address, type Author, type Deed, type Desk, type News, type Terminal, type TerminalState, closingOf, find, hearsWhen } from '@gripterm/core';
+import { type Address, type Author, type Deed, type Desk, type News, type Terminal, type TerminalState, closingOf, find, hearsWhen, openerOf } from '@gripterm/core';
 import type { Answer } from '../desk/desk-keeper';
 import { notWhole } from '../programs/prepare';
 import type { Behind, Said, Wish } from './agents-door';
@@ -88,7 +88,7 @@ export class Requests implements Behind {
   public stand(terminal: Address): Standing {
     const { terminals } = this._world.desk();
     const there = find(this._world.desk(), terminal);
-    return { answers: there?.answers ?? null, expects: there?.expects ?? null, closes: there !== undefined && closingOf(terminals, there) !== null, isOpened: there?.origin?.by === 'agent' };
+    return { answers: there?.answers ?? null, expects: there?.expects ?? null, closes: there !== undefined && closingOf(terminals, there) !== null, isOpened: there !== undefined && openerOf(terminals, there) !== undefined };
   }
 
   /** The desk is another one now. */

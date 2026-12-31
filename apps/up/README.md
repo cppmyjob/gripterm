@@ -96,10 +96,11 @@ brings it back as it was. One whose agent is busy is asked about first.
 
 ## One agent opens another
 
-An agent can open a terminal by itself. Tell it to send its change to testing: it opens one below
-its own, gives the new agent its first words and says which answers it waits for, `passed` or
-`failed` for example. The new one answers with one of these words when it is done. Gripterm types
-that into the first terminal, and the agent goes on:
+An agent can open a terminal by itself. The new one opens none: when it needs another terminal, it
+asks the first. Tell the first one to send its change to testing: it opens a terminal below its own,
+gives the new agent its first words and says which answers it waits for, `passed` or `failed` for
+example. The new one answers with one of these words when it is done. Gripterm types that into the
+first terminal, and the agent goes on:
 
     Gripterm, not the person: terminal t12 answered: failed
 

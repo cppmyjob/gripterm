@@ -103,7 +103,7 @@ describe('what an agent hears there', () => {
     const names = async (): Promise<unknown> => ((await ask('tools/list')) as { readonly result: { readonly tools: readonly { readonly name: string }[] } }).result.tools.map(({ name }) => name);
     const first = await names();
     key = keys.give(at(2));
-    expect([first, await names()]).toStrictEqual([['open_terminal', 'send_message', 'read_messages', 'answer'], ['open_terminal', 'send_message', 'read_messages']]);
+    expect([first, await names()]).toStrictEqual([['send_message', 'read_messages', 'answer'], ['open_terminal', 'send_message', 'read_messages']]);
   });
 
   it('is what came of its wish', async () => {
