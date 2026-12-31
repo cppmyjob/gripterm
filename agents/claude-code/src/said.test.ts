@@ -17,6 +17,11 @@ describe('the last answer of Claude Code', () => {
     expect(above('\u276F go on', '', '\u25CF It is done.', '', DONE, '', '\u276F and the cart', '', '\u25CF I have looked', '  at it.', '', '  Shall I move it?', '', DONE)).toStrictEqual(answer('I have looked at it.', 'Shall I move it?'));
   });
 
+  it('stands behind another point on a Mac', () => {
+    expect(above('\u23FA It is done.', '', DONE, '', '\u276F and the cart', '', '\u23FA I have looked.', '', '  Shall I move it?', '', '\u23FA Background command "Wait" completed', '', DONE)).toStrictEqual(answer('I have looked.', 'Shall I move it?'));
+    expect(above('\u276F go on', '', '\u23FA Bash(npm run build)', '  \u23BF  done', '', DONE)).toStrictEqual({ kind: 'nothing' });
+  });
+
   it('goes on to the line when nothing says how long it took, and what stands on the right belongs to the program', () => {
     expect(said('\u276F go on', '', '\u25CF It is done.', '', '', `${' '.repeat(40)}\u25D0 medium \u00B7 /effort`, ...LINE.slice(1))).toStrictEqual(answer('It is done.'));
   });

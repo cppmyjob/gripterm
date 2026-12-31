@@ -12,12 +12,15 @@ const NEVER = '"\'`<>|*?:;,()[\\]{}\\u2018-\\u201F\\u2500-\\u259F';
 const SIGN = `[^\\s${NEVER}]`;
 /** A folder may be called [locale] or (shop), and a page of the web built from folders uses that. */
 const BRACKETS = '(?:\\[[\\w.-]+\\]|\\([\\w.-]+\\))(?=[\\\\/])';
-const ROOT = '(?:[a-z]:[\\\\/]|~[\\\\/])';
+const ROOT_OF_WINDOWS = '[a-z]:[\\\\/]';
+const ROOT = `(?:${ROOT_OF_WINDOWS}|~[\\\\/])`;
 const ENDING = '\\.[a-z][a-z0-9]{0,9}';
 /** Addresses are read over as a whole, or their ends would look like paths. So is a share of another computer. */
 const ONE_WORD = new RegExp(`(?<address>[a-z][a-z0-9+.-]*://\\S+)|(?<share>\\\\\\\\\\S+)|(?<word>${ROOT}?(?:${SIGN}|${BRACKETS})+)`, 'giu');
+/** On a Mac the root is only a stroke. Between two words it stands for `or`. */
+const ROOT_OF_A_MAC = '(?<![^\\s"\'`(])/(?=[^\\s/])';
 /** One that has a space in it begins at the root, or somebody has put it between quotes. No path is longer than that. */
-const FROM_THE_ROOT = new RegExp(`${ROOT}[^${NEVER}\\r\\n]{1,260}`, 'giu');
+const FROM_THE_ROOT = new RegExp(`(?:${ROOT_OF_WINDOWS}|~[\\\\/]|${ROOT_OF_A_MAC})[^${NEVER}\\r\\n]{1,260}`, 'giu');
 const IN_QUOTES = /(["'`])([^"'`<>|*?:;\r\n]{1,260})\1/gu;
 const ENDS = new RegExp(`${ENDING}(?=\\s|$)`, 'giu');
 const HAS_ENDING = new RegExp(`[^\\\\/.]${ENDING}$`, 'iu');

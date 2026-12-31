@@ -43,6 +43,12 @@ describe('paths in what somebody has written', () => {
     expect(found('the file `my plan.md` is there')).toStrictEqual(['my plan.md', 'plan.md']);
   });
 
+  it('with a space in it on a Mac too, where the root is only a stroke. Between two words that is none', () => {
+    expect(found('Wrote to /Users/me/My Shop/the plan.md now')).toStrictEqual(['/Users/me/My Shop/the plan.md', '/Users/me/My', 'Shop/the', 'plan.md']);
+    expect(found('* Read(/Users/me/My Shop/plan.md)')[0]).toBe('/Users/me/My Shop/plan.md');
+    expect(found('and / or the plan.md, and/or my plan.md')).toStrictEqual(['plan.md', 'and/or', 'plan.md']);
+  });
+
   it.each<[string, string]>([
     ['an address of the web', 'https://example.com/docs/page.html and ftp://example.com/a.txt'],
     ['a number of a version', 'version 2.1.358, 0.5 s'],

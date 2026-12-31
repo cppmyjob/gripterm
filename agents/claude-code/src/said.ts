@@ -7,11 +7,11 @@ const PERSON = /^[\u276F>]/u;
 const SIGN = /^\S/u;
 const BAR = '\u2502';
 
-/** The point stands before what it says and before what it does. What it does has an angle below. */
-const POINT = '\u25CF ';
+/** The point stands before what it says and before what it does, and on a Mac it is another one. What it does has an angle below. */
+const POINT = /^[\u25CF\u23FA] /u;
 const ANGLE = /^\s+\u23BF/u;
 /** These have the point of an answer or the sign of a mishap, and what stands above them holds. */
-const OWN = /^[\u2237\u25CF] (?:Background command "|How is Claude doing this session\?|Ran \d+ stop hook|Task ")/u;
+const OWN = /^[\u2237\u25CF\u23FA] (?:Background command "|How is Claude doing this session\?|Ran \d+ stop hook|Task ")/u;
 const MISHAP = /^\u2237 ?/u;
 const STOPPED = /^Interrupted\b/u;
 const SHORTENED = /^\s+\u23BF\s+Compacted/u;
@@ -74,7 +74,7 @@ function withoutHook(rows: readonly string[]): readonly string[] {
   return hook === -1 ? rows : rows.slice(0, hook);
 }
 
-const withoutPoint = (row: string): string => (row.startsWith(POINT) ? row.slice(POINT.length) : row);
+const withoutPoint = (row: string): string => row.replace(POINT, '');
 
 const answerOf = (rows: readonly string[], isWhole: boolean): Said => {
   const paragraphs = paragraphsOf(withoutHook(rows).map((row) => withoutPoint(row).replace(QUOTATION, '$<before>')));
@@ -100,7 +100,7 @@ function lastOf(rows: readonly string[]): Said {
   if (PERSON.test(first)) return at === 0 ? answerOf(rest, false) : { kind: 'nothing' };
   if (OWN.test(first)) return lastOf(rows.slice(0, at));
   if (MISHAP.test(first)) return mishapOf([first, ...rest], rows.slice(0, at));
-  if (!first.startsWith(POINT)) return lastOf(rows.slice(0, at));
+  if (!POINT.test(first)) return lastOf(rows.slice(0, at));
   return withoutHook(rest).some((row) => ANGLE.test(row)) ? { kind: 'nothing' } : answerOf([first, ...rest], true);
 }
 
