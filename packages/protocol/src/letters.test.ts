@@ -6,7 +6,7 @@ const HOME = { machine: 'home', number: 1 };
 const SIZE = { cols: 120, rows: 40 };
 const VERSION = { number: '0.1.0', commit: 'abc1234' };
 /** A terminal in the list, whatever it does. */
-const ALONE = { group: null, openedBy: null, opener: null, canGo: false, closes: null, owed: [], mail: [], asks: null };
+const ALONE = { group: null, openedBy: null, opener: null, canGo: false, closes: null, owed: [], mail: [], hears: null, asks: null };
 const SEEN = { address: HOME, name: 'x', agent: 'a', folder: '/', forMs: 0, begun: false, reason: null, call: null, note: null, ...ALONE };
 const EMPTY: DeskLetter = { kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 
@@ -45,7 +45,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
 const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   {
     kind: 'desk', version: VERSION, machine: { id: 'home', name: 'Home' }, windowsBuild: 26_300, folder: '/work', agents: [{ kind: 'first-agent', title: 'First Agent', mark: { letters: 'FA', ground: '#102030', ink: '#c0d0e0' }, found: true }, { kind: 'second-agent', title: 'Second Agent', found: false }],
-    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', opener: 2, canGo: true, closes: 'later', mail: [{ from: 9, words: 'It is slow' }], asks: { to: 12, name: 'the test', words: 'Once more' }, owed: [{ from: 12, answer: 'failed' }, { from: 13, answer: null }] }],
+    terminals: [{ address: HOME, name: 'x', agent: 'first-agent', folder: '/work', state: { kind: 'waiting', about: null }, forMs: 10, begun: true, reason: { kind: 'asks', isEarlier: true, forMs: 20 }, call: 1700, note: 'waits for Ben', group: 3, openedBy: 'SHOP-101', opener: 2, canGo: true, closes: 'later', mail: [{ from: 9, words: 'It is slow' }], hears: 'after-its-turn', asks: { to: 12, name: 'the test', words: 'Once more' }, owed: [{ from: 12, answer: 'failed' }, { from: 13, answer: null }] }],
     visited: [{ folder: '/work', agoMs: 20 }, { folder: '/old', agoMs: null }],
     leaving: [{ address: HOME, name: 'x', leftMs: 7000, together: 1 }],
   },
@@ -196,7 +196,7 @@ describe('the desk in a letter', () => {
 
   it('says what an agent is still to hear of those it has opened', () => {
     const owed = [{ from: 12, answer: 'failed' }, { from: 13, answer: null }];
-    expect(deskLetter({ ...desk, terminals: desk.terminals.flatMap((one) => [one, { ...one, owed }]) }, around).terminals.map((one) => one.owed)).toStrictEqual([[], owed]);
+    expect(deskLetter({ ...desk, terminals: desk.terminals.flatMap((one) => [one, { ...one, owed }]) }, around).terminals.map((one) => [one.owed, one.hears])).toStrictEqual([[[], null], [owed, 'after-its-turn']]);
   });
 
   it('says who has written to an agent and was not told of yet, with how that begins, and that it closes by itself', () => {

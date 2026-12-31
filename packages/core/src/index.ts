@@ -15,7 +15,7 @@ export { type Round, goRound } from './desk/round';
 export { inVain } from './desk/owed';
 export { asksToWrite, nameOf } from './desk/links';
 export { MOST_ALONE, whyCome } from './desk/messages';
-export { isToTell, phraseFor, toTell } from './desk/telling';
+export { hearsWhen, isToTell, phraseFor, toTell } from './desk/telling';
 export { type Visited, visitedOn } from './desk/visited';
 export { eachOnce, lastPart, samePath, wayTo } from './files/paths';
 export { boxesIn, ticked } from './files/boxes';

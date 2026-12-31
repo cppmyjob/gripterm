@@ -56,6 +56,36 @@ const IN_ONE_ROW: Readonly<Record<string, string>> = {
 };
 export const inOneRow = (word: string): string => IN_ONE_ROW[word] ?? word;
 
+type ToHear = Pick<TerminalView, 'forMs' | 'hears' | 'mail' | 'owed' | 'state'>;
+type WhenHeard = NonNullable<TerminalView['hears']> | 'after-its-start';
+const WHEN: Readonly<Record<WhenHeard, string>> = {
+  'after-its-turn': 'Its agent hears of it when its turn is over',
+  'after-your-word': 'You have stopped its agent, it has asked you something, or your own words are begun in its line. It hears of this after your next word to it',
+  'after-its-start': 'Its agent has ended, and hears of it when it is started again',
+};
+const UNTIL: Readonly<Record<WhenHeard, readonly [one: string, several: string]>> = {
+  'after-its-turn': ['on its way', 'on their way'],
+  'after-your-word': ['waits for your next word', 'wait for your next word'],
+  'after-its-start': ['waits until it goes on', 'wait until it goes on'],
+};
+
+/** Of a turn that has only just come to an end nobody has read yet how. */
+function whenHeard({ hears, state, forMs }: ToHear, passed: number): WhenHeard {
+  if (state.kind === 'stopped') return 'after-its-start';
+  return hears === 'after-your-word' && forMs + passed >= JUST_NOW ? hears : 'after-its-turn';
+}
+/** When this one hears of what others have to say to it. */
+export const whenItHears = (terminal: ToHear, passed: number): string => WHEN[whenHeard(terminal, passed)];
+
+const many = (count: number, what: string): readonly string[] => (count === 0 ? [] : [`${count} ${what}${count === 1 ? '' : 's'}`]);
+/** What others have to say to this one, for the list; null when there is nothing. That one of them has stopped without an answer is a message too. */
+export function toHear(terminal: ToHear, passed: number): string | null {
+  const { owed, mail, hears } = terminal;
+  const [all, answers] = [owed.length + mail.length, owed.filter(({ answer }) => answer !== null).length];
+  const [one, several] = UNTIL[whenHeard(terminal, passed)];
+  return hears === null ? null : `${[...many(answers, 'answer'), ...many(all - answers, 'message')].join(' and ')} ${all === 1 ? one : several}`;
+}
+
 /** It was opened for some work, and that is done. */
 export const FINISHED = 'finished';
 type Said = Pick<TerminalView, 'forMs' | 'reason' | 'state'> & Partial<Pick<TerminalView, 'canGo'>>;

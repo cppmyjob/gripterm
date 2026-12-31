@@ -4,7 +4,7 @@ import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { IntoSight } from './into-sight';
 import { isFirst } from './presses';
-import { FINISHED, inOneRow, inWords } from './words';
+import { FINISHED, inOneRow, inWords, toHear, whenItHears } from './words';
 
 /** What the browser is told that somebody drags. Nobody but this list knows it, so no field takes it for a text. */
 const A_TERMINAL = 'application/x-gripterm-terminal';
@@ -47,6 +47,7 @@ interface Offers {
             </span>
             <span class="time">{{ says.time }}</span>
             @if (words) { <span class="words">{{ words }}</span> }
+            @if (news().get(keyOf(terminal.address)); as news) { <span class="hears" [title]="whenItHears(terminal, desk.clock().passed)">{{ news }}</span> }
           </button>
           @if (offers().leave; as leave) {
             @if (leave.key === keyOf(terminal.address)) {
@@ -97,6 +98,8 @@ interface Offers {
     .note { flex: 1 1 48px; max-width: max-content; padding: 1px 6px; overflow: hidden; border-radius: 4px; background: #ffffff1c; font: 400 12px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
     /* A row of its own only when there are any. */
     .words { grid-area: 3 / 2 / auto / -1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--dim); font: 400 12.5px/1.35 var(--text); overflow-wrap: anywhere; }
+    /* What is on its way to its agent. Nobody has to do anything, so it is as quiet as the words. */
+    .hears { grid-column: 2 / -1; color: var(--dim); font: italic 400 12.5px/1.35 var(--text); overflow-wrap: anywhere; }
     .time { grid-area: time; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
     /* Whoever belongs to the one above has a row to themselves, and a second one only for the words of the agent. The dots of all of them stand in one line. */
     .under .row { grid-template: "mark agent name state time" auto / 20px auto minmax(0, 1fr) auto auto; gap: 1px 6px; padding: 4px 12px 5px 12px; }
@@ -105,6 +108,7 @@ interface Offers {
     .under .name { font-size: 13.5px; font-weight: 500; }
     .under .says { flex-wrap: nowrap; height: auto; max-width: 150px; }
     .under .words { grid-area: 2 / 3 / auto / -1; }
+    .under .hears { grid-column: 3 / -1; }
     [data-state=working] .state, [data-state=starting] .state, [data-state=background] .state { color: var(--work); }
     [data-state=working]::before { border-color: var(--work) !important; background: linear-gradient(90deg, var(--work) 50%, transparent 50%); }
     [data-state=background]::before { border-color: var(--work) !important; }
@@ -138,6 +142,7 @@ export class TerminalList {
   protected readonly needsThePerson = needsThePerson;
   protected readonly inWords = inWords;
   protected readonly inOneRow = inOneRow;
+  protected readonly whenItHears = whenItHears;
   protected readonly FINISHED = FINISHED;
   /** The rows. A new one that an agent has opened comes into the middle of them, so it waits like the words below. */
   protected readonly listed = linkedSignal<{ readonly all: readonly TerminalView[]; readonly waits: boolean }, readonly TerminalView[]>({
@@ -148,6 +153,11 @@ export class TerminalList {
   protected readonly below = linkedSignal<{ readonly words: ReadonlyMap<string, string>; readonly waits: boolean }, ReadonlyMap<string, string>>({
     source: () => ({ words: this.desk.words(), waits: this._isMoving() }),
     computation: ({ words, waits }, before) => (waits && before !== undefined ? before.value : words),
+  });
+  /** What other agents have to say to theirs. */
+  protected readonly news = linkedSignal<{ readonly now: ReadonlyMap<string, string>; readonly waits: boolean }, ReadonlyMap<string, string>>({
+    source: () => ({ now: this._news(), waits: this._isMoving() }),
+    computation: ({ now, waits }, before) => (waits && before !== undefined ? before.value : now),
   });
   /** These push the rows aside too. */
   protected readonly offers = linkedSignal<{ readonly now: Offers; readonly waits: boolean }, Offers>({
@@ -167,6 +177,10 @@ export class TerminalList {
     if (one === undefined) return [];
     return isUnder(listed, one) ? [one] : groupOf(listed, one);
   });
+  private readonly _news = computed<ReadonlyMap<string, string>>(() => new Map(this.desk.terminals().flatMap((one) => {
+    const news = toHear(one, this.desk.clock().passed);
+    return news === null ? [] : [[keyOf(one.address), news]];
+  })));
   private readonly _offers = computed<Offers>(() => {
     const [chosen, last, finished] = [this.desk.chosen(), this.desk.group().at(-1), this.desk.finished()];
     const unseen = finished.filter((one) => reasonShown(one)?.kind === 'unseen').length;

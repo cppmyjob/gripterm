@@ -44,8 +44,6 @@ interface Unsent {
   /** Not in the line of the agent itself, but in the one below a file. */
   readonly isBeside: boolean;
 }
-/** Its agent has not heard yet what came of others, or what they have written. */
-const isToHear = ({ owed, mail }: TerminalView): boolean => owed.length + mail.length > 0;
 const SETTINGS: Action = { kind: 'settings' };
 const SHUT_FILE: Action = { kind: 'shut-file' };
 /** Where somebody writes a text. The keys of an editor are its own, also those a browser would take. */
@@ -89,8 +87,8 @@ export class App {
   /** A line of an agent is seen in its terminal, when that is in front and nothing covers it; the words below a file as long as that has the whole width. */
   protected readonly unsent = computed<readonly Unsent[]>(() => {
     const isHidden = (terminal: TerminalView, covers: boolean): boolean => terminal !== this.desk.chosen() || covers;
-    // One that only starts takes its first words in a moment. What an agent is still to hear from Gripterm stands above its terminal.
-    const holds = (terminal: TerminalView): boolean => isToHear(terminal) || (terminal.begun && terminal.state.kind !== 'starting');
+    // One that only starts takes its first words in a moment. What an agent is still to hear of others stands in the list: the person has not written it.
+    const holds = ({ begun, state }: TerminalView): boolean => begun && state.kind !== 'starting';
     const lines = this.desk.terminals().filter((terminal) => holds(terminal) && isHidden(terminal, this.doing.covered()));
     const below = this._replies.begun().filter((terminal) => isHidden(terminal, !this.doing.wide()));
     const form = this._draft.isBegun() && !this.doing.creating() ? [{ terminal: null, isBeside: false }] : [];
@@ -326,7 +324,7 @@ export class App {
       this._held = null;
     };
     const leaving = (event: Event): void => {
-      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._draft.isBegun() || this.desk.terminals().some((one) => one.begun || isToHear(one) || one.asks !== null || inTheMiddle(one.state));
+      const isLost = this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._draft.isBegun() || this.desk.terminals().some((one) => one.begun || one.hears !== null || one.asks !== null || inTheMiddle(one.state));
       if (this.connection.open() && isLost) event.preventDefault();
     };
     // What the editor has not taken for itself.

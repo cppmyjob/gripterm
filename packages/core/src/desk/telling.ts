@@ -38,6 +38,15 @@ export function toTell(terminal: Terminal): Telling | null {
   return terminal.reason?.kind !== 'asks' || isAReply(terminal, what) ? what : null;
 }
 
+/** When this one hears of what there is to tell it: when its turn is over, or only when the person has said something to it once more. Null when there is nothing. */
+export function hearsWhen(terminal: Terminal): 'after-its-turn' | 'after-your-word' | null {
+  if (dueOf(terminal) === null) return null;
+  const { state, isCalled = false, firstWords = null } = terminal;
+  // It is about to begin a turn anyway.
+  const isMoving = !AT_REST.has(state.kind) || isCalled || firstWords !== null;
+  return isMoving || toTell(terminal) !== null ? 'after-its-turn' : 'after-your-word';
+}
+
 const whatCame = ({ from, answer }: Owed): string => `terminal t${from} ${answer === null ? 'has stopped without an answer. Do not open it again, tell the person' : `answered: ${answer}`}`;
 function whoWrote(mail: readonly Message[]): string {
   const writers = [...new Set(mail.map(({ from }) => `t${from}`))];

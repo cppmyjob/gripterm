@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { isFirst } from './presses';
+import { whenItHears } from './words';
 import { type Field, type WrittenDown, WritingDown } from './writing-down';
 
 /** With little room a text breaks between its parts and not in one of them. */
@@ -26,7 +27,7 @@ const CLOSES = { later: ', closes when it is done', now: ', done: closes when yo
     <p class="agent">{{ desk.agentOf(terminal().agent).title }}</p>
     <p class="folder" [title]="terminal().folder"><bdi>{{ terminal().folder }}</bdi></p>
     @if (told(); as news) {
-      <button type="button" class="told" title="Gripterm writes this to the agent as soon as it is at rest, asks you nothing and has an empty line. Press it when you have said it yourself" (mousedown)="$event.preventDefault()" (click)="isFirst($event) && heard()"><span class="long">{{ news.long }}</span><span class="short">{{ news.short }}</span><span class="more">{{ news.more }}</span></button>
+      <button type="button" class="told" [title]="news.title" (mousedown)="$event.preventDefault()" (click)="isFirst($event) && heard()"><span class="long">{{ news.long }}</span><span class="short">{{ news.short }}</span><span class="more">{{ news.more }}</span></button>
     }
     @if (writers(); as mail) { <p class="told" [title]="mail.title">{{ mail.words }}</p> }
     <button type="button" class="quiet" (click)="isFirst($event) && closing.emit()">Close</button>
@@ -76,7 +77,7 @@ export class TerminalHead {
     if (first === undefined) return null;
     const { from, answer } = first;
     const behind = others.length === 0 ? '' : whole(` and ${others.length} more`);
-    return { long: whole(answer === null ? `t${from} stopped without an answer` : `t${from} answered: ${answer}`), short: whole(`t${from}: ${answer ?? 'no answer'}`), more: `${behind}, ${whole('not told yet')}` };
+    return { long: whole(answer === null ? `t${from} stopped without an answer` : `t${from} answered: ${answer}`), short: whole(`t${from}: ${answer ?? 'no answer'}`), more: `${behind}, ${whole('not told yet')}`, title: `${whenItHears(this.terminal(), this.desk.clock().passed)}. Press it when you have said it yourself` };
   });
 
   /** Who has written to its agent, which has not heard of it yet; null when nobody has, or when it hears of it together with other news. */

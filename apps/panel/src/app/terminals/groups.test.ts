@@ -157,17 +157,12 @@ describe('what an agent is still to hear of those it has opened', () => {
     expect(news()).toBeNull();
   });
 
-  it('counts as a message that has not left as long as nobody sees it, and the window does not close without a question', async () => {
-    const said = (): string | undefined => root().querySelector('header .unsent')?.textContent;
+  it('is not counted as a message of the person that has not left, and the window does not close without a question', async () => {
     await lay([FREE, OTHER]);
-    expect([said(), asks()]).toStrictEqual([undefined, false]);
-    await lay([{ ...FREE, owed: [FAILED] }, OTHER]);
-    expect([said(), asks()]).toStrictEqual([undefined, true]);
+    expect(asks()).toBe(false);
+    await lay([{ ...FREE, owed: [FAILED], hears: 'after-its-turn' }, OTHER]);
     await press('task 2');
-    expect(said()).toBe('1 message not sent');
-    find('header .unsent').click();
-    await page.whenStable();
-    expect(inFront()).toBe('task 1');
+    expect([root().querySelector('header .unsent'), asks()]).toStrictEqual([null, true]);
   });
 });
 

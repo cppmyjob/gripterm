@@ -104,7 +104,9 @@ that into the first terminal, and the agent goes on:
     Gripterm, not the person: terminal t12 answered: failed
 
 While the first agent works, has asked you something, or you have begun to write there, that line
-waits above its terminal. A press on it takes it away, when you have said it yourself.
+waits above its terminal, and the list says quietly `1 answer on its way`. An agent you have stopped
+hears of it only after your next word to it, and then the list says that. A press on the line above
+the terminal takes it away, when you have said it yourself.
 
 **Does the new terminal close?** The agent that opens it says so with `when_done`. With `stay`, the
 usual, you close it. With `close` it goes by itself, a few seconds after the new agent has given its

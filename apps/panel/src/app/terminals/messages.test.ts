@@ -34,14 +34,41 @@ describe('what another agent has written', () => {
     expect(news()).toBeNull();
   });
 
-  it('is lost with the window, so that asks before it closes, and it is counted while nobody sees it', async () => {
-    const said = (): string | undefined => root().querySelector('header .unsent')?.textContent;
+  it('is lost with the window, so that asks before it closes. It is not counted above: nothing of that is for the person to do', async () => {
     await lay([FREE, OTHER]);
     expect(asks()).toBe(false);
-    await lay([{ ...FREE, mail: MAIL }, OTHER]);
-    expect([said(), asks()]).toStrictEqual([undefined, true]);
+    await lay([{ ...FREE, mail: MAIL, hears: 'after-its-turn' }, OTHER]);
     await press('task 2');
-    expect(said()).toBe('1 message not sent');
+    expect([root().querySelector('header .unsent'), asks()]).toStrictEqual([null, true]);
+  });
+
+  it('stands in the list below its agent, quietly, and says when that hears of it', async () => {
+    const says = async (over: Partial<TerminalView>, number = 1): Promise<string | undefined> => { await lay([{ ...FREE, hears: 'after-its-turn', ...over, address: at(number) }, OTHER]); return root().querySelector('g-terminal-list .hears')?.textContent; };
+    const [answer, none] = [{ from: 12, answer: 'failed' }, { from: 13, answer: null }];
+    expect(await says({ mail: MAIL })).toBe('2 messages on their way');
+    expect(find('g-terminal-list .hears').title).toBe('Its agent hears of it when its turn is over');
+    expect([await says({ owed: [answer] }), await says({ owed: [answer, answer], mail: [MAIL[0] ?? { from: 1, words: '' }] }), await says({ owed: [none] })]).toStrictEqual(['1 answer on its way', '2 answers and 1 message on their way', '1 message on its way']);
+    const held = { owed: [answer], hears: 'after-your-word', forMs: 9000 } as const;
+    // A turn that has ended a moment ago is only being read.
+    expect([await says({ ...held, forMs: 0 }), await says(held)]).toStrictEqual(['1 answer on its way', '1 answer waits for your next word']);
+    expect(find('g-terminal-list .hears').title).toBe('You have stopped its agent, it has asked you something, or your own words are begun in its line. It hears of this after your next word to it');
+    expect(await says({ ...held, state: { kind: 'stopped', code: 0, why: null } })).toBe('1 answer waits until it goes on');
+    expect([await says({ hears: null }), find('g-terminal-list .name').textContent]).toStrictEqual([undefined, 'task 1']);
+  });
+
+  it('neither comes nor goes in the list while the mouse moves over it', async () => {
+    await lay([FREE, OTHER]);
+    find('g-terminal-list').dispatchEvent(new MouseEvent('pointermove'));
+    await lay([{ ...FREE, mail: MAIL, hears: 'after-its-turn' }, OTHER]);
+    expect(root().querySelector('g-terminal-list .hears')).toBeNull();
+    find('g-terminal-list').dispatchEvent(new MouseEvent('pointerleave'));
+    await page.whenStable();
+    expect(root().querySelector('g-terminal-list .hears')).not.toBeNull();
+  });
+
+  it('says above its terminal too when it waits for a word of the person', async () => {
+    const title = async (hears: TerminalView['hears']): Promise<string> => { await lay([{ ...FREE, forMs: 9000, owed: [{ from: 12, answer: 'failed' }], hears }, OTHER]); return find('g-terminal-head .told').title; };
+    expect([await title('after-its-turn'), await title('after-your-word')]).toStrictEqual(['Its agent hears of it when its turn is over. Press it when you have said it yourself', expect.stringContaining('It hears of this after your next word to it. Press it when you have said it yourself')]);
   });
 });
 
