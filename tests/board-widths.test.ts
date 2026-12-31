@@ -125,6 +125,16 @@ describe('however narrow the window is, and however large its text', () => {
     expect(await window.page.evaluate(OVER)).toStrictEqual([]);
   });
 
+  it('nor at any width where the columns give way', async () => {
+    const over: string[] = [];
+    for (let width = 690; width >= 570; width -= 6) {
+      await window.page.setViewportSize({ width, height: 800 });
+      await window.page.evaluate('new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(done); }); })');
+      over.push(...(await window.page.evaluate<readonly string[]>(OVER)).map((what) => `${width}: ${what}`));
+    }
+    expect(over).toStrictEqual([]);
+  });
+
   it.each([80, 150, 200])('nor with everything at %i %', async (rest) => {
     const { page } = window;
     await page.setViewportSize({ width: 1536, height: 900 });

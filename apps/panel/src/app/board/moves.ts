@@ -30,7 +30,6 @@ export class Moves {
   public async put(card: Card, at: Spot | null, before?: number | null): Promise<void> {
     const move = { number: card.number, at, before };
     const isThere = at === null ? card.at === null : isAt(card, at.workflow, at.stage);
-    this._board.rests();
     // A closed one goes into no workflow only by leaving the board, and the program says so.
     if (at !== null || card.closed === null) this._board.move.set(move);
     const { machine } = card.address;
@@ -85,7 +84,10 @@ export class Moves {
   /** `words` are asked for when it is done and the board has changed. */
   private async _do(deed: Deed, words: () => string | null): Promise<void> {
     this._note.set(null);
+    this._board.rests();
     const { refused } = await this._desk.ask(deed);
+    // What has come of it stands there now, although the mouse is on its way again.
+    this._board.rests();
     const said = refused ?? words();
     this._note.set(said === null ? null : { words: said, canUndo: refused === null, at: Date.now() });
   }

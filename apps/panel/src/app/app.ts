@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { type Address, inTheMiddle, sameAddress } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Board } from './board/board';
@@ -118,7 +118,7 @@ export class App {
   /** The same keys on the board. The others are about the terminal in front or about what lies below the board, and do nothing there. */
   private readonly _onBoard: Readonly<Partial<Record<Action['kind'], () => void>>> = {
     'bring-back': () => { void this._moves.undo(); },
-    close: () => { const card = this.board.find(this.board.chosen()); if (card !== null) this._moves.close(card); },
+    close: () => { const card = this.board.outlined(); if (card !== null) this._moves.close(card); },
   };
   private readonly _aboutAll: ReadonlySet<Action['kind']> = new Set(['board', 'go', 'new', 'next-waiting', 'settings']);
 
@@ -133,6 +133,12 @@ export class App {
     inject(WindowSign);
     inject(Sight);
     inject(Hands);
+    // Nobody can shut a list that lies over the board and is about what is below it.
+    effect(() => {
+      if (!this.doing.onBoard()) return;
+      this.menu.asked.set(null);
+      this.which.asked.set(null);
+    });
     let first = 0;
     const isStray = ({ type, detail }: MouseEvent): boolean => {
       if (type === 'click' && detail === 1) first = Date.now();
@@ -148,10 +154,10 @@ export class App {
     this._uncover();
   }
 
-  /** To the board, or from it into the terminal whose card is outlined. */
+  /** To the board, or from it into the terminal whose card is outlined. When that one is the card of the terminal in front, or has it below, they are back in that. */
   protected turnBoard(): void {
-    const card = this.doing.onBoard() ? this.board.find(this.board.chosen()) : null;
-    if (card !== null && card.terminal !== null) { this.choose(card.address); return; }
+    const card = this.doing.onBoard() ? this.board.outlined() : null;
+    if (card !== null && card.terminal !== null && card.number !== this.desk.group()[0]?.address.number) { this.choose(card.address); return; }
     if (this.doing.onBoard()) { this.board.leave(); return; }
     this.doing.begin(null);
     this.board.open();

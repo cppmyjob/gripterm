@@ -96,3 +96,14 @@ describe('somebody calls while the person goes round', () => {
     expect(step.kind === 'led' && step.round.met).toStrictEqual(['home/1 1', 'home/1 5']);
   });
 });
+
+it('a round that was begun on the board ends there, also when the terminal below the board has closed meanwhile', () => {
+  const board = { terminal: at(3), isUnderFile: false, isInSight: false, isOnBoard: true };
+  const first = goRound([free(1), asks(2), free(3)], board, null);
+  if (first.kind !== 'led') throw new Error('It leads nowhere.');
+  const here = { ...first.to, isInSight: true };
+  expect(goRound([free(1), free(2)], here, first.round)).toMatchObject({ kind: 'led', to: { terminal: at(2), isOnBoard: true }, round: { last: 'back' } });
+  // Without a board there is nothing left to go back to.
+  const plain = goRound([free(1), asks(2), free(3)], { terminal: at(3), isUnderFile: false, isInSight: true }, null);
+  expect(plain.kind === 'led' && goRound([free(1), free(2)], here, plain.round).kind).toBe('nobody');
+});

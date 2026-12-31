@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, output } from '@angular/core';
 import type { Address } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { Keys } from '../look/this-system';
@@ -90,6 +90,13 @@ export class BoardView {
       if (rolls !== null) rolls.scrollTop = this.board.scrolledTo;
       // Without a card that has the keyboard the arrows are heard from here.
       if (!this._host.contains(document.activeElement)) this._host.focus({ preventScroll: true });
+    });
+    // Whatever was begun there has come to an end when they are somewhere else.
+    inject(DestroyRef).onDestroy(() => {
+      this.carry.drop();
+      this.keys.letGo();
+      this.menu.asked.set(null);
+      this.moves.asking.set(null);
     });
   }
 

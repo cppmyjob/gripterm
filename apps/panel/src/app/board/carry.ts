@@ -29,14 +29,31 @@ export class Carry {
   private readonly _document = inject(DOCUMENT);
   private _hand = new AbortController();
   private _at: Point = { x: 0, y: 0 };
+  /** The card where the last press has begun, as long as nothing else came of it. */
+  private _pressed: number | null = null;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this.drop(); });
+    const [window, gone] = [this._document.defaultView, new AbortController()];
+    // Before anybody else hears of it: a press that never comes to a card is none on it.
+    window?.addEventListener('pointerdown', () => { this._pressed = null; }, { capture: true, signal: gone.signal });
+    inject(DestroyRef).onDestroy(() => {
+      gone.abort();
+      this.drop();
+    });
+  }
+
+  /** Whether the click that comes now was a press on this card from its beginning. To mark a text and to let go beside it is none, and neither is to carry something. */
+  public wasPressed({ number }: Card): boolean {
+    const isIt = this._pressed === number;
+    this._pressed = null;
+    return isIt;
   }
 
   /** Pressed on a card. It is lifted when the mouse goes away with it. `place` is the part that rolls. */
   public begin({ button, pointerType, clientX: x, clientY: y }: PointerEvent, card: Card, from: Element, place: HTMLElement): void {
-    if (button !== 0 || pointerType === 'touch') return;
+    if (button !== 0) return;
+    this._pressed = card.number;
+    if (pointerType === 'touch') return;
     this.drop();
     const { left, top, width } = from.getBoundingClientRect();
     this._hand = new AbortController();
@@ -67,6 +84,7 @@ export class Carry {
   }
 
   private _lift(place: HTMLElement): void {
+    this._pressed = null;
     this._board.isCarrying.set(true);
     this._roll(place, this._hand.signal);
   }
@@ -78,17 +96,7 @@ export class Carry {
   private _letGo(card: Card): void {
     const [target, isLifted] = [this.target(), this.ghost() !== null];
     this.drop();
-    if (!isLifted) return;
-    this._swallow();
-    if (target !== null) void this._moves.put(card, target.at, target.before);
-  }
-
-  /** To let go is no press, and does not lead into a terminal. */
-  private _swallow(): void {
-    const window = this._document.defaultView;
-    const swallow = (event: Event): void => { event.stopPropagation(); };
-    window?.addEventListener('click', swallow, { capture: true, once: true });
-    setTimeout(() => { window?.removeEventListener('click', swallow, { capture: true }); });
+    if (isLifted && target !== null) void this._moves.put(card, target.at, target.before);
   }
 
   /** Also while the mouse rests there. */

@@ -4,6 +4,7 @@ import type { EarlierView, VisitedView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
 import { Sheets } from '../files/sheets';
 import { Attention } from '../look/attention';
+import { Doing } from '../look/doing';
 import { FocusFirst } from '../look/focus-first';
 import { Conversations } from './conversations';
 import { Draft } from './draft';
@@ -112,6 +113,7 @@ export class NewTerminal {
   private readonly _models = inject(Models);
   private readonly _sheets = inject(Sheets);
   private readonly _attention = inject(Attention);
+  private readonly _doing = inject(Doing);
   private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly _gone = signal(false);
 
@@ -119,9 +121,9 @@ export class NewTerminal {
     // Taken once: the agent in front may move to another folder, and the person is writing here.
     const inFront = this.desk.chosen();
     this.draft.open({ agent: inFront?.agent ?? null, folder: inFront?.folder ?? this.desk.letter()?.folder ?? '', under: this.desk.group()[0]?.address ?? null });
-    // The keyboard comes here when the person leaves the files beside this form.
+    // The keyboard comes here when the person leaves the files beside this form, or the board that has lain over it.
     afterRenderEffect(() => {
-      if (!this._attention.amongFiles() && !this._place.contains(this._place.ownerDocument.activeElement)) this._place.querySelector<HTMLElement>(this.isBegun ? 'textarea' : 'input[name=name]')?.focus();
+      if (!this._attention.amongFiles() && !this._doing.onBoard() && !this._place.contains(this._place.ownerDocument.activeElement)) this._place.querySelector<HTMLElement>(this.isBegun ? 'textarea' : 'input[name=name]')?.focus();
     });
     // The person goes on writing behind the path, also when the form was there already.
     afterRenderEffect(() => {

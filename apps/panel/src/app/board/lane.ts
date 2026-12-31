@@ -21,9 +21,12 @@ const LINES_APART = 4;
 /** An edge in the hand of the person: which one, where it was taken, and how wide all columns were then. */
 interface Pull {
   readonly place: number;
-  readonly from: number;
+  /** Null when the keys pull. */
+  readonly from: number | null;
   readonly was: readonly number[];
   readonly by: number;
+  /** It stands as it was pulled until the program has answered, and nobody pulls at it any more. */
+  readonly isLetGo: boolean;
 }
 
 const many = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`;
@@ -49,7 +52,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
         <div class="rails">
           @for (column of columns(); track $index; let place = $index) {
             <i class="rail" [class.own]="column.kind === 'own'">
-              @if (place > 0) { <b class="edge" role="separator" aria-orientation="vertical" tabindex="0" [attr.aria-label]="'Edge before ' + (column.kind === 'own' ? 'You' : column.name)" [attr.aria-valuenow]="place" title="Drag it: one column wider, the other narrower. Press it twice for the usual width" (pointerdown)="take($event, place)" (pointermove)="pullOn($event)" (pointerup)="letGo()" (pointercancel)="pull.set(null)" (keydown)="nudge($event, place)" (dblclick)="moves.pull(lane(), usualAt(columns(), place))"></b> }
+              @if (place > 0) { <b class="edge" role="separator" aria-orientation="vertical" tabindex="0" [attr.aria-label]="'Edge before ' + (column.kind === 'own' ? 'You' : column.name)" [attr.aria-valuenow]="place" title="Drag it: one column wider, the other narrower. Press it twice for the usual width" (pointerdown)="take($event, place)" (pointermove)="pullOn($event)" (pointerup)="letGo()" (pointercancel)="pull.set(null)" (keydown)="nudge($event, place)" (keyup)="letGo()" (blur)="letGo()" (dblclick)="moves.pull(lane(), usualAt(columns(), place))"></b> }
             </i>
           }
         </div>
@@ -159,24 +162,29 @@ export class Lane {
     const edge = event.currentTarget as HTMLElement;
     edge.setPointerCapture(event.pointerId);
     edge.focus({ preventScroll: true });
-    this.pull.set({ place, from: event.clientX, was: this._now(), by: 0 });
+    this.pull.set({ place, from: event.clientX, was: this._now(), by: 0, isLetGo: false });
   }
 
   protected pullOn({ clientX }: PointerEvent): void {
-    this.pull.update((pull) => (pull === null ? null : { ...pull, by: (clientX - pull.from) / this._sizes.scale() }));
+    this.pull.update((pull) => (pull === null || pull.from === null || pull.isLetGo ? pull : { ...pull, by: (clientX - pull.from) / this._sizes.scale() }));
   }
 
   protected letGo(): void {
     const pull = this.pull();
-    if (pull !== null && Math.abs(pull.by) >= HOLDS) void this.moves.pull(this.lane(), this._pulled()).then(() => { this.pull.set(null); });
-    else this.pull.set(null);
+    if (pull === null || pull.isLetGo) return;
+    const over = Math.abs(pull.by) < HOLDS ? null : { ...pull, isLetGo: true };
+    this.pull.set(over);
+    if (over !== null) void this.moves.pull(this.lane(), this._pulled()).then(() => { this.pull.update((now) => (now === over ? null : now)); });
   }
 
+  /** However long a key is held, it is one pull: it counts when the key is let go. */
   protected nudge(event: KeyboardEvent, place: number): void {
     const by = { ArrowLeft: -NUDGE, ArrowRight: NUDGE }[event.key];
     if (by === undefined) return;
     event.preventDefault();
-    void this.moves.pull(this.lane(), pulled(this.columns(), place, by, this._now()));
+    const pull = this.pull();
+    const held = pull === null || pull.isLetGo ? { place, from: null, was: this._now(), by: 0, isLetGo: false } : pull;
+    this.pull.set({ ...held, by: held.by + by });
   }
 
   /** How wide the columns are now, whatever the file says. */

@@ -151,6 +151,15 @@ function numbered(halves: readonly Half[]): readonly Stage[] {
   return halves.map((half) => ({ ...half, id: half.id ?? free(half.name) }));
 }
 
+/** Names that are written in another way than where they were given. */
+function asGiven(stages: readonly Stage[], people: readonly string[]): readonly Stage[] {
+  const given = (name: string, all: readonly string[]): string => all.find((one) => isSameName(one, name)) ?? name;
+  return stages.map((stage) => ({
+    ...stage, backTo: stage.backTo === null ? null : given(stage.backTo, stages.map(({ id }) => id)),
+    with: Object.fromEntries(Object.entries(stage.with).map(([who, does]) => [given(who, people), does])),
+  }));
+}
+
 function stagesIn(all: Located): readonly Stage[] {
   field(all, 'stages', { is: isList, as: 'a list in square brackets' }, []);
   const places = partsOf(all, 'stages').map(([, place]) => place);
@@ -183,10 +192,11 @@ function widthsIn(all: Located): Readonly<Record<string, number>> {
 function checked(all: Located, called: string): Workflow {
   if (!isRecord(all.value)) throw unfit('A workflow has to be something in curly brackets, with a list called "stages" in it.', all);
   field(all, 'version', { is: (value): value is number => value === VERSION, as: `${VERSION}, or the file is from a newer Gripterm` }, VERSION);
+  const people = peopleIn(all);
   return {
     name: nameIn(all.inside.get('name') ?? all, field(all, 'name', A_TEXT, called.slice(0, LONGEST_NAME)), 'The name of the workflow'),
     agentsMove: field(all, 'agentsMove', YES_OR_NO, true),
-    people: peopleIn(all), widths: widthsIn(all), stages: stagesIn(all),
+    people, widths: widthsIn(all), stages: asGiven(stagesIn(all), people),
     more: unknownIn(all, 'version', 'name', 'agentsMove', 'people', 'widths', 'stages'),
   };
 }

@@ -62,6 +62,25 @@ describe('a card in the hand', () => {
     expect(root().querySelector('g-board')).toBeNull();
   });
 
+  it('Escape puts it back, and to let go of the button then is no press', async () => {
+    const card = find('g-card[data-card="1"]');
+    await takes(1);
+    await moves(125, 112);
+    await key('Escape');
+    card.dispatchEvent(mouse('pointerup', 125, 112));
+    card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await page.whenStable();
+    expect([root().querySelector('g-board') !== null, placed()]).toStrictEqual([true, []]);
+  });
+
+  it('a key that leads away from the board puts it back', async () => {
+    await takes(1);
+    await moves(140, 210);
+    await key('Digit2', ALT);
+    await letsGo();
+    expect([root().querySelector('g-board'), placed()]).toStrictEqual([null, []]);
+  });
+
   it('Escape puts it back, and so does whatever takes the mouse away. Without a card in the hand Escape is for others', async () => {
     await takes(1);
     await key('Escape');

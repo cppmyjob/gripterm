@@ -104,7 +104,7 @@ export class CardView {
   protected readonly closedFor = computed(() => howLong((this.card().closed?.forMs ?? 0) + this.board.passed()));
   /** Somebody carries it, and this is where it was. */
   protected readonly isLifted = computed(() => this._carry.ghost()?.card.number === this.card().number);
-  protected readonly isChosen = computed(() => this.board.chosen() === this.card().number);
+  protected readonly isChosen = computed(() => this.board.outlined()?.number === this.card().number);
   /** It needs the person, or one of those below it does. */
   protected readonly calls = computed(() => { const { terminal, under } = this.card(); return [...(terminal === null ? [] : [terminal]), ...under].some((one) => needsThePerson(one)); });
   protected readonly hint = computed(() => (this.card().terminal === null ? 'Its terminal is closed. Carry it to another stage' : 'Press it to go into its terminal. Carry it to another stage'));
@@ -119,8 +119,6 @@ export class CardView {
   private readonly _menu = inject(CardMenu);
   private readonly _carry = inject(Carry);
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  /** The press has begun here. Whoever marks a text in a field and lets go beside it has pressed none. */
-  private _hasBegun = false;
 
   constructor() {
     afterRenderEffect(() => {
@@ -139,15 +137,13 @@ export class CardView {
 
   /** A press, or the beginning of a way. */
   protected begins(event: PointerEvent): void {
-    this._hasBegun = !hasOwnMeaning(event.target);
     const place = this._host.closest<HTMLElement>('.rolls');
-    if (this._hasBegun && place !== null) this._carry.begin(event, this.card(), this._host, place);
+    if (!hasOwnMeaning(event.target) && place !== null) this._carry.begin(event, this.card(), this._host, place);
   }
 
   protected press(event: MouseEvent): void {
     // A key on its name makes a click that no mouse has made.
-    const isMeant = (event.detail === 0 || this._hasBegun) && !hasOwnMeaning(event.target) && isFirst(event);
-    this._hasBegun = false;
+    const isMeant = (event.detail === 0 || this._carry.wasPressed(this.card())) && !hasOwnMeaning(event.target) && isFirst(event);
     if (isMeant && this.card().terminal !== null) this.enters.emit(this.card().address);
   }
 

@@ -53,6 +53,11 @@ describe('the file of a workflow', () => {
     expect(ids('E\u0301t\u00E9')).toStrictEqual(['\u00E9t\u00E9']);
   });
 
+  it('whoever is named with other large letters is the same one: the stage it goes back to, and those who take part', () => {
+    const { stages } = read('{ "people": ["Lead"], "stages": ["Review", { "name": "Fixes", "backTo": "Review", "with": { "lead": "reviews it", "somebody": "" } }, { "name": "Test", "backTo": "Gone" }] }');
+    expect(stages.map(({ id, backTo, with: whom }) => [id, backTo, whom])).toStrictEqual([['review', null, {}], ['fixes', 'review', { Lead: 'reviews it', somebody: '' }], ['test', 'Gone', {}]]);
+  });
+
   it('signs that nobody sees are left out of the names', () => {
     expect(read(file({ name: ' Sh\u200Bop\u0007 ', people: ['P\u00ADM'], stages: [{ name: 'Pl\u200Ban', say: ' /go\u200B now ' }] }))).toMatchObject({ name: 'Shop', people: ['PM'], stages: [{ name: 'Plan', say: '/go now' }] });
   });

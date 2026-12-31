@@ -117,6 +117,39 @@ describe('from the board into a terminal and back', () => {
     expect([isOpen(), inFront()]).toStrictEqual([false, 'task 1']);
   });
 
+  it('Alt with A twice leads back into the terminal they were in, also when that one stands below another', async () => {
+    await key('KeyA', ALT);
+    await click(find('g-terminal-list button', 'task 3'));
+    await key('KeyA', ALT);
+    expect(find('g-card.on').dataset.card).toBe('2');
+    await key('KeyA', ALT);
+    expect([isOpen(), inFront(), inTheTerminal()]).toStrictEqual([false, 'task 3', true]);
+  });
+
+  it('in a folded lane no card is outlined, and no key is for one that nobody sees', async () => {
+    await key('KeyA', ALT);
+    await click(find('g-terminal-list button', 'task 1'));
+    await key('KeyA', ALT);
+    find('g-lane .fold').click();
+    await page.whenStable();
+    program.forget();
+    await key('KeyX', ALT);
+    await key('KeyA', ALT);
+    await key('KeyA', ALT);
+    await key('KeyX', ALT);
+    expect([program.deeds, root().querySelector('g-card.on'), document.activeElement?.tagName, isOpen()]).toStrictEqual([[], null, 'G-BOARD', true]);
+  });
+
+  it('a list about a file does not stay over the board', async () => {
+    await key('KeyA', ALT);
+    const { menu } = page.componentInstance as unknown as { readonly menu: { readonly asked: { set: (asked: unknown) => void } } };
+    menu.asked.set({ path: 'C:\\work\\a.ts', isFolder: false, stands: 'list', x: 1, y: 1 });
+    await page.whenStable();
+    expect(root().querySelector('g-file-menu')).not.toBeNull();
+    await key('KeyA', ALT);
+    expect(root().querySelector('g-file-menu')).toBeNull();
+  });
+
   it('the second press of a double click does nothing where the board was, and neither does the one that opens it', async () => {
     await click(card(4));
     const list = find('g-terminal-list button', 'task 1');
@@ -189,6 +222,15 @@ describe('the keys of the window on the board', () => {
     expect([isOpen(), root().querySelector('g-new-terminal')]).toStrictEqual([true, null]);
   });
 
+  it('without any terminal the form for a new one has the keyboard when the board has gone', async () => {
+    const isInTheForm = (): boolean => (document.activeElement?.closest('g-new-terminal') ?? null) !== null;
+    await lay([]);
+    // It is there already, below the board, and does not take the keyboard away from that.
+    expect([isOpen(), isInTheForm()]).toStrictEqual([true, false]);
+    await key('KeyN', ALT);
+    expect([isOpen(), isInTheForm()]).toStrictEqual([false, true]);
+  });
+
   it('the settings lie over it, and Escape is for them', async () => {
     await key('Comma', { ctrlKey: true });
     expect(root().querySelector('g-settings')).not.toBeNull();
@@ -237,6 +279,16 @@ describe('while the mouse is on its way', () => {
     find('g-board').dispatchEvent(new PointerEvent('pointerleave'));
     await page.whenStable();
     expect(cells(root())).toStrictEqual(['shop/plan: 2 3', 'shop/pr: 1']);
+  });
+
+  it('what the person takes back is so at once, however the mouse moves', async () => {
+    await key('KeyZ', ALT);
+    await moves();
+    await layBoard([cardWith(1, 'shop/pr'), cardWith(2, 'shop/plan'), cardWith(3, 'shop/code')]);
+    program.answer(null);
+    await new Promise((resolve) => { setTimeout(resolve); });
+    await moves();
+    expect(cells(root())).toStrictEqual(['shop/plan: 2', 'shop/code: 3', 'shop/pr: 1']);
   });
 
   it('but one that has gone is gone', async () => {

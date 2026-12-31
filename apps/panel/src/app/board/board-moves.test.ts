@@ -84,6 +84,27 @@ describe('the menu of a card', () => {
     expect([menu(), root().querySelector('g-board') !== null]).toStrictEqual([[], true]);
   });
 
+  it('opened with the other button of the mouse it is shut by a press on its own card, and that leads nowhere', async () => {
+    const card = find('g-card[data-card="2"]');
+    card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }));
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await page.whenStable();
+    expect(menu().length).toBe(7);
+    card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    card.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await page.whenStable();
+    expect([menu(), root().querySelector('g-board') !== null]).toStrictEqual([[], true]);
+  });
+
+  it('is gone when a key has led away, and so is the question before a closing', async () => {
+    title(3).focus();
+    await key('KeyX', ALT);
+    await key('KeyM');
+    await key('Digit1', ALT);
+    await key('KeyA', ALT);
+    expect([menu(), root().querySelector('g-board [role=alertdialog]')]).toStrictEqual([[], null]);
+  });
+
   it('of a closed card has no terminal to close, and takes the card off the board', async () => {
     find('g-card[data-card="9"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     await page.whenStable();
@@ -145,6 +166,13 @@ describe('with the keys', () => {
     document.activeElement?.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', bubbles: true }));
     await page.whenStable();
     expect([program.deeds, cells(root())]).toStrictEqual([[], ['shop/plan: 1 2', 'shop/code: 9*', '-: 3']]);
+  });
+
+  it('whoever leaves the board in the middle of it has let go too', async () => {
+    title(1).focus();
+    await key('ArrowDown', { shiftKey: true });
+    await key('Digit2', ALT);
+    expect([root().querySelector('g-board'), program.deeds]).toStrictEqual([null, [{ kind: 'place', terminal: at(1), at: spot('code') }]]);
   });
 
   it('whoever goes to another window in the middle of it has let go', async () => {

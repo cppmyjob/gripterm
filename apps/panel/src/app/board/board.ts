@@ -19,8 +19,10 @@ export class Board {
   /** Where every card stands. */
   public readonly stands = computed(() => { const move = this.move(); return move === null ? this._settled() : withMove(this._settled(), move); });
   public readonly cards = computed(() => cardsOf(this.stands(), this._desk.terminals(), this._letter()));
-  /** The one that is outlined: the keys are for it. */
+  /** The last one the person had to do with. */
   public readonly chosen = signal<number | null>(null);
+  /** The one that is outlined: the keys are for it. In a folded lane nobody sees one. */
+  public readonly outlined = computed(() => { const card = this.find(this.chosen()); return card !== null && this.folded().has(card.at?.workflow ?? '') ? null : card; });
   /** This one takes the keyboard as soon as it is there. */
   public readonly wantsKeys = signal<number | null>(null);
   /** The person has put a card somewhere, and the program has not heard of it yet. */
@@ -64,7 +66,7 @@ export class Board {
     const [terminal] = this._desk.group();
     this._switch(true);
     this.chosen.set(terminal?.address.number ?? null);
-    this.wantsKeys.set(this.chosen());
+    this.wantsKeys.set(this.outlined()?.number ?? null);
   }
 
   /** To a terminal, or to something about one. */
@@ -96,6 +98,8 @@ export class Board {
   /** The mouse is somewhere else, or the person has done something themselves: everything stands where it belongs now. */
   public rests(): void {
     this._movedAt.set(null);
+    // From here on it is so, and not only when somebody looks: the mouse may move again before that.
+    this._settled();
   }
 
   private _switch(open: boolean): void {

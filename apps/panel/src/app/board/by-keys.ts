@@ -45,7 +45,7 @@ export class ByKeys {
   }
 
   private _ask(): boolean {
-    const card = this._board.find(this._board.chosen());
+    const card = this._board.outlined();
     const button = card === null ? null : this._elementOf(card.number)?.querySelector('.move') ?? null;
     if (card !== null && button !== null) this._menu.ask(card, button);
     return card !== null;
@@ -53,7 +53,7 @@ export class ByKeys {
 
   private _go(key: string): void {
     const cards = [...this._document.querySelectorAll<HTMLElement>('g-board [data-lane] [data-card]')];
-    const next = neighbour(cards, cards.find((one) => Number(one.dataset.card) === this._board.chosen()), key);
+    const next = neighbour(cards, cards.find((one) => Number(one.dataset.card) === this._board.outlined()?.number), key);
     if (next === undefined) return;
     this._board.chosen.set(Number(next.dataset.card));
     this._board.wantsKeys.set(this._board.chosen());
@@ -61,7 +61,7 @@ export class ByKeys {
 
   /** One stage up or down in its lane. It is seen there at once, and the program hears of it when Shift is let go. */
   private _carry(by: number): void {
-    const card = this._board.find(this._board.chosen());
+    const card = this._board.outlined();
     const next = card === null || by === 0 ? null : this._stageAfter(card, by);
     if (card === null || next === null) return;
     this._carried ??= card;

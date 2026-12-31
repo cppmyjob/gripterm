@@ -9,7 +9,8 @@ export class FocusFirst {
   constructor() {
     const { nativeElement } = inject<ElementRef<HTMLElement>>(ElementRef);
     afterRenderEffect(() => {
-      if (!this.gFocusFirst()) return;
+      // Below something else nobody can write yet.
+      if (!this.gFocusFirst() || nativeElement.closest('[inert]') !== null) return;
       nativeElement.focus();
       if (nativeElement instanceof HTMLInputElement) nativeElement.select();
     });

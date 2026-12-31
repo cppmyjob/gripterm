@@ -41,6 +41,13 @@ const isMarked = (terminal: Caller): boolean => terminal.call !== null && !needs
 /** They have gone somewhere else since the round began. */
 const isElsewhere = (from: Spot, here: Spot): boolean => !sameAddress(from.terminal, here.terminal) || from.isUnderFile !== here.isUnderFile || (from.isOnBoard ?? false) !== (here.isOnBoard ?? false);
 
+/** Where they were when the round began; null when they are there, or when that is gone. The board is there also when the terminal below it is not. */
+function wayBack(terminals: readonly Caller[], here: Here, { from, last }: Round): Spot | null {
+  if (last === 'back' || !isElsewhere(from, here)) return null;
+  if (terminals.some(({ address }) => sameAddress(address, from.terminal))) return from;
+  return from.isOnBoard === true ? { ...from, terminal: here.terminal } : null;
+}
+
 function onward(terminals: readonly Caller[], here: Here, round: Round): Step | null {
   const { from, met, last } = round;
   const at = terminals.findIndex(({ address }) => sameAddress(address, here.terminal));
@@ -49,7 +56,8 @@ function onward(terminals: readonly Caller[], here: Here, round: Round): Step | 
     const next = among.find((terminal) => wants(terminal) && !met.includes(callOf(terminal)));
     return next === undefined ? null : { kind: 'led', to: { terminal: next.address, isUnderFile: false }, round: { from, met: [...met, callOf(next)], last: how } };
   };
-  const back = last !== 'back' && isElsewhere(from, here) && terminals.some(({ address }) => sameAddress(address, from.terminal)) ? { kind: 'led', to: from, round: { ...round, last: 'back' } } as const : null;
+  const to = wayBack(terminals, here, round);
+  const back = to === null ? null : { kind: 'led', to, round: { ...round, last: 'back' } } as const;
   // The one in front comes first when something lies over it.
   return ledTo(needsThePerson, 'asks', here.isInSight ? inOrder : terminals.slice(at, at + 1).concat(inOrder)) ?? (last === 'asks' ? back : null) ?? ledTo(isMarked, 'mark') ?? back;
 }

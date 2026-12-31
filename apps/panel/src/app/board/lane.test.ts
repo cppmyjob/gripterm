@@ -90,8 +90,11 @@ describe('the edges of the columns', () => {
     expect([tracks().endsWith('minmax(104px, 230px) minmax(104px, 130px)'), program.deeds]).toStrictEqual([true, []]);
     await mouse(edge(3), 'pointerup', 530);
     expect(program.deeds).toStrictEqual([{ kind: 'change-workflow', workflow: 'team', change: { what: 'widths', widths: { PM: 230, QA: 130 } } }]);
-    // Until the program has answered it stays as it was pulled, and then it is as the file says.
-    expect(tracks()).toContain('230px');
+    // Until the program has answered it stays as it was pulled, and then it is as the file says. It is let go once.
+    edge(3).dispatchEvent(new KeyboardEvent('keyup', { key: 'z', bubbles: true }));
+    edge(3).dispatchEvent(new FocusEvent('blur'));
+    await mouse(edge(3), 'pointermove', 900);
+    expect([tracks().includes('230px'), program.deeds.length]).toStrictEqual([true, 1]);
     await answers();
     expect(tracks()).toContain('200px');
   });
@@ -119,20 +122,27 @@ describe('the edges of the columns', () => {
 
   it('go with the arrows too, and two presses bring the usual width back', async () => {
     edge(1).focus();
-    await key('ArrowRight');
+    // However long a key is held, it is one pull.
+    for (let held = 0; held < 25; held += 1) await key('ArrowRight');
+    await key('ArrowLeft');
+    // The mouse passes over it, and that pulls nothing.
+    await mouse(edge(1), 'pointermove', 900);
+    expect([program.deeds, tracks().startsWith('minmax(104px, 594px)')]).toStrictEqual([[], true]);
+    edge(1).dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
+    await answers();
     await key('ArrowUp');
     edge(3).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await answers();
     find('g-lane .dots').click();
     await page.whenStable();
     await menu('All columns');
-    expect(program.deeds).toStrictEqual([{ stages: 226 }, { PM: null, QA: null }, { PM: null }].map((widths) => ({ kind: 'change-workflow', workflow: 'team', change: { what: 'widths', widths } })));
+    expect(program.deeds).toStrictEqual([{ stages: 594 }, { PM: null, QA: null }, { PM: null }].map((widths) => ({ kind: 'change-workflow', workflow: 'team', change: { what: 'widths', widths } })));
   });
 
   it('where there is no room for columns whatever is with the others stands below the own cards', async () => {
     const lane = find('g-lane');
     const isStacked = async (width: number): Promise<boolean> => { Object.defineProperty(lane, 'clientWidth', { configurable: true, value: width }); resizeWindow(); await page.whenStable(); return find('.table').classList.contains('stacked'); };
-    expect([await isStacked(561), await isStacked(562), await isStacked(0)]).toStrictEqual([true, false, false]);
+    expect([await isStacked(583), await isStacked(584), await isStacked(0)]).toStrictEqual([true, false, false]);
     await press('Board');
   });
 });

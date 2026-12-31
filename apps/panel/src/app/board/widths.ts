@@ -13,6 +13,8 @@ const USUAL: Readonly<Record<Column['kind'], number>> = { stages: 210, own: 236,
 const LEAST = 104;
 /** For the lines on the left, from a stage back to an earlier one. */
 const GUTTER = 14;
+/** Of a lane beside its columns, on both sides together. */
+const PADDING = 22;
 
 export const columnsOf = ({ people }: Pick<WorkflowView, 'people'>): readonly Column[] => [{ kind: 'stages', name: 'stages' }, { kind: 'own', name: 'own' }, ...people.map((name) => ({ kind: 'each', name } as const))];
 
@@ -23,8 +25,8 @@ export function tracksOf(columns: readonly Column[], widths: Readonly<Record<str
   return columns.map((column) => `minmax(${leastOf(column)}px, ${column.kind === 'own' ? '1fr' : `${Math.max(LEAST, widths[column.name] ?? USUAL[column.kind])}px`})`).join(' ');
 }
 
-/** With less room than this the cards of the others stand below the own ones. */
-export const leastWidth = (columns: readonly Column[]): number => GUTTER + columns.reduce((sum, column) => sum + leastOf(column), 0);
+/** A lane that has less room than this shows the cards of the others below the own ones. */
+export const leastWidth = (columns: readonly Column[]): number => PADDING + GUTTER + columns.reduce((sum, column) => sum + leastOf(column), 0);
 
 /** The edge before the column at this place goes so far: one is wider, its neighbour narrower by as much, and neither narrower than somebody can read. `was` is how wide all of them are now. */
 export function pulled(columns: readonly Column[], place: number, by: number, was: readonly number[]): Readonly<Record<string, number>> {
