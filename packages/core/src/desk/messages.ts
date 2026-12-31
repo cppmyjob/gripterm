@@ -2,7 +2,7 @@ import { questionIn } from '../agent/last-words';
 import { asWords } from '../command/first-words';
 import type { Reason } from '../terminal/reason';
 import type { Message, Terminal } from '../terminal/terminal';
-import { type Desk, change } from './desk';
+import { type Desk, change, find } from './desk';
 import { asksToWrite, hasOpened, withAnAgent } from './links';
 import { withoutStop } from './owed';
 import { type Outcome, done, refused } from './outcome';
@@ -70,6 +70,16 @@ export const read = (desk: Desk, { address, mail = [] }: Terminal): Outcome => d
 export function whyCome(terminals: readonly Terminal[], terminal: Terminal): Reason | null {
   const asks = asksToWrite(terminals, terminal);
   return asks === null ? terminal.reason ?? null : { kind: 'writes-on', since: asks.since };
+}
+
+/** The person has said something to the agent here, so what has waited for them goes out. Whoever has gone on to something else meanwhile gets nothing of it. */
+export function sendHeld(desk: Desk, { address, held = [] }: Terminal): Desk {
+  if (held.length === 0) return desk;
+  const freed = change(desk, address, { held: [], writes: Object.fromEntries(held.map(({ to }) => [to, 1])) });
+  return held.reduce((now, { to, text }) => {
+    const [by, other] = [find(now, address), now.terminals.find((one) => one.address.number === to)];
+    return by === undefined || other === undefined || !hasOpened(by, other) ? now : reach(now, by, other, { from: address.number, text });
+  }, freed);
 }
 
 /** The person allows it to go on writing there, and what has waited goes out; or they do not, and it is thrown away. */

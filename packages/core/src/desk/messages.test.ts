@@ -232,12 +232,24 @@ describe('an agent that writes again and again without the person', () => {
     expect([asksToWrite(nine.terminals, of(nine, 1)), asksToWrite(writes(nine, 1, 12).terminals, of(writes(nine, 1, 12), 1))?.to]).toStrictEqual([null, 12]);
   });
 
-  it('begins to count anew when they have said something to it. What waits still does, until it writes again or they say so', () => {
+  it('begins to count anew when they have said something to it, and what has waited goes out: whatever they say, it goes on with their knowledge', () => {
     const [spoken, waiting] = [TEN, held].map((desk) => hears(desk, 1, { kind: 'answered' }));
     if (spoken === undefined || waiting === undefined) throw new Error('nothing');
     expect(mail(writes(spoken, 1, 12), 12)).toHaveLength(1);
-    const next = writes(waiting, 1, 12, 'As they want it');
-    expect([asksToWrite(waiting.terminals, of(waiting, 1))?.text, asksToWrite(next.terminals, of(next, 1)), mail(next, 12)]).toStrictEqual(['Once more', null, ['t1: As they want it']]);
+    expect([asksToWrite(waiting.terminals, of(waiting, 1)), mail(waiting, 12)]).toStrictEqual([null, ['t1: Once more']]);
+    // It has been one of the next ten.
+    const nine = times(9, reads(waiting, 12), (desk) => reads(writes(desk, 1, 12), 12));
+    expect([asksToWrite(nine.terminals, of(nine, 1)), asksToWrite(writes(nine, 1, 12).terminals, of(writes(nine, 1, 12), 1))?.to]).toStrictEqual([null, 12]);
+  });
+
+  it('writes to all for whom something has waited then, also to one whose program has ended: it reads that when it is started again. To one that has gone on to something else, or is gone, nothing is sent', () => {
+    const both = writes(times(10, held, (desk) => reads(writes(desk, 1, 13), 13)), 1, 13, 'And you');
+    const says = (desk: Desk): Desk => hears(desk, 1, { kind: 'answered' });
+    expect([mail(says(both), 12), mail(says(both), 13)]).toStrictEqual([['t1: Once more'], ['t1: And you']]);
+    expect(mail(says(hears(both, 13, { kind: 'ended', code: 0, why: null })), 13)).toStrictEqual(['t1: And you']);
+    const elsewhere = says(hears(both, 13, { kind: 'conversation', id: 'other', byThePerson: true }));
+    expect([mail(elsewhere, 13), of(elsewhere, 1).held]).toStrictEqual([[], []]);
+    expect(mail(says(does(both, { kind: 'close', terminal: at(13) })), 12)).toStrictEqual(['t1: Once more']);
   });
 
   it('opens no more than thirty terminals either, however quickly these close', () => {

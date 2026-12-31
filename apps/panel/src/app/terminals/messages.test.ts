@@ -80,7 +80,7 @@ describe('an agent that would go on writing without the person', () => {
     program.say({ kind: 'words', words: [{ terminal: at(1), words: 'May it go on writing?' }] });
     await page.whenStable();
     expect([rowsIn(root())[0], find('g-terminal-list .calls .name').textContent, find('header .waiting').textContent]).toStrictEqual(['1 task 1 First Agent asks you now May it go on writing?', 'task 1', expect.stringContaining('1 waits for you')]);
-    expect(find('g-writes-on-bar p').textContent.trim()).toBe('It has written to "the test" 10 times without a word from you. Next it would say: Once more');
+    expect(find('g-writes-on-bar p').textContent.trim()).toBe('It has written to "the test" 10 times without a word from you. The next message waits, and your next word to this agent sends it too: Once more');
     const keeps = (words: string): boolean => !find('g-writes-on-bar button', words).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     expect([keeps('Let it go on'), keeps('Do not send it')]).toStrictEqual([true, true]);
     for (const words of ['Let it go on', 'Do not send it']) await press(words);

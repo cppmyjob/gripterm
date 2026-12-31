@@ -127,7 +127,7 @@ itself. So it does not take them for yours:
 Whoever has answered and gets another message can answer once more: "I have mended it, test it
 again". When the first agent has written ten times to the same terminal without a word from you, the
 next message waits. The first one asks you then, in red, and below its terminal you say whether it
-may go on.
+may go on. Your next word to that agent lets it go on too.
 
 When to do this and what to wait for your own rules say, in `CLAUDE.md` for Claude Code and in
 `AGENTS.md` for Codex. For example:

@@ -143,7 +143,7 @@ describe('messages', () => {
     await said;
     expect(await requests.write(at(1), 99, 'x')).toStrictEqual({ text: 'Nobody is in t99 any more. When there is more to do, open another terminal or tell the person.', isError: true });
     for (let time = 0; time < 10; time += 1) await requests.write(at(1), 12, 'x');
-    expect(await requests.write(at(1), 12, 'x')).toStrictEqual({ text: `You have written to t12 many times without a word of the person, so they are asked first. It goes out when they allow it. Do not send it again. ${REST}`, isError: false });
+    expect(await requests.write(at(1), 12, 'x')).toStrictEqual({ text: `You have written to t12 many times without a word of the person, so they are asked first. It goes out when they allow it, or with their next word to you. Do not send it again. ${REST}`, isError: false });
     expect(journal.filter((line) => line.includes('wrote'))).toHaveLength(10);
   });
 });

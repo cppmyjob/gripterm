@@ -124,7 +124,7 @@ export class Requests implements Behind {
     const { origin, held = [] } = find(desk(), by) ?? {};
     const opener = origin?.by === 'agent' ? origin.number : null;
     const number = to ?? opener ?? 0;
-    if (held.some((one) => one.to === number)) return well(`You have written to t${number} many times without a word of the person, so they are asked first. It goes out when they allow it. Do not send it again. ${REST}`);
+    if (held.some((one) => one.to === number)) return well(`You have written to t${number} many times without a word of the person, so they are asked first. It goes out when they allow it, or with their next word to you. Do not send it again. ${REST}`);
     journal(`terminal ${by.number} wrote to terminal ${number}`);
     return well(`t${number} ${whenHeard(terminals.find(({ address }) => address.number === number))} Do not wait for a reply: when one comes, Gripterm writes that here. ${REST}${number === opener ? NOT_TWICE : ''}`);
   }

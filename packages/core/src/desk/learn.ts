@@ -8,6 +8,7 @@ import { doneAfter } from './finished';
 import { findLeaving } from './leaving';
 import { nameFor, withoutWays } from './names';
 import { apart, isDue, withoutOldQuestions } from './links';
+import { sendHeld } from './messages';
 import { withHeard, withStop, withTold, withoutWaiting } from './owed';
 import type { Telling } from './telling';
 import { type NewsOfTurns, learnTurn, withoutTurn } from './turns';
@@ -134,7 +135,8 @@ function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns): Desk {
   // While its program only starts there is nothing on the screen that somebody could see.
   if (news.kind === 'looked' && terminal.state.kind === 'starting') return desk;
   const difference = { ...learnTurn(terminal, news), ...doneAfter(terminal, news), ...(news.kind === 'answered' ? withThePerson(terminal) : {}), ...(news.kind === 'turn-over' && news.how !== 'shortened' ? withUnread(terminal) : {}) };
-  return Object.keys(difference).length === 0 ? desk : change(desk, terminal.address, difference);
+  const after = Object.keys(difference).length === 0 ? desk : change(desk, terminal.address, difference);
+  return news.kind === 'answered' ? sendHeld(after, terminal) : after;
 }
 
 const isAboutTellings = (news: News): news is NewsOfTellings => news.kind === 'heard' || news.kind === 'no-turn' || news.kind === 'told';
