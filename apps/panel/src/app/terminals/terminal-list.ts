@@ -15,8 +15,8 @@ const RESTS_AFTER_MS = 2000;
 interface Offers {
   /** The mark of this terminal can be taken off. */
   readonly leave: { readonly key: string; readonly words: string } | null;
-  /** Below the last one of its group: so many of them can be closed together. */
-  readonly gather: { readonly key: string; readonly count: number } | null;
+  /** Below the last one of its group: so many of them can be closed together, and what the person has not seen of them. */
+  readonly gather: { readonly key: string; readonly words: string } | null;
 }
 
 /** Everybody at once: who works, who waits and for how long. In the order the person gives them. */
@@ -56,7 +56,7 @@ interface Offers {
         </li>
         @if (offers().gather; as gather) {
           @if (gather.key === keyOf(terminal.address)) {
-            <li class="gather"><button type="button" class="offer" title="Closes those of this group whose work is done. Alt+Z brings them back" (mousedown)="$event.preventDefault()" (click)="press($event) && gathered.emit(terminal.address)">Close {{ gather.count }} finished <kbd>Alt+Shift+X</kbd></button></li>
+            <li class="gather"><button type="button" class="offer" title="Closes those of this group whose work is done. Alt+Z brings them back" (mousedown)="$event.preventDefault()" (click)="press($event) && gathered.emit(terminal.address)">{{ gather.words }} <kbd>Alt+Shift+X</kbd></button></li>
           }
         }
       }
@@ -167,11 +167,12 @@ export class TerminalList {
     return isUnder(listed, one) ? [one] : groupOf(listed, one);
   });
   private readonly _offers = computed<Offers>(() => {
-    const [chosen, last, count] = [this.desk.chosen(), this.desk.group().at(-1), this.desk.finished().length];
+    const [chosen, last, finished] = [this.desk.chosen(), this.desk.group().at(-1), this.desk.finished()];
+    const unseen = finished.filter((one) => reasonShown(one)?.kind === 'unseen').length;
     const canLeave = chosen !== null && this.desk.canDismiss();
     return {
       leave: canLeave ? { key: keyOf(chosen.address), words: chosen.reason?.kind === 'asks' ? 'No answer needed' : 'Leave it so' } : null,
-      gather: last !== undefined && count > 1 ? { key: keyOf(last.address), count } : null,
+      gather: last !== undefined && finished.length > 1 ? { key: keyOf(last.address), words: `Close ${finished.length} finished${unseen === 0 ? '' : `, ${unseen} not seen`}` } : null,
     };
   });
   /** When the mouse has moved the last time; null when it is somewhere else. */

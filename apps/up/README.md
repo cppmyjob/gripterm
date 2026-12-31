@@ -82,9 +82,9 @@ Tick `Under …`, and the new one stands below the terminal you were at. A group
 of its first terminal: `Alt+1` goes there, and `1` again, while you hold `Alt`, to the next one
 below it. Those below take one line as long as they need nothing from you. When the work of one is
 done, and the answer given that another agent waits for, it is **finished**, and you close it like
-any other. For several `Close 3 finished` stands below the group: that or `Alt+Shift+X` closes all
-of them, and `Alt+Z` brings them all back. A terminal that you have opened by itself is never
-closed so.
+any other. For several `Close 3 finished, 1 not seen` stands below the group: that or `Alt+Shift+X`
+closes all of them, also the one whose last words you have not seen, and `Alt+Z` brings them all
+back. A terminal that you have opened by itself is never closed so.
 
 A terminal is called what its conversation is called. At first that is what you have said there,
 then the title the agent finds for it, and with `/rename` or `/resume` in the agent the name you

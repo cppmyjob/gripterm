@@ -96,7 +96,10 @@ describe('those who have finished in a group', () => {
   it('say so in the list. Several are closed with one press below them, and a single one like any other. Elsewhere there are none, and the key is for the agent', async () => {
     await lay([MAIN, ...DONE, OTHER]);
     expect(rowsIn(root()).slice(1)).toStrictEqual(['review First Agent finished now', 'test First Agent not seen yet now', '2 task 2 First Agent free now']);
-    expect([button(), find('g-terminal-head').textContent.includes('finished'), keepsTheKeyboard('.gather button')]).toStrictEqual(['Close 2 finished Alt+Shift+X', false, true]);
+    expect([button(), find('g-terminal-head').textContent.includes('finished'), keepsTheKeyboard('.gather button')]).toStrictEqual(['Close 2 finished, 1 not seen Alt+Shift+X', false, true]);
+    // What the person has seen of them is not worth a word.
+    await lay([MAIN, DONE[0], { ...DONE[1], reason: null }, OTHER]);
+    expect(button()).toBe('Close 2 finished Alt+Shift+X');
     find('.gather button').click();
     await key('KeyX', SHIFT_ALT);
     await press('New terminal');
