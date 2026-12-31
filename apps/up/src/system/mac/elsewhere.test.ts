@@ -1,8 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { askMac } from './ask-mac';
 import { Elsewhere, starter } from './elsewhere';
+
+vi.mock('./ask-mac');
 
 let home = '';
 let started: unknown[] = [];
@@ -25,6 +28,13 @@ describe('something is opened in another program', () => {
     expect([await open('browser', 'https://example.com/a?b=1'), started]).toStrictEqual([{}, [['/usr/bin/open', ['https://example.com/a?b=1']]]]);
     for (const no of ['file:///etc/hosts', 'https://example.com/a b', '-a Terminal']) expect(await open('browser', no)).toStrictEqual({ refused: 'This is no address of a web page.' });
     expect(started).toHaveLength(1);
+  });
+
+  it('a page goes to the browser of the person and not to our window, where both are the same program', async () => {
+    vi.mocked(askMac).mockResolvedValueOnce('/Applications/Google Chrome.app').mockResolvedValueOnce('/Applications/Firefox.app');
+    await open('browser', 'https://example.com/a');
+    await open('browser', 'https://example.com/b');
+    expect(started).toStrictEqual([['/usr/bin/open', ['-n', '-a', '/Applications/Google Chrome.app', '--args', 'https://example.com/a']], ['/usr/bin/open', ['https://example.com/b']]]);
   });
 
   it('a file is shown in its folder and not opened', async () => {

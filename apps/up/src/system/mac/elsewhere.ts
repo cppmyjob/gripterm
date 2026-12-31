@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { NotNow } from '@gripterm/core';
 import type { FullEnv } from '../../programs/environment';
 import type { Elsewhere as Contract } from '../system';
+import { askMac } from './ask-mac';
 
 /** Editors that go to a line, by the command a person would type, and where it lies inside of the program: not everybody has put it into their path. */
 const EDITORS = [['code', 'Visual Studio Code'], ['cursor', 'Cursor'], ['windsurf', 'Windsurf'], ['codium', 'VSCodium']] as const;
@@ -11,6 +12,10 @@ const INSIDE = 'Contents/Resources/app/bin';
 const OPEN = '/usr/bin/open';
 /** No spaces and no quotes: nobody writes an address like that, and a program could take it for two words. */
 const WEB_PAGE = /^https?:\/\/[^\s"'<>\\^`{|}]+$/iu;
+/** Which browser the person has chosen for pages of the web: the folder of that program. */
+const CHOSEN = "ObjC.import('AppKit'); return $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString('https://example.com')).path.js;";
+/** Our window is one of these as well, and the Mac would give a page to either. One that is started anew gives it to the one of the person, or is that one from then on. */
+const AS_OUR_WINDOW = /\/(?:Google Chrome|Microsoft Edge)\.app$/u;
 /** What an editor leaves in its own terminals. Another one that finds it would not open a window. */
 const OF_AN_EDITOR = /^(?:ELECTRON_|VSCODE_)/u;
 
@@ -33,15 +38,21 @@ const isFile = async (file: string): Promise<boolean> => await stat(file).then((
 export class Elsewhere implements Contract {
   private readonly _env: FullEnv;
   private readonly _start: Start;
+  private readonly _chosen: () => Promise<string | null>;
 
-  constructor(env: FullEnv, start = starter(env)) {
+  constructor(env: FullEnv, start = starter(env), chosen = async (): Promise<string | null> => await askMac({ words: CHOSEN, given: {}, env })) {
     this._env = env;
     this._start = start;
+    this._chosen = chosen;
   }
 
   public async open({ what, path: file, line }: Parameters<Contract['open']>[0]): Promise<NotNow | object> {
     switch (what) {
-      case 'browser': return WEB_PAGE.test(file) ? await this._begin(OPEN, [file]) : { refused: 'This is no address of a web page.' };
+      case 'browser': {
+        if (!WEB_PAGE.test(file)) return { refused: 'This is no address of a web page.' };
+        const browser = await this._chosen() ?? '';
+        return await this._begin(OPEN, AS_OUR_WINDOW.test(browser) ? ['-n', '-a', browser, '--args', file] : [file]);
+      }
       // With this it shows the file in its folder and does not open it.
       case 'folder': return await this._begin(OPEN, ['-R', file]);
       case 'editor': {
