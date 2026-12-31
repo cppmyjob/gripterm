@@ -130,7 +130,7 @@
     "for-direction",
     "gripterm/english-only",
     "gripterm/map",
-    "gripterm/no-agent-names",
+    "gripterm/no-agent-names", "gripterm/one-system",
     "gripterm/workaround",
     "guard-for-in",
     "import-x/no-cycle",

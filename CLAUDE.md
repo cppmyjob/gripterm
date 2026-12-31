@@ -49,6 +49,7 @@ does the rest by `.github/workflows/check.yml`: check, package, a clean Windows,
 | Every new line is run by a test | `harness/commit/run.ts` |
 | A part uses only what the map allows | `gripterm/map` |
 | Common parts do not name an agent or a process | `gripterm/no-agent-names` |
+| Which system this is only `apps/up/src/system` knows | `gripterm/one-system` |
 | Pure parts see no files, network, clock or chance | `gripterm/map`, `no-restricted-globals` |
 | Everything here is in English | `gripterm/english-only` |
 | Nothing private, no secrets, no AI signature | `harness/commit/words.ts` |

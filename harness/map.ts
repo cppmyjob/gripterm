@@ -58,6 +58,10 @@ export function partOf(file: string): string | null {
 /** Words that belong to one agent or one process and so may not appear in the common parts. */
 export const NAMES_OF_AGENTS = /claude|codex|opencode|anthropic|openai|openspec/iu;
 
+/** Which system this is one folder knows, and nobody else asks. */
+export const FOLDER_OF_SYSTEMS = 'apps/up/src/system';
+export const NAMES_OF_SYSTEMS = /^platform$|win32|darwin|powershell|osascript/iu;
+
 /** A part may not loosen for itself what is agreed for all. */
 const RULES_OF_A_PART = ['tsconfig.json', 'angular.json', 'vitest.config.ts'];
 

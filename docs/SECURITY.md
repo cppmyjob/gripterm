@@ -13,7 +13,7 @@ work of the person. Those two things are what this page is about.
 | Whoever has written a file: a document, a picture, a repository | run something in the window, start a program, learn who reads it | a document is drawn piece by piece and never as a page, a picture is known by its content and only drawn, neither fetches anything; git starts nothing that a repository names when it only looks |
 | The relay, or whoever breaks into it | read screens, type, send old letters again | it carries closed envelopes and has neither the key nor the code that opens them |
 | Another machine | start something here | only what a process file on this disk describes |
-| An agent that a foreign text has talked into something | open terminals, type into others, turn another agent round | its door opens a terminal with the usual settings of the person and says one word somebody waits for, and nothing else; see below |
+| An agent that a foreign text has talked into something | open terminals, type into others, turn another agent round, break off its work | its door opens a terminal, and answers, writes to and closes only what has to do with it; see below |
 | A library | run code while it is installed, bring a fresh surprise | no install scripts, versions fixed in the lock file, nothing younger than a day |
 | Whoever wants to give people another Gripterm | publish a version in its name | npm takes a version only from the check of this repository on GitHub, and only the owner can push there |
 
@@ -32,8 +32,9 @@ agent prints.
 ## The door of the agents
 
 An agent that runs here can ask for another terminal, answer the one who has opened its own,
-and write to that one and to those it has opened itself. It reaches nobody else. Its door is
-on this computer only, beside that of the page, and the key of one opens nothing at the other.
+write to that one and to those it has opened itself, and close those. It reaches nobody else.
+Its door is on this computer only, beside that of the page, and the key of one opens nothing
+at the other.
 
 - Every terminal has a key of its own, in its environment and new with every start. By that
   the program knows who asks, and not by what somebody says. It is worth nothing any more when
@@ -41,21 +42,31 @@ on this computer only, beside that of the page, and the key of one opens nothing
 - No browser gets in: whatever names an `Origin` is refused.
 - A new agent may be allowed more than the one that opens it. So the command is marked as one
   that can do harm, and the program of the agent asks the person, or does not, by the rules
-  they have set there. To answer and to write are marked as harmless, and are allowed from the
-  start.
+  they have set there. To answer, to write and to close are marked as harmless, and are
+  allowed from the start.
+- The agent may say with which model and effort the new one works, and so how much it costs.
+  Says it nothing, a new one of its own kind works with those it works with itself. The usual
+  ones of the person stay as they are.
 - What stands in the line of an agent it takes for the words of the person. A message is any
   text another agent has made up, so it never comes there. The program types only that there
   is one, and the number of the terminal it is from. The agent fetches the text itself, and
   gets it as the words of another agent. It can still be talked into something, as by any file
   it reads. What it may do its own rules say.
 - Whoever has opened a terminal may write there ten times without a word of the person. The
-  next message waits until they allow it, so that two agents cannot go on for ever alone.
-- An agent closes no terminal, neither its own nor another one. When it opens one it may say
-  that Gripterm is to close it when the work there is done. What was said and done in it
-  stays in its conversation, and the person finds that again.
+  next message waits until they allow it or say something to that agent themselves, so that
+  two agents cannot go on for ever alone.
+- An agent closes no terminal but one it has opened itself: when the work there is done, or
+  at once. It closes none where the person has taken part. They have written or noted
+  something there, have answered what its agent has asked, have stopped it, started it again
+  or brought it back. That is remembered on this disk. One the person has before them stays
+  until they look at another one. The window says who has closed it. What was said and done
+  in it stays in its conversation, and the person finds that again. So a foreign text can
+  talk an agent into breaking off the work of those it has opened, and of nobody else.
+- A terminal that an agent has opened opens none itself, as long as the one that has opened it
+  is there. Its agent has to ask that one. So there are no chains of agents.
 - At most eight that have not done their work, and thirty in all. Without a word of the
-  person no more than thirty are opened one after the other, also when each closes by itself,
-  so that a chain of agents comes to an end too. The person has no limit.
+  person an agent opens no more than thirty one after the other, also when each closes by
+  itself. The person has no limit.
 - Words that begin with `!`, or with a command known to change settings, the account or what
   the agent may do, are refused. So is a folder on another computer where the person has
   opened no terminal, before the program looks there.
@@ -137,11 +148,16 @@ the copy, and after a month that is thrown away.
 
 ## When it goes to the network
 
-The program calls nobody by itself. It listens on this computer, and the agents in it do
-what they do anywhere. Git goes to the servers of a project when a person presses one of its
-three buttons. And `gripterm update` goes out when a person types it: npm asks its registry
-for the newest version and fetches it. The words of that command go through a shell, so the
-one thing a person may add, the number of a version, is let in only when it looks like one.
+The program itself calls nobody. It listens on this computer, and the agents in it do what
+they do anywhere. One thing it lets them do unasked: to know which models an agent has, it
+starts its program once more and asks for the list, when the form for a new terminal opens or
+when an agent names a model it does not know. That asks no model, reads no settings of the
+folder and starts nothing the person has added to that agent. It may ask the service of that
+agent for the list, signed in as the person. Git goes to the servers of a project when a
+person presses one of its three buttons. And `gripterm update` goes out when a person types
+it: npm asks its registry for the newest version and fetches it. The words of that command go
+through a shell, so the one thing a person may add, the number of a version, is let in only
+when it looks like one.
 
 ## How a version gets to people
 

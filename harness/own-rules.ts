@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { ESLint, Rule } from 'eslint';
-import { NAMES_OF_AGENTS, PARTS, type Part, partOf } from './map.ts';
+import { FOLDER_OF_SYSTEMS, NAMES_OF_AGENTS, NAMES_OF_SYSTEMS, PARTS, type Part, partOf } from './map.ts';
 
 const CYRILLIC = /[\u0400-\u04FF]/u;
 const SCOPE = '@gripterm/';
@@ -9,6 +9,20 @@ const DAY = 'YYYY-MM-DD';
 
 function problem(text: string, create: Rule.RuleModule['create']): Rule.RuleModule {
   return { meta: { type: 'problem', schema: [], messages: { found: text } }, create };
+}
+
+/** Finds these words in names and in texts. Comments may say them. */
+function without(words: RegExp, why: string): Rule.RuleModule {
+  return problem(why, (context) => {
+    const look = (node: Rule.Node, text: string): void => {
+      if (words.test(text)) context.report({ node, messageId: 'found', data: { text } });
+    };
+    return {
+      Identifier: (node): void => { look(node, node.name); },
+      Literal: (node): void => { if (typeof node.value === 'string') look(node, node.value); },
+      TemplateElement: (node): void => { look(node, node.value.raw); },
+    };
+  });
 }
 
 function isKnownLibrary(allowed: readonly string[], wanted: string): boolean {
@@ -78,15 +92,9 @@ export const ownRules: ESLint.Plugin = {
     })),
 
     /** A common part that knows one agent by name stops being common. Comments may name anybody. */
-    'no-agent-names': problem('A common part must not know the word "{{text}}". It belongs in agents/.', (context) => {
-      const look = (node: Rule.Node, text: string): void => {
-        if (NAMES_OF_AGENTS.test(text)) context.report({ node, messageId: 'found', data: { text } });
-      };
-      return {
-        Identifier: (node): void => { look(node, node.name); },
-        Literal: (node): void => { if (typeof node.value === 'string') look(node, node.value); },
-        TemplateElement: (node): void => { look(node, node.value.raw); },
-      };
-    }),
+    'no-agent-names': without(NAMES_OF_AGENTS, 'A common part must not know the word "{{text}}". It belongs in agents/.'),
+
+    /** The next system is one more folder, and only as long as nobody else asks which one this is. */
+    'one-system': without(NAMES_OF_SYSTEMS, `Nobody asks for "{{text}}" outside of ${FOLDER_OF_SYSTEMS}. Say there what is needed of a system.`),
   },
 };

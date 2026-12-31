@@ -13,8 +13,9 @@ paths:
   silence of its screen. No hooks, no reading of undocumented files for a state.
 - Which conversations it has had may be read from its files, when its program does not tell:
   the name, who has given it and when, the first words of the person, the folder, the time,
-  and what the agent leaves out of its own list. Read only, and what is not understood is
-  left out. Its state is never read there.
+  and what the agent leaves out of its own list. So may the model and the effort of its
+  turns, because a conversation that goes on is to go on with them. Read only, and what is not
+  understood is left out. Its state is never read there.
 - What cannot be read is `unclear`. Never guess a state.
 - A question in plain words is no state. The module of an agent finds its last words on the
   screen, without what its program writes around them. Whether they ask something is decided
