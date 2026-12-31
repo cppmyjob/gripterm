@@ -38,7 +38,8 @@ that is not there cannot be used.
 The number is in `apps/up/package.json`. A push to `main` that changes it releases that
 version, any other push is only checked: say before a push which of the two it is. A
 number is good for one release, and whatever is mended after it gets the next one. GitHub
-does the rest by `.github/workflows/check.yml`: check, package, a clean Windows, npm.
+does the rest by `.github/workflows/check.yml`: check on Windows and on a Mac, package, a clean
+Windows and clean Macs, the whole program on a Mac, npm.
 
 ## The rules, and what holds each of them
 

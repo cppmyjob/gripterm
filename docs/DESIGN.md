@@ -64,5 +64,7 @@ The parts and the arrows between them are drawn in `harness/map.ts`.
   one. Whoever is counted above the list is warm in it too, and nobody else. What the window
   has concluded besides is white. The names of files have the colours git has in an editor,
   and the marks of the agents have cool ones. They call nobody.
-- Keys are found by their place on the keyboard, so they work in every layout.
+- Keys are found by their place on the keyboard, so they work in every layout. On a Mac `⌃` and
+  `⌘` are held together where Windows has `Alt`: `Option` begins an accent there. The screen
+  shows the keys and the names of the system it runs on.
 - Everything can be done without a mouse and read by a screen reader.

@@ -82,10 +82,11 @@ window could do all of it by hand. Only the door of this computer hears such que
 a relay has none for them.
 
 - Nothing is written over that the person has not seen, and nothing is deleted: it goes to
-  the Recycle Bin of Windows, or it stays where it is.
+  the Recycle Bin of Windows or the Trash of a Mac, or it stays where it is.
 - Paths come out of texts anybody may have written. The program does not look at a share of
   another computer, which would hear who asks, unless the person has opened a terminal there
   or has added the folder. Nor at devices, pipes and what hides behind the name of a file.
+  On a Mac that is `/net`, `/Network`, `/home` and `/dev`.
 - Git is the one of the person. By itself it only looks: it takes no lock, asks for no
   password, does not go to a server, and what does not answer in 20 seconds is ended.
 - It goes to a server only when somebody presses Check now, Pull or Push, and then as in a
@@ -102,8 +103,8 @@ a relay has none for them.
   writes over anything that is not committed, and asks once more while the turn of an agent
   goes on in that folder. When the branch has become another one meanwhile nothing is done.
 - Another program is opened only when somebody presses for it: their browser for `http` and
-  `https`, their editor or a folder of Windows for a file, TortoiseGit or TortoiseSVN for a
-  project. The file itself is never started.
+  `https`, their editor, the Explorer or the Finder for a file, TortoiseGit or TortoiseSVN
+  for a project. The file itself is never started.
 - A path or a reply for an agent is put into its line only when the screen shows that line
   and no question. Enter is pressed only for a reply, for what an opener is told and for first
   words that an agent does not take at its start, and only when they are seen there.
@@ -137,6 +138,17 @@ Pull and Push has ended, with the words of git when it was refused. First words 
 and no answer and no message one agent has given another. A test uses made-up data and an
 account that does not exist.
 
+## The window, and the icon on a Mac
+
+- On a Mac a browser lives on when its window is closed. So Gripterm speaks with the one of its
+  window over a line between the two alone, which no other program can hear and which opens no
+  port. It asks whether its page is still there, and to show it when the person looks for it.
+- Gripterm that was clicked there knows nothing of the person, so it asks their shell which
+  environment they have, as a console does. That runs what stands in their profile, once at
+  every start, and what it answers goes to the programs Gripterm starts and nowhere else.
+- The icon is a small program the Mac makes itself on this computer, of one line that starts
+  Gripterm. Nothing is fetched for it.
+
 ## What lies on this disk
 
 In its folder in the profile of the person Gripterm keeps the list of terminals, the settings,
@@ -162,9 +174,10 @@ when it looks like one.
 ## How a version gets to people
 
 The owner pushes a commit with a new number. GitHub checks it, builds the package, tries it
-on a clean Windows and gives it to npm; the job that may do that builds nothing and has no
-library. There is no key of npm anywhere: npm knows this workflow of this repository. The
-first version is the exception, given by the owner's own hand from the file GitHub has built.
+on a clean Windows and on clean Macs, tries the whole program on a Mac, and gives it to npm;
+the job that may do that builds nothing and has no library. There is no key of npm
+anywhere: npm knows this workflow of this repository. The first version is the exception,
+given by the owner's own hand from the file GitHub has built.
 
 The package brings everything it needs. Installing it fetches nothing else and runs no
 script. Every build says which commit it was made from.
