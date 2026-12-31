@@ -177,7 +177,7 @@ describe('somebody does not want it any more', () => {
     copy('slow');
     commit('slow', 'three');
     mkdirSync(at('slow/.git/hooks'));
-    writeFileSync(at('slow/.git/hooks/pre-push'), '#!/bin/sh\necho waits >&2\nsleep 50\n');
+    writeFileSync(at('slow/.git/hooks/pre-push'), '#!/bin/sh\necho waits >&2\nsleep 50\n', { mode: 0o755 });
     const stop = new AbortController();
     const trip = pressed('slow', { stop: stop.signal, hears: (piece) => { if (piece.includes('waits')) stop.abort(); } });
     expect(await server.push(trip, 'origin')).toStrictEqual(failed(/^It was stopped\. The commits may have arrived all the same/u));

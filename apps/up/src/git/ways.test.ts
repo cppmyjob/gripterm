@@ -117,7 +117,7 @@ describe('with a real git', () => {
   it('the first way refuses, and the second one leads in', async () => {
     mkdirSync(at('tools'));
     // Each writes down how it was called. The server lies beside.
-    const put = (name: string, then: string): string => { writeFileSync(at(`tools/${name}`), `#!/bin/sh\necho "${name} $*" >> '${at('tools/calls').replaceAll('\\', '/')}'\n${then}\n`); return at(`tools/${name}`); };
+    const put = (name: string, then: string): string => { writeFileSync(at(`tools/${name}`), `#!/bin/sh\necho "${name} $*" >> '${at('tools/calls').replaceAll('\\', '/')}'\n${then}\n`, { mode: 0o755 }); return at(`tools/${name}`); };
     copy('ways');
     const config = at('ways/.git/config');
     writeFileSync(config, readFileSync(config, 'utf8').replace(/url = .*/u, `url = git@example.com:${at('ways-server').replaceAll('\\', '/')}`));

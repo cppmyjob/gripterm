@@ -6,6 +6,7 @@ import type { Letters } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stampOf } from './read-file';
 import { saveFile } from './save-file';
+import { here } from '../system/here';
 
 const UTF_8: Letters = { name: 'utf-8', marked: false };
 let folder = '';
@@ -92,7 +93,7 @@ describe('nothing is written', () => {
   it('when the file is locked, and when its folder is gone', async () => {
     const stamp = put('a');
     await chmod(file, 0o444);
-    expect(await save('b', stamp)).toStrictEqual({ refused: 'Windows does not let anybody here open this file. It may be locked against writing.' });
+    expect(await save('b', stamp)).toStrictEqual({ refused: here.says.mayNotOpen });
     await chmod(file, 0o666);
     expect(await saveFile({ path: path.join(folder, 'nowhere/a.ts'), text: 'b', stamp: null, letters: UTF_8 }, 'en-US')).toStrictEqual({ refused: 'This file is not there any more.' });
   });

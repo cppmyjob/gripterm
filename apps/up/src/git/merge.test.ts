@@ -156,7 +156,7 @@ describe('a hook that runs when the files are done', () => {
     set('bound', 'filter "slow"', 'smudge = "echo changes >&2; until [ -e .git/go-on ]; do sleep 0.1; done; cat"');
     mkdirSync(at('bound/.git/hooks'));
     // An agent begins to commit in that moment. Its lock is not ours.
-    writeFileSync(at('bound/.git/hooks/post-merge'), '#!/bin/sh\necho of an agent > .git/index.lock\necho waits >&2\nsleep 50\n');
+    writeFileSync(at('bound/.git/hooks/post-merge'), '#!/bin/sh\necho of an agent > .git/index.lock\necho waits >&2\nsleep 50\n', { mode: 0o755 });
     const [stop, merged]: [AbortController, boolean[]] = [new AbortController(), []];
     let ask = async (): Promise<void> => { await Promise.reject(new Error('Nothing is merged yet.')); };
     const hears = (piece: string): void => {

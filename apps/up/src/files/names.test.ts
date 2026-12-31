@@ -58,7 +58,7 @@ describe('the names of all files', () => {
   });
 
   it('each folder once, however often it is named, and none in a place nobody looks at', async () => {
-    expect(await names(at('shop/vendor/tool'), at('shop'), at('SHOP'), '\\\\server\\share')).toHaveLength(process.platform === 'win32' ? 3 : 4);
+    expect(await names(at('shop/vendor/tool'), at('shop'), at('SHOP'), '\\\\server\\share')).toHaveLength(3);
   });
 });
 

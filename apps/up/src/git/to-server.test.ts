@@ -278,7 +278,7 @@ describe('sending', () => {
     copy('hook');
     commit('hook', 'three');
     mkdirSync(at('hook/.git/hooks'));
-    writeFileSync(at('hook/.git/hooks/pre-push'), '#!/bin/sh\necho "FAIL a.test.ts"\necho "the tests are red" >&2\nexit 1\n');
+    writeFileSync(at('hook/.git/hooks/pre-push'), '#!/bin/sh\necho "FAIL a.test.ts"\necho "the tests are red" >&2\nexit 1\n', { mode: 0o755 });
     const heard: string[] = [];
     expect(await server.push(pressed('hook', { hears: (piece) => { heard.push(piece); } }), 'origin')).toStrictEqual(failed(/^(?=[\s\S]*FAIL a\.test\.ts\n)(?=[\s\S]*the tests are red\n)[\s\S]*error: failed to push/u));
     expect([heard.join(''), numberOf('hook-server', MAIN)]).toStrictEqual([expect.stringContaining('the tests are red'), numberOf('hook', 'refs/remotes/origin/main')]);
