@@ -25,6 +25,8 @@ interface Around extends Omit<Following, 'reads'> {
   readonly start: Start;
   readonly size: Size;
   readonly screen: Screen;
+  /** The line to write in is to be seen on the screen. */
+  readonly hasItsLine: () => Promise<boolean>;
   readonly learn: (news: News) => void;
   /** The next whole piece of the stream. */
   readonly more: (piece: string) => void;
@@ -44,7 +46,7 @@ export class Run {
 
   constructor(program: Program, around: Around) {
     this._around = around;
-    this._question = new StartQuestion(this._flow, () => around.screen.shows, () => { this._say({ kind: 'state', state: { kind: 'waiting', about: 'asks something before it starts' } }); });
+    this._question = new StartQuestion(this._flow, () => around.screen.shows, () => { this._say({ kind: 'state', state: { kind: 'waiting', about: 'asks something before it starts' } }); }, around.hasItsLine);
     around.screen.onAnswer((text) => { if (!this._over) this._program.write(text); });
     around.screen.onRead((left) => { this._letGo(left); });
     this._program = around.start(program, around.size, {

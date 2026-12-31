@@ -90,6 +90,7 @@ export class Place {
       },
       size: this._size,
       screen: this._screen,
+      hasItsLine: async () => reads.line(await look()) !== null,
       more: (piece) => {
         for (const { feed } of this._viewers.values()) feed.more(piece);
         this._names.moved();
