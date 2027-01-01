@@ -15,17 +15,34 @@ afterEach(() => { vi.useRealTimers(); });
 const becomes = (kind: Exclude<TerminalState['kind'], 'stopped' | 'waiting'>): void => { reader.hear({ kind: 'state', state: { kind } }); };
 
 describe('names on the screen of a terminal', () => {
-  it('are read a moment after it has changed, and once for everything that comes in that moment', () => {
+  it('are read a moment after it has changed, and once for everything that comes in that moment. A new one is read sooner: when the next words of the person have waited already, the answer before them goes by in less than a second', () => {
     becomes('working');
     vi.advanceTimersByTime(1000);
-    screen = ['Wrote src/a.ts'];
+    screen = ['Wrote a file'];
     for (let piece = 0; piece < 5; piece += 1) reader.moved();
     vi.advanceTimersByTime(999);
     expect(told).toStrictEqual([[]]);
     vi.advanceTimersByTime(1);
-    expect(told).toStrictEqual([[], ['src/a.ts']]);
+    expect(told).toStrictEqual([[], []]);
     vi.advanceTimersByTime(60_000);
     expect(told).toHaveLength(2);
+    screen = ['Look at src/a.ts, please', 'It works'];
+    reader.moved();
+    vi.advanceTimersByTime(300);
+    screen = ['A long answer that names nothing'];
+    reader.moved();
+    vi.advanceTimersByTime(999);
+    expect(told.slice(2)).toStrictEqual([['src/a.ts']]);
+    vi.advanceTimersByTime(1);
+    expect(told.slice(2)).toStrictEqual([['src/a.ts'], []]);
+    // One that was there the last time is no reason to hurry.
+    screen = ['Look at src/a.ts, please'];
+    reader.moved();
+    vi.advanceTimersByTime(300);
+    screen = ['Look at src/a.ts, please', 'It works, 2 s'];
+    reader.moved();
+    vi.advanceTimersByTime(999);
+    expect(told.slice(4)).toStrictEqual([['src/a.ts']]);
   });
 
   it('are not read while it rests: then a person writes there', () => {

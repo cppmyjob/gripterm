@@ -1,7 +1,9 @@
-import { type News, type TerminalState, mentionsOn, placeIn } from '@gripterm/core';
+import { type News, type TerminalState, mentionsIn, mentionsOn, placeIn } from '@gripterm/core';
 
-/** What comes together is read together. What goes by faster than that is not seen. */
+/** What comes together is read together. */
 const READ_AFTER_MS = 1000;
+/** Whether there is a new name in the rows that have changed is looked up sooner, and costs next to nothing. When the next words of the person have waited already, the answer before them may go by in less than a second. */
+const LOOK_AFTER_MS = 300;
 /** The end of a turn is read sooner too: the person may have said the next thing already, and what comes of that may push it off the screen. */
 const END_AFTER_MS = 300;
 /** More than one screen: a program that is not in full screen may have written further. */
@@ -21,6 +23,10 @@ export class NameReader {
   private _reads = false;
   private _hasMoved = false;
   private _timer: ReturnType<typeof setTimeout> | null = null;
+  private _glance: ReturnType<typeof setTimeout> | null = null;
+  /** The rows that stood there the last time somebody looked, and the names that were read the last time. */
+  private _rows: ReadonlySet<string> = new Set();
+  private _named: ReadonlySet<string> = new Set();
 
   constructor(lines: (most: number) => readonly string[], tell: (words: readonly string[]) => void) {
     this._lines = lines;
@@ -49,7 +55,9 @@ export class NameReader {
 
   public stop(): void {
     clearTimeout(this._timer ?? undefined);
+    clearTimeout(this._glance ?? undefined);
     this._timer = null;
+    this._glance = null;
   }
 
   /** The last words are only coming, a few hundredths of a second after the agent has said that it rests. A look that was due sooner may fall between, so it waits for them. On a busy computer more of them may come later. */
@@ -67,11 +75,23 @@ export class NameReader {
 
   private _wait(): void {
     this._timer ??= setTimeout(() => { this._read(); }, READ_AFTER_MS);
+    this._glance ??= setTimeout(() => { this._look(); }, LOOK_AFTER_MS);
+  }
+
+  private _look(): void {
+    this._glance = null;
+    const rows = this._lines(MOST_LINES);
+    const changed = rows.filter((row) => !this._rows.has(row));
+    this._rows = new Set(rows);
+    if (changed.some((row) => mentionsIn(row).some(({ path }) => !this._named.has(path)))) this._read();
   }
 
   private _read(): void {
     this.stop();
-    const words = [...this._links, ...mentionsOn(this._lines(MOST_LINES)).map(({ path }) => path)];
+    const rows = this._lines(MOST_LINES);
+    const words = [...this._links, ...mentionsOn(rows).map(({ path }) => path)];
+    this._rows = new Set(rows);
+    this._named = new Set(words);
     this._links.clear();
     this._tell(words);
   }
