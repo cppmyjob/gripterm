@@ -317,6 +317,9 @@ newer one on its first screen, and "Update now" is chosen already.
   and not 17. 0.180.0 and Claude Code lose none, and a paste takes them as long as before (2026-12-31).
 - After Enter there is no line for a moment, while it draws: for 13 ms in 1 of 7, in both versions, and
   longer on a busy computer. Whoever looks just then takes that for words that have gone (2026-12-31).
+  After another size of its terminal 0.129.0 hides the cursor for 16 ms on a free computer, and for up to
+  530 ms when six of them draw beside 24 programs that only count (2027-01-01). On a Mac at GitHub no line was
+  to be seen for more than half a second once.
 
 ### What it calls a conversation, 2026-12-29
 

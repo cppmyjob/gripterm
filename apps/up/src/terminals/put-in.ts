@@ -23,10 +23,8 @@ export function lineOf(place: { readonly look: () => Promise<Seen>; readonly pas
 const EVERY_MS = 50;
 /** One that has the computer for itself takes an eighth of a second. Beside many others at work it took more than six. */
 const WITHIN_MS = 20_000;
-/** An agent that draws hides its line for a moment. */
-const HIDDEN_FOR_MS = 500;
-/** A busy computer makes that longer. Only what is hidden for so long after something was sent has given its place to a question. */
-const GONE_FOR_MS = 2000;
+/** An agent that draws hides its line for a moment, and a slow computer made more than half a second of that. Only what is hidden for so long has given its place to a question. */
+const HIDDEN_FOR_MS = 3000;
 /** Of a long text a small terminal may show no more than the end. */
 const ENOUGH = 40;
 
@@ -41,10 +39,10 @@ export function shows(line: string | null, text: string): boolean {
 const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
 
 /** What stands in the line, when the agent has done with drawing it. */
-async function drawn({ look }: Line, hiddenForMs = HIDDEN_FOR_MS): Promise<string | null> {
+async function drawn({ look }: Line): Promise<string | null> {
   const began = Date.now();
   let now = await look();
-  while (now === null && Date.now() - began < hiddenForMs) {
+  while (now === null && Date.now() - began < HIDDEN_FOR_MS) {
     await pause(EVERY_MS);
     now = await look();
   }
@@ -53,7 +51,7 @@ async function drawn({ look }: Line, hiddenForMs = HIDDEN_FOR_MS): Promise<strin
 
 async function comesTo(line: Line, is: (line: string | null) => Promise<boolean> | boolean): Promise<boolean> {
   for (const began = Date.now(); Date.now() - began < WITHIN_MS;) {
-    if (await is(await drawn(line, GONE_FOR_MS))) return true;
+    if (await is(await drawn(line))) return true;
     await pause(EVERY_MS);
   }
   return false;
@@ -69,7 +67,7 @@ const isGone = (now: string | null): boolean => now === null || now === '';
 async function leaves(line: Line, text: string): Promise<boolean> {
   const { unknown } = line;
   if (!await comesTo(line, async (now) => isGone(now) || await unknown?.isKept(text) === true)) return false;
-  if (unknown === undefined || isGone(await drawn(line, GONE_FOR_MS))) return true;
+  if (unknown === undefined || isGone(await drawn(line))) return true;
   const isText = async (now: string | null): Promise<boolean> => shows(now, text) && await unknown.isText();
   unknown.asText();
   if (!await comesTo(line, isText)) return false;

@@ -145,8 +145,11 @@ describe('a command that the agent does not know', () => {
   it('of an agent that nobody knows here there is no line', async () => {
     const place = { look: vi.fn(async () => await Promise.resolve({ rows: [], written: [], cursor: null })), paste: () => undefined, type: () => undefined };
     const answer = new Lines().put('one', lineOf(place, undefined), 'x', true);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect([await answer, place.look.mock.calls.length > 1]).toStrictEqual(['The agent shows no line to write in now. Have a look at its terminal.', true]);
+    // It may only be drawing, and a slow computer takes its time for that.
+    await vi.advanceTimersByTimeAsync(2000);
+    const looks = place.look.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect([await answer, place.look.mock.calls.length > looks]).toStrictEqual(['The agent shows no line to write in now. Have a look at its terminal.', true]);
   });
 });
 
