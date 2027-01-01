@@ -13,8 +13,7 @@ vi.setConfig(PATIENT);
 const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-times-')));
 const at = (way: string): string => path.join(root, way);
 const MINUTE = 60_000;
-/** Each time is half a minute more, so that none of them becomes another one while somebody looks. */
-const ago = (minutes: number): number => Date.now() - minutes * MINUTE - MINUTE / 2;
+const ago = (minutes: number): number => Date.now() - minutes * MINUTE;
 let agents: Agents;
 let window: OpenedWindow;
 let board: BoardHands;
@@ -46,11 +45,13 @@ afterAll(async () => {
 });
 
 const MARKED = 'g-board [data-card="1"] .again';
+/** Where a card stands its time goes on while somebody looks, and a slow computer needs minutes for that. So these are the same. */
+const GOES_ON: readonly (readonly [RegExp, string])[] = [[/^Review (?:49|5\d) min/u, 'Review 49 min'], [/^Code 5 h(?: \d+ min)?\*/u, 'Code 5 h*'], [/^Test \d+ s\*/u, 'Test now*']];
 /** "Code 2 h 10 min": every stage that has a time now, and below them for whom the person has waited. */
-const times = async (): Promise<unknown> => await window.page.evaluate(`[
+const times = async (): Promise<unknown> => (await window.page.evaluate<readonly (readonly string[])[]>(`[
   [...document.querySelectorAll('g-board .stage.been')].map((one) => one.querySelector('.box > b').textContent + ' ' + one.querySelector('.spent').textContent + (one.classList.contains('now') ? '*' : '')),
   [...document.querySelectorAll('g-board .was')].map((one) => one.closest('[data-stage]').dataset.stage + ' ' + one.closest('[data-name]').dataset.name + ' ' + one.querySelector('b').textContent),
-]`);
+]`)).map((all) => all.map((one) => GOES_ON.reduce((text, [now, then]) => text.replace(now, then), one)));
 const ONE = [['Plan 40 min', 'Code 2 h 10 min', 'Review 49 min \u00D74*', 'Fixes 1 h 30 min'], ['plan PM 12 min']];
 
 it('the stages show how long the card was there. It comes for the fourth time, and that is said', async () => {

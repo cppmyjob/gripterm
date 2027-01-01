@@ -31,7 +31,7 @@ describe('the letter about the board', () => {
   });
 
   it('arrives as it was written, also about a file nobody can read and a card nobody has written on', () => {
-    const broken = boardLetter(deskOf([], { lanes: [laneOf('a', '{', undefined), { ...SHOP, wrong: { why: 'It cannot be opened', line: null } }], closed: [closed], steps: [{ kind: 'closing', numbers: [2], name: 'x' }] }), 0);
+    const broken = boardLetter(deskOf([], { lanes: [laneOf('a', '{', undefined), { ...SHOP, wrong: { why: 'It cannot be opened', line: null } }], closed: [closed], steps: [{ kind: 'closing', numbers: [2], name: 'x', went: [] }] }), 0);
     expect(broken).toMatchObject({ canUndo: true, lanes: [{ id: 'a', workflow: null, wrong: { line: 1 } }, { id: 'shop', workflow: { name: 'Shop' }, wrong: { line: null } }], cards: [{ closed: { note: null, forMs: 0, isLost: false } }] });
     expect([letter, broken].map((one) => readProgramLetter(writeLetter(one)))).toStrictEqual([{ ok: true, letter }, { ok: true, letter: broken }]);
   });

@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { hears } from './hearing.ts';
 import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CLAUDE, CODEX, handsOf, realAgents } from './real-agents.ts';
 import { leaveOnDisk, watchSizes } from './the-board.ts';
@@ -44,8 +45,6 @@ const note = async (): Promise<readonly string[]> => await window.page.locator('
 const lowest = async (part: string): Promise<number> => { const { y = 0, height = 0 } = await window.page.locator(part).boundingBox() ?? {}; return y + height; };
 const high = async (): Promise<number> => (await window.page.locator('g-screen-view').boundingBox())?.height ?? 0;
 const inFront = async (name: string): Promise<void> => { await window.page.locator('g-terminal-list .name').getByText(name, { exact: true }).click(); };
-/** Whether a model has heard this after so many questions. */
-const hears = async (words: string, from: number): Promise<void> => { await expect.poll(() => agents.heard().slice(from).some((one) => one.includes(words)), SOON).toBe(true); };
 
 it('comes with the first workflow. The terminals get another size once, and none when the person goes from one to the next', async () => {
   const before = await high();
@@ -70,7 +69,7 @@ it('a press on a stage moves the card, and what is typed next is for the agent',
   const person = handsOf(window, CLAUDE, 'one');
   await press('Test');
   await person.say('answer');
-  await hears('for:one', from);
+  await hears({ agents, window, name: 'one' }, 'for:one', from);
   expect([await isAt(), await sizes()]).toStrictEqual([['Test'], 1]);
   await vi.waitUntil(async () => await window.kind('one') === 'idle', SOON);
   await press('PM');
@@ -99,12 +98,12 @@ it('the words of a stage are written over the terminal, which keeps its size, an
   expect(await field.inputValue()).toBe('/review-code');
   await window.page.keyboard.type('Look at the prices');
   await window.page.keyboard.press('Enter');
-  await hears('Look at the prices', from);
+  await hears({ agents, window, name: 'two' }, 'Look at the prices', from);
   await expect.poll(async () => await field.count(), SOON).toBe(0);
   await vi.waitUntil(async () => await window.kind('two') === 'idle', SOON);
   const now = agents.heard().length;
   await handsOf(window, CODEX, 'two').say('answer');
-  await hears('for:two', now);
+  await hears({ agents, window, name: 'two' }, 'for:two', now);
   expect(await sizes()).toBe(1);
 });
 
