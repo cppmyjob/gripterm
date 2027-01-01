@@ -104,6 +104,15 @@ function lastOf(rows: readonly string[]): Said {
   return withoutHook(rest).some((row) => ANGLE.test(row)) ? { kind: 'nothing' } : answerOf([first, ...rest], true);
 }
 
+const NO_COMMAND = /^\u2237 Unknown command: (.*)$/u;
+/** The commands it has thrown away because it knows none of that name. A long name goes on in the next row. */
+export const unknownOnScreen = ({ rows }: Seen): readonly string[] => rows.flatMap((row, at) => {
+  const [, name] = NO_COMMAND.exec(row) ?? [];
+  if (name === undefined) return [];
+  const next = rows.findIndex((other, place) => place > at && (SIGN.test(other) || other.trim() === ''));
+  return [[name, ...rows.slice(at + 1, next === -1 ? rows.length : next)].map((part) => part.trim()).join('')];
+});
+
 /** What begins in the right half is said by the program: how hard it tries, or how full the conversation is. */
 const isHint = (row: string, width: number): boolean => row.search(/\S/u) * 2 > width;
 

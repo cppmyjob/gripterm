@@ -50,7 +50,7 @@ export function partNamed(desk: Desk, terminal: Terminal, name: string): { reado
 }
 
 /** The command a text begins with; empty when it begins with something else. */
-const commandOf = (text: string): string => /^\s*(\/\S+)/u.exec(text)?.[1] ?? '';
+export const commandOf = (text: string): string => /^\s*(\/\S+)/u.exec(text)?.[1] ?? '';
 /** The stage whose words begin with the same command as these. When there are several nobody can say which. */
 function byWords({ stages }: Workflow, words: string): Stage | undefined {
   const command = commandOf(words);

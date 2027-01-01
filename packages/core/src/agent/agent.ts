@@ -178,6 +178,8 @@ export interface Agent {
    * comes sooner a busy one takes for a part of the keys.
    */
   readonly unknown?: { readonly isKeptBack: (seen: Seen, line: string) => boolean; readonly keys: string; readonly isText: (seen: Seen) => boolean };
+  /** The commands that its program says it does not know, as far as they stand on its screen, the last one at the end. Nobody has heard these words then, and no turn begins. Left out when its program says nothing of that. */
+  readonly refuses?: (seen: Seen) => readonly string[];
   /** The keys that send what stands in that line. The first one is Enter. */
   readonly sends: readonly string[];
   /** The keys that empty that line, or take a part of it away. Left out when there are none. */

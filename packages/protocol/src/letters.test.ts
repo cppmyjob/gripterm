@@ -203,6 +203,13 @@ describe('the desk in a letter', () => {
     expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
   });
 
+  it('says what an agent has thrown away because it knows no such command, as far as that is one line for the card', () => {
+    const one = { address: HOME, name: 'x', agent: 'a', folder: '/', state: { kind: 'idle' }, since: 1, conversation: null } as const;
+    const letter = deskLetter({ machine: { id: 'home', name: 'Home' }, nextNumber: 5, terminals: ['/review SHOP-1', '/review\nit', `/review ${'x'.repeat(500)}`, null].map((words, place) => ({ ...one, address: { ...HOME, number: place + 1 }, unknown: words === null ? null : { words, at: 7 } })) }, { now: 1, folder: '/', agents: [], system: 'windows', version: VERSION, windowsBuild: null });
+    expect(letter.terminals.map(({ unknown }) => unknown)).toStrictEqual([{ command: '/review', words: '/review SHOP-1', at: 7 }, { command: '/review', words: null, at: 7 }, { command: '/review', words: null, at: 7 }, undefined]);
+    expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
+  });
+
   it('says who stands together, which agent has opened a terminal by the name its own had then, and who can go because the work is done', () => {
     const [one] = desk.terminals;
     if (one === undefined) throw new Error('nobody is there');

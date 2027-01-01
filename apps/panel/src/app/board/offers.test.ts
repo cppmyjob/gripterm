@@ -69,6 +69,33 @@ describe('the words of a stage', () => {
     expect([says(1), program.deeds.length]).toStrictEqual(['Its agent has not begun to work on that. Have a look at its terminal.', 2]);
   });
 
+  it('an agent that knows no such command has thrown them away. They are offered once more, whether they came from a card or from the form, and it is said why', async () => {
+    const WHY = (command: string): string => `Its agent knows no command ${command}. Change the words, or add the command there.`;
+    const thrown = (number: number, words: string | null, time = 1): TerminalView => terminal(number, { kind: 'idle' }, { unknown: { command: '/plan', words, at: time } });
+    await open([thrown(1, '/plan SHOP-1'), thrown(2, null), thrown(3, null), terminal(4)], cardWith(1, 'team/code'), cardWith(2, 'team/review'), cardWith(3), offered(4, 'plan'));
+    expect([1, 2, 3].map((number) => [field(number).value, says(number), send(number).disabled])).toStrictEqual([['/plan SHOP-1', WHY('/plan'), false], ['/review-code', WHY('/plan'), false], ['', WHY('/plan'), true]]);
+    // Sent from the card it is known after a moment, and what the person has written is still there.
+    await writes(4, '/plan it');
+    await submits(4);
+    await lay([thrown(1, '/plan SHOP-1'), thrown(4, '/plan it')]);
+    await answers();
+    expect([field(4).value, says(4)]).toStrictEqual(['/plan it', WHY('/plan')]);
+    await submits(4);
+    await answers('Something is begun in the line of the agent already.');
+    expect(says(4)).toBe('Something is begun in the line of the agent already.');
+  });
+
+  it('sent once more, nothing is said of them until its agent has thrown them away once more', async () => {
+    const thrown = (time: number): TerminalView => terminal(1, { kind: 'idle' }, { unknown: { command: '/plan', words: '/plan it', at: time } });
+    await open([thrown(1)], offered(1, 'plan'));
+    await submits(1);
+    expect(says(1)).toBeNull();
+    await answers();
+    expect(says(1)).toBeNull();
+    await lay([thrown(2)]);
+    expect(says(1)).toBe('Its agent knows no command /plan. Change the words, or add the command there.');
+  });
+
   it('go with "Not now", and Escape leads back to the card', async () => {
     await open([terminal(1)], offered(1, 'plan'));
     field(1).focus();

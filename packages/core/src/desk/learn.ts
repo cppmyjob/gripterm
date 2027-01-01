@@ -40,7 +40,9 @@ type NewsOfTellings =
 /** What its program knows and what it does not. */
 type NewsOfWhatItKnows =
   /** It has asked what it can ask Gripterm for. `isSo` when it can say at which stage it is, or hears as soon as it can. */
-  | { readonly kind: 'knows-stages'; readonly isSo: boolean };
+  | { readonly kind: 'knows-stages'; readonly isSo: boolean }
+  /** These words were sent to it, and it knows no such command. */
+  | { readonly kind: 'unknown-command'; readonly words: string };
 
 export type News =
   | Exclude<AgentNews, { kind: 'conversation' }>
@@ -163,7 +165,7 @@ function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns, now: numb
   if (news.kind === 'asks-anew') return terminal.state.kind === 'waiting' ? change(desk, terminal.address, { asked: now }) : desk;
   // While its program only starts there is nothing on the screen that somebody could see.
   if (news.kind === 'looked' && terminal.state.kind === 'starting') return desk;
-  const difference = { ...learnTurn(terminal, news), ...doneAfter(terminal, news), ...(news.kind === 'answered' ? withThePerson(terminal) : {}), ...(news.kind === 'turn-over' && news.how !== 'shortened' ? withUnread(terminal) : {}) };
+  const difference = { ...learnTurn(terminal, news), ...doneAfter(terminal, news), ...(news.kind === 'answered' ? { ...withThePerson(terminal), ...understood(terminal) } : {}), ...(news.kind === 'turn-over' && news.how !== 'shortened' ? withUnread(terminal) : {}) };
   const after = Object.keys(difference).length === 0 ? desk : change(desk, terminal.address, difference);
   return news.kind === 'answered' ? sendHeld(withWordTo(after, terminal.address.number), terminal) : after;
 }
@@ -178,10 +180,16 @@ function learnTellings(desk: Desk, terminal: Terminal, news: NewsOfTellings): De
   }
 }
 
-const isAboutWhatItKnows = (news: News): news is NewsOfWhatItKnows => news.kind === 'knows-stages';
-const learnWhatItKnows = (desk: Desk, { address, knowsStages }: Terminal, { isSo }: NewsOfWhatItKnows): Desk => (knowsStages === isSo ? desk : change(desk, address, { knowsStages: isSo }));
+const isAboutWhatItKnows = (news: News): news is NewsOfWhatItKnows => news.kind === 'knows-stages' || news.kind === 'unknown-command';
+function learnWhatItKnows(desk: Desk, { address, knowsStages }: Terminal, news: NewsOfWhatItKnows, now: number): Desk {
+  if (news.kind === 'unknown-command') return change(desk, address, { unknown: { words: news.words, at: now } });
+  return knowsStages === news.isSo ? desk : change(desk, address, { knowsStages: news.isSo });
+}
+/** Nothing that it has not understood is to be said once more: the person has said something else, or does not want to. */
+const understood = ({ unknown = null }: Terminal): Partial<Terminal> => (unknown === null ? {} : { unknown: null });
 /** The next program there asks anew. */
-const knowsNothing = ({ knowsStages }: Terminal): Partial<Terminal> => (knowsStages === undefined ? {} : { knowsStages: null });
+const knowsNothing = (terminal: Terminal): Partial<Terminal> => ({ ...understood(terminal), ...(terminal.knowsStages === undefined ? {} : { knowsStages: null }) });
+export const withUnderstood = (desk: Desk, address: Address): Desk => { const terminal = find(desk, address); return (terminal?.unknown ?? null) === null ? desk : change(desk, address, { unknown: null }); };
 
 const endOf = ({ code, why, isRefused }: Extract<News, { kind: 'ended' }>): TerminalState => ({ kind: 'stopped', code, why, ...(isRefused === true ? { isRefused } : {}) });
 /** Whoever has given it its first words waits for the answer, as if they had written them there. An agent hears of it in another way. */
@@ -224,6 +232,6 @@ function learnOne(desk: Desk, address: Address, news: News, now: number): Desk {
   if (terminal.state.kind === 'stopped') return desk;
   if (isAboutTurns(news)) return learnTurns(desk, terminal, news, now);
   if (isAboutTellings(news)) return learnTellings(desk, terminal, news);
-  if (isAboutWhatItKnows(news)) return learnWhatItKnows(desk, terminal, news);
+  if (isAboutWhatItKnows(news)) return learnWhatItKnows(desk, terminal, news, now);
   return isAboutNames(news) ? learnNames(desk, terminal, news) : learnRun(desk, terminal, news, now);
 }

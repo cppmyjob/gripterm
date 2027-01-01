@@ -89,8 +89,15 @@ describe('the words of a stage', () => {
     const now = agents.heard().length;
     await board.carry(2, 'shop/review');
     await send(2);
-    await expect.poll(async () => await offer(2).locator('[role=status]').allInnerTexts(), SOON).toStrictEqual(['Its agent has not begun to work on that. Have a look at its terminal.']);
-    expect(agents.heard().slice(now).some((one) => one.includes('review-the-code'))).toBe(false);
+    const refuses = async (command: string): Promise<void> => { await expect.poll(async () => await offer(2).locator('[role=status]').allInnerTexts(), SOON).toStrictEqual([`Its agent knows no command ${command}. Change the words, or add the command there.`]); };
+    await refuses('/review-the-code');
+    // So is another one, and the same once more, although it stands there already.
+    for (const again of ['/not-there', '/review-the-code']) {
+      await offer(2).locator('input').fill(`${again} again`);
+      await send(2);
+      await refuses(again);
+    }
+    expect(agents.heard().slice(now).some((one) => /review-the-code|not-there/u.test(one))).toBe(false);
     await offer(2).locator('button', { hasText: 'Not now' }).click();
     await expect.poll(async () => await offer(2).count(), SOON).toBe(0);
   });
@@ -109,4 +116,22 @@ it('a new terminal begins at a stage with its words, and the person is back on t
   await expect.poll(cells, SOON).toStrictEqual(['shop/code: 3', 'shop/review: 1 2']);
   await heard('three', 'These are the words of the known one.', before);
   expect([await offer(3).count(), await board.chosen()]).toStrictEqual([0, ['3', '3']]);
+});
+
+it('what an agent was to begin with and does not know is offered on its card, and goes from there when the person has changed it', async () => {
+  const before = agents.heard().length;
+  await window.page.locator('[aria-label="New terminal at Demo"]').click();
+  const form = window.page.locator('g-new-terminal');
+  await form.waitFor();
+  await form.getByLabel('Claude Code', { exact: true }).click();
+  await form.locator('[name=name]').fill('four');
+  await form.locator('textarea').fill('/not-there for SHOP-104');
+  await window.page.keyboard.press('Enter');
+  await expect.poll(async () => await board.isOpen(), SOON).toBe(true);
+  await expect.poll(async () => await offer(4).locator('[role=status]').allInnerTexts(), SOON).toStrictEqual(['Its agent knows no command /not-there. Change the words, or add the command there.']);
+  expect([await words(4), agents.heard().slice(before).some((one) => one.includes('not-there'))]).toStrictEqual(['/not-there for SHOP-104', false]);
+  await offer(4).locator('input').fill('/known for SHOP-104');
+  await send(4);
+  await heard('four', 'These are the words of the known one.', before);
+  await expect.poll(async () => await offer(4).count(), SOON).toBe(0);
 });

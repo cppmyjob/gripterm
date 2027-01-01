@@ -1,5 +1,6 @@
 import { type Agent, type News, type Said, type Seen, type TerminalState, beginningOf } from '@gripterm/core';
 import { Ending, WORDS_WITHIN_MS } from './ending';
+import { Refusals } from './refusals';
 
 /** Nothing has moved for so long, so what is on the screen is drawn. */
 const DRAWN_AFTER_MS = 100;
@@ -31,7 +32,7 @@ const AT_REST: ReadonlySet<TerminalState['kind']> = new Set(['background', 'idle
 const MAY_ASK: ReadonlySet<TerminalState['kind']> = new Set(['starting', 'waiting']);
 
 interface Around {
-  readonly agent: Pick<Agent, 'line' | 'said' | 'sends'>;
+  readonly agent: Pick<Agent, 'line' | 'refuses' | 'said' | 'sends'>;
   readonly look: () => Promise<Seen>;
   /** `words` are those of the agent that go with this news. They are for the eyes of the person only. */
   readonly tell: (news: News, words: string | null) => void;
@@ -48,6 +49,7 @@ interface Around {
 export class Turns {
   private readonly _around: Around;
   private readonly _ending: Ending;
+  private readonly _refusals: Refusals;
   private _state: TerminalState['kind'] = 'starting';
   /** It has worked or rested. Until then it may only ask something. */
   private _isThere = false;
@@ -93,6 +95,7 @@ export class Turns {
 
   constructor(around: Around) {
     this._around = around;
+    this._refusals = new Refusals(around.agent.refuses);
     this._ending = new Ending((news, words) => {
       around.tell(news, words);
       this._release();
@@ -131,9 +134,15 @@ export class Turns {
     this._calledAt = Date.now();
   }
 
+  /** These words go to it now, sent from a card or given at its start. A command that it does not know begins no turn, and only its screen says so. */
+  public async sends(words: string): Promise<void> {
+    this._refusals.sends(words, await this._around.look());
+    this.moved();
+  }
+
   public moved(): void {
     this._movedAt = Date.now();
-    if (this._ending.isDue || this._hasChoice || MAY_ASK.has(this._state) || this._isNew()) this._timer ??= this._lookIn(DRAWN_AFTER_MS, Date.now());
+    if (this._refusals.isDue || this._ending.isDue || this._hasChoice || MAY_ASK.has(this._state) || this._isNew()) this._timer ??= this._lookIn(DRAWN_AFTER_MS, Date.now());
   }
 
   public stop(): void {
@@ -220,6 +229,7 @@ export class Turns {
 
   private _begin(): void {
     const now = Date.now();
+    this._refusals.forget();
     this._ending.leave();
     this._isUntouched = false;
     if (!this._isUnderWay) this._isAnswered = false;
@@ -276,8 +286,10 @@ export class Turns {
   }
 
   private async _read(): Promise<void> {
-    const said = this._around.agent.said(await this._around.look());
+    const seen = await this._around.look();
     if (this._isGone) return;
+    this._hearRefusal(seen);
+    const said = this._around.agent.said(seen);
     if (MAY_ASK.has(this._state)) {
       this._isAskedByTheAgent = said?.kind === 'choice' && said.isOwn === true;
       this._ask(said?.kind === 'choice' ? beginningOf([said.words]) : null);
@@ -286,6 +298,12 @@ export class Turns {
       this._hasChoice = said?.kind === 'choice';
       this._ending.judge(said);
     } else if (said !== null) this._readAtRest(said);
+  }
+
+  /** Its program may have said that it knows no such command. */
+  private _hearRefusal(seen: Seen): void {
+    const words = this._refusals.in(seen);
+    if (words !== null) this._around.tell({ kind: 'unknown-command', words }, null);
   }
 
   /** Nothing new is to be found. The person may have said No to a question, and an old answer may stand there. */

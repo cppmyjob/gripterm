@@ -45,6 +45,8 @@ export class Place {
   private _line: LineReader | null = null;
   private _turns: Turns | null = null;
   private readonly _names: NameReader;
+  /** What was put into the line of the agent the last, as long as nothing was typed behind it. */
+  private _pasted: string | null = null;
   /** When the person has pressed a key here. */
   private _keyAt = -TAKEN_UP_WITHIN_MS;
 
@@ -78,6 +80,7 @@ export class Place {
     const turns = new Turns({ agent: reads, look, tell: this._options.learn, asks: this._options.asks });
     this._line = line;
     this._turns = turns;
+    if (following.words !== undefined) void turns.sends(following.words);
     this._screen.onLink((address) => { this._names.link(address); });
     for (const [page, { send }] of this._viewers) this._look(page, send);
     this._run = new Run(program, {
@@ -104,13 +107,15 @@ export class Place {
     const isAKey = by === 'person' && !IS_LOOKED_AT.has(text);
     // Before the program hears of it: it may answer at once.
     if (isAKey) this._turns?.typed(text);
-    if (by === 'gripterm' && text === ENTER) this._turns?.called();
+    if (text === ENTER) this._enters(by);
+    this._pasted = null;
     this._run?.type(text);
     if (isAKey) this._follow(text);
   }
 
   public paste(text: string, by: By = 'person'): void {
     this.type(this._screen.knowsPastes ? `${PASTE.begins}${text}${PASTE.ends}` : text, by);
+    this._pasted = text;
   }
 
   /** What stands on the screen now. */
@@ -147,6 +152,12 @@ export class Place {
     this._run?.stop();
     for (const page of [...this._viewers.keys()]) this.unwatch(page);
     this._screen.dispose();
+  }
+
+  /** What was put into the line a moment ago goes now. */
+  private _enters(by: By): void {
+    if (by === 'gripterm') this._turns?.called();
+    if (this._pasted !== null) void this._turns?.sends(this._pasted);
   }
 
   private _follow(key: string): void {

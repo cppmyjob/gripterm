@@ -20,7 +20,7 @@ import { type Desk, change, find } from './desk';
 import { closeWanted, end } from './ending';
 import { finishedIn } from './finished';
 import { groupOf, movedTo } from './groups';
-import { NOTHING_SAID } from './learn';
+import { NOTHING_SAID, withUnderstood } from './learn';
 import { answer, withGone, withoutOwed, withoutWaiting } from './owed';
 import { LEAVES_AFTER_MS, findLeaving, withLeaving, withoutLeaving } from './leaving';
 import { apart, withoutOldQuestions } from './links';
@@ -141,7 +141,7 @@ function obeyOnCard(desk: Desk, by: Author, deed: AboutACard, now: Now): Outcome
     case 'wait-for': return waitFor(desk, deed, now.now);
     case 'let-on': return letOn(desk, deed, now.now);
     case 'put-back': return putBack(desk, deed.terminal);
-    case 'drop-offer': return done(withoutOffer(desk, deed.terminal.number));
+    case 'drop-offer': return done(withUnderstood(withoutOffer(desk, deed.terminal.number), deed.terminal));
     case 'go-on': return goOn(desk, by, deed, now);
     case 'take-off': return takeOff(desk, deed.terminal);
   }

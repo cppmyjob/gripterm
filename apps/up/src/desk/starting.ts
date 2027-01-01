@@ -80,12 +80,8 @@ export class Starting {
     if (this._isOver || this._world.find(address) === undefined) return;
     if ('refused' in ready) { this._world.learn(address, { kind: 'ended', code: null, why: ready.refused }); return; }
     this._isReady(address, ready);
-    const place = this._world.stage(address);
-    if (ready.hasWords) this._given.add(key);
-    if (ready.hasDoor) this._hasDoor.add(key);
-    else this._hasDoor.delete(key);
-    place.run(ready.program, { follow: ready.launch.follow, ask: ready.ask, reads: ready.reads });
-    for (const text of early) place.type(text);
+    this._run(terminal, ready);
+    for (const text of early) this._world.stage(address).type(text);
   }
 
   /** The next one in the queue can start, and this one gets what was kept for it as soon as it is there. */
@@ -102,6 +98,14 @@ export class Starting {
     if (terminal === undefined || !isForbidden) { this._world.learn(address, news); return; }
     this._forbidden.add(terminal.agent);
     await this.start(terminal);
+  }
+
+  private _run({ address, firstWords }: Terminal, { program, launch: { follow }, ask, reads, hasWords, hasDoor }: Ready): void {
+    const key = keyOf(address);
+    if (hasWords) this._given.add(key);
+    if (hasDoor) this._hasDoor.add(key);
+    else this._hasDoor.delete(key);
+    this._world.stage(address).run(program, { follow, ask, reads, ...(hasWords ? { words: firstWords ?? '' } : {}) });
   }
 
   /** What is known of it before its agent has said a word. */

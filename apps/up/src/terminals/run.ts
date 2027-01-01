@@ -15,6 +15,8 @@ export interface Following {
   readonly follow: Launch['follow'];
   readonly ask: Ask;
   readonly reads: Reads;
+  /** What the agent was told to begin with at its start. Left out when that was nothing. */
+  readonly words?: string;
 }
 
 /** So much output may wait for the screen. Far beyond what a program prints for a person to read. */

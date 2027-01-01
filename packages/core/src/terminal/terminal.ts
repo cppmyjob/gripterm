@@ -116,6 +116,8 @@ export interface Terminal {
   readonly reason?: Reason | null;
   /** Its agent can say at which stage it is, or hears by itself as soon as it can. False when it has asked too early what it can do, and asks once more only at its next start. Null, or left out, as long as it has not asked. It is written down nowhere. */
   readonly knowsStages?: boolean | null;
+  /** These words were sent to its agent, whose program knows no such command and has thrown them away. Null, or left out, when there are none, or the person has said something there since. It is written down nowhere. */
+  readonly unknown?: { readonly words: string; readonly at: number } | null;
   /** The person has said something in the turn that is under way, and this is what stood there before. */
   readonly answered?: { readonly before: Reason | null } | null;
   /** How it was before the last turn has ended, and when that was. Its end may be told once more. The person may have been there, and it may have been scrolled up all the time. */

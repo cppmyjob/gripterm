@@ -15,8 +15,11 @@ let place: Place;
 
 /** Whatever stands on its screen, this agent asks it. */
 const said = (text: string): Said => (isAsking ? { kind: 'choice', words: text } : { kind: 'answer', paragraphs: [text], isWhole: true });
-function run(): void {
-  place.run({ file: 'agent', args: [], folder: '/work', env: {} }, { follow: (_running, listener) => { tell = listener; return nothing; }, ask: async () => await Promise.resolve(null), reads: { ...SILENT, said: ({ rows }) => said(rows.join(' ').trim()) } });
+function run(begins?: string): void {
+  place.run({ file: 'agent', args: [], folder: '/work', env: {} }, {
+    follow: (_running, listener) => { tell = listener; return nothing; }, ask: async () => await Promise.resolve(null), ...(begins === undefined ? {} : { words: begins }),
+    reads: { ...SILENT, said: ({ rows }) => said(rows.join(' ').trim()), refuses: ({ rows }) => rows.flatMap((row) => /^Unknown: (\S+)/u.exec(row)?.[1] ?? []) },
+  });
   hears.started(77);
 }
 const becomes = (kind: 'idle' | 'waiting' | 'working'): void => { isAsking = kind === 'waiting'; tell({ kind: 'state', state: kind === 'waiting' ? { kind, about: null } : { kind } }); };
@@ -59,6 +62,28 @@ it('what Gripterm writes there itself begins no turn of the person and is no mes
   expect(place.isInUse).toBe(false);
   place.type('x');
   expect(place.isInUse).toBe(true);
+});
+
+it('a command that the agent does not know begins no turn. What was sent with it is told as soon as the screen says so, also when that was there from its start', async () => {
+  const thrown = (): readonly string[] => news.flatMap((one) => (one.kind === 'unknown-command' ? [one.words] : []));
+  becomes('idle');
+  place.paste('/review SHOP-1');
+  place.type('\r');
+  hears.text('Unknown: /review\r\n');
+  await expect.poll(thrown, { timeout: 40_000 }).toStrictEqual(['/review SHOP-1']);
+  // The same once more is another one.
+  place.paste('/review SHOP-2');
+  place.type('\r');
+  hears.text('Unknown: /review\r\n');
+  await expect.poll(thrown, { timeout: 40_000 }).toStrictEqual(['/review SHOP-1', '/review SHOP-2']);
+  // What the person goes on writing there is no word from a card any more.
+  place.paste('/review SHOP-3');
+  place.type(' ');
+  place.type('\r');
+  hears.text('Unknown: /review\r\n');
+  run('/start here');
+  hears.text('Unknown: /start\r\n');
+  await expect.poll(thrown, { timeout: 40_000 }).toStrictEqual(['/review SHOP-1', '/review SHOP-2', '/start here']);
 });
 
 it('nothing is told of a turn when another program has come, or the place is closed', async () => {

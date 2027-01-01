@@ -61,6 +61,19 @@ it('an agent may have asked what it can do before there was a board. That is kno
   expect(hears(knows, asked(true))).toBe(knows);
 });
 
+it('words that its agent has thrown away, because it knows no such command, are kept until the person says something else there, or does not want to say them any more', () => {
+  const thrown: News = { kind: 'unknown-command', words: '/review SHOP-1' };
+  const left = (...news: readonly News[]): unknown => find(hears(deskOf(terminal(1)), thrown, ...news), at(1))?.unknown?.words ?? null;
+  const again: News = { kind: 'unknown-command', words: '/reviews' };
+  const works: News = { kind: 'state', state: { kind: 'working' } };
+  expect([left(), left(again), left(works), left(works, { kind: 'answered' }), left({ kind: 'ended', code: 0, why: null })]).toStrictEqual(['/review SHOP-1', '/reviews', '/review SHOP-1', null, null]);
+  const dropped = (desk: Desk): Desk => does(desk, HERE, { kind: 'drop-offer', terminal: at(1) });
+  expect(find(dropped(hears(deskOf(terminal(1)), thrown)), at(1))?.unknown).toBeNull();
+  // Where there is nothing of that nothing changes.
+  const desk = deskOf(terminal(1));
+  expect(dropped(desk)).toBe(desk);
+});
+
 describe('an agent that says at which stage it is', () => {
   it('moves its card there. It names the stage as the person has written it, or as the file calls it', () => {
     expect(['Code review', ' code REVIEW ', 'check', 'Plan', 'Test'].map((stage) => where(comes(deskOf(terminal(1)), stage)))).toStrictEqual(['check', 'check', 'check', 'plan', 'test']);

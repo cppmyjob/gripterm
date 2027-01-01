@@ -12,6 +12,21 @@ const said = (...rows: readonly string[]): Said | null => claudeCode.said({ rows
 const above = (...rows: readonly string[]): Said | null => said(...rows, ...LINE);
 const answer = (...paragraphs: readonly string[]): Said => ({ kind: 'answer', paragraphs, isWhole: true });
 
+describe('a command that Claude Code does not know', () => {
+  const unknown = (...rows: readonly string[]): readonly string[] | undefined => claudeCode.refuses?.({ rows, written: rows, cursor: null });
+
+  it('is thrown away, and a row says so. Of several the last one stands at the end', () => {
+    expect(unknown('\u2237 Unknown command: /review-the-code', '', '\u2237 Args from unknown skill: now', '', '\u276F hello', '', '\u25CF It is done.', '', '\u2237 Unknown command: /nm:other      ', ...LINE)).toStrictEqual(['/review-the-code', '/nm:other']);
+    // Words of the agent about such a thing stand further in.
+    expect(unknown('\u25CF The program says:', '', '  \u2237 Unknown command: /x', ...LINE)).toStrictEqual([]);
+  });
+
+  it('may have a name that is longer than a row', () => {
+    expect(unknown('\u2237 Unknown command: /a-very-long-name-of', '  -a-command', '\u2237 Args from unknown skill: now', ...LINE)).toStrictEqual(['/a-very-long-name-of-a-command']);
+    expect(unknown('\u2237 Unknown command: /a-very-long-name-of', '  -a-command')).toStrictEqual(['/a-very-long-name-of-a-command']);
+  });
+});
+
 describe('the last answer of Claude Code', () => {
   it('stands behind the last point, and the time it took is no part of it', () => {
     expect(above('\u276F go on', '', '\u25CF It is done.', '', DONE, '', '\u276F and the cart', '', '\u25CF I have looked', '  at it.', '', '  Shall I move it?', '', DONE)).toStrictEqual(answer('I have looked at it.', 'Shall I move it?'));

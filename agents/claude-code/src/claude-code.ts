@@ -5,7 +5,7 @@ import { followWith } from './follow';
 import { GUARDED, door } from './door';
 import { homeOf } from './home';
 import { lineOnScreen } from './line';
-import { saidOnScreen } from './said';
+import { saidOnScreen, unknownOnScreen } from './said';
 import { LISTING, WITH_THE_VIEW, readListing } from './listing';
 import { models } from './models';
 import { ownList } from './own-list';
@@ -75,6 +75,7 @@ export const claudeCode: Agent = {
   door,
   line: lineOnScreen,
   said: saidOnScreen,
+  refuses: unknownOnScreen,
   sends: ['\r'],
   clears: '\u0015',
   earlier: async ({ folder, env }, most) => await ownList(folder, env, most),
