@@ -1,6 +1,6 @@
 import type { Desk } from '../desk/desk';
 import { isUnder } from '../desk/groups';
-import { everybody, withChange } from '../desk/leaving';
+import { everybody, findLeaving, withChange } from '../desk/leaving';
 import type { Terminal } from '../terminal/terminal';
 import { type Board, type ClosedCard, NO_BOARD, type Spot, type Standing, findSpot } from './board';
 import { isSameName } from './workflow';
@@ -35,10 +35,22 @@ export function onBoard(desk: Desk, number: number): OnBoard | null {
   return closed === undefined ? null : { name: closed.name, stands: closed.stands, closed };
 }
 
+/** What its agent has asked for, and what it may do, is a matter of the conversation and of the terminal where that was said. */
+export function withoutWish(stands: Standing): Standing {
+  const { wish, mayGo, ...rest } = stands;
+  return wish === undefined && mayGo === undefined ? stands : rest;
+}
+/** The card of a closed one knows nothing of what its agent has asked for. But as long as that may come back it still asks, when it stands there as before. */
+function asksStill({ wish, mayGo }: Standing, stands: Standing): Standing {
+  return { ...(wish === undefined ? {} : { wish }), ...(mayGo === undefined ? {} : { mayGo }), ...stands };
+}
 /** One that is leaving hears of it as well as its card: it may come back. */
 export function withStanding(desk: Desk, number: number, stands: Standing): Desk {
-  const known = withChange(desk, { machine: desk.machine.id, number }, { stands });
-  return closedWith(desk, number) === undefined ? known : withBoard(known, { closed: boardOf(desk).closed.map((one) => (numberOf(one) === number ? { ...one, stands } : one)) });
+  const address = { machine: desk.machine.id, number };
+  if (closedWith(desk, number) === undefined) return withChange(desk, address, { stands });
+  const { stands: was = NOWHERE } = findLeaving(desk, address)?.terminal ?? {};
+  const known = withChange(desk, address, { stands: isSameSpot(was, stands) ? asksStill(was, stands) : stands });
+  return withBoard(known, { closed: boardOf(desk).closed.map((one) => (numberOf(one) === number ? { ...one, stands: withoutWish(stands) } : one)) });
 }
 
 /** The person has put it there, or takes back what they have done. Where its own agent had moved it from is no matter any more. */
@@ -55,17 +67,10 @@ function partsOf(desk: Desk, number: number): readonly Terminal[] {
   const group = main?.group ?? null;
   return main === undefined || group === null || (main === listed && isUnder(desk.terminals, main)) ? [] : all.filter((one) => one !== main && one.group === group);
 }
-/** The card of this one goes after those, as soon as it can. */
-export const leadersOf = (desk: Desk, number: number): readonly number[] => partsOf(desk, number).filter(({ stands }) => stands?.leads === true).map(numberOf);
-/** These have said where they work after somebody has put the card where it is, or not any more. */
-export function withLeaders(desk: Desk, numbers: readonly number[], leads: boolean): Desk {
-  return numbers.reduce((now, number) => {
-    const { address, stands } = everybody(now).find((one) => numberOf(one) === number) ?? {};
-    return address === undefined || stands?.leads === undefined || stands.leads === leads ? now : withChange(now, address, { stands: { ...stands, leads } });
-  }, desk);
-}
 /** Somebody has said where its card stands. None of those below it has said anything since, so it goes after none of them any more. */
-export const withLastWord = (desk: Desk, number: number): Desk => withLeaders(desk, leadersOf(desk, number), false);
+export function withLastWord(desk: Desk, number: number): Desk {
+  return partsOf(desk, number).reduce((now, { address, stands }) => (stands?.leads === true ? withChange(now, address, { stands: { ...stands, leads: false } }) : now), desk);
+}
 
 export const withoutClosed = (desk: Desk, number: number): Desk => withBoard(desk, { closed: boardOf(desk).closed.filter((one) => numberOf(one) !== number) });
 
@@ -75,17 +80,13 @@ export function isSameSpot({ at: one }: Pick<Standing, 'at'>, { at: other }: Pic
   return isSame('workflow') && isSame('stage');
 }
 
+/** Where it works itself below another one, when somebody has said so: also while it has the card of that one. */
+export const ofItsOwn = ({ at, own = at ?? undefined, leads }: Standing): Pick<Standing, 'leads' | 'own'> => (leads === undefined || own === undefined ? {} : { own, leads });
 /** Somebody has put it there themselves. What its agent has asked for or may do it has said of the stage before. */
 export function asTheirs(stands: Standing, at: Spot | null): Standing {
   const { awaits, passedAt, wish, mayGo } = stands;
   const isThere = isSameSpot(stands, { at });
-  return { at, ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }), ...(isThere && wish !== undefined ? { wish } : {}), ...(isThere && mayGo !== undefined ? { mayGo } : {}) };
-}
-
-/** What its agent has asked for, and what it may do, is a matter of the conversation and of the terminal where that was said. */
-export function withoutWish(stands: Standing): Standing {
-  const { wish, mayGo, ...rest } = stands;
-  return wish === undefined && mayGo === undefined ? stands : rest;
+  return { at, ...(at === null ? {} : ofItsOwn(stands)), ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }), ...(isThere && wish !== undefined ? { wish } : {}), ...(isThere && mayGo !== undefined ? { mayGo } : {}) };
 }
 
 /** Nobody wants to tell its agent the words of the stage. The very same desk when nothing was offered. */

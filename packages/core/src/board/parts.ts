@@ -55,6 +55,7 @@ export function withFollowing(desk: Desk): Desk {
   if (!desk.terminals.some(({ stands }) => stands?.leads === true)) return desk;
   return mainsOf(desk.terminals).reduce((now, main) => {
     const [to, { address, stands = { at: null } }] = [whereTo(now, main), main];
-    return to === null ? now : change(withStanding(now, address.number, asTheirs(stands, to)), address, { movedFrom: stands, hasFollowed: true });
+    const { isLent } = stands;
+    return to === null ? now : change(withStanding(now, address.number, { ...asTheirs(stands, to), ...(isLent === undefined ? {} : { isLent }) }), address, { movedFrom: stands, hasFollowed: true });
   }, desk);
 }

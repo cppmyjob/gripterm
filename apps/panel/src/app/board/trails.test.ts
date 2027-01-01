@@ -60,6 +60,31 @@ describe('the stages show the way of one card', () => {
     expect(times().length).toBe(3);
   });
 
+  it.each<[string, boolean, readonly boolean[]]>([
+    ['begins to work at another stage', false, [true]], ['is done at another stage', true, [false]], ['is closed', false, []],
+  ])('and it stays when one of its agents %s, as long as the mouse lies there', async (_what, isAtWork, then) => {
+    const list = (...all: readonly boolean[]): Parameters<typeof lay>[0] => [terminal(1, { kind: 'idle' }, { group: 1 }), ...all.map((isNow) => terminal(4, { kind: isNow ? 'working' : 'idle' }, { group: 1, opener: 1, openedBy: 'task 1', isAtWork: isNow })), terminal(2)];
+    await lay(list(isAtWork));
+    await key('Digit2', ALT);
+    await layBoard([first(), cardWith(2, 'team/code', { spent: [stays('code', 20 * 1000)] }), cardWith(4, 'team/code')], [teamWith(null)]);
+    await key('KeyA', ALT);
+    await mouse(1, 'pointerenter');
+    await lay(list(...then));
+    expect(times()).toStrictEqual(['Plan 40 min', 'Code 1 h 25 min', 'Review 49 min \u00D74*']);
+  });
+
+  it('a line that stands apart shows the way of its card, also while that card goes to another stage', async () => {
+    await lay([terminal(1, { kind: 'idle' }, { group: 1 }), terminal(4, undefined, { group: 1, opener: 1, openedBy: 'task 1', isAtWork: true }), terminal(2)]);
+    await key('Digit2', ALT);
+    const stand = async (stage: string): Promise<void> => { await layBoard([first({ at: { workflow: 'team', stage } }), cardWith(2, 'team/code', { spent: [stays('code', 20 * 1000)] }), cardWith(4, 'team/code')], [teamWith(null)]); };
+    await stand('review');
+    await key('KeyA', ALT);
+    find('g-board g-part.alone').dispatchEvent(new PointerEvent('pointerenter'));
+    await page.whenStable();
+    await stand('pr');
+    expect(times()).toStrictEqual(['Plan 40 min', 'Code 1 h 25 min', 'Review 49 min \u00D74']);
+  });
+
   it('whoever comes back to the board sees that of the chosen one, wherever the mouse was when they have left it', async () => {
     await open();
     await mouse(2, 'pointerenter');

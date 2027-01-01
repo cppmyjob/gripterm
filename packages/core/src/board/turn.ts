@@ -5,6 +5,7 @@ import { whyCome } from '../desk/messages';
 import { type Reason, reasonShown } from '../terminal/reason';
 import type { Terminal } from '../terminal/terminal';
 import type { Awaited, Standing } from './board';
+import { ofItsOwn } from './cards';
 import { LONGEST_NAME, isSameName, oneLine } from './workflow';
 
 /** Whom or what the person waits for, as they have written it. Whoever takes part in the workflow is called as that calls them. */
@@ -19,8 +20,9 @@ const isFor = (who: string) => (one: Awaited): boolean => isSameName(one.who, wh
 /** The person has named this one, and not the agent there. */
 const isOfThePerson = ({ by }: Awaited): boolean => by === undefined;
 /** What was said is passed on only to somebody the person has named. What its agent has asked for or may do is as it was. */
-function waiting({ at, wish, mayGo }: Standing, awaits: readonly Awaited[], passedAt: number): Standing {
-  return { at, ...(awaits.length === 0 ? {} : { awaits }), ...(awaits.some(isOfThePerson) ? { passedAt } : {}), ...(wish === undefined ? {} : { wish }), ...(mayGo === undefined ? {} : { mayGo }) };
+function waiting(stands: Standing, awaits: readonly Awaited[], passedAt: number): Standing {
+  const { at, wish, mayGo } = stands;
+  return { at, ...ofItsOwn(stands), ...(awaits.length === 0 ? {} : { awaits }), ...(awaits.some(isOfThePerson) ? { passedAt } : {}), ...(wish === undefined ? {} : { wish }), ...(mayGo === undefined ? {} : { mayGo }) };
 }
 /** From now on it is the person who waits for this one. Somebody may have been waited for already. */
 function theirs(awaits: readonly Awaited[], who: string, now: number): Awaited {

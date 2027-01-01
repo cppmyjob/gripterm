@@ -4,7 +4,7 @@ import { withLatest, withWordTo } from '../board/cards';
 import { withRevived } from '../board/go-on';
 import { withFollowing } from '../board/parts';
 import { withTrails } from '../board/trail';
-import { withoutWishes } from '../board/wish';
+import { withoutWishes } from '../board/went';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';

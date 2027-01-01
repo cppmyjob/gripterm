@@ -7,24 +7,27 @@ import { nameFor } from '../desk/names';
 import { NOT_HERE, type Now, type Outcome, done, refused } from '../desk/outcome';
 import type { Terminal } from '../terminal/terminal';
 import type { ClosedCard, Step } from './board';
-import { boardOf, closedWith, inOrder, withBoard, withoutClosed } from './cards';
+import { asTheirs, boardOf, closedWith, inOrder, withBoard, withoutClosed } from './cards';
+import { trailFrom } from './trail';
 import { standsNowhere } from './turn';
+import { withEach } from './went';
 
 /** The same step, with the number its terminal has now. The closed card is that terminal from now on, so nobody gets it back beside it. */
 function renumbered(step: Step, was: number, is: number): Step {
   const now = (number: number): number => (number === was ? is : number);
-  switch (step.kind) {
-    case 'card': return { ...step, number: now(step.number), before: { ...step.before, below: step.before.below.map(now), closed: step.number === was ? null : step.before.closed } };
-    case 'closing': return { ...step, numbers: step.numbers.map(now) };
-    case 'workflow': return { ...step, went: step.went.map((one) => ({ ...one, number: now(one.number) })), off: step.off.map((one) => ({ ...one, below: one.below.map(now) })) };
+  const one = withEach(step, (went) => ({ ...went, number: now(went.number) }));
+  switch (one.kind) {
+    case 'card': return { ...one, below: one.below.map(now), closed: one.own.number === is ? null : one.closed };
+    case 'closing': return { ...one, numbers: one.numbers.map(now) };
+    case 'workflow': return { ...one, off: one.off.map((off) => ({ ...off, below: off.below.map(now) })) };
   }
 }
 
-/** This terminal has the card of the closed one from now on: it stands where that stood, and waits for the same ones. */
-function takenOver(desk: Desk, card: ClosedCard, { address }: Terminal): Desk {
+/** This terminal has the card of the closed one from now on: it stands where that stood, or where it was opened, and waits for the same ones. */
+function takenOver(desk: Desk, card: ClosedCard, { address }: Terminal, stands = card.stands): Desk {
   const [was, is] = [card.address.number, address.number];
   const order = inOrder(desk).filter((number) => number !== is).map((number) => (number === was ? is : number));
-  const after = withoutClosed(change(desk, address, { stands: card.stands }), was);
+  const after = withoutClosed(change(desk, address, { stands }), was);
   return withBoard(after, { order, steps: boardOf(after).steps.map((step) => renumbered(step, was, is)) });
 }
 
@@ -84,4 +87,19 @@ export function withRevived(before: Desk, after: Desk): Desk {
     const card = cardOf(desk, one);
     return card === undefined ? desk : takenOver(desk, card, one);
   }, after);
+}
+
+/** An earlier conversation goes on in this new terminal, and at the stage that was named with it: its card goes there, with all that lies behind it. */
+function goesAlong(desk: Desk, opened: Terminal, now: number): Desk {
+  const [card, at] = [cardOf(desk, opened), opened.stands?.at ?? null];
+  if (card === undefined || at === null) return desk;
+  const there = { ...asTheirs(card.stands, at), at };
+  return takenOver(desk, card, opened, { ...there, trail: trailFrom(boardOf(desk).lanes, card.stands, there, now) });
+}
+/** The person has opened something. Whoever was there already, or is back, stays where it stands. */
+export function withItsCard({ nextNumber }: Desk, outcome: Outcome, now: number): Outcome {
+  if (outcome.kind === 'refused') return outcome;
+  const { desk } = outcome;
+  const opened = desk.terminals.find(({ address }) => address.number === nextNumber);
+  return opened === undefined || isUnder(desk.terminals, opened) ? outcome : { ...outcome, desk: goesAlong(desk, opened, now) };
 }

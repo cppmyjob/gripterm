@@ -103,6 +103,18 @@ describe('whoever comes to the conversation of a closed card by another way', ()
     expect(cards(comesTo(desk, 2, 'c1'))).toBe('2 plan, 3 code, 4 -');
   });
 
+  it('and takes it along to the stage that was named in the form, with those it waits for and with its times', () => {
+    const long = does(deskOf(terminal(1, 'plan', { stands: { at: spot('plan'), awaits, passedAt: 300, trail: { since: 20_000 } } })), close(1));
+    const opens = (stage: string): Desk => done(long, { kind: 'open', name: '', agent: 'first', folder: '/work', conversation: { id: 'c1', called: 'x' }, at: spot(stage) }, { now: 170_000 }).desk;
+    expect([opens('code'), opens('plan')].map((after) => [cards(after), after.terminals.at(-1)?.stands])).toStrictEqual([
+      ['10 code', { at: spot('code'), awaits, passedAt: 300, trail: { since: 170_000, last: { stage: 'plan', since: 20_000, until: 170_000, waited: [{ who: 'PM', ms: 150_000 }] } } }],
+      ['10 plan', { at: spot('plan'), awaits, passedAt: 300, trail: { since: 20_000 } }],
+    ]);
+    // Another card of the same conversation stays when somebody goes on with this one.
+    const two = comesTo(does(deskOf(terminal(1, 'plan'), terminal(2, 'code')), close(1)), 2, 'c1');
+    expect(cards(does(two, close(2), goOn(1)))).toBe('10 plan, 2* code');
+  });
+
   it('and leaves it where it is when it stands at a stage itself, or below another one', () => {
     expect([cards(comesTo(desk, 3, 'c1')), cards(comesTo(desk, 4, 'c1'))]).toStrictEqual(['1* plan, 2 -, 3 code, 4 -', '1* plan, 2 -, 3 code, 4 -']);
     // The card leads there.

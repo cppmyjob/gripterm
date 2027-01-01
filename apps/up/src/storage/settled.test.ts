@@ -54,8 +54,20 @@ it('the end of everything moves no card: whoever has gone after one of the other
   // That one has only ended by itself, so the other one has really moved.
   expect([meanwhile, places()]).toStrictEqual([['review'], ['test']]);
   // What the person does meanwhile counts at once.
-  settled.write(deskOf({ stands: spot('plan'), movedFrom: null, hasFollowed: false }, over('stopped')));
+  settled.write(deskOf({ stands: spot('plan'), movedFrom: null, hasFollowed: true }, over('stopped')));
   expect(places()).toStrictEqual(['plan']);
+});
+
+it('a card that has gone after one of the others long ago stands where it is, and what is said there while another one ends counts at once', () => {
+  const at = { workflow: 'shop', stage: 'test' };
+  const followed: Partial<Terminal> = { movedFrom: { at: { workflow: 'shop', stage: 'code' } }, hasFollowed: true };
+  const written: Desk[] = [];
+  const settled = new Settled(deskOf({ ...followed, stands: { at, mayGo: true } }, WORKS), (desk) => { written.push(desk); });
+  // Its agent has heard that it may go on, and would hear it once more the next day.
+  settled.write(deskOf({ ...followed, stands: { at } }, over('stopped')));
+  settled.write(deskOf({ hasFollowed: true, stands: { at, awaits: [{ who: 'PM', since: NOW }] } }, over('stopped')));
+  settled.end();
+  expect(written.map(({ terminals }) => terminals[0]?.stands)).toStrictEqual([{ at }, { at, awaits: [{ who: 'PM', since: NOW }] }]);
 });
 
 it('whoever is there for the first time is written down as they are, and whoever is gone is gone at once', () => {

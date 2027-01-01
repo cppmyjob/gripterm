@@ -74,7 +74,7 @@ export interface Standing {
   readonly passedAt?: number;
   /** The one above it was closed, and it stands there for that one. The person has not said so. */
   readonly isLent?: true;
-  /** And at this stage it has its own line as soon as that one is back. Left out when it is the same, or when nobody knows one. */
+  /** And at this stage it has its own line as soon as that one is back, whatever becomes of the card until then. Left out when it is the same, or when nobody knows one. */
   readonly own?: Spot;
   /** The person has put it at this stage, and its agent has not heard the words of it. They are offered, and go only when the person sends them. Nobody writes that down. */
   readonly offers?: true;
@@ -104,12 +104,14 @@ export interface ClosedCard {
   readonly isLost?: true;
 }
 
-/** A card that has gone to another place together with a change of its workflow. */
+/** A card, or the line of one that stands below another, that stands otherwise since a step. */
 export interface Went {
   /** Of its terminal. */
   readonly number: number;
   readonly before: Standing;
   readonly after: Standing;
+  /** The stage where it stood was gone from the file already then. */
+  readonly wasGone?: true;
 }
 
 /** The card of a closed terminal that has gone from the board, and who stood behind it there, the nearest one first. */
@@ -118,25 +120,14 @@ export interface Off {
   readonly below: readonly number[];
 }
 
-/** How it was before a step with one card. */
-interface BeforeStep {
-  readonly stands: Standing;
-  /** There when its terminal was closed. */
-  readonly closed: ClosedCard | null;
-  /** Who stood behind it, the nearest one first. */
-  readonly below: readonly number[];
-  /** After these it would have gone, and after the step it does not any more. */
-  readonly led?: readonly number[];
-}
-
-/** Something the person has done here, and what it takes to take it back. */
+/** Something the person has done here, and what it takes to take it back. Everybody who stands otherwise because of it is among those who `went`. */
 export type Step =
-  /** With one card, or with the line of one that stands below another: it was put to where `after` says. The card of a closed terminal may be gone since, because its work is done there or because they have taken it off. `followed` is the card that has gone after that line at once. */
-  | { readonly kind: 'card'; readonly number: number; readonly name: string; readonly before: BeforeStep; readonly after: Standing; readonly followed?: Went }
-  /** With a workflow: it is another one, it has come, or it has gone from the board. With it `went` the cards of its terminals, and `off` are those of closed ones. */
+  /** With one card, or with the line of one that stands below another: that is its `own` way. `closed` is the card of a closed terminal as it was: it may be gone since, because its work is done there or because they have taken it off. `below` stood behind it, the nearest one first. */
+  | { readonly kind: 'card'; readonly name: string; readonly own: Went; readonly closed: ClosedCard | null; readonly below: readonly number[]; readonly went: readonly Went[] }
+  /** With a workflow: it is another one, it has come, or it has gone from the board. `off` are the cards of closed terminals that have gone with it. */
   | { readonly kind: 'workflow'; readonly id: string; readonly before: Lane | null; readonly after: Lane | null; readonly went: readonly Went[]; readonly off: readonly Off[] }
   /** The terminals they have closed with one press. */
-  | { readonly kind: 'closing'; readonly numbers: readonly number[]; readonly name: string };
+  | { readonly kind: 'closing'; readonly numbers: readonly number[]; readonly name: string; readonly went: readonly Went[] };
 
 export interface Board {
   readonly lanes: readonly Lane[];

@@ -102,6 +102,11 @@ it('whoever is called another way is waited for under the new name, by those of 
   expect([cards(after), cards(does(after, UNDO)), cards(does(after, changes({ what: 'drop-person', who: 'Ann' })))]).toStrictEqual(['1 team/code QA Ann, 2 blog/draft PM', cards(desk), '1 team/code QA Ann, 2 blog/draft PM']);
 });
 
+it('the very name that somebody has already is no change, also when it is written on a card in another way', () => {
+  const desk = withTerminals(terminal(1, 'team/code', 'pm'));
+  expect(cards(does(desk, changes({ what: 'rename-person', who: 'PM', name: 'PM' })))).toBe('1 team/code pm');
+});
+
 it('what cannot be is said, and nothing is changed', () => {
   expect(why(command(deskOf(TEAM), changes({ what: 'stage', stage: 'plan', now: { name: 'code' } })))).toBe('Two stages are called "Code".');
   // What says nothing new is no step.

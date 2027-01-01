@@ -37,7 +37,7 @@ import { Board } from './board';
     :host(.alone.calls) button { border-color: #b65b50; }
     :host(.kin) button { border-color: var(--ink); background: var(--field); }
   `,
-  host: { '[class.alone]': 'of() !== null', '[class.calls]': 'of() !== null && calls()', '[class.kin]': 'of() !== null && board.kin() === main()', '(pointerenter)': 'of() !== null && board.kin.set(main())', '(pointerleave)': 'of() !== null && board.kin.set(null)' },
+  host: { '[class.alone]': 'of() !== null', '[class.calls]': 'of() !== null && calls()', '[class.kin]': 'of() !== null && board.kin() === main()', '(pointerenter)': 'of() !== null && board.points(this, main())', '(pointerleave)': 'board.leaves(this)' },
 })
 export class PartLine {
   public readonly terminal = input.required<TerminalView>();
@@ -58,6 +58,6 @@ export class PartLine {
   private readonly _desk = inject(Desk);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this.board.leaves(this.main()); });
+    inject(DestroyRef).onDestroy(() => { this.board.leaves(this); });
   }
 }

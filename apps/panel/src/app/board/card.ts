@@ -123,7 +123,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
   `,
   host: {
     '[attr.data-card]': 'card().number', '[class.on]': 'isChosen()', '[class.closed]': 'card().terminal === null', '[class.away]': 'isAway()', '[class.calls]': 'calls()', '[class.lifted]': 'isLifted()', '[class.kin]': 'board.kin() === card().number && card().apart.length > 0',
-    '(pointerenter)': 'board.kin.set(card().number)', '(pointerleave)': 'board.kin.set(null)',
+    '(pointerenter)': 'board.points(this, card().number)', '(pointerleave)': 'board.leaves(this)',
     '(pointerdown)': 'begins($event)', '(click)': 'press($event)', '(contextmenu)': 'ask($event)', '(focusin)': 'board.chosen.set(card().number)', '(keydown.escape)': 'keep()',
   },
 })
@@ -172,7 +172,7 @@ export class CardView {
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this.board.leaves(this.card().number); });
+    inject(DestroyRef).onDestroy(() => { this.board.leaves(this); });
     afterRenderEffect(() => {
       if (this.board.wantsKeys() !== this.card().number) return;
       this._host.querySelector<HTMLElement>('.title')?.focus({ preventScroll: true });

@@ -40,6 +40,7 @@ it('who has come to which stage, and who has moved it, goes into the log: a term
   const below: Terminal = { ...terminal(5, null), group: 4, stands: undefined as never };
   desk = { ...desk, terminals: [...desk.terminals, { ...terminal(4, 'code'), group: 4 }, below] };
   lines(desk);
-  expect([does({ kind: 'let-go', terminal: at(4) }), does({ kind: 'bring-back', terminal: at(4) })].map((all) => all.filter((line) => line.startsWith('terminal 5')))).toStrictEqual([['terminal 5 "task 5": workflow 2, stage 2, in the place of a closed one'], []]);
+  const drop: Deed = { kind: 'change-workflow', workflow: 'shop', change: { what: 'drop-stage', stage: 'code', to: 'plan' } };
+  expect([does({ kind: 'let-go', terminal: at(4) }), does(drop), does({ kind: 'undo' }), does({ kind: 'bring-back', terminal: at(4) })].map((all) => all.filter((line) => line.startsWith('terminal 5')))).toStrictEqual([['terminal 5 "task 5": workflow 2, stage 2, in the place of a closed one'], ['terminal 5 "task 5": workflow 2, stage 1, by the person'], ['terminal 5 "task 5": workflow 2, stage 2, by the person'], []]);
   expect([...closed, ...lines(withLanes(desk, []))].filter((line) => /secret|Plan|Code|Review|Draft|PM|shop|blog/u.test(line))).toStrictEqual([]);
 });

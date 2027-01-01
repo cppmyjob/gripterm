@@ -10,7 +10,7 @@ const PASSES_WITHIN_MS = 30_000;
 const SOMEBODY = '';
 
 /** Somebody stands at a stage. */
-type There = Standing & { readonly at: Spot };
+export type There = Standing & { readonly at: Spot };
 /** When something happens, and who takes part where it does. */
 interface Moment {
   readonly now: number;
@@ -57,7 +57,7 @@ function goes(trail: Trail, { at, awaits = [] }: There, to: string, moment: Mome
 /** It has stood there already, and nobody knows since when: nothing is made up of that before it moves. */
 const isUnknown = (before: Standing | undefined, after: There): boolean => before !== undefined && before.trail === undefined && isSameSpot(before, after);
 /** What lies behind a card that stood like this before. In another workflow, or in none until now, it begins anew. */
-function trailFrom(lanes: readonly Lane[], before: Standing | undefined, after: There, now: number): Trail {
+export function trailFrom(lanes: readonly Lane[], before: Standing | undefined, after: There, now: number): Trail {
   const { at = null, trail, awaits = [] } = before ?? {};
   if (before === undefined || at === null || trail === undefined || !isSameName(at.workflow, after.at.workflow)) return { since: now };
   const moment = { now, people: peopleAt(lanes, at) };

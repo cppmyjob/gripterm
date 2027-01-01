@@ -58,6 +58,7 @@ export class Board {
     computation: ({ now, waits }, before) => (waits && before !== undefined ? before.value.filter(({ number }) => now.some((one) => one.number === number)) : now),
   });
   private _isArranged = false;
+  private _pointedAt: object | null = null;
 
   constructor() {
     this._connection.onLetter((letter) => {
@@ -143,9 +144,17 @@ export class Board {
     this.wantsKeys.set(number);
   }
 
-  /** What was under the mouse of this one is gone, and nothing says that the mouse has left it. */
-  public leaves(number: number): void {
-    this.kin.update((kin) => (kin === number ? null : kin));
+  /** The mouse is on this thing, and that belongs to the card with this number. */
+  public points(at: object, number: number): void {
+    this._pointedAt = at;
+    this.kin.set(number);
+  }
+
+  /** The mouse has left it, or it is gone from under it. One where the mouse is not says nothing with that. */
+  public leaves(at: object): void {
+    if (this._pointedAt !== at) return;
+    this._pointedAt = null;
+    this.kin.set(null);
   }
 
   /** The mouse is on its way. */

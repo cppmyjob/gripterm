@@ -1,13 +1,13 @@
 import { comeTo } from '../board/by-agents';
 import { withCards, withoutOffer } from '../board/cards';
 import { addWorkflow, changeWorkflow, takeWorkflowOff } from '../board/change';
-import { goOn, withRevived } from '../board/go-on';
+import { goOn, withItsCard, withRevived } from '../board/go-on';
 import { withHeirs } from '../board/heirs';
 import { letOn, place, putBack, takeOff, waitFor } from '../board/move';
 import { withFollowing } from '../board/parts';
-import { undo, withClosings, withFollowed, withTimes } from '../board/steps';
+import { undo, withClosings } from '../board/steps';
 import { withTrails } from '../board/trail';
-import { withoutWishes } from '../board/wish';
+import { withWent, withoutWishes } from '../board/went';
 import { LONGEST_LINE } from '../board/workflow';
 import type { Author, Command, Deed } from '../command/command';
 import { wayTo } from '../files/paths';
@@ -209,7 +209,7 @@ function obeyThePerson(desk: Desk, { by, deed }: { readonly by: Author; readonly
 }
 
 function obeyOne(desk: Desk, { by, deed }: Command, now: Now): Outcome {
-  if (deed.kind === 'open') return open(desk, by, deed, now);
+  if (deed.kind === 'open') return withItsCard(desk, open(desk, by, deed, now), now.now);
   if (by.kind === 'agent' || isOfAnAgent(deed)) return by.kind === 'agent' ? obeyAnAgent(desk, by.terminal, deed, now.now) : refused(NOT_FOR_AN_AGENT);
   if (isAboutACard(deed)) return obeyOnCard(desk, by, deed, now);
   return isAboutTheBoard(deed) ? obeyOnBoard(desk, by, deed, now) : obeyThePerson(desk, { by, deed }, now);
@@ -219,7 +219,7 @@ function obeyOne(desk: Desk, { by, deed }: Command, now: Now): Outcome {
 export function obey(desk: Desk, command: Command, now: Now): Outcome {
   const outcome = obeyOne(desk, command, now);
   if (outcome.kind === 'refused') return outcome;
-  const followed = withFollowed(desk, withFollowing(withRevived(desk, withCards(desk, withHeirs(desk, withoutOldQuestions(withGone(desk, outcome.desk))), now.now))));
-  const after = withTimes(desk, withTrails(desk, followed, now.now));
-  return { ...outcome, desk: withClosings(desk, after, command) };
+  const there = withCards(desk, withHeirs(desk, withoutOldQuestions(withGone(desk, outcome.desk))), now.now);
+  const after = withTrails(desk, withFollowing(withRevived(desk, there)), now.now);
+  return { ...outcome, desk: withWent(desk, withClosings(desk, after, command)) };
 }

@@ -1,11 +1,13 @@
-import { type Desk, type Terminal, find } from '@gripterm/core';
+import { type Desk, type Terminal, find, isSameSpot } from '@gripterm/core';
 
 /** So long an end has to last before it counts. */
 const LASTS_MS = 10_000;
 
 const isFresh = ({ state, since }: Terminal, now: number): boolean => (state.kind === 'stopped' || state.kind === 'unclear') && now - since < LASTS_MS;
 
-/** Where its card was before it went after one of those that have not ended yet: that is no move when all of them end. */
+const NOWHERE = { at: null };
+/** Since it was written down the last time its card has gone after one of those that have not ended yet, and nobody has touched it there. That is no move when all of them end. */
+const hasOnlyFollowed = (was: Terminal, { stands = NOWHERE, movedFrom = null, hasFollowed = false }: Terminal): boolean => hasFollowed && movedFrom !== null && !isSameSpot(was.stands ?? NOWHERE, stands);
 const placeOf = ({ stands, movedFrom = null, hasFollowed = false }: Terminal): Partial<Terminal> => ({ movedFrom, hasFollowed, ...(stands === undefined ? {} : { stands }) });
 /** What its agent did, and why the person should come. The name and all that the person has written are something else. */
 const runOf = ({ state, since, reason = null, isInTurn = false, restedSince = null }: Terminal): Partial<Terminal> => ({ state, since, reason, isInTurn, restedSince });
@@ -33,7 +35,7 @@ export class Settled {
     this._last = { ...desk, terminals: desk.terminals.map((terminal) => {
       const was = isEnding ? find(before, terminal.address) : undefined;
       if (was === undefined) return terminal;
-      return { ...terminal, ...(isFresh(terminal, now) ? runOf(was) : {}), ...(terminal.hasFollowed === true ? placeOf(was) : {}) };
+      return { ...terminal, ...(isFresh(terminal, now) ? runOf(was) : {}), ...(hasOnlyFollowed(was, terminal) ? placeOf(was) : {}) };
     }) };
     this._write(this._last);
     if (isEnding) this._later = setTimeout(() => { this.write(desk); }, LASTS_MS);

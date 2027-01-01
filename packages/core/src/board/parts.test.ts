@@ -141,10 +141,11 @@ describe('a card goes after the work', () => {
     expect([where(since), where(since, 2)]).toStrictEqual(['fixes', '-']);
   });
 
-  it('goes after one again when the person says once more where that works. Its line stays where it is, so there is nothing to take back', () => {
+  it('goes after one again when the person says once more where that works, and back when they take that back', () => {
     const carried = does(looks(deskOf([main('code'), review()])), HERE, puts(1, 'fixes'));
     const again = does(carried, HERE, puts(2, 'review'));
-    expect([where(carried, 2), where(again, 2), where(again), boardOf(again).steps.length]).toStrictEqual(['review', 'review>', 'review', 1]);
+    const back = does(again, HERE, { kind: 'undo' });
+    expect([where(carried, 2), where(again, 2), where(again), where(back, 2), where(back)]).toStrictEqual(['review', 'review>', 'review', 'review', 'fixes']);
   });
 
   it('stays where the person has put it while its terminal was closed for a moment, or while one of the others was', () => {
