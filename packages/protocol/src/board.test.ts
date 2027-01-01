@@ -1,4 +1,4 @@
-import { type Board, type Desk, NO_BOARD, type Settings, type Terminal, USUAL_SETTINGS, laneOf } from '@gripterm/core';
+import { type Board, type Desk, NO_BOARD, type Settings, type Standing, type Terminal, USUAL_SETTINGS, laneOf } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
 import { boardLetter } from './board';
 import { type PageLetter, deskLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
@@ -76,9 +76,16 @@ it('what its agent asks for is said of a card, where it has moved that itself, a
   expect([board, list].map((letter) => readProgramLetter(writeLetter(letter)))).toStrictEqual([board, list].map((letter) => ({ ok: true, letter })));
 });
 
+it('where a card was before its agent has moved it is said only as long as that is there', () => {
+  const from = (at: Standing['at']): string | undefined => boardLetter(deskOf([terminal(1, 'plan', { movedFrom: { at } })]), 0).cards[0]?.moved;
+  expect([from({ workflow: 'shop', stage: 'code' }), from({ workflow: 'shop', stage: 'gone' }), from(null)]).toStrictEqual(['by-its-agent', undefined, 'by-its-agent']);
+});
+
 it('what a person does with a card that its agent has moved, or would move, arrives as it was written', () => {
-  const letters: readonly PageLetter[] = ([{ kind: 'let-on', terminal: HOME, allowed: false }, { kind: 'put-back', terminal: HOME }] as const).map((deed) => ({ kind: 'command', id: 'a1', deed }));
+  const letters: readonly PageLetter[] = ([{ kind: 'let-on', terminal: HOME, stage: 'code', allowed: false }, { kind: 'put-back', terminal: HOME }] as const).map((deed) => ({ kind: 'command', id: 'a1', deed }));
   expect(letters.map((one) => readPageLetter(writeLetter(one)))).toStrictEqual(letters.map((letter) => ({ ok: true, letter })));
+  // For which stage that is has to be said: the agent may have thought better of it.
+  expect(readPageLetter(writeLetter({ kind: 'command', id: 'a1', deed: { kind: 'let-on', terminal: HOME, allowed: true } } as unknown as PageLetter))).toStrictEqual({ ok: false, why: 'unreadable' });
   // An agent says by its own door where it is, and never by this one.
   expect(readPageLetter(writeLetter({ kind: 'command', id: 'a1', deed: { kind: 'at-stage', terminal: HOME, stage: 'Code' } }))).toStrictEqual({ ok: false, why: 'unreadable' });
 });

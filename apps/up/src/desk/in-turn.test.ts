@@ -3,6 +3,19 @@ import { InTurn } from './in-turn';
 
 const AT = { machine: 'home', number: 1 };
 
+it('what the person says to an agent that asks to go on is a step too, and so is to have a card back that its agent has moved', async () => {
+  const did: string[] = [];
+  const inTurn = new InTurn();
+  const bin = Promise.withResolvers<string>();
+  const first = inTurn.after({ kind: 'take-workflow-off', workflow: 'shop' }, async () => await bin.promise);
+  const all = [inTurn.after({ kind: 'let-on', terminal: AT, stage: 'pr', allowed: true }, async () => { did.push('let on'); await Promise.resolve(); }), inTurn.after({ kind: 'put-back', terminal: AT }, async () => { did.push('put back'); await Promise.resolve(); })];
+  await Promise.resolve();
+  expect(did).toStrictEqual([]);
+  bin.resolve('gone');
+  await Promise.all([first, ...all]);
+  expect(did).toStrictEqual(['let on', 'put back']);
+});
+
 it('a step waits until the one before it is done, whatever comes of that. What is no step waits for nobody', async () => {
   const did: string[] = [];
   const inTurn = new InTurn();

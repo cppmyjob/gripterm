@@ -37,18 +37,19 @@ import { WishOf } from './wish';
           <span class="flow">{{ card.isGone ? 'Its stage is gone' : 'In no workflow' }}</span>
           <button type="button" aria-haspopup="menu" [disabled]="isBelow()" [title]="isBelow() ? hintFor('', false) : 'To one of the workflows on the board'" (click)="isFirst($event) && ask(card, $event)">Put on a stage</button>
         }
-        @if (next(); as stage) { <button type="button" class="tell" [class.calls]="isReady()" [attr.aria-expanded]="isOpen()" title="Its agent asks to go on. Press it to say whether it may" (click)="isFirst($event) && turn(card)">ready for {{ stage.name }}</button> } @else if (isOffered()) { <button type="button" class="tell" [attr.aria-expanded]="isOpen()" title="The words of this stage for its agent" (click)="isFirst($event) && turn(card)">Tell the agent?</button> }
+        @if (next(); as stage) { <button type="button" class="tell" [class.calls]="isReady()" [attr.aria-expanded]="unfolds() === 'wish'" title="Its agent asks to go on. Press it to say whether it may" (click)="isFirst($event) && turn(card, 'wish')">ready for {{ stage.name }}</button> }
+        @if (isOffered()) { <button type="button" class="tell" [attr.aria-expanded]="unfolds() === 'offer'" title="The words of this stage for its agent" (click)="isFirst($event) && turn(card, 'offer')">Tell the agent?</button> }
         <div role="group" aria-label="Whom it waits for">
           <span>Waits for</span>
           <p>@for (one of awaited(); track one.who) { <button type="button" class="person" [attr.aria-pressed]="one.time !== null" [title]="one.time === null ? 'Press it when the next turn is that of ' + one.who : 'Press it when that has come. Then it is with you again'" (click)="isFirst($event) && moves.waitFor(card, one.who, one.time !== null)">{{ one.who }}@if (one.time !== null) { <time>{{ one.time }}</time> }</button> }</p>
           <button type="button" title="Somebody or something else: a release, another ticket" aria-label="Waits for somebody or something else" (click)="isFirst($event) && moves.askWhat(card)">{{ awaited().length === 0 ? 'somebody…' : '…' }}</button>
         </div>
       </nav>
-      @if (naming(); as asked) { <section><g-naming [asked]="asked" /></section> } @else if (isUnfolded()) { <section>@if (next() !== null) { <g-wish [card]="card" [isAbove]="true" /> } @else { <g-offer [card]="card" /> }</section> }
+      @if (naming(); as asked) { <section><g-naming [asked]="asked" /></section> } @else if (isUnfolded()) { <section>@if (unfolds() === 'wish') { <g-wish [card]="card" [isAbove]="true" /> } @else { <g-offer [card]="card" /> }</section> }
     }
   `,
   styleUrl: './stages.css',
-  host: { '[class.open]': 'isUnfolded()', '(keydown.escape)': 'isOpen.set(false)' },
+  host: { '[class.open]': 'isUnfolded()', '(keydown.escape)': 'unfolds.set(null)' },
 })
 export class Stages {
   protected readonly moves = inject(Moves);
@@ -71,12 +72,13 @@ export class Stages {
   protected readonly next = computed(() => { const card = this.card(); return card === null || this.isBelow() ? null : this._board.nextOf(card); });
   /** And that calls the person. It does not while it works on, and not when somebody else has the turn there. */
   protected readonly isReady = computed(() => { const terminal = this.card()?.terminal ?? null; return terminal !== null && reasonShown(terminal)?.kind === 'ready'; });
-  protected readonly isOpen = signal(false);
+  /** What the person has pressed for, and nothing else takes its place while they write there. */
+  protected readonly unfolds = signal<'offer' | 'wish' | null>(null);
   /** On the board it is asked in the card. */
   protected readonly naming = computed(() => { const naming = this.moves.naming(); return naming !== null && !this._board.isWanted() && naming.card.number === this.card()?.number ? naming : null; });
 
   /** Something to write in lies over the terminal. */
-  protected readonly isUnfolded = computed(() => this.naming() !== null || (this.isOpen() && (this.isOffered() || this.next() !== null)));
+  protected readonly isUnfolded = computed(() => this.naming() !== null || (this.unfolds() === 'offer' && this.isOffered()) || (this.unfolds() === 'wish' && this.next() !== null));
 
   private readonly _board = inject(Board);
   private readonly _desk = inject(Desk);
@@ -100,7 +102,7 @@ export class Stages {
     // The words of one stage are not those of the next.
     effect(() => {
       this._stand();
-      this.isOpen.set(false);
+      this.unfolds.set(null);
     });
     // Of many stages and many people those are seen that it is about.
     afterRenderEffect(() => {
@@ -108,7 +110,7 @@ export class Stages {
       for (const one of ['[aria-current]', '[aria-pressed=true]']) this._host.querySelector(one)?.scrollIntoView({ block: 'nearest', inline: 'center' });
     });
     // Whoever has opened it writes there. Escape is not for the agent then: that would stop its work.
-    afterRenderEffect(() => { if (this.isOpen()) this._host.querySelector<HTMLElement>('g-offer input, g-wish .main')?.focus(); });
+    afterRenderEffect(() => { if (this.unfolds() !== null) this._host.querySelector<HTMLElement>('g-offer input, g-wish .main')?.focus(); });
     // On the board its card takes the keyboard, and here the agent.
     afterRenderEffect(() => {
       if (this._board.isWanted() || this._board.wantsKeys() !== this.card()?.number) return;
@@ -134,14 +136,14 @@ export class Stages {
   }
 
   /** The words of the stage unfold, or the keyboard is with the agent again. What was asked before lay in the same place. */
-  protected turn({ number }: Card): void {
+  protected turn({ number }: Card, what: 'offer' | 'wish'): void {
     this.moves.forget();
-    this.isOpen.update((isOpen) => !isOpen);
-    if (!this.isOpen()) this._board.wantsKeys.set(number);
+    this.unfolds.update((now) => (now === what ? null : what));
+    if (this.unfolds() === null) this._board.wantsKeys.set(number);
   }
 
   private _leave(): void {
-    this.isOpen.set(false);
+    this.unfolds.set(null);
     this._menu.asked.set(null);
     this.moves.forget();
   }

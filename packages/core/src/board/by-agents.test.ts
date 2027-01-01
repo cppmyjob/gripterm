@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Author, Deed } from '../command/command';
 import { type Desk, find } from '../desk/desk';
+import { finishedIn } from '../desk/finished';
 import { type News, learn } from '../desk/learn';
 import { whyCome } from '../desk/messages';
 import { type Outcome, obey } from '../desk/obey';
@@ -28,7 +29,7 @@ function does(desk: Desk, by: Author, deed: Deed, now?: number): Desk {
 }
 const says = (stage: string, waitsFor?: string): Deed => ({ kind: 'at-stage', terminal: at(1), stage, ...(waitsFor === undefined ? {} : { waitsFor }) });
 const comes = (desk: Desk, stage: string, waitsFor?: string, now?: number): Desk => does(desk, AGENT, says(stage, waitsFor), now);
-const lets = (desk: Desk, allowed: boolean, now = 400): Desk => does(desk, HERE, { kind: 'let-on', terminal: at(1), allowed }, now);
+const lets = (desk: Desk, allowed: boolean, now = 400): Desk => does(desk, HERE, { kind: 'let-on', terminal: at(1), stage: standing(desk).wish?.stage ?? 'pr', allowed }, now);
 const puts = (desk: Desk, stage: string, over: Partial<Extract<Deed, { kind: 'place' }>> = {}): Desk => does(desk, HERE, { kind: 'place', terminal: at(1), at: spot(stage), ...over }, 400);
 const undoes = (desk: Desk): Desk => does(desk, HERE, { kind: 'undo' }, 500);
 const hears = (desk: Desk, ...news: readonly News[]): Desk => news.reduce((before, one) => learn(before, at(1), one, 450), desk);
@@ -164,7 +165,9 @@ describe('a stage that asks first', () => {
 
   it('keeps it when the person says not yet. Both can be taken back, as long as its agent has not heard of it', () => {
     const [no, yes] = [lets(READY, false), lets(READY, true)];
-    expect([where(no), listed(no), where(undoes(no)), where(undoes(yes)), lets(no, false) === no]).toStrictEqual(['test', 'idle', 'test > pr? with QA', 'test > pr? with QA', true]);
+    expect([where(no), listed(no), where(undoes(no)), where(undoes(yes))]).toStrictEqual(['test', 'idle', 'test > pr? with QA', 'test > pr? with QA']);
+    // Said once more it is about nothing.
+    expect(command(no, HERE, { kind: 'let-on', terminal: at(1), stage: 'pr', allowed: false }).kind).toBe('refused');
     const heard = hears(yes, { kind: 'told', what: { news: null, mail: [], mayGo: true }, isSent: true });
     expect(command(heard, HERE, { kind: 'undo' })).toMatchObject({ kind: 'done', but: 'The agent of "task 1" knows already that it may go on, so that stays as it is.' });
   });
@@ -176,7 +179,8 @@ describe('a stage that asks first', () => {
 
   it('has nothing to ask for when the other stage is gone, and asks again when that is back', () => {
     const without = withBoard(READY, { lanes: [shop(STAGES.slice(0, 4))] });
-    expect([listed(without), command(without, HERE, { kind: 'let-on', terminal: at(1), allowed: true }), listed(withBoard(without, { lanes: [shop()] }))]).toStrictEqual(['idle', { kind: 'refused', why: 'This stage is not there any more.' }, 'calls: ready for PR']);
+    expect(command(without, HERE, { kind: 'let-on', terminal: at(1), stage: 'demo', allowed: false }).kind).toBe('refused');
+    expect([listed(without), command(without, HERE, { kind: 'let-on', terminal: at(1), stage: 'pr', allowed: true }), listed(withBoard(without, { lanes: [shop()] }))]).toStrictEqual(['idle', { kind: 'refused', why: 'This stage is not there any more.' }, 'calls: ready for PR']);
   });
 
   it('is a matter of this conversation and of this terminal: the card of a closed one asks for nothing, and it is there again when that is back', () => {
@@ -188,9 +192,66 @@ describe('a stage that asks first', () => {
   });
 
   it('is for the person to say, and only of a card that is there', () => {
-    expect(command(READY, AGENT, { kind: 'let-on', terminal: at(1), allowed: true }).kind).toBe('refused');
+    expect([AGENT, HERE].map((by) => command(READY, by, { kind: 'let-on', terminal: at(1), stage: by === HERE ? 'demo' : 'pr', allowed: true }).kind)).toStrictEqual(['refused', 'refused']);
     expect(command(READY, HERE, says('PR')).kind).toBe('refused');
-    expect([{ kind: 'let-on', terminal: at(7), allowed: true }, { kind: 'put-back', terminal: at(7) }].map((deed) => command(READY, HERE, deed as Deed))).toStrictEqual(Array.from({ length: 2 }, () => ({ kind: 'refused', why: 'This terminal is not here any more.' })));
+    expect([{ kind: 'let-on', terminal: at(7), stage: 'pr', allowed: true }, { kind: 'put-back', terminal: at(7) }].map((deed) => command(READY, HERE, deed as Deed))).toStrictEqual(Array.from({ length: 2 }, () => ({ kind: 'refused', why: 'This terminal is not here any more.' })));
+  });
+});
+
+describe('what has changed meanwhile', () => {
+  const changes = (desk: Desk, change: Extract<Deed, { kind: 'change-workflow' }>['change']): Desk => does(desk, HERE, { kind: 'change-workflow', workflow: 'shop', change }, 500);
+  const told = (desk: Desk): Desk => hears(desk, { kind: 'told', what: { news: null, mail: [], mayGo: true }, isSent: true });
+  const waits = (desk: Desk, who: string): Desk => does(desk, HERE, { kind: 'wait-for', terminal: at(1), who, isOver: false }, 500);
+  const AWAY: News = { kind: 'conversation', id: 'other', byThePerson: true };
+
+  it('the person lets it go on only to the stage they have read of: when it asks for another one, or for nothing any more, they are to look again', () => {
+    const why = 'Its agent does not ask for that any more. Have a look at its card.';
+    const other = comes(READY, 'Demo');
+    expect([command(other, HERE, { kind: 'let-on', terminal: at(1), stage: 'pr', allowed: true }), command(comes(READY, 'Code'), HERE, { kind: 'let-on', terminal: at(1), stage: 'pr', allowed: false })]).toStrictEqual([{ kind: 'refused', why }, { kind: 'refused', why }]);
+    expect(where(lets(other, true))).toBe('demo !');
+  });
+
+  it('a stage that is taken away sends its card on: where its agent has asked to go it may go with that, and elsewhere it goes on asking', () => {
+    const to = (stage: string, desk = READY): Desk => changes(desk, { what: 'drop-stage', stage: 'test', to: stage });
+    expect([to('pr'), to('code'), undoes(to('pr')), undoes(to('code'))].map(where)).toStrictEqual(['pr ! QA*', 'code > pr? with QA', 'test > pr? with QA', 'test > pr? with QA']);
+    // It has heard that it may be there, so it is not taken away from there again.
+    expect([where(undoes(told(to('pr')))), where(changes(lets(READY, true), { what: 'drop-stage', stage: 'pr', to: 'demo' }))]).toStrictEqual(['pr QA*', 'demo QA*']);
+  });
+
+  it('somebody who takes part may have another name: then that one is waited for', () => {
+    const named = changes(READY, { what: 'rename-person', who: 'QA', name: 'Testers' });
+    expect([where(named), where(lets(named, true)), where(undoes(named))]).toStrictEqual(['test > pr? with Testers', 'pr ! Testers*', 'test > pr? with QA']);
+    expect(standing(changes(READY, { what: 'rename-person', who: 'PM', name: 'Ann' }))).toBe(standing(READY));
+  });
+
+  it('a step that is taken back leaves alone what its agent has heard or has asked since', () => {
+    const allowed = lets(READY, true);
+    // Each of these is a step beside that: whom the person waits for, and how somebody is called.
+    expect([where(undoes(told(waits(allowed, 'PM')))), where(undoes(waits(allowed, 'PM')))]).toStrictEqual(['pr QA*', 'pr ! QA*']);
+    const renamed = changes(allowed, { what: 'rename-person', who: 'QA', name: 'Testers' });
+    expect([where(undoes(told(renamed))), where(undoes(renamed))]).toStrictEqual(['pr QA*', 'pr ! QA*']);
+    expect([where(undoes(hears(waits(READY, 'PM'), { kind: 'answered' }))), where(undoes(comes(lets(READY, false), 'Demo', undefined, 600)))]).toStrictEqual(['test > pr with QA', 'test > demo?']);
+  });
+
+  it('nothing brings back what was asked in another conversation', () => {
+    const gone = hears(comes(READY, 'Code'), AWAY);
+    const back = does(gone, HERE, { kind: 'put-back', terminal: at(1) }, 500);
+    const renamed = changes(READY, { what: 'rename-person', who: 'QA', name: 'Testers' });
+    expect([where(back), where(undoes(hears(lets(READY, false), AWAY))), where(undoes(hears(renamed, AWAY)))]).toStrictEqual(['test', 'test', 'test']);
+    // And nobody is put where there is no stage any more.
+    const without = withBoard(comes(READY, 'Code'), { lanes: [shop(['"Code"', '"PR"'])] });
+    expect(command(without, HERE, { kind: 'put-back', terminal: at(1) })).toStrictEqual({ kind: 'refused', why: 'This stage is not there any more.' });
+  });
+
+  it('work that was broken off is said before what was asked for, and nobody takes the terminal for finished', () => {
+    const cut = { ...READY, terminals: READY.terminals.map((one) => ({ ...one, reason: { kind: 'cut-off', since: 1 } as const })) };
+    expect([listed(cut), listed(does(cut, HERE, { kind: 'dismiss', terminal: at(1) }))]).toStrictEqual(['cut-off', 'calls: ready for PR']);
+    const opened = (there: Standing): readonly string[] => { const one = terminal(1, { group: 1, origin: { by: 'agent', number: 9, name: 'x' }, isDone: true, stands: there }); return finishedIn([one], one).map(({ name }) => name); };
+    expect([opened({ at: spot('test') }), opened(standing(READY)), opened(standing(lets(READY, true)))]).toStrictEqual([['task 1'], [], []]);
+  });
+
+  it.each(['none', 'nobody', 'no one', 'No-one', 'N/A', 'nothing', '-', 'null'])('an agent that waits for "%s" waits for nobody', (who) => {
+    expect(where(comes(deskOf(terminal(1)), 'Code review', who))).toBe('check');
   });
 });
 

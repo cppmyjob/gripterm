@@ -51,12 +51,12 @@ export function handedTo(stands: Standing, who: string | null, now: number): Sta
 }
 
 const seen = (text: string): string => { const read = asWords(text); return 'words' in read ? read.words : ''; };
-/** An agent that names these means the person. */
-const THE_PERSON = /^(?:the )?(?:human|me|person|user|you)$/iu;
+/** An agent that names these means the person, or nobody. */
+const NOBODY_ELSE = /^(?:(?:the )?(?:human|me|person|user|you)|n\/?a|nil|no[ -]?(?:body|one)|none|nothing|null|[-\u2013\u2014.]+)$/iu;
 /** Whom an agent has named: bare words, cut where a name ends. Null when it means the person, or nobody. */
 export function namedIn(text: string, people: readonly string[]): string | null {
   const words = seen(seen(text).replaceAll(/\s+/gu, ' ').slice(0, LONGEST_NAME));
-  return words === '' || THE_PERSON.test(words) ? null : people.find((one) => isSameName(one, words)) ?? words;
+  return words === '' || NOBODY_ELSE.test(words) ? null : people.find((one) => isSameName(one, words)) ?? words;
 }
 /** Its agent says whom it waits for now, and null is nobody. Those the person waits for stay, and stand before that one. */
 export function namedByAgent(stands: Standing, who: string | null, now: number): Standing {

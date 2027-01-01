@@ -4,7 +4,7 @@ import { type Desk, boardOf } from '@gripterm/core';
 export function boardChanges(): (desk: Desk) => boolean {
   let last: readonly unknown[] = [];
   return (desk) => {
-    const now = [boardOf(desk), ...desk.terminals.flatMap(({ address, stands }) => [address.number, stands])];
+    const now = [boardOf(desk), ...desk.terminals.flatMap(({ address, stands, movedFrom = null }) => [address.number, stands, movedFrom])];
     const isSame = now.length === last.length && now.every((one, place) => one === last[place]);
     last = now;
     return !isSame;

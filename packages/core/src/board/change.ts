@@ -2,11 +2,12 @@ import type { Author, Deed } from '../command/command';
 import type { Desk } from '../desk/desk';
 import { mayStart } from '../desk/open';
 import { type Outcome, done, refused } from '../desk/outcome';
-import type { Lane, Standing } from './board';
-import { boardOf, onBoard } from './cards';
+import type { Lane, Spot, Standing } from './board';
+import { asTheirs, boardOf, onBoard } from './cards';
 import { type WorkflowChange, edited } from './edit';
 import { idFor, laneWith, withAllThere, withLane, withoutLane } from './lanes';
 import { withWorkflowStep } from './steps';
+import { asAllowed, isAskedFor } from './wish';
 import { type Workflow, isSameName, workflowIn } from './workflow';
 
 const NOT_FROM_THERE = 'Only a person at this computer can change a workflow.';
@@ -21,12 +22,27 @@ function readable(desk: Desk, id: string): { readonly lane: Lane; readonly workf
   return lane.workflow === null || lane.wrong !== null ? { refused: 'Its file cannot be read now. Mend that first.' } : { lane, workflow: lane.workflow };
 }
 
+/** At the stage where the cards go of one that is taken away. What its agent was allowed it was for the one before. When it has asked to go just there it may. */
+function atAnother(stands: Standing, at: Spot, now: number): Standing {
+  const { mayGo, ...rest } = stands;
+  return isAskedFor(stands, { at }) ? asAllowed(asTheirs(stands, at), stands, undefined, now) : { ...(mayGo === undefined ? stands : rest), at };
+}
+
+/** Somebody who takes part is called otherwise now: where they are waited for, and where an agent would wait for them. */
+function renamed(stands: Standing, was: string, called: string): Standing {
+  const { awaits = [], wish } = stands;
+  const isIt = (who: string): boolean => isSameName(who, was);
+  const isAwaited = awaits.some(({ who }) => isIt(who));
+  const isWished = wish?.waitsFor !== undefined && isIt(wish.waitsFor);
+  if (!isAwaited && !isWished) return stands;
+  return { ...stands, ...(isAwaited ? { awaits: awaits.map((one) => (isIt(one.who) ? { ...one, who: called } : one)) } : {}), ...(isWished ? { wish: { ...wish, waitsFor: called } } : {}) };
+}
+
 /** Where a card of this workflow stands after the change, and whom it waits for: as they are `called` now. The very same when that is as before. */
-function after(stands: Standing, change: WorkflowChange, called: string): Standing {
-  const { at, awaits = [] } = stands;
-  if (change.what === 'drop-stage' && at !== null && change.to !== null && isSameName(at.stage, change.stage)) return { ...stands, at: { ...at, stage: change.to } };
-  if (change.what !== 'rename-person' || !awaits.some(({ who }) => isSameName(who, change.who))) return stands;
-  return { ...stands, awaits: awaits.map((one) => (isSameName(one.who, change.who) ? { ...one, who: called } : one)) };
+function after(stands: Standing, change: WorkflowChange, { called, now }: { readonly called: string; readonly now: number }): Standing {
+  const { at } = stands;
+  if (change.what === 'rename-person') return renamed(stands, change.who, called);
+  return change.what === 'drop-stage' && at !== null && change.to !== null && isSameName(at.stage, change.stage) ? atAnother(stands, { ...at, stage: change.to }, now) : stands;
 }
 
 /** Nobody on the board is left at a stage that is not there any more. */
@@ -36,16 +52,16 @@ function leavesSomebody(desk: Desk, id: string, change: WorkflowChange): boolean
 }
 
 /** Only a person at this computer changes what lies on its disk. */
-export function changeWorkflow(desk: Desk, by: Author, { workflow: id, change }: Pick<Extract<Deed, { kind: 'change-workflow' }>, 'change' | 'workflow'>): Outcome {
+export function changeWorkflow(desk: Desk, by: Author, { workflow: id, change }: Pick<Extract<Deed, { kind: 'change-workflow' }>, 'change' | 'workflow'>, now: number): Outcome {
   if (!mayStart(by)) return refused(NOT_FROM_THERE);
   const found = readable(desk, id);
   if ('refused' in found) return refused(found.refused);
   if (leavesSomebody(desk, id, change)) return refused('Terminals stand at this stage. Say first where they go.');
-  const now = edited(found.workflow, change);
-  if ('refused' in now) return refused(now.refused);
-  const lane = { ...found.lane, workflow: now.workflow };
-  const called = 'who' in change ? now.workflow.people[found.workflow.people.findIndex((one) => isSameName(one, change.who))] ?? '' : '';
-  const { desk: moved, went } = withAllThere(desk, id, (stands) => after(stands, change, called));
+  const next = edited(found.workflow, change);
+  if ('refused' in next) return refused(next.refused);
+  const lane = { ...found.lane, workflow: next.workflow };
+  const called = 'who' in change ? next.workflow.people[found.workflow.people.findIndex((one) => isSameName(one, change.who))] ?? '' : '';
+  const { desk: moved, went } = withAllThere(desk, id, (stands) => after(stands, change, { called, now }));
   return done(withWorkflowStep(withLane(moved, id, lane), { id, before: found.lane, after: lane, went, off: [] }));
 }
 

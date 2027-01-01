@@ -73,8 +73,10 @@ const NOT_TWICE = ' Do not ask the same with your last words: they would call th
 
 /** Where its card has come to, as the person calls that. */
 function isThere(desk: Desk, terminal: Terminal | undefined): string {
-  const { at = null, awaits = [] } = terminal?.stands ?? {};
-  return `This terminal is at "${findSpot(boardOf(desk).lanes, at)?.stage.name ?? ''}" now. The person sees it on the board.${awaits.some(({ by }) => by === 'agent') ? NOT_TWICE : ''}`;
+  const { at = null, awaits = [], wish } = terminal?.stands ?? {};
+  const called = (stage = ''): string => findSpot(boardOf(desk).lanes, at === null ? null : { ...at, stage })?.stage.name ?? '';
+  const still = wish === undefined ? '' : ` You have asked to go on to "${called(wish.stage)}", and the person has not said yet whether you may.`;
+  return `This terminal is at "${called(at?.stage)}" now. The person sees it on the board.${still}${awaits.some(({ by }) => by === 'agent') ? NOT_TWICE : ''}`;
 }
 
 const well = (text: string): Said => ({ text, isError: false });

@@ -68,8 +68,6 @@ export function withoutWish(stands: Standing): Standing {
   const { wish, mayGo, ...rest } = stands;
   return wish === undefined && mayGo === undefined ? stands : rest;
 }
-/** What changes at a terminal that goes on with another conversation. */
-export const unasked = ({ stands }: Pick<Terminal, 'stands'>): Partial<Terminal> => (stands?.wish === undefined && stands?.mayGo === undefined ? {} : { stands: withoutWish(stands) });
 
 /** Nobody wants to tell its agent the words of the stage. The very same desk when nothing was offered. */
 export function withoutOffer(desk: Desk, number: number): Desk {

@@ -76,10 +76,14 @@ function asksToGoOn(desk: Pick<Desk, 'board'>, { stands }: Terminal): Reason | n
   return found === null ? null : { kind: 'ready', since: wish.since, stage: found.stage.name };
 }
 
+/** Its work was broken off, whatever it has asked for before that. */
+const isCutOff = (reason: Reason | null): boolean => reason?.kind === 'cut-off' || reason?.kind === 'command-cut-off';
+
 /** Why the person should come there: also when the program itself has something to ask them. */
 export function whyCome(desk: Pick<Desk, 'board' | 'terminals'>, terminal: Terminal): Reason | null {
-  const asks = asksToWrite(desk.terminals, terminal);
-  return asks === null ? asksToGoOn(desk, terminal) ?? terminal.reason ?? null : { kind: 'writes-on', since: asks.since };
+  const [asks, { reason = null }] = [asksToWrite(desk.terminals, terminal), terminal];
+  if (asks !== null) return { kind: 'writes-on', since: asks.since };
+  return isCutOff(reason) ? reason : asksToGoOn(desk, terminal) ?? reason;
 }
 
 /** The person has said something to the agent here, so what has waited for them goes out. Whoever has gone on to something else meanwhile gets nothing of it. */

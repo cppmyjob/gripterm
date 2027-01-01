@@ -52,8 +52,8 @@ export type Deed =
   | { readonly kind: 'let-write'; readonly terminal: Address; readonly to: number; readonly allowed: boolean }
   /** It says at which stage of its workflow it is from now on, by the name of that, and whom it waits for there. Where the person is to be asked first it only asks. */
   | { readonly kind: 'at-stage'; readonly terminal: Address; readonly stage: string; readonly waitsFor?: string | undefined }
-  /** Whether it may go on to the stage it has asked for. */
-  | { readonly kind: 'let-on'; readonly terminal: Address; readonly allowed: boolean }
+  /** Whether it may go on to this stage, which it has asked for. */
+  | { readonly kind: 'let-on'; readonly terminal: Address; readonly stage: string; readonly allowed: boolean }
   /** Its agent has moved its card, and the person wants that where it was. */
   | { readonly kind: 'put-back'; readonly terminal: Address }
   /** The person has said it themselves: nobody has to be told any more what came of the terminal with this number. */

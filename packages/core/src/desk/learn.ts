@@ -1,7 +1,8 @@
 import type { AgentNews } from '../agent/agent';
 import type { Works } from '../agent/works';
-import { unasked, withLatest, withWordTo } from '../board/cards';
+import { withLatest, withWordTo } from '../board/cards';
 import { withRevived } from '../board/go-on';
+import { withoutWishes } from '../board/wish';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
@@ -130,7 +131,7 @@ function learnConversation(desk: Desk, terminal: Terminal, { id, continues = fal
   const { address, conversation } = terminal;
   if (conversation?.id === id) return desk;
   const leaves = byThePerson && leavesFor(terminal, id);
-  return change(leaves ? withoutWaiting(desk, address.number) : desk, address, { ...(leavesFor(terminal, id) ? comingFrom(terminal) : {}), conversation: numbered(terminal, id, isOld), ...(leaves ? { ...withoutTurn(terminal), ...NOTHING_SAID, ...apart(terminal), ...unasked(terminal) } : {}), ...spokenIn(terminal, isOld), ...writtenFor(terminal, id, continues) });
+  return change(leaves ? withoutWishes(withoutWaiting(desk, address.number), address.number) : desk, address, { ...(leavesFor(terminal, id) ? comingFrom(terminal) : {}), conversation: numbered(terminal, id, isOld), ...(leaves ? { ...withoutTurn(terminal), ...NOTHING_SAID, ...apart(terminal) } : {}), ...spokenIn(terminal, isOld), ...writtenFor(terminal, id, continues) });
 }
 
 function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {

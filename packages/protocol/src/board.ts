@@ -114,12 +114,15 @@ function cardView(lanes: readonly Lane[], { stands, closed, ...card }: Wanted, n
   return { ...card, at, isGone: wanted !== null && at === null, awaits: awaits.map((one) => awaitedView(one, now)), offers: offers === true, ...wishView(lanes, stands, now), closed };
 }
 
+/** Where it was before is still there. */
+const canGoBack = (lanes: readonly Lane[], from: Standing | null): boolean => from !== null && (from.at === null || findSpot(lanes, from.at) !== null);
+
 /** The board as a page may see it, wherever that is: it hears of no folder and of no conversation. */
 export function boardLetter(desk: Desk, now: number): BoardLetter {
   const { lanes, closed, steps } = boardOf(desk);
   const all = new Map<number, Wanted>([
     ...closed.map(({ address: { machine, number }, name, agent, note = null, closedAt, stands, isLost = false }) => [number, { address: { machine, number }, stands, closed: { name, agent, note, forMs: Math.max(0, now - closedAt), isLost } }] as const),
-    ...desk.terminals.map(({ address: where, stands = { at: null }, movedFrom = null }) => [where.number, { address: where, stands, ...(movedFrom === null ? {} : { moved: 'by-its-agent' as const }), closed: null }] as const),
+    ...desk.terminals.map(({ address: where, stands = { at: null }, movedFrom = null }) => [where.number, { address: where, stands, ...(canGoBack(lanes, movedFrom) ? { moved: 'by-its-agent' as const } : {}), closed: null }] as const),
   ]);
   const cards = inOrder(desk).flatMap((number) => { const card = all.get(number); return card === undefined ? [] : [cardView(lanes, card, now)]; });
   return { kind: 'board', lanes: lanes.map(({ id, workflow: read, wrong }) => ({ id, workflow: read === null ? null : workflowView(read), wrong })), cards, canUndo: steps.length > 0 };

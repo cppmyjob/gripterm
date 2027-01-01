@@ -106,7 +106,7 @@ export class Moves {
   public async letOn(card: Card, allowed: boolean): Promise<boolean> {
     this.forget();
     const [here, next] = [this._board.stageOf(card), this._board.nextOf(card)];
-    return await this.does({ kind: 'let-on', terminal: card.address, allowed }, () => `${nameOf(card)} ${allowed ? `may go on to \u201C${next?.name ?? ''}\u201D` : `stays at \u201C${here?.name ?? ''}\u201D`}`);
+    return await this.does({ kind: 'let-on', terminal: card.address, stage: card.wish?.stage ?? '', allowed }, () => `${nameOf(card)} ${allowed ? `may go on to \u201C${next?.name ?? ''}\u201D` : `stays at \u201C${here?.name ?? ''}\u201D`}`);
   }
 
   /** Its agent has moved it, and the person wants it where it was. */

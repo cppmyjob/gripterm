@@ -32,6 +32,8 @@ const note = (): string | null => { const one = root().querySelector('g-note .no
 const wish = (number: number): string | null => { const one = card(number).querySelector('g-wish'); return one === null ? null : wordsIn(one); };
 const onCard = (number: number, words: string): void => { [...card(number).querySelectorAll('button')].find((one) => one.textContent.trim() === words)?.click(); };
 const presses = async (number: number, words: string): Promise<void> => { onCard(number, words); await page.whenStable(); };
+/** Not yet: the program tells of the board first, and then that it is done. */
+const refuses = async (): Promise<void> => { await presses(1, 'Not yet'); await layBoard([cardWith(1, 'team/test')], [TEAM]); await answers(); };
 const has = (): string | undefined => document.activeElement?.closest<HTMLElement>('g-card')?.dataset.card;
 const field = (): HTMLInputElement | null => root().querySelector('g-board g-offer input');
 
@@ -41,16 +43,14 @@ describe('a card whose agent asks to go on', () => {
     expect([wordsIn(find('g-board [data-card="1"] g-state-of')), wish(1), card(1).classList.contains('calls'), find('header .waiting').textContent]).toStrictEqual(['ready for PR now', 'Allow Not yet', true, expect.stringContaining('1 waits for you')]);
     await presses(1, 'Allow');
     await answers();
-    expect([deeds(), note(), has()]).toStrictEqual([[{ kind: 'let-on', terminal: at(1), allowed: true }], 'task 1 may go on to \u201CPR\u201D Undo Alt+Z', '1']);
+    expect([deeds(), note(), has()]).toStrictEqual([[{ kind: 'let-on', terminal: at(1), stage: 'pr', allowed: true }], 'task 1 may go on to \u201CPR\u201D Undo Alt+Z', '1']);
   });
 
   it('stays with "Not yet", and there the person says what is missing', async () => {
     await open([ready(1)], wishes(1));
-    await presses(1, 'Not yet');
-    await answers();
+    await refuses();
     await lay([terminal(1)]);
-    await layBoard([cardWith(1, 'team/test')], [TEAM]);
-    expect([deeds(), note(), wish(1), wordsIn(card(1)).includes('What is still to be done? Send Not now'), document.activeElement === field(), field()?.value]).toStrictEqual([[{ kind: 'let-on', terminal: at(1), allowed: false }], 'task 1 stays at \u201CTest\u201D Undo Alt+Z', null, true, true, '']);
+    expect([deeds(), note(), wish(1), wordsIn(card(1)).includes('What is still to be done? Send Not now'), document.activeElement === field(), field()?.value]).toStrictEqual([[{ kind: 'let-on', terminal: at(1), stage: 'pr', allowed: false }], 'task 1 stays at \u201CTest\u201D Undo Alt+Z', null, true, true, '']);
     program.forget();
     (field() as HTMLInputElement).value = 'Try an empty cart too';
     field()?.dispatchEvent(new Event('input', { bubbles: true }));
@@ -74,6 +74,23 @@ describe('a card whose agent asks to go on', () => {
       await leaves();
       expect([field(), deeds()]).toStrictEqual([null, []]);
     }
+  });
+
+  it.each<[string, () => Promise<void>, readonly CardView[]]>([
+    ['its agent works again, whoever has told it what', async () => { await lay([terminal(1)]); await lay([terminal(1, { kind: 'working' })]); }, [cardWith(1, 'team/test')]],
+    ['its agent asks anew', async () => { await lay([ready(1)]); }, [wishes(1)]],
+    ['its terminal is closed', async () => { await lay([terminal(2)]); }, []],
+  ])('nobody is asked for what is missing any more as soon as %s', async (_what, happens, cards) => {
+    await open([terminal(1, { kind: 'working' }), terminal(2)], wishes(1));
+    await refuses();
+    // Its turn may still go on for a moment.
+    await lay([terminal(1, { kind: 'working' }), terminal(2)]);
+    expect(field()).not.toBeNull();
+    await happens();
+    await layBoard(cards, [TEAM]);
+    expect(field()).toBeNull();
+    await layBoard([cardWith(1, 'team/test')], [TEAM]);
+    expect(field()).toBeNull();
   });
 
   it('cannot go where the stage is gone, and the person hears that', async () => {
@@ -166,7 +183,18 @@ describe('above its terminal', () => {
     await answers();
     await layBoard([cardWith(1, 'team/test')], [TEAM]);
     // What is missing they write where they write to the agent anyway.
-    expect([deeds(), note(), unfolded(), inTheTerminal()]).toStrictEqual([[{ kind: 'let-on', terminal: at(1), allowed: false }], 'task 1 stays at \u201CTest\u201D Undo Alt+Z', null, true]);
+    expect([deeds(), note(), unfolded(), inTheTerminal()]).toStrictEqual([[{ kind: 'let-on', terminal: at(1), stage: 'pr', allowed: false }], 'task 1 stays at \u201CTest\u201D Undo Alt+Z', null, true]);
+  });
+
+  it('takes nothing away from somebody who writes there what the stage has to say', async () => {
+    await lay([terminal(1)]);
+    await layBoard([cardWith(1, 'team/test', { offers: true })], [laneWith('Team', ['Plan', stageWith('Test', { askMe: true, say: '/test' }), 'PR'])]);
+    await press('Tell the agent?');
+    await lay([ready(1)]);
+    await layBoard([wishes(1, false, { offers: true })], [laneWith('Team', ['Plan', stageWith('Test', { askMe: true, say: '/test' }), 'PR'])]);
+    expect([strip(), unfolded(), document.activeElement?.closest('g-offer') !== null]).toStrictEqual(['Team Plan Test PR ready for PR Tell the agent? Waits for somebody\u2026', 'Tell the agent? Send Not now', true]);
+    await unfolds();
+    expect(unfolded()).toBe('Nobody goes on from \u201CTest\u201D without you. Allow Not yet');
   });
 
   it('that button calls nobody when the terminal does not, and is no matter of one that stands below', async () => {

@@ -8,7 +8,9 @@ import type { Address } from '../terminal/address';
 import { type Found, type Spot, type Standing, findSpot } from './board';
 import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameSpot, isSameStanding, onBoard, terminalWith, withPlaceBefore, withTheirPlace, withoutClosed } from './cards';
 import { withCardStep } from './steps';
-import { asWho, handedTo, namedByAgent, notWaitingFor, waitingFor } from './turn';
+import { asWho, handedTo, notWaitingFor, waitingFor } from './turn';
+import { asAllowed, isAskedFor } from './wish';
+import { isSameName } from './workflow';
 
 /** The card of this terminal, when that is one of this machine. */
 const cardAt = (desk: Desk, { machine, number }: Address): OnBoard | null => (machine === desk.machine.id ? onBoard(desk, number) : null);
@@ -48,11 +50,6 @@ function offering(before: Standing, stands: Standing, found: Found | null): Stan
   return isOffered && stands.awaits === undefined && stands.mayGo === undefined ? { ...stands, offers: true } : stands;
 }
 
-/** Its agent has asked to go just there. */
-const isAskedFor = ({ at, wish }: Standing, found: Found | null): boolean => at !== null && wish !== undefined && found !== null && isSameSpot({ at: { ...at, stage: wish.stage } }, found);
-/** So with that it may. Whom it would wait for there is waited for, unless the person wants to have the turn themselves. */
-const asAllowed = (stands: Standing, { wish }: Standing, who: string | null | undefined, now: number): Standing => ({ ...(who === null ? stands : namedByAgent(stands, wish?.waitsFor ?? null, now)), mayGo: true });
-
 type Placing = Omit<Extract<Deed, { kind: 'place' }>, 'kind'>;
 /** Where a card stands when it was put there, or why it cannot be. */
 function standing(desk: Desk, card: OnBoard, { at: wanted, who }: Placing, now: number): { readonly stands: Standing } | { readonly refused: string } {
@@ -90,12 +87,12 @@ export function waitFor(desk: Desk, { terminal, who, isOver }: Omit<Extract<Deed
   return done(isOver && isSameStanding(card.stands, stands) ? desk : withCardStep(desk, moved(desk, number, card, stands), number, stands));
 }
 
-/** The person lets the agent there go on to the stage it has asked for, or not yet. It may have thought better of it. */
-export function letOn(desk: Desk, { terminal, allowed }: Omit<Extract<Deed, { kind: 'let-on' }>, 'kind'>, now: number): Outcome {
+/** The person lets the agent there go on to this `stage`, or not yet. It may have thought better of it, and then they have to look again. */
+export function letOn(desk: Desk, { terminal, stage, allowed }: Omit<Extract<Deed, { kind: 'let-on' }>, 'kind'>, now: number): Outcome {
   const card = cardAt(desk, terminal);
   if (card === null) return refused(NOT_HERE);
   const { wish, ...stands } = card.stands;
-  if (wish === undefined || stands.at === null) return done(desk);
+  if (wish === undefined || stands.at === null || !isSameName(wish.stage, stage)) return refused('Its agent does not ask for that any more. Have a look at its card.');
   if (allowed) return place(desk, { terminal, at: { ...stands.at, stage: wish.stage } }, now);
   return done(withCardStep(desk, moved(desk, terminal.number, card, stands), terminal.number, stands));
 }
@@ -105,6 +102,7 @@ export function putBack(desk: Desk, terminal: Address): Outcome {
   const card = cardAt(desk, terminal);
   if (card === null) return refused(NOT_HERE);
   const from = terminalWith(desk, terminal.number)?.movedFrom ?? null;
+  if (from !== null && from.at !== null && findSpot(boardOf(desk).lanes, from.at) === null) return refused('This stage is not there any more.');
   return done(from === null ? desk : withCardStep(desk, moved(desk, terminal.number, card, from), terminal.number, from));
 }
 

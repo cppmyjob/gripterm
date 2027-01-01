@@ -36,6 +36,13 @@ describe('the stage of the work of an agent', () => {
     expect(await working('plan', [LANE('"agentsMove":false,')]).moves('Code')).toMatchObject({ isError: false, text: expect.stringContaining('The person moves the terminals of this workflow.') as unknown });
   });
 
+  it('may be named again while the person has not said yet whether it may go on, and the agent hears that they have not', async () => {
+    const { moves, desk } = working('test');
+    await moves('PR');
+    expect(await moves('Test')).toStrictEqual({ text: 'This terminal is at "Test" now. The person sees it on the board. You have asked to go on to "PR", and the person has not said yet whether you may.', isError: false });
+    expect(desk().terminals[0]?.stands?.wish?.stage).toBe('pr');
+  });
+
   it('is asked for as soon as there is a workflow where agents may move. A terminal that is gone has none', () => {
     const { requests } = working('plan');
     expect(requests.stand(at(1))).toMatchObject({ work: { stages: ['Plan', 'Code', 'Test', 'PR'], people: ['PM'] } });

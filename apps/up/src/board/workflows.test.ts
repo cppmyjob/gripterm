@@ -44,6 +44,15 @@ it('somebody may not want to wait for the next look, and there is one after it a
   workflows.end();
 });
 
+it('the board is news when nobody can have a card back any more where it was: the person has written to its agent', () => {
+  const stands = { at: { workflow: 'shop', stage: 'plan' } };
+  const terminal: Terminal = { address: { machine: 'home', number: 1 }, name: 'x', agent: 'first', folder: '/', state: { kind: 'idle' }, since: 1, conversation: null, stands };
+  const desk = (over: Partial<Terminal>): Desk => ({ machine: { id: 'home', name: 'Home' }, nextNumber: 2, terminals: [{ ...terminal, ...over }] });
+  const isOther = boardChanges();
+  const from = { at: null };
+  expect([desk({}), desk({ movedFrom: null }), desk({ movedFrom: from }), desk({ movedFrom: from, since: 2 }), desk({ movedFrom: null })].map(isOther)).toStrictEqual([true, false, true, false, true]);
+});
+
 it('the board is news when a workflow or a place is another one, and not with every breath of an agent', () => {
   const terminal: Terminal = { address: { machine: 'home', number: 1 }, name: 'x', agent: 'first', folder: '/', state: { kind: 'idle' }, since: 1, conversation: null };
   const desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 2, terminals: [terminal] };

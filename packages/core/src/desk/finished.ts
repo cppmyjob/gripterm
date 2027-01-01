@@ -29,8 +29,8 @@ const callsNobody = ({ reason }: Terminal): boolean => (reason?.kind ?? 'unseen'
 
 /** Its work is done, and nobody has to come for anything it has left. */
 const hasDone = (terminal: Terminal): boolean => terminal.isDone === true && rests(terminal) && callsNobody(terminal);
-/** Something of others holds it: what it has not read, a reply it waits for, or what it would write and may not without the person. */
-const isHeld = (terminals: readonly Terminal[], terminal: Terminal): boolean => (terminal.mail ?? []).length > 0 || waitsForAReply(terminals, terminal) || asksToWrite(terminals, terminal) !== null;
+/** Something of others holds it: what it has not read, a reply it waits for, or what it would write, or where it would go on to, and may not without the person. */
+const isHeld = (terminals: readonly Terminal[], terminal: Terminal): boolean => (terminal.mail ?? []).length > 0 || terminal.stands?.wish !== undefined || terminal.stands?.mayGo === true || waitsForAReply(terminals, terminal) || asksToWrite(terminals, terminal) !== null;
 /** Its work is done, its service has not refused, nobody is about to say something to it, and the person has nothing in mind with it. */
 const isFinished = (terminals: readonly Terminal[], terminal: Terminal): boolean => hasDone(terminal) && terminal.isRefused !== true && (terminal.note ?? null) === null && !isHeld(terminals, terminal);
 

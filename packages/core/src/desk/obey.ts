@@ -1,10 +1,11 @@
 import { comeTo } from '../board/by-agents';
-import { unasked, withCards, withoutOffer } from '../board/cards';
+import { withCards, withoutOffer } from '../board/cards';
 import { addWorkflow, changeWorkflow, takeWorkflowOff } from '../board/change';
 import { goOn, withRevived } from '../board/go-on';
 import { withHeirs } from '../board/heirs';
 import { letOn, place, putBack, takeOff, waitFor } from '../board/move';
 import { undo, withClosings } from '../board/steps';
+import { withoutWishes } from '../board/wish';
 import { LONGEST_LINE } from '../board/workflow';
 import type { Author, Command, Deed } from '../command/command';
 import { wayTo } from '../files/paths';
@@ -88,7 +89,7 @@ function dropFolder(desk: Desk, { address, folder: own, places = NO_PLACES }: Te
 /** In a fresh conversation nobody has said a word, so it is not called anything yet. One that has never got its first words is still the one that was opened for them. */
 function anew(desk: Desk, terminal: Terminal): Partial<Terminal> {
   const { firstWords = null, expects = null, folder, written } = terminal;
-  return { ...comingFrom(terminal), conversation: null, ...NOTHING_SAID, ...unasked(terminal), restedSince: null, ...(written ? {} : { name: nameFor('', folder, namesBeside(desk, terminal)) }), ...(firstWords === null ? apart(terminal) : { expects }) };
+  return { ...comingFrom(terminal), conversation: null, ...NOTHING_SAID, restedSince: null, ...(written ? {} : { name: nameFor('', folder, namesBeside(desk, terminal)) }), ...(firstWords === null ? apart(terminal) : { expects }) };
 }
 
 /** Whoever starts it again has a use for it, so it does not close by itself any more. */
@@ -97,7 +98,7 @@ function restart(desk: Desk, by: Author, terminal: Terminal, { fresh, byItself =
   if (!mayStart(by)) return refused(NOT_FROM_THERE);
   if (state.kind !== 'stopped') return refused('It is running already.');
   const again = { state: { kind: 'starting' }, since: now, ...(closes === null ? {} : { closes: null }), ...withoutTurn(terminal), ...(ended ? { ended: null } : {}), ...(byItself ? {} : withPart(terminal)) } as const;
-  return done(change(fresh ? withoutWaiting(desk, address.number) : desk, address, { ...again, ...(fresh ? anew(desk, terminal) : {}) }), { kind: 'start', terminal: address });
+  return done(change(fresh ? withoutWishes(withoutWaiting(desk, address.number), address.number) : desk, address, { ...again, ...(fresh ? anew(desk, terminal) : {}) }), { kind: 'start', terminal: address });
 }
 
 /** Only what stands in the list: below the own word of the agent nobody sees what they would take away. */
@@ -144,11 +145,11 @@ function obeyOnCard(desk: Desk, by: Author, deed: AboutACard, now: Now): Outcome
   }
 }
 
-function obeyOnBoard(desk: Desk, by: Author, deed: AboutTheBoard): Outcome {
+function obeyOnBoard(desk: Desk, by: Author, deed: AboutTheBoard, now: Now): Outcome {
   switch (deed.kind) {
     case 'add-workflow': return addWorkflow(desk, by, deed.text);
     case 'take-workflow-off': return takeWorkflowOff(desk, by, deed.workflow);
-    case 'change-workflow': return changeWorkflow(desk, by, deed);
+    case 'change-workflow': return changeWorkflow(desk, by, deed, now.now);
     case 'undo': return undo(desk);
   }
 }
@@ -209,7 +210,7 @@ function obeyOne(desk: Desk, { by, deed }: Command, now: Now): Outcome {
   if (deed.kind === 'open') return open(desk, by, deed, now);
   if (by.kind === 'agent' || isOfAnAgent(deed)) return by.kind === 'agent' ? obeyAnAgent(desk, by.terminal, deed, now.now) : refused(NOT_FOR_AN_AGENT);
   if (isAboutACard(deed)) return obeyOnCard(desk, by, deed, now);
-  return isAboutTheBoard(deed) ? obeyOnBoard(desk, by, deed) : obeyThePerson(desk, { by, deed }, now);
+  return isAboutTheBoard(deed) ? obeyOnBoard(desk, by, deed, now) : obeyThePerson(desk, { by, deed }, now);
 }
 
 /** A command and the desk before it: the desk after it and what has to be done, or why not. */
