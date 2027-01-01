@@ -87,6 +87,19 @@ describe('a command that the agent does not know', () => {
     expect([await known.put('/known'), known.did, await text.put('look at it'), text.did]).toStrictEqual([null, ['paste /known', '\r'], null, ['paste look at it', '\r']]);
   });
 
+  it('is not sent as a text when a question has come up meanwhile: Enter would be the answer to that', async () => {
+    const did: string[] = [];
+    let rows = ['', ''];
+    const place = {
+      look: async () => await Promise.resolve({ rows, written: [], cursor: 1 }), paste: (text: string) => { rows = ['', text]; },
+      type: (keys: string) => { did.push(keys); rows = keys === '\r' ? [`unknown ${rows[1] ?? ''}`, rows[1] ?? ''] : ['May I go on?']; },
+    };
+    const its = lineOf(place, { line: (now) => now.rows[1]?.trim() ?? null, unknown: { isKeptBack: (now, text) => now.rows[0] === `unknown ${text}`, keys: 'home ' } });
+    const answer = new Lines().put('one', its, '/review', true);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect([await answer, did]).toStrictEqual(['Your words stand in the line of the agent and have not left it. Have a look at its terminal.', ['\r', 'home ']]);
+  });
+
   it('stays there when nobody knows how to make a text of it, and the person hears that', async () => {
     const other = agent(false);
     expect([await other.put('/review'), other.did]).toStrictEqual(['Your words stand in the line of the agent and have not left it. Have a look at its terminal.', ['paste /review', '\r']]);

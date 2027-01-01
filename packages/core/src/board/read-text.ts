@@ -28,10 +28,11 @@ interface Numbered extends Line {
 
 /** Without what makes a text bold, a link or code. */
 const bare = (text: string): string => text.replaceAll(/!?\[([^\]]*)\]\([^)]*\)/gu, '$1').replaceAll(/(?<![\p{L}\p{N}])[*_~`]+(?=\S)/gu, '').replaceAll(/(?<=\S)[*_~`]+(?![\p{L}\p{N}])/gu, '').replaceAll(/\s+/gu, ' ').trim();
-/** What an agent is told stays sign by sign. Only marks around the whole of it are none of its words. */
+const WRAPPED = /^(([*_`])\2*)((?:(?!\2).)+)\1$/su;
+/** What an agent is told stays sign by sign. Only marks around the whole of it are none of its words: with such a sign inside too they belong to its parts. */
 function unwrapped(text: string): string {
-  const [mark = ''] = /^[*_`]+/u.exec(text) ?? [];
-  return mark !== '' && text.length > 2 * mark.length && text.endsWith(mark) ? text.slice(mark.length, -mark.length).trim() : text;
+  const inside = WRAPPED.exec(text)?.[3];
+  return inside === undefined ? text : unwrapped(inside.trim());
 }
 /** Signs that nobody sees are no part of it. What they turn round nobody can read as it was meant. */
 const seen = (text: string): string => { const read = asWords(text); return 'refused' in read ? '' : read.words; };
@@ -142,8 +143,8 @@ function fromHeadings(lines: readonly string[]): readonly Described[] {
 
 function fromNumberedList(lines: readonly string[]): readonly Described[] {
   const items = lines.flatMap((line, at) => { const [, number, text = ''] = /^ {0,3}(\d+)[.)]\s+(\S.*)$/u.exec(line) ?? []; return number === undefined ? [] : [{ at, number: Number(number), text }]; });
-  // Whoever lets the numbers be counted by the one who shows them writes the same one everywhere.
-  const isSame = items.length > 1 && items.every(({ number }) => number === 1);
+  // Whoever lets the numbers be counted by the one who shows them writes the same one everywhere. With a heading between them each begins a list of its own.
+  const isSame = items.length > 1 && items.every(({ number }) => number === 1) && !headingsIn(lines).some(({ at }) => at > (items[0]?.at ?? 0) && at < (items.at(-1)?.at ?? 0));
   return (isSame ? items : inARow(items)).map(described);
 }
 function fromList(lines: readonly string[]): readonly Described[] {

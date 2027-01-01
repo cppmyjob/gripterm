@@ -1,4 +1,4 @@
-import type { AwaitedView, CardView, LeavingView } from '@gripterm/protocol';
+import type { AwaitedView, CardView, LeavingView, TerminalView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardWith, layBoard, laneWith, stageWith } from '../testing/board';
 import { wordsIn } from '../testing/files-page';
@@ -134,6 +134,20 @@ describe('whom a terminal waits for', () => {
   });
 });
 
+it('a press above a terminal is no way to another one: the person is led back from those who have called them', async () => {
+  const [first, , third] = GROUP;
+  const calls = { ...(third as TerminalView), state: { kind: 'waiting', about: null }, call: 1 } as const;
+  await open(cardWith(1, 'team/code'), cardWith(3, 'team/code'));
+  await lay([first as TerminalView, calls]);
+  await key('KeyJ', ALT);
+  await pressOn('PM');
+  await answers();
+  expect([inFront(), inTheTerminal()]).toStrictEqual(['task 3', true]);
+  await lay([first as TerminalView, { ...calls, call: null, turn: waits('PM') }]);
+  await key('KeyJ', ALT);
+  expect(inFront()).toBe('task 1');
+});
+
 describe('the words of a stage above its terminal', () => {
   it('unfold with a press, and with another one they are away. They go as the person has written them', async () => {
     await open(cardWith(1, 'team/plan', { offers: true }));
@@ -153,6 +167,15 @@ describe('the words of a stage above its terminal', () => {
     expect([deeds(), inTheTerminal()]).toStrictEqual([[{ kind: 'put', terminal: at(1), text: '/plan', send: true }], true]);
     await layBoard([cardWith(1, 'team/plan')], [TEAM, BLOG]);
     expect([strip()?.includes('Tell the agent?'), field()]).toStrictEqual([false, null]);
+  });
+
+  it('are still there when they have not come to the agent, and it is said why', async () => {
+    await open(cardWith(1, 'team/plan', { offers: true }));
+    await pressOn('Tell the agent?');
+    await writes('/plan it');
+    expect([wordsIn(find('g-stages section')), inTheTerminal()]).toStrictEqual(['Tell the agent? Sending\u2026 Not now', true]);
+    await answers('Something is begun in the line of the agent already.');
+    expect([field()?.value, wordsIn(find('g-stages section'))]).toStrictEqual(['/plan it', 'Tell the agent? Send Not now Something is begun in the line of the agent already.']);
   });
 
   it('those of the next stage are folded again', async () => {
@@ -190,6 +213,16 @@ describe('the key that takes something back', () => {
     await lay(GROUP, { leaving: [closed(8, 1000), closed(9, 10_000)] });
     expect([note(), told()]).toStrictEqual(['task 1 is at \u201CReview\u201D Undo', ['task 9 is closed Undo Alt+Z', 'task 8 is closed Undo']]);
     expect(await last()).toStrictEqual({ kind: 'bring-back', terminal: at(9) });
+  });
+
+  it('a terminal that is closed afterwards is the last step, so nothing is said of the card any more: the button would bring that one back', async () => {
+    await open(cardWith(1, 'team/plan'), cardWith(3));
+    await pressOn('Review');
+    await answers();
+    await key('Digit2', ALT);
+    expect(note()).toBe('task 1 is at \u201CReview\u201D Undo Alt+Z');
+    await key('KeyX', ALT);
+    expect([deeds().at(-1), note()]).toStrictEqual([{ kind: 'let-go', terminal: at(3) }, null]);
   });
 
   it('is for the agent when nobody can read any more what it would take back', async () => {

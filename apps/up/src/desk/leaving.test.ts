@@ -1,4 +1,4 @@
-import type { Agent, Author, Desk } from '@gripterm/core';
+import { type Agent, type Author, type Desk, laneOf } from '@gripterm/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SILENT } from '../testing/silent';
 import { DeskKeeper } from './desk-keeper';
@@ -15,14 +15,16 @@ let shown: (string | null)[] = [];
 const kept = new Map<string, string | null>();
 /** Looking for a program takes time. A test may hold it here. */
 let looking = Promise.resolve();
+/** And so does the bin. */
+let bin = Promise.resolve();
 let keeper: DeskKeeper;
 const nothing = (): void => undefined;
 beforeEach(async () => {
   vi.useFakeTimers();
-  [did, saved, shown, looking] = [[], [], [], Promise.resolve()];
+  [did, saved, shown, looking, bin] = [[], [], [], Promise.resolve(), Promise.resolve()];
   kept.clear();
   keeper = new DeskKeeper(EMPTY, {
-    keepWorkflows: () => null, isLost: () => false,
+    keepWorkflows: () => null, isLost: () => false, throwAway: async () => { await bin; return null; },
     agents: [AGENT],
     prepare: async () => { await looking; return { program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, hasDoor: false, works: null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }; },
     cannotStart: async () => await Promise.resolve(null),
@@ -49,6 +51,21 @@ it('one that is let go ends ten seconds later, and not when it was brought back 
     seen.push([keeper.desk.terminals.length, keeper.desk.leaving?.length, did.join(' ')]);
   }
   expect(seen).toStrictEqual([[0, 1, 'run'], [1, 0, 'run'], [0, 1, 'run'], [0, 0, 'run close']]);
+});
+
+it('one that is let go ends in time, also while a workflow is on its way to the bin. Otherwise it could end after somebody has it back', async () => {
+  keeper.lay([laneOf('shop', '{"stages":["Plan"]}', undefined)]);
+  await open();
+  await keeper.command(HERE, { kind: 'let-go', terminal });
+  await vi.advanceTimersByTimeAsync(9000);
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  bin = promise.then(nothing);
+  const off = keeper.command(HERE, { kind: 'take-workflow-off', workflow: 'shop' });
+  await vi.advanceTimersByTimeAsync(1500);
+  expect([did, keeper.desk.leaving]).toStrictEqual([['run', 'close'], []]);
+  expect((await keeper.command(HERE, { kind: 'bring-back', terminal })).refused).not.toBeNull();
+  resolve(undefined);
+  expect([await off, did]).toStrictEqual([{ refused: null, opened: null }, ['run', 'close']]);
 });
 
 it('one that is let go while its program is being looked for has it when it comes back', async () => {

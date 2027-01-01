@@ -107,7 +107,8 @@ export class DeskKeeper {
   }
 
   public async command(by: Author, wanted: Deed): Promise<Answer> {
-    return await this._inTurn.after(wanted, async () => await this._does(by, wanted));
+    // What the program does itself is no step of the person. Whoever closes late could close what has come back meanwhile.
+    return await (by.kind === 'rule' ? this._does(by, wanted) : this._inTurn.after(wanted, async () => await this._does(by, wanted)));
   }
 
   /**

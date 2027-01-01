@@ -172,9 +172,8 @@ export class App {
 
   /** The person goes on with the terminal in front, wherever the keyboard is now. */
   protected goOn(): void {
-    const terminal = this.desk.chosen();
     this.attention.toTheTerminal();
-    if (terminal !== null) this.desk.choose(terminal.address);
+    this.desk.goOn();
   }
 
   protected showFiles(open: boolean): void {
@@ -222,6 +221,7 @@ export class App {
     const [first] = group;
     const isThere = group.some(({ address }) => sameAddress(address, terminal));
     if (isThere && chosen?.canGo === true && first?.canGo === false) this.choose(first.address);
+    this._moves.forgetStep();
     void this.desk.ask({ kind: 'close-finished', terminal });
   }
 
@@ -271,6 +271,7 @@ export class App {
 
   /** Whoever closes a busy one wants it to stop now. It may have become free while they were asked. */
   private _end({ address, state }: TerminalView): void {
+    this._moves.forgetStep();
     void this.desk.ask({ kind: inTheMiddle(state) ? 'close' : 'let-go', terminal: address });
   }
 

@@ -49,12 +49,15 @@ export class Desk {
 
   /** Grows with every choice of the person, also when that terminal is in front already: they want to talk to it now. */
   public readonly choices = computed(() => this._choices());
+  /** Grows whenever they go on with the terminal in front, from somewhere else in the window. Nobody has chosen anything then. */
+  public readonly returns = computed(() => this._returns());
 
   private readonly _connection = inject(CONNECTION);
   private readonly _letter = signal<DeskLetter | null>(null);
   private readonly _words = signal<ReadonlyMap<string, string>>(new Map());
   private readonly _wanted = signal<Address | null>(null);
   private readonly _choices = signal(0);
+  private readonly _returns = signal(0);
   private readonly _heardAt = signal(0);
   private readonly _now = signal(0);
   private _sent = 0;
@@ -90,6 +93,11 @@ export class Desk {
     this._sent = 0;
     this._wanted.set(address);
     this._choices.update((times) => times + 1);
+  }
+
+  /** The terminal in front takes the keyboard. */
+  public goOn(): void {
+    this._returns.update((times) => times + 1);
   }
 
   public chooseAt(place: number): void {

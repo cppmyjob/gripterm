@@ -106,10 +106,9 @@ export class Stages {
     afterRenderEffect(() => { if (this.isOpen()) this._host.querySelector<HTMLElement>('g-offer input')?.focus(); });
     // On the board its card takes the keyboard, and here the agent.
     afterRenderEffect(() => {
-      const terminal = this._desk.chosen();
-      if (terminal === null || this._board.isWanted() || this._board.wantsKeys() !== this.card()?.number) return;
+      if (this._board.isWanted() || this._board.wantsKeys() !== this.card()?.number) return;
       this._board.wantsKeys.set(null);
-      this._desk.choose(terminal.address);
+      this._desk.goOn();
     });
   }
 

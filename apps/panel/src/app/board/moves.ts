@@ -102,6 +102,11 @@ export class Moves {
     this.opened.set(opened);
   }
 
+  /** They have closed a terminal beside the board. That is the last step now, and the button of the note would take it back. */
+  public forgetStep(): void {
+    this._note.set(null);
+  }
+
   public async undo(): Promise<void> {
     await this.does({ kind: 'undo' }, () => null);
   }

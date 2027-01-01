@@ -89,6 +89,13 @@ describe('a text of any kind', () => {
     expect(reads(text)).toStrictEqual(read);
   });
 
+  it.each<[string, string, readonly unknown[]]>([
+    ['marks around parts of the words for an agent are words of it, and those around all of them are not', '1. Check \u00B7 say: `/lint` and then `/test`\n2. Read \u00B7 say: **Read** the plan and **stop**\n3. Ship \u00B7 say: **`/ship now`**', ['the numbered list', 'notes', '', ['Check `/lint` and then `/test` 1', 'Read **Read** the plan and **stop** 2', 'Ship /ship now 3']]],
+    ['a list below each heading is no list of the stages, also when all of them begin with the same number', '## Plan\n1. Write it down\n\n## Code\n1. Do it with tests', ['the headings', 'notes', '', ['Plan 1', 'Code 4']]],
+  ])('%s', (_what, text, read) => {
+    expect(reads(text)).toStrictEqual(read);
+  });
+
   it('is called as its file, as far as that is a name', () => {
     expect([reads('1. A\n2. B', 'x'.repeat(60))[1], reads('1. A\n2. B', 'my.way')[1]]).toStrictEqual([`${'x'.repeat(47)}\u2026`, 'my.way']);
   });

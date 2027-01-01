@@ -64,10 +64,11 @@ export class ScreenView {
       this._show(untracked(this._chosen));
     });
     effect(() => { this._show(this._chosen()); });
-    // Whoever is chosen or comes to the front, and whenever a form is done with.
+    // Whoever is chosen or comes to the front, and whenever a form or something else in the window is done with.
     afterRenderEffect(() => {
       const paper = this._paper();
       this._desk.choices();
+      this._desk.returns();
       // The question below it has been reached with the keyboard, and that stays there.
       const isAsked = this._place.ownerDocument.activeElement?.closest('g-writes-on-bar') != null;
       if (this._chosen() !== null && this.listens() && !isAsked) paper?.focus();

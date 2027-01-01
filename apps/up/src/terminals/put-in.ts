@@ -57,6 +57,7 @@ async function leaves(line: Line, text: string): Promise<boolean> {
   if (unknown === undefined || isGone(await line.look())) return true;
   unknown.asText();
   await pause(BEFORE_ENTER_MS);
+  if (!shows(await line.look(), text)) return false;
   line.enter();
   return await comesTo(line, isGone);
 }
