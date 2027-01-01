@@ -76,13 +76,13 @@ describe('a card goes after the work', () => {
     // The first one has come to an end, and the next one is the earliest. With nobody left it stays where it is.
     const next = hears(followed, 3, { kind: 'state', state: { kind: 'idle' } }, { kind: 'turn-over', how: 'words', at: 400 });
     const last = hears(next, 2, { kind: 'state', state: { kind: 'idle' } }, { kind: 'turn-over', how: 'words', at: 400 });
-    expect([where(next), where(last), find(last, at(1))?.movedFrom]).toStrictEqual(['fixes', 'fixes', { at: spot('review') }]);
+    expect([where(next), where(last), find(last, at(1))?.movedFrom]).toStrictEqual(['fixes', 'fixes', { at: spot('review'), trail: { since: 400 } }]);
   });
 
   it('with all that is known of it: whom it waits for, and nothing is offered there', () => {
     const awaits = [{ who: 'PM', since: 5 }];
     const followed = looks(deskOf([main('code', { stands: { at: spot('code'), awaits, passedAt: 5, offers: true } }), review()]));
-    expect(find(followed, at(1))?.stands).toStrictEqual({ at: spot('review'), awaits, passedAt: 5 });
+    expect(find(followed, at(1))?.stands).toStrictEqual({ at: spot('review'), awaits, passedAt: 5, trail: { since: 400 } });
   });
 
   it.each<[string, Partial<Terminal>, Partial<Terminal>, Lane?]>([
@@ -175,7 +175,7 @@ it('whoever takes the place of a closed one stands where it works itself, and is
   const desk = deskOf([main('code'), review({ state: { kind: 'idle' } }), opened(3, undefined, { state: { kind: 'idle' } })]);
   const closed = does(desk, HERE, { kind: 'let-go', terminal: at(1) });
   const back = does(closed, HERE, { kind: 'bring-back', terminal: at(1) });
-  expect([find(closed, at(2))?.stands, find(back, at(2))?.stands]).toStrictEqual([{ at: spot('review'), leads: true, isLent: true }, { at: spot('review'), leads: true }]);
+  expect([find(closed, at(2))?.stands, find(back, at(2))?.stands]).toStrictEqual([{ at: spot('review'), leads: true, isLent: true, trail: { since: 300 } }, { at: spot('review'), leads: true }]);
   // The person has not said that it is a work of its own, so nothing is left of it.
   expect(boardOf(does(closed, HERE, { kind: 'close', terminal: at(2) })).closed.map(({ address }) => address.number)).toStrictEqual([1]);
 });

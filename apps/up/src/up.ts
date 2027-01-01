@@ -176,7 +176,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const memo = new Memo('The list of terminals', file, complain);
   const settled = new Settled(desk, (now) => { memo.write(now); });
   const conversations = new Conversations(data, complain);
-  const linesFor = changes();
+  const linesFor = changes(desk);
   const isOther = boardChanges();
   const tellWords = whenOthers<readonly WordsView[]>((words) => { tell({ kind: 'words', words }); });
   const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), version, system: here.name, windowsBuild, folder, agents: views });

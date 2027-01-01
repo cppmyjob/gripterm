@@ -7,6 +7,7 @@ import { asTheirs, boardOf, onBoard } from './cards';
 import { type WorkflowChange, edited } from './edit';
 import { idFor, laneWith, withAllThere, withLane, withoutLane } from './lanes';
 import { withWorkflowStep } from './steps';
+import { calledInTrail, isInTrail } from './trail';
 import { asAllowed, isAskedFor } from './wish';
 import { type Workflow, isSameName, workflowIn } from './workflow';
 
@@ -24,18 +25,21 @@ function readable(desk: Desk, id: string): { readonly lane: Lane; readonly workf
 
 /** At the stage where the cards go of one that is taken away. What its agent was allowed it was for the one before. When it has asked to go just there it may. */
 function atAnother(stands: Standing, at: Spot, now: number): Standing {
-  const { mayGo, ...rest } = stands;
-  return isAskedFor(stands, { at }) ? asAllowed(asTheirs(stands, at), stands, undefined, now) : { ...(mayGo === undefined ? stands : rest), at };
+  if (isAskedFor(stands, { at })) return asAllowed(asTheirs(stands, at), stands, undefined, now);
+  const { mayGo, trail, ...rest } = stands;
+  return mayGo === undefined && trail === undefined ? { ...stands, at } : { ...rest, at };
 }
 
-/** Somebody who takes part is called otherwise now: where they are waited for, and where an agent would wait for them. */
+/** Somebody who takes part is called otherwise now: where they are waited for or were, and where an agent would wait for them. */
 function renamed(stands: Standing, was: string, called: string): Standing {
-  const { awaits = [], wish } = stands;
+  const { awaits = [], wish, trail } = stands;
   const isIt = (who: string): boolean => isSameName(who, was);
-  const isAwaited = awaits.some(({ who }) => isIt(who));
-  const isWished = wish?.waitsFor !== undefined && isIt(wish.waitsFor);
-  if (!isAwaited && !isWished) return stands;
-  return { ...stands, ...(isAwaited ? { awaits: awaits.map((one) => (isIt(one.who) ? { ...one, who: called } : one)) } : {}), ...(isWished ? { wish: { ...wish, waitsFor: called } } : {}) };
+  const other = {
+    ...(awaits.some(({ who }) => isIt(who)) ? { awaits: awaits.map((one) => (isIt(one.who) ? { ...one, who: called } : one)) } : {}),
+    ...(wish?.waitsFor !== undefined && isIt(wish.waitsFor) ? { wish: { ...wish, waitsFor: called } } : {}),
+    ...(trail !== undefined && isInTrail(trail, was) ? { trail: calledInTrail(trail, was, called) } : {}),
+  };
+  return Object.keys(other).length === 0 ? stands : { ...stands, ...other };
 }
 
 /** Where a card of this workflow stands after the change, and whom it waits for: as they are `called` now. The very same when that is as before. */

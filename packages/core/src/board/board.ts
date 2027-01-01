@@ -38,6 +38,32 @@ export interface Wish {
   readonly isKnown?: true;
 }
 
+/** So long the person has waited for this one. Those who take part in the workflow have their names, and all others together have none. */
+export interface Waited {
+  readonly who: string;
+  readonly ms: number;
+}
+/** All the times at one stage together. */
+export interface Stays {
+  readonly stage: string;
+  readonly ms: number;
+  readonly times: number;
+  readonly waited?: readonly Waited[] | undefined;
+}
+/** What lies behind a card in its workflow. Each stage is there only once, so it does not grow with every move. */
+export interface Trail {
+  /** Since when it stands at its stage. */
+  readonly since: number;
+  /** It had left that for a moment, and has come back then. */
+  readonly backAt?: number | undefined;
+  /** For whom the person has waited there since, and does not any more. */
+  readonly waited?: readonly Waited[] | undefined;
+  /** The time before this one. A card that is back soon has never left. */
+  readonly last?: { readonly stage: string; readonly since: number; readonly until: number; readonly waited?: readonly Waited[] | undefined } | undefined;
+  /** All the times before that. */
+  readonly past?: readonly Stays[] | undefined;
+}
+
 /** Where a terminal stands on the board. */
 export interface Standing {
   /** Null in no workflow. A stage that is gone from the file is remembered: it may come back. */
@@ -56,6 +82,8 @@ export interface Standing {
   readonly wish?: Wish;
   /** The person lets it go on to this stage, as it has asked to, and its agent has not heard so yet. */
   readonly mayGo?: true;
+  /** How long it was where, and how often. Whoever puts a card somewhere leaves this out: it is counted in one place, see `withTrails`. */
+  readonly trail?: Trail;
 }
 
 /** What stays of a terminal that was closed before its work was done. */

@@ -39,7 +39,7 @@ describe('a press on the card of a closed terminal', () => {
     const { desk: after, effects, opened } = done(desk, goOn(2));
     expect([cards(desk), cards(after), effects, opened]).toStrictEqual(['1 plan, 2* code, 3 plan', '1 plan, 10 code, 3 plan', [{ kind: 'start', terminal: at(10) }], at(10)]);
     expect(after.terminals.at(-1)).toStrictEqual({
-      address: at(10), name: 'task 2', agent: 'first', folder: '/work', state: { kind: 'starting' }, since: 50_000, conversation: { id: 'c2' }, written: { name: 'task 2', at: 5, conversation: 'c2', isKnown: true }, works, note: 'ask Ann', stands: { at: spot('code'), awaits, passedAt: 300 },
+      address: at(10), name: 'task 2', agent: 'first', folder: '/work', state: { kind: 'starting' }, since: 50_000, conversation: { id: 'c2' }, written: { name: 'task 2', at: 5, conversation: 'c2', isKnown: true }, works, note: 'ask Ann', stands: { at: spot('code'), awaits, passedAt: 300, trail: { since: 50_000 } },
     });
   });
 
@@ -99,7 +99,7 @@ describe('whoever comes to the conversation of a closed card by another way', ()
 
   it('has that card when it has no place of its own: from the form for a new terminal, and with a command in another one', () => {
     const opened = does(desk, { kind: 'open', name: '', agent: 'first', folder: '/work', conversation: { id: 'c1', called: 'x' } });
-    expect([cards(opened), opened.terminals.at(-1)?.stands]).toStrictEqual(['10 plan, 2 -, 3 code, 4 -', { at: spot('plan'), awaits, passedAt: 300 }]);
+    expect([cards(opened), opened.terminals.at(-1)?.stands]).toStrictEqual(['10 plan, 2 -, 3 code, 4 -', { at: spot('plan'), awaits, passedAt: 300, trail: { since: 50_000 } }]);
     expect(cards(comesTo(desk, 2, 'c1'))).toBe('2 plan, 3 code, 4 -');
   });
 
@@ -125,7 +125,7 @@ describe('those that stood below a closed one', () => {
 
   it('the first of them stands where that one stood, whose card stays too. Closed itself it leaves none', () => {
     const after = does(desk, close(1));
-    expect([cards(after), after.terminals.map(({ stands }) => stands), cards(does(after, close(2)))]).toStrictEqual(['1* code, 2 code, 3 -', [{ at: spot('code'), isLent: true }, undefined], '1* code, 3 code']);
+    expect([cards(after), after.terminals.map(({ stands }) => stands), cards(does(after, close(2)))]).toStrictEqual(['1* code, 2 code, 3 -', [{ at: spot('code'), isLent: true, trail: { since: 50_000 } }, undefined], '1* code, 3 code']);
     // Below one that stood nowhere there is no place to inherit.
     expect(does(deskOf(terminal(1, null, { group: 1 }), terminal(2, null, { group: 1 })), close(1)).terminals[0]?.stands).toBeUndefined();
   });

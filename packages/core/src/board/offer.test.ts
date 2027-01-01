@@ -62,7 +62,7 @@ describe('a new terminal that begins at a stage', () => {
 
   it('stands there from the first moment. It has its words already', () => {
     const after = does(DESK, opens('PLAN'));
-    expect([stands(after, 10), after.terminals.at(-1)?.stands]).toStrictEqual(['plan', { at: { workflow: 'shop', stage: 'plan' } }]);
+    expect([stands(after, 10), after.terminals.at(-1)?.stands]).toStrictEqual(['plan', { at: { workflow: 'shop', stage: 'plan' }, trail: { since: 5000 } }]);
   });
 
   it('is not opened at one that is gone meanwhile', () => {

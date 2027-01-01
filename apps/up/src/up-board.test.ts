@@ -69,7 +69,7 @@ it('the next time everybody stands where they stood, also the card of a closed t
   await first;
 
   const list = readFileSync(inData('desk.json'), 'utf8');
-  const broken = list.replace(/"stands": \{\s*"at": \{\s*"workflow": "shop",\s*"stage": "plan"\s*\}\s*\}/u, '"stands": "plan"');
+  const broken = list.replace(/"at": \{\s*"workflow": "shop",\s*"stage": "plan"\s*\}/u, '"at": "plan"');
   expect(broken).not.toBe(list);
   writeFileSync(inData('desk.json'), broken);
   // Until those are started again who were running nothing is written down: a start that fails would have forgotten them.
@@ -80,6 +80,8 @@ it('the next time everybody stands where they stood, also the card of a closed t
   const again = await openPage();
   await expect.poll(() => [again.desk()?.terminals.map(({ name }) => name), cards(again)], SOON).toStrictEqual([['task', 'third'], '3 plan, 1 -, 2* code']);
   expect(looks(again)).toStrictEqual(LOOKS);
+  // How long they have been there is known too, as far as anybody can read it.
+  expect(board(again)?.cards.map(({ spent }) => spent?.map(({ stage, times }) => `${stage} ${times}`))).toStrictEqual([['plan 1'], undefined, ['code 1']]);
   expect(board(again)?.cards.at(-1)?.closed).toMatchObject({ name: 'second', agent: 'stand-in' });
   const copy = readdirSync(inData()).find((name) => name.startsWith('desk.unreadable')) ?? '';
   expect([readFileSync(inData(copy), 'utf8') === broken, said.filter((line) => line.includes(copy)).length]).toStrictEqual([true, 1]);

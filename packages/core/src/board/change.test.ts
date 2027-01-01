@@ -57,7 +57,7 @@ const TEAM = laneOf('team', '{"name":"Team","people":["PM","QA"],"stages":["Plan
 const BLOG = laneOf('blog', '{"stages":["Draft","Publish"]}', undefined);
 const terminal = (number: number, where: string, ...who: readonly string[]): Terminal => {
   const [workflow = '', stage = ''] = where.split('/');
-  return { address: at(number), name: `task ${number}`, agent: 'first', folder: '/work', state: { kind: 'idle' }, since: 100, conversation: null, stands: { at: where === '' ? null : { workflow, stage }, ...(who.length === 0 ? {} : { awaits: who.map((one) => ({ who: one, since: 300 })), passedAt: 300 }) } };
+  return { address: at(number), name: `task ${number}`, agent: 'first', folder: '/work', state: { kind: 'idle' }, since: 100, conversation: null, stands: { at: where === '' ? null : { workflow, stage }, ...(where === '' ? {} : { trail: { since: 100 } }), ...(who.length === 0 ? {} : { awaits: who.map((one) => ({ who: one, since: 300 })), passedAt: 300 }) } };
 };
 const withTerminals = (...terminals: readonly Terminal[]): Desk => ({ ...deskOf(BLOG, TEAM), nextNumber: 10, terminals });
 const place = (number: number, workflow: string, stage: string): Deed => ({ kind: 'place', terminal: at(number), at: { workflow, stage } });

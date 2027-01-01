@@ -1,4 +1,4 @@
-import { type Address, type Awaited, type Board, type ClosedCard, type Desk, NO_BOARD, type Spot, type Standing, type Terminal, type Wish, type Written, boardOf } from '@gripterm/core';
+import { type Address, type Awaited, type Board, type ClosedCard, type Desk, NO_BOARD, type Spot, type Standing, type Stays, type Terminal, type Waited, type Trail, type Wish, type Written, boardOf } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
 import { type KeptWorks, isWorks, isWritten, worksAgain } from './kept-parts';
 
@@ -25,9 +25,14 @@ interface KeptBoard {
 }
 
 const isTrue = (value: unknown): value is true => value === true;
+const waited = orMissing(listOf(record<Waited>({ who: text, ms: count })));
+const isTrail = record<Trail>({
+  since: count, backAt: orMissing(count), waited, last: orMissing(record<NonNullable<Trail['last']>>({ stage: text, since: count, until: count, waited })),
+  past: orMissing(listOf(record<Stays>({ stage: text, ms: count, times: count, waited }))),
+});
 const isStanding = record<Omit<Standing, 'offers'>>({
   at: orNull(record<Spot>({ workflow: text, stage: text })), awaits: orMissing(listOf(record<Awaited>({ who: text, since: count, by: orMissing(word('agent')) }))), passedAt: orMissing(count), isLent: orMissing(isTrue), leads: orMissing(yesOrNo),
-  wish: orMissing(record<Wish>({ stage: text, since: count, waitsFor: orMissing(text), isKnown: orMissing(isTrue) })), mayGo: orMissing(isTrue),
+  wish: orMissing(record<Wish>({ stage: text, since: count, waitsFor: orMissing(text), isKnown: orMissing(isTrue) })), mayGo: orMissing(isTrue), trail: orMissing(isTrail),
 });
 const isCard = record<KeptCard>({ number: count, name: text, written: orMissing(orNull(isWritten)), agent: text, folder: text, conversation: orNull(text), works: orMissing(isWorks), note: orMissing(text), stands: isStanding, closedAt: count });
 

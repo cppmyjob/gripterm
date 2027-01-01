@@ -55,7 +55,7 @@ describe('whom the person waits for', () => {
     // The other one of the two is the first now, and it is waited for as long as before.
     expect(awaited(one(does(two, 400, puts(1, 'plan', 'qa')))?.stands)).toBe('QA 300');
     expect(awaited(one(does(two, 400, puts(1, 'plan', 'PM')))?.stands)).toBe('PM 300, QA 300');
-    expect(one(does(two, 400, puts(1, 'code', null)))?.stands).toStrictEqual({ at: { ...PLAN, stage: 'code' } });
+    expect(one(does(two, 400, puts(1, 'code', null)))?.stands).toStrictEqual({ at: { ...PLAN, stage: 'code' }, trail: { since: 400 } });
     // Only to another stage: that says nothing of them. In no workflow one can wait too.
     expect([awaited(one(does(two, 400, puts(1, 'code')))?.stands), awaited(one(does(two, 400, puts(1, null)))?.stands)]).toStrictEqual(['PM 300, QA 300', 'PM 300, QA 300']);
   });
@@ -64,7 +64,7 @@ describe('whom the person waits for', () => {
     const before = deskOf(terminal(1));
     const after = does(before, 300, waits(1, 'PM'), puts(1, 'code', 'QA'));
     const once = does(after, 400, { kind: 'undo' });
-    expect([awaited(one(once)?.stands), one(once)?.stands?.at, one(does(once, 400, { kind: 'undo' }))?.stands]).toStrictEqual(['PM 300', PLAN, { at: PLAN }]);
+    expect([awaited(one(once)?.stands), one(once)?.stands?.at, one(does(once, 400, { kind: 'undo' }))?.stands]).toStrictEqual(['PM 300', PLAN, { at: PLAN, trail: { since: 400 } }]);
     // It has been answered meanwhile, so that step is no more what it was.
     const moved = withBoard(does(before, 300, waits(1, 'PM')), {});
     expect(command({ ...moved, terminals: [terminal(1)] }, { kind: 'undo' }, 400)).toMatchObject({ kind: 'done', but: '"task 1" has moved since, so it stays where it is.' });
