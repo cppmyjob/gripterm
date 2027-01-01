@@ -9,7 +9,7 @@ import { ON_WINDOWS } from '../testing/this-system';
 const FAR = ON_WINDOWS ? '\\\\far\\share' : '/net/far/share';
 const at = (number: number): Address => ({ machine: 'home', number });
 const SHOP: Terminal = { address: at(1), name: 'SHOP-101', agent: 'first-agent', folder: '/shop', state: { kind: 'working' }, since: 1, conversation: null };
-const WISH: Wish = { agent: 'first-agent', folder: tmpdir(), name: 'the test', words: 'run it', answers: ['passed', 'failed'], closes: false, model: null, effort: null, about: {} };
+const WISH: Wish = { agent: 'first-agent', folder: tmpdir(), name: 'the test', words: 'run it', answers: ['passed', 'failed'], closes: false, model: null, effort: null, stage: null, about: {} };
 const WAITS = 'Do not wait for it: when it answers, Gripterm writes that here. If nothing comes, the person will tell you. Do not end your turn with a question that can wait, it would hold the answer back.';
 const NOT_AGAIN = 'Do not open it again. Tell the person.';
 const WRITE = 'To write to it, call send_message with to "t12".';

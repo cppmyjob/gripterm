@@ -50,6 +50,8 @@ export interface Standing {
   readonly isLent?: true;
   /** The person has put it at this stage, and its agent has not heard the words of it. They are offered, and go only when the person sends them. Nobody writes that down. */
   readonly offers?: true;
+  /** Only of one that stands below another: this is the stage of that work where it works itself, and somebody has said so. True when they have said it after the card was put where it is: then that may go after it. */
+  readonly leads?: boolean;
   /** What its agent has asked the person. */
   readonly wish?: Wish;
   /** The person lets it go on to this stage, as it has asked to, and its agent has not heard so yet. */

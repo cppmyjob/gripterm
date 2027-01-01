@@ -2,7 +2,7 @@ import { type Address, type Awaited, type Board, type ClosedCard, type Desk, NO_
 import { shape } from '@gripterm/protocol';
 import { type KeptWorks, isWorks, isWritten, worksAgain } from './kept-parts';
 
-const { record, text, count, word, listOf, orNull, orMissing } = shape;
+const { record, text, count, word, yesOrNo, listOf, orNull, orMissing } = shape;
 
 interface KeptCard {
   readonly number: number;
@@ -26,7 +26,7 @@ interface KeptBoard {
 
 const isTrue = (value: unknown): value is true => value === true;
 const isStanding = record<Omit<Standing, 'offers'>>({
-  at: orNull(record<Spot>({ workflow: text, stage: text })), awaits: orMissing(listOf(record<Awaited>({ who: text, since: count, by: orMissing(word('agent')) }))), passedAt: orMissing(count), isLent: orMissing(isTrue),
+  at: orNull(record<Spot>({ workflow: text, stage: text })), awaits: orMissing(listOf(record<Awaited>({ who: text, since: count, by: orMissing(word('agent')) }))), passedAt: orMissing(count), isLent: orMissing(isTrue), leads: orMissing(yesOrNo),
   wish: orMissing(record<Wish>({ stage: text, since: count, waitsFor: orMissing(text), isKnown: orMissing(isTrue) })), mayGo: orMissing(isTrue),
 });
 const isCard = record<KeptCard>({ number: count, name: text, written: orMissing(orNull(isWritten)), agent: text, folder: text, conversation: orNull(text), works: orMissing(isWorks), note: orMissing(text), stands: isStanding, closedAt: count });

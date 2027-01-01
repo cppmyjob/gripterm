@@ -55,6 +55,12 @@ export function oneLine(text: string, what: string, most: number): { readonly wo
   return read.words.length > most ? { refused: `${what} has at most ${most} signs.` } : read;
 }
 
+/** On the way from the one stage to the other lies one that nobody leaves without the person. Back nobody is asked, and neither is one whose own stage is gone. */
+export function asksOnTheWay({ stages }: Workflow, from: string, to: string): boolean {
+  const [here, there] = [from, to].map((stage) => stages.findIndex(({ id }) => isSameName(id, stage)));
+  return here !== undefined && there !== undefined && here !== -1 && stages.slice(here, Math.max(here, there)).some(({ askMe }) => askMe);
+}
+
 const unfit = (why: string, { line }: Located): Unfit => new Unfit({ why, line });
 
 type Is<Thing> = (value: unknown) => value is Thing;

@@ -39,6 +39,14 @@ describe('an agent whose work the person follows by its stages', () => {
     expect(described({ stages: [], people: [] })).toMatch(/has put this terminal into no workflow you hear that, and just go on\.$/u);
   });
 
+  it('can name the stage of one it opens, or of one it gives new work to. Nobody else is asked for it', () => {
+    const fields = (standing: Standing, tool: string): readonly string[] => Object.keys(toolsFor({ agents: ['first-agent'], standing }).find(({ name }) => name === tool)?.inputSchema.properties ?? {});
+    const followed = { ...ALONE, work: WORK };
+    expect([followed, ALONE, opened()].map((standing) => ['open_terminal', 'send_message'].map((tool) => fields(standing, tool).includes('stage')))).toStrictEqual([[true, true], [false, false], [false, false]]);
+    // What the person is asked about stands before it: an agent may show them no more than three fields.
+    expect(fields(followed, 'open_terminal').toSorted().slice(0, 3)).toStrictEqual(['agent', 'first_words', 'folder']);
+  });
+
   it('what matters comes before the names: the program of an agent shows its model no more than two thousand signs', () => {
     const many = { stages: Array.from({ length: 24 }, (_, place) => `${place} `.padEnd(48, 'x')), people: Array.from({ length: 12 }, (_, place) => `${place} `.padEnd(48, 'y')) };
     const before = described(many).indexOf('0 x');

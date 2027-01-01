@@ -3,7 +3,7 @@ import type { Desk } from '../desk/desk';
 import { bringBack } from '../desk/open';
 import { type Outcome, done } from '../desk/outcome';
 import type { Lane, Standing, Step } from './board';
-import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameStanding, onBoard, withBoard, withPlaceBefore, withTheirPlace } from './cards';
+import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameSpot, isSameStanding, onBoard, withBoard, withLastWord, withPlaceBefore, withTheirPlace } from './cards';
 import { isSameLane, laneWith, titleOf, withAllBack, withLane, withOffAgain, withoutLane } from './lanes';
 import { asBefore, hasHeard } from './wish';
 
@@ -51,7 +51,8 @@ function takeBack(desk: Desk, step: Extract<Step, { kind: 'card' }>): Outcome {
   const now = onBoard(desk, number);
   const why = whyStays(desk, now, step);
   if (why !== null) return { ...done(desk), but: why };
-  const there = now === null && closed !== null ? withBoard(desk, { closed: [...boardOf(desk).closed, closed] }) : desk;
+  const said = now === null || isSameSpot(now.stands, stands) ? desk : withLastWord(desk, number);
+  const there = now === null && closed !== null ? withBoard(desk, { closed: [...boardOf(desk).closed, closed] }) : said;
   return done(withPlaceBefore(withTheirPlace(there, number, now === null ? stands : asBefore(stands, after, now.stands)), number, below));
 }
 

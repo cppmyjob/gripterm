@@ -1,4 +1,4 @@
-import { type Address, type Author, type Deed, type Desk, NOT_YET, type News, type NotNow, type Terminal, type TerminalState, type Works, boardOf, closingOf, find, findSpot, hearsWhen, openerOf, stagesFor, whatItDoes, whyNoStage, worksInWords } from '@gripterm/core';
+import { type Address, type Author, type Deed, type Desk, NOT_YET, type News, type NotNow, type Spot, type Terminal, type TerminalState, type Works, boardOf, closingOf, find, findSpot, hearsWhen, openerOf, partNamed, stagesFor, whatItDoes, whyNoStage, worksInWords } from '@gripterm/core';
 import type { Answer } from '../desk/desk-keeper';
 import { notWhole } from '../programs/prepare';
 import type { Behind, Said, Wish } from './agents-door';
@@ -116,16 +116,17 @@ export class Requests implements Behind {
   public async open(by: Address, wish: Wish, isGone: () => boolean): Promise<Said> {
     const { command, journal, learn, desk } = this._world;
     const until = Date.now() + LONGEST_WAIT_MS;
-    const { agent, folder, name, words, answers, closes } = wish;
+    const { agent, folder, name, words, answers, closes, stage } = wish;
     const works = await this._allowed(by, wish);
     if ('refused' in works) return refused(works.refused);
-    const { refused: why, opened } = await command({ kind: 'agent', terminal: by }, { kind: 'open', agent, folder, name, works, words, answers, closes });
+    const { at, unknown } = this._partFor(by, stage);
+    const { refused: why, opened } = await command({ kind: 'agent', terminal: by }, { kind: 'open', agent, folder, name, works, words, answers, closes, at });
     if (opened === null) return refused(why ?? 'Nothing was opened. Tell the person.');
     journal(`terminal ${by.number} opened terminal ${opened.number}`);
     const called = find(desk(), opened)?.name ?? name;
     const came = await this._until(() => this._look(by, opened, words !== ''), until - Date.now());
     if (came.isAll === true && !isGone()) learn(by, { kind: 'heard', from: opened.number });
-    return well(`Terminal t${opened.number}, "${called}", ${came.words}.${isAlive(came) && worksInWords(works) !== '' ? ` It works with ${worksInWords(works)}.` : ''}${advice(came, { number: opened.number, waits: answers.length > 0, closes })}`);
+    return well(`Terminal t${opened.number}, "${called}", ${came.words}.${isAlive(came) && worksInWords(works) !== '' ? ` It works with ${worksInWords(works)}.` : ''}${advice(came, { number: opened.number, waits: answers.length > 0, closes })}${unknown}`);
   }
 
   public async answer(by: Address, word: string): Promise<Said> {
@@ -134,17 +135,10 @@ export class Requests implements Behind {
     return why === null ? well(`Whoever has opened this terminal hears it. Do not end your turn with a question that can wait.${goes}`) : refused(why);
   }
 
-  public async write(by: Address, to: number | null, text: string): Promise<Said> {
-    const { command, desk, journal } = this._world;
-    const { refused: why } = await command({ kind: 'agent', terminal: by }, { kind: 'write', terminal: by, to, text });
-    if (why !== null) return refused(why);
-    const { terminals } = desk();
-    const { origin, held = [] } = find(desk(), by) ?? {};
-    const opener = origin?.by === 'agent' ? origin.number : null;
-    const number = to ?? opener ?? 0;
-    if (held.some((one) => one.to === number)) return well(`You have written to t${number} many times without a word of the person, so they are asked first. It goes out when they allow it, or with their next word to you. Do not send it again. ${REST}`);
-    journal(`terminal ${by.number} wrote to terminal ${number}`);
-    return well(`t${number} ${whenHeard(terminals.find(({ address }) => address.number === number))} Do not wait for a reply: when one comes, Gripterm writes that here. ${REST}${number === opener ? NOT_TWICE : ''}`);
+  public async write(by: Address, to: number | null, text: string, stage: string | null = null): Promise<Said> {
+    const { at, unknown } = this._partFor(by, stage);
+    const { refused: why } = await this._world.command({ kind: 'agent', terminal: by }, { kind: 'write', terminal: by, to, text, at });
+    return why === null ? well(this._written(by, to, unknown)) : refused(why);
   }
 
   public async read(by: Address): Promise<Said> {
@@ -177,6 +171,26 @@ export class Requests implements Behind {
     const { refused: why } = await command({ kind: 'agent', terminal: by }, { kind: 'at-stage', terminal: by, stage, waitsFor });
     if (why !== null) return why === NOT_YET ? well(why) : refused(why);
     return well(isThere(desk(), find(desk(), by)));
+  }
+
+  /** Where one works that it opens or gives new work to. A wrong name holds nothing up: it is said which ones there are. */
+  private _partFor(by: Address, stage: string | null): { readonly at?: Spot; readonly unknown: string } {
+    const desk = this._world.desk();
+    const terminal = stage === null ? undefined : find(desk, by);
+    const part = terminal === undefined || stage === null ? { why: null } : partNamed(desk, terminal, stage);
+    if ('at' in part) return { at: part.at, unknown: '' };
+    return { unknown: part.why === null ? '' : ` At which stage it works is not noted: ${part.why}` };
+  }
+
+  /** What becomes of the words it has sent, and that it need not wait. */
+  private _written(by: Address, to: number | null, unknown: string): string {
+    const { desk, journal } = this._world;
+    const { origin, held = [] } = find(desk(), by) ?? {};
+    const opener = origin?.by === 'agent' ? origin.number : null;
+    const number = to ?? opener ?? 0;
+    if (held.some((one) => one.to === number)) return `You have written to t${number} many times without a word of the person, so they are asked first. It goes out when they allow it, or with their next word to you. Do not send it again.${unknown} ${REST}`;
+    journal(`terminal ${by.number} wrote to terminal ${number}`);
+    return `t${number} ${whenHeard(desk().terminals.find(({ address }) => address.number === number))} Do not wait for a reply: when one comes, Gripterm writes that here.${unknown} ${REST}${number === opener ? NOT_TWICE : ''}`;
   }
 
   /** The model it works with, or why there is to be no such terminal. The folder comes first: nobody starts a program for a list when nothing comes of it. */

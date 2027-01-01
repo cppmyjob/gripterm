@@ -44,8 +44,8 @@ export type Deed =
   | { readonly kind: 'end'; readonly terminal: Address; readonly other: number; readonly when: 'done' | 'now' }
   /** The program closes one that an agent wants closed at once. */
   | { readonly kind: 'close-wanted'; readonly terminal: Address }
-  /** It writes any words `to` the terminal with that number, or to the one who has opened its own. */
-  | { readonly kind: 'write'; readonly terminal: Address; readonly to: number | null; readonly text: string }
+  /** It writes any words `to` the terminal with that number, or to the one who has opened its own. One that it has opened works at this stage from then on. */
+  | { readonly kind: 'write'; readonly terminal: Address; readonly to: number | null; readonly text: string; readonly at?: Spot | undefined }
   /** It has read what others have written to it. */
   | { readonly kind: 'read'; readonly terminal: Address }
   /** Whether it may go on writing `to` that terminal, after many messages without a word of the person. */

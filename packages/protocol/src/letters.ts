@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, type BoardArrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, asksToWrite, callsSince, closingOf, finishedIn, hearsWhen, nameOf, turnOf, visitedOn, whyCome, worksInWords } from '@gripterm/core';
+import { type Address, type Arrangement, type BoardArrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, asksToWrite, callsSince, closingOf, finishedIn, hearsWhen, isAtWork, isUnder, nameOf, turnOf, visitedOn, waitsForIts, whyCome, worksInWords } from '@gripterm/core';
 import { address } from './address';
 import { type AwaitedView, type BoardLetter, awaitedView, isAwaited, isBoardLetter } from './board';
 import { deed } from './deeds';
@@ -85,6 +85,10 @@ export interface TerminalView {
   readonly openedBy: string | null;
   /** The number of that terminal. */
   readonly opener: number | null;
+  /** It has not come to an end yet with what it was opened for. Left out when it has. */
+  readonly isAtWork?: boolean | undefined;
+  /** Its agent rests, and waits for those it has opened. Left out when it does not. */
+  readonly waitsForIts?: boolean | undefined;
   /** Its work is done, and it goes when those who have finished in its group are closed. */
   readonly canGo: boolean;
   /** It closes by itself: `later`, when its work is done, or `now`, when the person does not look at it any more. `wanted` is the same in the middle of its work. Null when only they close it. */
@@ -258,7 +262,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), turn: orNull(listOf(isAwaited)), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), mayGo: orMissing(yesOrNo), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), turn: orNull(listOf(isAwaited)), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), isAtWork: orMissing(yesOrNo), waitsForIts: orMissing(yesOrNo), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), mayGo: orMissing(yesOrNo), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count), by: orMissing(text), isOver: orMissing(yesOrNo), byItself: orMissing(yesOrNo) })),
   }),
@@ -303,6 +307,9 @@ const reasonView = ({ kind, since, isEarlier = false, isUrgent, stage }: Reason,
 const MOST_OF_A_MESSAGE = 300;
 const beginning = (words: string): string => (words.length > MOST_OF_A_MESSAGE ? `${words.slice(0, MOST_OF_A_MESSAGE)}\u2026` : words);
 
+/** What others have to do with its work: it may be a part of theirs, or wait for them. Only what is so is said. */
+const workIn = (desk: Desk, terminal: Terminal): Pick<TerminalView, 'isAtWork' | 'waitsForIts'> => ({ ...(isUnder(desk.terminals, terminal) && isAtWork(desk.terminals, terminal) ? { isAtWork: true } : {}), ...(waitsForIts(desk, terminal) ? { waitsForIts: true } : {}) });
+
 /** Where it stands among the others, why, and what becomes of it. */
 function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'canGo' | 'closes' | 'group' | 'openedBy' | 'opener'> {
   const { group = null, origin } = terminal;
@@ -321,7 +328,7 @@ function terminalView(desk: Desk, terminal: Terminal, now: number): TerminalView
   const { terminals } = desk;
   const { address: where, name, agent, works: chosen, folder, state: what, since, begun = false, firstWords = null, note = null } = terminal;
   const [why, turn] = [whyCome(desk, terminal), turnOf(desk, terminal)];
-  return { address: where, name, agent, works: chosen === undefined ? null : worksInWords(chosen), folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), turn: turn === null ? null : turn.map((one) => awaitedView(one, now)), call: callsSince({ ...terminal, reason: why, turn }), note, ...placeIn(terminals, terminal), ...wordsBetween(terminals, terminal) };
+  return { address: where, name, agent, works: chosen === undefined ? null : worksInWords(chosen), folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), turn: turn === null ? null : turn.map((one) => awaitedView(one, now)), call: callsSince({ ...terminal, reason: why, turn }), note, ...workIn(desk, terminal), ...placeIn(terminals, terminal), ...wordsBetween(terminals, terminal) };
 }
 
 /** The desk as a page may see it. The conversation stays at home: nobody else can use its number. Whoever wants to know about folders asks. */

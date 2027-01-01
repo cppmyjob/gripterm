@@ -1,5 +1,6 @@
+import { tmpdir } from 'node:os';
 import { type Address, type Desk, type Lane, type Terminal, laneOf, obey, withLanes } from '@gripterm/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Said } from './agents-door';
 import { Requests } from './requests';
 
@@ -13,13 +14,38 @@ function working(stage: string | null, lanes: readonly Lane[] = [LANE()]): { rea
   const requests = new Requests({
     version: '1', agents: () => ['first-agent'], desk: () => desk, journal: () => undefined, learn: () => undefined, isInView: () => false, looksAt: async () => await Promise.resolve(true), withWhat: { find: async () => await Promise.resolve({ model: null, effort: null }) },
     command: async (by, deed) => {
-      const outcome = obey(desk, { by, deed }, { now: 1, agents: [] });
+      const outcome = obey(desk, { by, deed }, { now: 1, agents: ['first-agent'] });
       if (outcome.kind === 'done') ({ desk } = outcome);
-      return await Promise.resolve(outcome.kind === 'refused' ? { refused: outcome.why, opened: null } : { refused: outcome.but ?? null, opened: null });
+      return await Promise.resolve(outcome.kind === 'refused' ? { refused: outcome.why, opened: null } : { refused: outcome.but ?? null, opened: outcome.opened });
     },
   });
   return { moves: async (to, waitsFor) => await requests.moveTo(at(1), to, waitsFor), requests, desk: () => desk };
 }
+
+describe('the stage of one that works for an agent', () => {
+  const WISH = { agent: 'first-agent', folder: tmpdir(), name: 'the test', words: '', answers: [], closes: false, model: null, effort: null, about: {} };
+  const UNKNOWN = 'At which stage it works is not noted: There is no stage "Ship" here. These are the stages: Plan, Code, Test, PR. Name one of them.';
+  const at2 = (desk: Desk): string | undefined => desk.terminals.find(({ address }) => address.number === 12)?.stands?.at?.stage;
+
+  it('is noted when it opens that one, and with new work. A wrong name holds nothing up, and the agent hears which ones there are', async () => {
+    vi.useFakeTimers();
+    const opens = async (stage: string | null, from: string | null = 'plan'): Promise<readonly [string | undefined, boolean, boolean]> => {
+      const { requests, desk } = working(from);
+      const said = requests.open(at(1), { ...WISH, stage }, () => false);
+      await vi.advanceTimersByTimeAsync(30_000);
+      const { text, isError } = await said;
+      return [at2(desk()), isError, text.includes(UNKNOWN)];
+    };
+    expect([await opens('test'), await opens('Ship'), await opens(null), await opens('Ship', null)]).toStrictEqual([['test', false, false], [undefined, false, true], [undefined, false, false], [undefined, false, false]]);
+    const { requests, desk } = working('plan');
+    const open = requests.open(at(1), { ...WISH, stage: 'Code' }, () => false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await open;
+    const writes = async (stage: string): Promise<readonly [string | undefined, boolean]> => { const { text } = await requests.write(at(1), 12, 'And now this', stage); return [at2(desk()), text.includes(UNKNOWN)]; };
+    expect([await writes('Test'), await writes('Ship')]).toStrictEqual([['test', false], ['test', true]]);
+    vi.useRealTimers();
+  });
+});
 
 describe('the stage of the work of an agent', () => {
   it('is told to the person, and the agent hears that they see it', async () => {

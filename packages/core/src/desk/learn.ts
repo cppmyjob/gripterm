@@ -2,6 +2,7 @@ import type { AgentNews } from '../agent/agent';
 import type { Works } from '../agent/works';
 import { withLatest, withWordTo } from '../board/cards';
 import { withRevived } from '../board/go-on';
+import { withFollowing } from '../board/parts';
 import { withoutWishes } from '../board/wish';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
@@ -199,7 +200,7 @@ function learnLeaving(desk: Desk, address: Address, news: News, now: number): De
 }
 
 /** News about a terminal and the desk before it: the desk after it. The very same desk when nothing is new. */
-export const learn = (desk: Desk, address: Address, news: News, now: number): Desk => withRevived(desk, withoutOldQuestions(withPartOf(learnOne(desk, address, news, now), address, news)));
+export const learn = (desk: Desk, address: Address, news: News, now: number): Desk => withFollowing(withRevived(desk, withoutOldQuestions(withPartOf(learnOne(desk, address, news, now), address, news))));
 
 function learnOne(desk: Desk, address: Address, news: News, now: number): Desk {
   const terminal = find(desk, address);

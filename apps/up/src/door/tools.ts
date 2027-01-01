@@ -44,7 +44,10 @@ export function instructionsFor({ isOpened, expects, closes, work }: Standing): 
   return long.length <= LONGEST_LINE ? long : `This work done, call answer with ${expects.join(' ')}.${closes ? ' It closes then.' : ''} send_message tells more and asks for another terminal.`;
 }
 
-const openTerminal = (agents: readonly string[]): Tool => ({
+/** One that the agent has opened works at another stage of the same work. Its line stands there, and the card of the work goes after it. */
+const stageOf = (work: Work | undefined, description: string): Readonly<Record<string, unknown>> => (work === undefined ? {} : { stage: { type: 'string', description } });
+
+const openTerminal = (agents: readonly string[], work: Work | undefined): Tool => ({
   name: 'open_terminal',
   title: 'Open a terminal',
   description: 'Opens a terminal in the window of this person and starts an agent there. Call it yourself, not from a subagent. The new agent knows the instructions in its folder and the first words you give it, and nothing of this conversation: name the number of the task, and whatever the folder does not say. When you need to know what came of it, name the words you wait for in wait_for, not in first_words. When you need details, name a file they are to be written to, or let it write to you: it can do so at any time, and you to it. While it works it hears nothing of you before its turn is over. When it may have to change its way, ask it in first_words to call read_messages between its steps. It works with the model and the effort you work with, when it is an agent of your kind. You may name others: when there is no such one, you hear which there are.',
@@ -57,6 +60,7 @@ const openTerminal = (agents: readonly string[]): Tool => ({
       first_words: { type: 'string', description: 'What the agent does first, as a person would write it to it. Without them it waits for the person' },
       model: { type: 'string', description: 'The model it works with, by its name. Without it yours, or the usual one of another agent' },
       reasoning_effort: { type: 'string', description: 'How much it thinks before it answers, for example high. Without it as much as you do, or as is usual for the model you have named' },
+      ...stageOf(work, 'The stage of this work where it works, by its name, so the person sees it there'),
       wait_for: { type: 'array', items: { type: 'string' }, maxItems: 8, description: 'The answers you wait for: one word each, for example passed and failed. Without them nobody tells you when it is done' },
       when_done: { type: 'string', enum: ['stay', 'close'], description: 'What becomes of the terminal when the work there is done. "stay" is the usual: the person closes it. With "close" Gripterm closes it when it has answered and its turn is over, or without wait_for when its turn is over. It stays all the same when it ends with a question or an error, or when the person has written there. Nobody there has to end or close anything for that' },
     },
@@ -84,7 +88,7 @@ const closeTerminal: Tool = {
   annotations: { ...HARMLESS, idempotentHint: true },
 };
 
-const sendMessage: Tool = {
+const sendMessage = (work: Work | undefined): Tool => ({
   name: 'send_message',
   title: 'Write to another agent',
   description: 'Writes to the agent that has opened this terminal, or with "to" to one in a terminal you have opened from here. Call it yourself, not from a subagent. That agent hears of it when its turn is over, and begins to work then: write what it has to know to go on, and not every step. You need not wait for a reply: when one comes, Gripterm writes that here after your turn.',
@@ -93,12 +97,13 @@ const sendMessage: Tool = {
     properties: {
       text: { type: 'string', description: 'What you want to say, at most 8000 signs. Write what is longer into a file and name that file' },
       to: { type: 'string', description: 'The number of a terminal you have opened from here, for example t12. Without it the message goes to whoever has opened this terminal' },
+      ...stageOf(work, 'Only with new work for one you have opened: the stage where it works from now on, by its name'),
     },
     required: ['text'],
     additionalProperties: false,
   },
   annotations: HARMLESS,
-};
+});
 
 const readMessages: Tool = {
   name: 'read_messages',
@@ -134,4 +139,4 @@ const moveToStage = ({ stages, people }: Work): Tool => ({
 });
 
 /** An agent looks for them only once, so the one to answer is there also when nobody waits just now. */
-export const toolsFor = ({ agents, standing: { answers, closes, isOpened, work } }: For): readonly Tool[] => [...(isOpened ? [] : [openTerminal(agents)]), sendMessage, readMessages, ...(isOpened ? [] : [closeTerminal]), ...(work === undefined ? [] : [moveToStage(work)]), ...(answers === null ? [] : [answer(answers, closes)])];
+export const toolsFor = ({ agents, standing: { answers, closes, isOpened, work } }: For): readonly Tool[] => [...(isOpened ? [] : [openTerminal(agents, work)]), sendMessage(work), readMessages, ...(isOpened ? [] : [closeTerminal]), ...(work === undefined ? [] : [moveToStage(work)]), ...(answers === null ? [] : [answer(answers, closes)])];

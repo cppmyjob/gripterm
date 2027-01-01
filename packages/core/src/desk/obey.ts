@@ -4,6 +4,7 @@ import { addWorkflow, changeWorkflow, takeWorkflowOff } from '../board/change';
 import { goOn, withRevived } from '../board/go-on';
 import { withHeirs } from '../board/heirs';
 import { letOn, place, putBack, takeOff, waitFor } from '../board/move';
+import { withFollowing } from '../board/parts';
 import { undo, withClosings } from '../board/steps';
 import { withoutWishes } from '../board/wish';
 import { LONGEST_LINE } from '../board/workflow';
@@ -217,6 +218,6 @@ function obeyOne(desk: Desk, { by, deed }: Command, now: Now): Outcome {
 export function obey(desk: Desk, command: Command, now: Now): Outcome {
   const outcome = obeyOne(desk, command, now);
   if (outcome.kind === 'refused') return outcome;
-  const after = withRevived(desk, withCards(desk, withHeirs(desk, withoutOldQuestions(withGone(desk, outcome.desk))), now.now));
+  const after = withFollowing(withRevived(desk, withCards(desk, withHeirs(desk, withoutOldQuestions(withGone(desk, outcome.desk))), now.now)));
   return { ...outcome, desk: withClosings(desk, after, command) };
 }

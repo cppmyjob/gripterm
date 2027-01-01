@@ -9,8 +9,8 @@ import { hearsWhen, phraseFor, toTell } from '../desk/telling';
 import { needsThePerson, reasonShown } from '../terminal/reason';
 import type { Terminal } from '../terminal/terminal';
 import { type Lane, type Standing, laneOf } from './board';
-import { stagesFor, whyNoStage } from './by-agents';
 import { boardOf, withBoard } from './cards';
+import { stagesFor, whyNoStage } from './stages';
 import { turnOf } from './turn';
 
 const HERE: Author = { kind: 'person', at: 'here' };

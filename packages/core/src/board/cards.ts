@@ -1,5 +1,5 @@
 import type { Desk } from '../desk/desk';
-import { isUnder } from '../desk/groups';
+import { groupOf, isUnder } from '../desk/groups';
 import { withChange } from '../desk/leaving';
 import type { Terminal } from '../terminal/terminal';
 import { type Board, type ClosedCard, NO_BOARD, type Spot, type Standing, findSpot } from './board';
@@ -46,6 +46,13 @@ export function withTheirPlace(desk: Desk, number: number, stands: Standing): De
   const after = withStanding(desk, number, stands);
   const { address, movedFrom = null } = terminalWith(after, number) ?? {};
   return address === undefined || movedFrom === null ? after : withChange(after, address, { movedFrom: null });
+}
+
+/** Somebody has said where its card stands. None of those below it has said anything since, so it goes after none of them any more. */
+export function withLastWord(desk: Desk, number: number): Desk {
+  const main = terminalWith(desk, number);
+  const [first, ...below] = main === undefined ? [] : groupOf(desk.terminals, main);
+  return first === main ? below.reduce((now, { address, stands }) => (stands?.leads === true ? withChange(now, address, { stands: { ...stands, leads: false } }) : now), desk) : desk;
 }
 
 export const withoutClosed = (desk: Desk, number: number): Desk => withBoard(desk, { closed: boardOf(desk).closed.filter((one) => numberOf(one) !== number) });

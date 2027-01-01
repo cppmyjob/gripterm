@@ -1,6 +1,7 @@
 import { questionIn } from '../agent/last-words';
-import { findSpot } from '../board/board';
+import { type Spot, findSpot } from '../board/board';
 import { boardOf } from '../board/cards';
+import { partOf } from '../board/stages';
 import { asWords } from '../command/first-words';
 import type { Reason } from '../terminal/reason';
 import type { Message, Terminal } from '../terminal/terminal';
@@ -14,10 +15,10 @@ const MOST_UNREAD = 20;
 /** So often one may write to another that it has opened, until the person says something to it. */
 export const MOST_ALONE = 10;
 
-/** It has new work now: whoever waits for its answer waits for another one, and it closes only after that. */
-function reach(desk: Desk, by: Terminal, other: Terminal, message: Message): Desk {
+/** It has new work now: whoever waits for its answer waits for another one, it closes only after that, and it may work at another stage. */
+function reach(desk: Desk, by: Terminal, other: Terminal, { message, at }: { readonly message: Message; readonly at?: Spot | undefined }): Desk {
   const { answers, closes = null, mail = [], address } = other;
-  const again = { ...(answers === undefined ? {} : { expects: answers, saidStop: false }), ...(closes === null ? {} : { closes: 'done' as const }) };
+  const again = { ...(at === undefined ? {} : partOf(desk, by, at)), ...(answers === undefined ? {} : { expects: answers, saidStop: false }), ...(closes === null ? {} : { closes: 'done' as const }) };
   const owed = withoutStop(by, address.number);
   return change(owed === (by.owed ?? owed) ? desk : change(desk, by.address, { owed }), address, { mail: [...mail, message], ...(hasOpened(by, other) ? again : {}) });
 }
@@ -41,28 +42,28 @@ function asMessage(text: string): { readonly words: string } | { readonly refuse
 /** To the one who has opened it. Whoever has asked something waits for a reply. */
 function writeUp(desk: Desk, terminal: Terminal, other: Terminal, message: Message): Outcome {
   const isAsking = terminal.wrote === 'asked' || message.text.split('\n').some((line) => questionIn([line]) !== null);
-  return done(reach(change(desk, terminal.address, { wrote: isAsking ? 'asked' : 'told' }), terminal, other, message));
+  return done(reach(change(desk, terminal.address, { wrote: isAsking ? 'asked' : 'told' }), terminal, other, { message }));
 }
 
 /** To one that it has opened itself. After many such messages without a word of the person the next one waits for them. When they have said something since, it may write again, and that takes the place of the one that waits. */
-function writeDown(desk: Desk, terminal: Terminal, other: Terminal, { message, now }: { readonly message: Message; readonly now: number }): Outcome {
+function writeDown(desk: Desk, terminal: Terminal, other: Terminal, { message, at, now }: { readonly message: Message; readonly at: Spot | undefined; readonly now: number }): Outcome {
   const { writes = {}, held = [], address } = terminal;
   const { number: to } = other.address;
   const [count, others] = [writes[to] ?? 0, held.filter((one) => one.to !== to)];
-  if (count < MOST_ALONE) return done(reach(change(desk, address, { writes: { ...writes, [to]: count + 1 }, held: others }), terminal, other, message));
+  if (count < MOST_ALONE) return done(reach(change(desk, address, { writes: { ...writes, [to]: count + 1 }, held: others }), terminal, other, { message, at }));
   if (others.length < held.length) return refused(`Your last message to t${to} still waits for the person. Do not write more of them.`);
-  return done(change(desk, address, { held: [...held, { to, text: message.text, since: now }] }));
+  return done(change(desk, address, { held: [...held, { to, text: message.text, since: now, ...(at === undefined ? {} : { at }) }] }));
 }
 
 /** The agent in this terminal writes to whoever has opened it, or to one that it has opened itself. */
-export function write(desk: Desk, terminal: Terminal, { to, text }: { readonly to: number | null; readonly text: string }, now: number): Outcome {
+export function write(desk: Desk, terminal: Terminal, { to, text, at }: { readonly to: number | null; readonly text: string; readonly at?: Spot | undefined }, now: number): Outcome {
   const [other, said] = [whom(desk, terminal, to), asMessage(text)];
   if ('refused' in other) return refused(other.refused);
   if ('refused' in said) return refused(said.refused);
   const message = { from: terminal.address.number, text: said.words };
   const unread = (other.mail ?? []).filter(({ from }) => from === message.from).length;
   if (unread >= MOST_UNREAD) return refused(`t${other.address.number} has not read your last ${MOST_UNREAD} messages yet. Do not write more of them. Tell the person.`);
-  return hasOpened(terminal, other) ? writeDown(desk, terminal, other, { message, now }) : writeUp(desk, terminal, other, message);
+  return hasOpened(terminal, other) ? writeDown(desk, terminal, other, { message, at, now }) : writeUp(desk, terminal, other, message);
 }
 
 /** The agent in this terminal has read all that was written to it. */
@@ -90,9 +91,9 @@ export function whyCome(desk: Pick<Desk, 'board' | 'terminals'>, terminal: Termi
 export function sendHeld(desk: Desk, { address, held = [] }: Terminal): Desk {
   if (held.length === 0) return desk;
   const freed = change(desk, address, { held: [], writes: Object.fromEntries(held.map(({ to }) => [to, 1])) });
-  return held.reduce((now, { to, text }) => {
+  return held.reduce((now, { to, text, at }) => {
     const [by, other] = [find(now, address), now.terminals.find((one) => one.address.number === to)];
-    return by === undefined || other === undefined || !hasOpened(by, other) ? now : reach(now, by, other, { from: address.number, text });
+    return by === undefined || other === undefined || !hasOpened(by, other) ? now : reach(now, by, other, { message: { from: address.number, text }, at });
   }, freed);
 }
 
@@ -102,5 +103,5 @@ export function letWrite(desk: Desk, terminal: Terminal, { to, allowed }: { read
   const [one, other] = [held.find((waits) => waits.to === to), withAnAgent(desk.terminals, to)];
   if (one === undefined) return done(desk);
   const after = change(desk, address, { held: held.filter((waits) => waits !== one), ...(allowed ? { writes: { ...writes, [to]: 1 } } : {}) });
-  return done(allowed && other !== undefined ? reach(after, terminal, other, { from: address.number, text: one.text }) : after);
+  return done(allowed && other !== undefined ? reach(after, terminal, other, { message: { from: address.number, text: one.text }, at: one.at }) : after);
 }

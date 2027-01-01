@@ -76,6 +76,17 @@ it('what its agent asks for is said of a card, where it has moved that itself, a
   expect([board, list].map((letter) => readProgramLetter(writeLetter(letter)))).toStrictEqual([board, list].map((letter) => ({ ok: true, letter })));
 });
 
+it('whoever works for another one is said to do so, and the other one that it waits for them. Its card may have gone after them', () => {
+  const at = { workflow: 'shop', stage: 'plan' };
+  const first = terminal(1, 'plan', { group: 1, movedFrom: { at }, hasFollowed: true });
+  const part = (number: number, over: Partial<Terminal>): Terminal => terminal(number, 'code', { group: 1, origin: { by: 'agent', number: 1, name: 'task 1' }, ...over });
+  const desk = deskOf([first, part(2, { state: { kind: 'working' } }), part(3, { isDone: true })]);
+  const [list, board] = [deskLetter(desk, { now: 5000, version: { number: '0', commit: 'x' }, system: 'windows', windowsBuild: null, folder: '/', agents: [] }), boardLetter(desk, 5000)];
+  expect(list.terminals.map(({ isAtWork, waitsForIts }) => [isAtWork, waitsForIts])).toStrictEqual([[undefined, true], [true, undefined], [undefined, undefined]]);
+  expect(board.cards.map(({ moved, at: where }) => [moved, where?.stage])).toStrictEqual([['after-its-agents', 'plan'], [undefined, 'code'], [undefined, 'code']]);
+  expect([list, board].map((letter) => readProgramLetter(writeLetter(letter)))).toStrictEqual([list, board].map((letter) => ({ ok: true, letter })));
+});
+
 it('where a card was before its agent has moved it is said only as long as that is there', () => {
   const from = (at: Standing['at']): string | undefined => boardLetter(deskOf([terminal(1, 'plan', { movedFrom: { at } })]), 0).cards[0]?.moved;
   expect([from({ workflow: 'shop', stage: 'code' }), from({ workflow: 'shop', stage: 'gone' }), from(null)]).toStrictEqual(['by-its-agent', undefined, 'by-its-agent']);

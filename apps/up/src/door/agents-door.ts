@@ -33,6 +33,8 @@ export interface Wish {
   /** The model and the effort it is to work with; null for what the agent has not named. */
   readonly model: string | null;
   readonly effort: string | null;
+  /** At which stage of the work it works, by its name; null when the agent has not said so. */
+  readonly stage: string | null;
   /** What the program of the agent has sent along. */
   readonly about: Readonly<Record<string, unknown>>;
 }
@@ -52,8 +54,8 @@ export interface Behind {
   /** `isGone` tells whether the one who has asked is there no more. */
   readonly open: (by: Address, wish: Wish, isGone: () => boolean) => Promise<Said>;
   readonly answer: (by: Address, word: string) => Promise<Said>;
-  /** To the terminal with this number, or to the one that has opened its own. */
-  readonly write: (by: Address, to: number | null, text: string) => Promise<Said>;
+  /** To the terminal with this number, or to the one that has opened its own. That one works at this `stage` from then on, when one is named. */
+  readonly write: (by: Address, to: number | null, text: string, stage: string | null) => Promise<Said>;
   readonly read: (by: Address) => Promise<Said>;
   /** The terminal with this number, which it has opened: when the work there is done, or at once. */
   readonly close: (by: Address, number: number, when: 'done' | 'now') => Promise<Said>;
@@ -76,11 +78,11 @@ type Reply = { readonly result: unknown } | { readonly error: { readonly code: n
 
 const { record, text, whole, word, oneOf, orMissing, listOf } = shape;
 const isLetter = record<Letter>({ id: orMissing(oneOf<number | string>(whole, text)), method: text, params: orMissing(record<Readonly<Record<string, unknown>>>({})) });
-interface OpenArguments { readonly agent: string; readonly folder: string; readonly name: string; readonly first_words?: string | undefined; readonly wait_for?: readonly string[] | undefined; readonly when_done?: 'close' | 'stay' | undefined; readonly model?: string | undefined; readonly reasoning_effort?: string | undefined }
-const asksToOpen = record<OpenArguments>({ agent: text, folder: text, name: text, first_words: orMissing(text), wait_for: orMissing(listOf(text)), when_done: orMissing(word('close', 'stay')), model: orMissing(text), reasoning_effort: orMissing(text) });
+interface OpenArguments { readonly agent: string; readonly folder: string; readonly name: string; readonly first_words?: string | undefined; readonly wait_for?: readonly string[] | undefined; readonly when_done?: 'close' | 'stay' | undefined; readonly model?: string | undefined; readonly reasoning_effort?: string | undefined; readonly stage?: string | undefined }
+const asksToOpen = record<OpenArguments>({ agent: text, folder: text, name: text, first_words: orMissing(text), wait_for: orMissing(listOf(text)), when_done: orMissing(word('close', 'stay')), model: orMissing(text), reasoning_effort: orMissing(text), stage: orMissing(text) });
 const isAbout = record<Readonly<Record<string, unknown>>>({});
 const asksToAnswer = record<{ readonly word: string }>({ word: text });
-const asksToWrite = record<{ readonly text: string; readonly to?: string | undefined }>({ text, to: orMissing(text) });
+const asksToWrite = record<{ readonly text: string; readonly to?: string | undefined; readonly stage?: string | undefined }>({ text, to: orMissing(text), stage: orMissing(text) });
 const asksToClose = record<{ readonly terminal: string; readonly how?: 'now' | 'when_done' | undefined }>({ terminal: text, how: orMissing(word('now', 'when_done')) });
 const asksToMove = record<{ readonly stage: string; readonly waits_for?: string | undefined }>({ stage: text, waits_for: orMissing(text) });
 /** As a terminal is called in what an agent reads. */
@@ -198,14 +200,14 @@ export class AgentsDoor {
   }
 
   private async _toOpen(by: Address, given: unknown, { isGone, about }: Around): Promise<Said> {
-    if (!asksToOpen(given)) return wrong('Name agent, folder and name, each as a text. first_words, model and reasoning_effort are texts too, wait_for a list of texts, and when_done is stay or close.');
-    const { agent, folder, name, first_words: words = '', wait_for: answers = [], when_done: whenDone, model = null, reasoning_effort: effort = null } = given;
-    return await this._behind.open(by, { agent, folder, name, words, answers, closes: whenDone === 'close', model, effort, about }, isGone);
+    if (!asksToOpen(given)) return wrong('Name agent, folder and name, each as a text. first_words, model, reasoning_effort and stage are texts too, wait_for a list of texts, and when_done is stay or close.');
+    const { agent, folder, name, first_words: words = '', wait_for: answers = [], when_done: whenDone, model = null, reasoning_effort: effort = null, stage = null } = given;
+    return await this._behind.open(by, { agent, folder, name, words, answers, closes: whenDone === 'close', model, effort, stage, about }, isGone);
   }
 
   private async _toWrite(by: Address, given: unknown): Promise<Said> {
     const to = asksToWrite(given) ? numberIn(given.to) : undefined;
-    return asksToWrite(given) && to !== undefined ? await this._behind.write(by, to, given.text) : wrong('Write a text. In "to" name a terminal by its number, for example t12.');
+    return asksToWrite(given) && to !== undefined ? await this._behind.write(by, to, given.text, given.stage ?? null) : wrong('Write a text. In "to" name a terminal by its number, for example t12. stage is a text too.');
   }
 
   private async _toClose(by: Address, given: unknown): Promise<Said> {

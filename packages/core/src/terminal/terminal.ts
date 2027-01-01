@@ -1,5 +1,5 @@
 import type { Chosen } from '../agent/works';
-import type { Standing } from '../board/board';
+import type { Spot, Standing } from '../board/board';
 import type { Address } from './address';
 import type { Places } from './places';
 import type { Reason } from './reason';
@@ -47,6 +47,8 @@ export interface Held {
   readonly to: number;
   readonly text: string;
   readonly since: number;
+  /** The stage where that one works from then on. */
+  readonly at?: Spot | undefined;
 }
 
 export interface Terminal {
@@ -57,6 +59,8 @@ export interface Terminal {
   readonly stands?: Standing;
   /** Where its card stood before its own agent has moved it. Null, or left out, when nobody has, or the person has done something with it since. It is written down nowhere. */
   readonly movedFrom?: Standing | null;
+  /** Its card has gone from there after those it has opened, and its agent has not said so itself. */
+  readonly hasFollowed?: boolean;
   /** Nobody has said a word there since it was opened, in no conversation. Left out when somebody has, and by every program before 0.1.10. */
   readonly isSilent?: boolean;
   /** Null, or left out, when nobody has written a name. Then the terminal is called as its agent calls the conversation. */

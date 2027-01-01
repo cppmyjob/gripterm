@@ -8,7 +8,7 @@ import { Keys } from './keys';
 const at = (number: number): Address => ({ machine: 'home', number });
 const PAGE = { policy: '', files: new Map() };
 const PAGE_KEY = 'the-key-of-the-page';
-const UNNAMED = { model: null, effort: null, about: {} };
+const UNNAMED = { model: null, effort: null, stage: null, about: {} };
 
 let link: LocalLink;
 let keys: Keys;
@@ -24,7 +24,7 @@ beforeEach(async () => {
     version: '9.9.9', agents: () => ['first-agent'], stand: ({ number }) => ({ answers: number === 1 ? ['passed'] : null, expects: number === 1 ? ['passed'] : null, closes: false, isOpened: number === 1 }),
     open: async (by: Address, wish: Wish, isGone: () => boolean) => { asked.push([by.number, wish, isGone()]); return await Promise.resolve({ text: 'It is open.', isError: false }); },
     answer: async (by: Address, word: string) => { asked.push([by.number, word]); if (word === 'broken') throw new Error('nobody thought of this'); return await Promise.resolve({ text: 'Nobody waits for that.', isError: true }); },
-    write: async (by: Address, to: number | null, text: string) => { asked.push([by.number, to, text]); return await Promise.resolve({ text: 'It gets it.', isError: false }); },
+    write: async (by: Address, to: number | null, text: string, stage: string | null) => { asked.push([by.number, to, text, ...(stage === null ? [] : [stage])]); return await Promise.resolve({ text: 'It gets it.', isError: false }); },
     close: async (by: Address, number: number, when: 'done' | 'now') => { asked.push([by.number, number, when]); return await Promise.resolve({ text: 'It is closed.', isError: false }); },
     moveTo: async (by: Address, stage: string, waitsFor: string | undefined) => { asked.push([by.number, stage, waitsFor]); return await Promise.resolve({ text: 'It is there.', isError: false }); },
     read: async (by: Address) => { asked.push([by.number, 'reads']); return await Promise.resolve({ text: 'It is slow.', isError: false }); },
@@ -85,7 +85,7 @@ describe('an agent that opens a terminal', () => {
   });
 
   it('hears it when these are no texts', async () => {
-    expect(JSON.stringify(await call('open_terminal', { ...NEEDED, model: 7 }))).toContain('first_words, model and reasoning_effort are texts too');
+    expect(JSON.stringify(await call('open_terminal', { ...NEEDED, model: 7 }))).toContain('first_words, model, reasoning_effort and stage are texts too');
     expect(asked).toStrictEqual([]);
   });
 });
@@ -151,6 +151,13 @@ describe('what an agent hears there', () => {
     expect(asked).toStrictEqual([[1, 12, 'done'], [1, 12, 'done'], [1, 12, 'now']]);
   });
 
+  it('whoever works for it can work at a stage of its own, by the name of that', async () => {
+    await call('open_terminal', { agent: 'first-agent', folder: '/tests', name: 'the test', stage: 'Test' });
+    await call('send_message', { text: 'Once more', to: 't2', stage: 'Review' });
+    expect(asked).toMatchObject([[1, { name: 'the test', stage: 'Test' }, false], [1, 2, 'Once more', 'Review']]);
+    expect([await call('open_terminal', { agent: 'first-agent', folder: '/tests', name: 'x', stage: 7 }), await call('send_message', { text: 'x', stage: 7 })]).toMatchObject([{ result: { isError: true } }, { result: { isError: true } }]);
+  });
+
   it('a card goes to the stage that is named, and waits there for somebody when that is said', async () => {
     for (const args of [{ stage: 'Code' }, { stage: 'Test', waits_for: 'QA' }]) expect(await call('move_to_stage', args)).toMatchObject({ result: { isError: false, content: [{ text: 'It is there.' }] } });
     for (const args of [{}, { stage: 7 }, { stage: 'Code', waits_for: ['QA'] }]) expect(await call('move_to_stage', args)).toMatchObject({ result: { isError: true, content: [{ text: 'Name the stage. waits_for is a text too.' }] } });
@@ -158,8 +165,8 @@ describe('what an agent hears there', () => {
   });
 
   it('is what a call has to look like when it is another one', async () => {
-    expect(await call('open_terminal', { agent: 'first-agent' })).toMatchObject({ result: { isError: true, content: [{ text: 'Name agent, folder and name, each as a text. first_words, model and reasoning_effort are texts too, wait_for a list of texts, and when_done is stay or close.' }] } });
-    for (const args of [{}, { text: 'x', to: 'the test' }, { text: 'x', to: 12 }]) expect(await call('send_message', args)).toMatchObject({ result: { isError: true, content: [{ text: 'Write a text. In "to" name a terminal by its number, for example t12.' }] } });
+    expect(await call('open_terminal', { agent: 'first-agent' })).toMatchObject({ result: { isError: true, content: [{ text: 'Name agent, folder and name, each as a text. first_words, model, reasoning_effort and stage are texts too, wait_for a list of texts, and when_done is stay or close.' }] } });
+    for (const args of [{}, { text: 'x', to: 'the test' }, { text: 'x', to: 12 }]) expect(await call('send_message', args)).toMatchObject({ result: { isError: true, content: [{ text: 'Write a text. In "to" name a terminal by its number, for example t12. stage is a text too.' }] } });
     expect(await call('answer', {})).toMatchObject({ result: { isError: true, content: [{ text: 'Name the word.' }] } });
     for (const args of [{}, { terminal: 'the test' }, { terminal: 't12', how: 'soon' }]) expect(await call('close_terminal', args)).toMatchObject({ result: { isError: true, content: [{ text: 'Name the terminal by its number, for example t12. how is when_done or now.' }] } });
     expect(await call('close_everything', {})).toMatchObject({ error: { code: -32_602, message: 'There is no tool "close_everything".' } });

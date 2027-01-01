@@ -51,8 +51,8 @@ export interface CardView {
   readonly offers: boolean;
   /** Left out when its agent asks for nothing. */
   readonly wish?: WishView | undefined;
-  /** Its own agent has put it there the last, and the person can have it back where it was. Left out when that is not so. */
-  readonly moved?: 'by-its-agent' | undefined;
+  /** Its own agent has put it there the last, or it has gone there after those that one has opened. The person can have it back where it was. Left out when that is not so. */
+  readonly moved?: 'after-its-agents' | 'by-its-agent' | undefined;
   /** Null for a terminal in the list: the desk says what it does. */
   readonly closed: ClosedView | null;
 }
@@ -94,7 +94,7 @@ const workflow = record<WorkflowView>({ name: text, agentsMove: yesOrNo, people:
 export const isBoardLetter: Check<BoardLetter> = record<BoardLetter>({
   kind: word('board'),
   lanes: listOf(record<LaneView>({ id: text, workflow: orNull(workflow), wrong: orNull(record<Wrong>({ why: text, line: orNull(whole) })) })),
-  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, wish: orMissing(record<WishView>({ stage: text, forMs: count, isKnown: yesOrNo })), moved: orMissing(word('by-its-agent')), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, isLost: yesOrNo })) })),
+  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, wish: orMissing(record<WishView>({ stage: text, forMs: count, isKnown: yesOrNo })), moved: orMissing(word('after-its-agents', 'by-its-agent')), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, isLost: yesOrNo })) })),
   canUndo: yesOrNo,
 });
 
@@ -122,7 +122,7 @@ export function boardLetter(desk: Desk, now: number): BoardLetter {
   const { lanes, closed, steps } = boardOf(desk);
   const all = new Map<number, Wanted>([
     ...closed.map(({ address: { machine, number }, name, agent, note = null, closedAt, stands, isLost = false }) => [number, { address: { machine, number }, stands, closed: { name, agent, note, forMs: Math.max(0, now - closedAt), isLost } }] as const),
-    ...desk.terminals.map(({ address: where, stands = { at: null }, movedFrom = null }) => [where.number, { address: where, stands, ...(canGoBack(lanes, movedFrom) ? { moved: 'by-its-agent' as const } : {}), closed: null }] as const),
+    ...desk.terminals.map(({ address: where, stands = { at: null }, movedFrom = null, hasFollowed = false }) => [where.number, { address: where, stands, ...(canGoBack(lanes, movedFrom) ? { moved: hasFollowed ? 'after-its-agents' as const : 'by-its-agent' as const } : {}), closed: null }] as const),
   ]);
   const cards = inOrder(desk).flatMap((number) => { const card = all.get(number); return card === undefined ? [] : [cardView(lanes, card, now)]; });
   return { kind: 'board', lanes: lanes.map(({ id, workflow: read, wrong }) => ({ id, workflow: read === null ? null : workflowView(read), wrong })), cards, canUndo: steps.length > 0 };

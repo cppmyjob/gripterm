@@ -1,12 +1,12 @@
 import type { Deed } from '../command/command';
 import type { Desk } from '../desk/desk';
-import { groupOf } from '../desk/groups';
+import { groupOf, isUnder } from '../desk/groups';
 import { withChange } from '../desk/leaving';
 import { NOT_HERE, type Outcome, done, refused } from '../desk/outcome';
 import { withPart } from '../desk/took-part';
 import type { Address } from '../terminal/address';
 import { type Found, type Spot, type Standing, findSpot } from './board';
-import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameSpot, isSameStanding, onBoard, terminalWith, withPlaceBefore, withTheirPlace, withoutClosed } from './cards';
+import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameSpot, isSameStanding, onBoard, terminalWith, withLastWord, withPlaceBefore, withStanding, withTheirPlace, withoutClosed } from './cards';
 import { withCardStep } from './steps';
 import { asWho, handedTo, notWaitingFor, waitingFor } from './turn';
 import { asAllowed, isAskedFor } from './wish';
@@ -30,8 +30,9 @@ function withTheirs(desk: Desk, number: number): Desk {
 }
 
 /** A closed one goes when its work is done there and nobody is waited for. */
-function moved(desk: Desk, number: number, { closed }: OnBoard, stands: Standing): Desk {
-  const there = withTheirs(withTheirPlace(desk, number, stands), number);
+function moved(desk: Desk, number: number, { closed, stands: before }: OnBoard, stands: Standing): Desk {
+  const said = isSameSpot(before, stands) ? desk : withLastWord(desk, number);
+  const there = withTheirs(withTheirPlace(said, number, stands), number);
   return closed !== null && isDoneAt(desk, stands) ? withoutClosed(there, number) : there;
 }
 
@@ -63,11 +64,21 @@ function standing(desk: Desk, card: OnBoard, { at: wanted, who }: Placing, now: 
   return { stands: isAskedFor(card.stands, found) ? asAllowed(stands, card.stands, who, now) : offering(card.stands, stands, found) };
 }
 
+/** The person says at which stage one works that stands below another: its line stands there, and its terminal does not hear of it. */
+function placePart(desk: Desk, { terminal: { number }, at }: Placing): Outcome {
+  const found = findSpot(boardOf(desk).lanes, at);
+  if (at !== null && found === null) return refused('This stage is not there any more.');
+  const stands = found === null ? { at: null } : { at: found.at, leads: true };
+  return done(isSameStanding(onBoard(desk, number)?.stands ?? { at: null }, stands) ? desk : withCardStep(desk, withStanding(desk, number, stands), number, stands));
+}
+
 /** The person puts a card at a stage, or in no workflow, before another one and with somebody else when they say so. */
 export function place(desk: Desk, deed: Placing, now: number): Outcome {
   const { terminal, terminal: { number }, before } = deed;
   const card = cardAt(desk, terminal);
   if (card === null) return refused(NOT_HERE);
+  const live = terminalWith(desk, number);
+  if (live !== undefined && isUnder(desk.terminals, live)) return placePart(desk, deed);
   const there = standing(desk, card, deed, now);
   if ('refused' in there) return refused(there.refused);
   const { stands } = there;
