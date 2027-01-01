@@ -56,7 +56,8 @@ export class CardMenu {
     if (card.terminal === null) return [{ words: 'Take it off the board', act: () => { void this._moves.takeOff(card); } }];
     return [
       ...(card.at === null ? [] : [{ words: 'In no workflow', act: (): void => { this._put(card, null); } }]),
-      { words: 'Close the terminal', more: keysOf('Alt+X'), act: () => { this._moves.close(card); } },
+      // Above a terminal stands a button for that.
+      ...(this._board.isWanted() ? [{ words: 'Close the terminal', more: keysOf('Alt+X'), act: (): void => { this._moves.close(card); } }] : []),
     ];
   }
 

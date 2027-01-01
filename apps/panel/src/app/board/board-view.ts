@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import type { Address } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { bringsFiles } from '../files/carried';
-import { Keys } from '../look/this-system';
 import { Sizes } from '../settings/sizes';
 import { isFirst } from '../terminals/presses';
 import { Board } from './board';
@@ -14,9 +13,10 @@ import { Carry } from './carry';
 import { Flows } from './flows';
 import { glides } from './glide';
 import { Lane } from './lane';
-import { Menu, MenuList } from './menu';
+import { Menu } from './menu';
 import { Moves } from './moves';
 import { NewWorkflow } from './new-workflow';
+import { Note } from './note';
 import { WorkflowFile } from './workflow-file';
 
 const many = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`;
@@ -25,7 +25,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
 @Component({
   selector: 'g-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardView, Keys, Lane, MenuList, NewWorkflow, WorkflowFile],
+  imports: [CardView, Lane, NewWorkflow, Note, WorkflowFile],
   template: `
     <div class="rolls" #rolls (scroll)="board.scrolledTo = rolls.scrollTop">
       <div class="tools"><h2>Board</h2><p>{{ counts() }}</p>@if (awaited(); as whom) { <button type="button" class="quiet" title="From one to the next" (click)="isFirst($event) && toNextAwaited()">You wait for {{ whom }}</button> }@if (!isBringing()) { <button type="button" class="main" title="Write its stages, paste a text that has them, or open a file" (click)="isFirst($event) && bringing.isWanted.set(true)">New workflow</button> }</div>
@@ -41,10 +41,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
     @if (shown(); as lane) { <g-workflow-file [lane]="lane" /> }
     @if (carry.target()?.gap; as gap) { <i class="gap" [style.left.px]="gap.left / scale()" [style.top.px]="gap.top / scale()" [style.width.px]="gap.width / scale()" [style.height.px]="gap.height / scale()"></i> }
     @if (carry.ghost(); as ghost) { <g-card class="ghost" aria-hidden="true" [card]="ghost.card" [style.left.px]="ghost.left / scale()" [style.top.px]="ghost.top / scale()" [style.width.px]="ghost.width / scale()" /> }
-    @if (moves.note(); as note) {
-      <p class="note" role="status"><span>{{ note.words }}</span>@if (note.canUndo) { <button type="button" (mousedown)="$event.preventDefault()" (click)="isFirst($event) && moves.undo()">Undo <kbd>{{ 'Alt+Z' | keys }}</kbd></button> }</p>
-    }
-    @if (menu.asked(); as asked) { <g-menu [asked]="asked" [scale]="scale()" /> }
+    <g-note />
   `,
   styles: `
     :host { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--base); outline: 0; isolation: isolate; }
@@ -66,9 +63,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
     .gap { position: fixed; z-index: 1; border-radius: 2px; background: var(--ink); pointer-events: none; }
     .ghost { position: fixed; z-index: 2; margin: 0; cursor: grabbing; pointer-events: none; rotate: 1.5deg; box-shadow: 0 16px 34px #000c; }
     :host(:has(.ghost)) { cursor: grabbing; }
-    .note { position: absolute; z-index: 1; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 12px; max-width: min(460px, calc(100% - 32px)); min-height: 42px; padding: 6px 6px 6px 14px; border-radius: 8px; background: var(--field); color: var(--ink); font-size: 14px; box-shadow: 0 8px 22px #0009; }
-    .note:not(:has(button)) { padding-right: 14px; border-left: 3px solid var(--ink); }
-    .note button { flex: none; background: var(--pick); }
+    g-note { position: absolute; right: 16px; bottom: 14px; max-width: calc(100% - 32px); }
   `,
   host: {
     role: 'region', tabindex: '-1', 'aria-label': 'Board',

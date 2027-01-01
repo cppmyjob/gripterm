@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
-import { type Address, type Deed, groupOf, keyOf, mainsOf, needsThePerson, reasonShown, sameAddress, stepFrom } from '@gripterm/core';
-import type { AgentView, DeskLetter, FolderChoice, ProgramLetter, TerminalView } from '@gripterm/protocol';
+import { type Address, type Deed, LEAVES_AFTER_MS, groupOf, keyOf, mainsOf, needsThePerson, reasonShown, sameAddress, stepFrom } from '@gripterm/core';
+import type { AgentView, DeskLetter, FolderChoice, LeavingView, ProgramLetter, TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { system } from '../look/this-system';
 
@@ -79,6 +79,11 @@ export class Desk {
   /** So many messages the person has sent since they have come to the terminal in front. */
   public get sent(): number {
     return this._sent;
+  }
+
+  /** When this one was closed, by the clock of this page. */
+  public closedAt({ leftMs }: LeavingView): number {
+    return this._heardAt() + leftMs - LEAVES_AFTER_MS;
   }
 
   public choose(address: Address): void {

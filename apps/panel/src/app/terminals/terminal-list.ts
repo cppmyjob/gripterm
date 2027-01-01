@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, type ElementRef, computed, inject, linkedSignal, output, signal, viewChildren } from '@angular/core';
 import { type Address, groupOf, isUnder, keyOf, movedTo, needsThePerson, reasonShown, sameAddress } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
+import { Board } from '../board/board';
 import { Desk } from '../desk/desk';
 import { IntoSight } from './into-sight';
 import { isFirst } from './presses';
@@ -43,8 +44,11 @@ interface Offers {
               <span class="agent">{{ agent.title }}</span>
             }
             <span class="says">
-              <span class="state">{{ number > 0 ? says.word : inOneRow(says.word) }}</span>
-              @if (terminal.note; as note) { <span class="note">{{ note }}</span> }
+              <span class="now">
+                <span class="state">{{ number > 0 ? says.word : inOneRow(says.word) }}</span>
+                @if (number > 0) { @if (stages().get(terminal.address.number); as stage) { <span class="at" [title]="'It stands at \u201C' + stage + '\u201D'"><em>{{ stage }}</em></span> } }
+                @if (terminal.note; as note) { <span class="note">{{ note }}</span> }
+              </span>
               @if (number > 0 && terminal.works !== null) { <span class="works" [title]="startedWith(terminal)">{{ terminal.works }}</span> }
             </span>
             <span class="time">{{ says.time }}</span>
@@ -94,11 +98,15 @@ interface Offers {
     .name { grid-area: name; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .agent { grid-area: agent; color: var(--dim); font-size: 12px; }
     .mark { align-self: center; justify-self: end; min-width: 24px; padding: 0 4px; border-radius: 4px; font: 700 10.5px/17px var(--text); letter-spacing: 0.02em; text-align: center; }
-    /* One line. The note is what gives way when there is little room, and goes when there is hardly any. */
-    .says { grid-area: state; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; height: 19px; overflow: hidden; }
+    /* One line. Whatever has no room there falls into a second one, which nobody sees: the model first, then the stage, and the note when there is hardly any. */
+    .says, .now, .at { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; height: 19px; overflow: hidden; }
+    .says { grid-area: state; }
+    .now { max-width: 100%; }
     .state { max-width: 100%; overflow: hidden; color: var(--idle); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-    .note { flex: 1 1 48px; max-width: max-content; padding: 1px 6px; overflow: hidden; border-radius: 4px; background: #ffffff1c; font: 400 12px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
-    /* It stands behind the note, so it is the first to go when there is no room for both. */
+    .at { flex: 1 1 0; column-gap: 0; max-width: max-content; }
+    .at::before { width: 0; content: ""; }
+    .at em { flex: 1 1 32px; max-width: max-content; overflow: hidden; color: var(--dim); font-size: 12.5px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+    .note { flex: 1000 1 48px; max-width: max-content; padding: 1px 6px; overflow: hidden; border-radius: 4px; background: #ffffff1c; font: 400 12px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
     .works { color: var(--dim); font-size: 12.5px; white-space: nowrap; }
     /* A row of its own only when there are any. */
     .words { grid-area: 3 / 2 / auto / -1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--dim); font: 400 12.5px/1.35 var(--text); overflow-wrap: anywhere; }
@@ -110,7 +118,8 @@ interface Offers {
     li:has(+ .under):not(.under) .row { padding-bottom: 5px; }
     .under:not(:has(+ .under)) .row { padding-bottom: 9px; }
     .under .name { font-size: 13.5px; font-weight: 500; }
-    .under .says { flex-wrap: nowrap; height: auto; max-width: 150px; }
+    .under :is(.says, .now) { flex-wrap: nowrap; height: auto; }
+    .under .says { max-width: 150px; }
     .under .words { grid-area: 2 / 3 / auto / -1; }
     .under .hears { grid-column: 3 / -1; }
     [data-state=working] .state, [data-state=starting] .state, [data-state=background] .state { color: var(--work); }
@@ -170,9 +179,12 @@ export class TerminalList {
     source: () => ({ now: this._offers(), waits: this._isMoving() }),
     computation: ({ now, waits }, before) => (waits && before !== undefined ? before.value : now),
   });
+  /** At which stage of its workflow each of them stands, by its number. */
+  protected readonly stages = computed(() => new Map(this._board.cards().flatMap((card) => { const stage = this._board.stageOf(card); return stage === null ? [] : [[card.number, stage.name] as const]; })));
   /** Above which row the dragged terminal would go, counted from the top; null when it would stay where it is, or cannot go there. */
   protected readonly gap = computed(() => this._place());
 
+  private readonly _board = inject(Board);
   private readonly _rows = viewChildren<ElementRef<HTMLElement>>('row');
   private readonly _lifted = signal<Address | null>(null);
   private readonly _place = signal<number | null>(null);

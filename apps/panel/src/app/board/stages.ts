@@ -1,0 +1,144 @@
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, inject, signal, untracked } from '@angular/core';
+import { isSameName } from '@gripterm/core';
+import { Desk } from '../desk/desk';
+import { isFirst } from '../terminals/presses';
+import { howLong } from '../terminals/words';
+import { Board } from './board';
+import { CardMenu } from './card-menu';
+import type { Card } from './cards';
+import { Menu } from './menu';
+import { Moves } from './moves';
+import { Naming } from './naming';
+import { Offer } from './offer';
+import { Offers } from './offers';
+
+/**
+ * The stages of the work above its terminal: where it stands, and whom the person waits for. A
+ * press moves it there. It is there for every terminal as soon as there is one workflow, so none
+ * of them gets another size when somebody goes from one to the next. What has more to say opens
+ * over the terminal, and that keeps its size too.
+ */
+@Component({
+  selector: 'g-stages',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Naming, Offer],
+  template: `
+    @if (card(); as card) {
+      <nav [attr.aria-label]="flow() === null ? 'Stages' : 'Stages of ' + flow()?.name" (mousedown)="$event.preventDefault()">
+        @if (flow(); as flow) {
+          <span class="flow" [title]="flow.name">{{ flow.name }}</span>
+          <ol>
+            @for (stage of flow.stages; track stage.id; let place = $index) {
+              <li [class.far]="place < now() - 1 || place > now() + 1"><button type="button" [class.optional]="stage.optional" [attr.aria-current]="place === now() ? 'step' : null" [disabled]="isBelow()" [title]="hintFor(stage.name, place === now())" (click)="isFirst($event) && go(card, stage.id, $event)">{{ stage.name }}</button></li>
+            }
+          </ol>
+        } @else {
+          <span class="flow">{{ card.isGone ? 'Its stage is gone' : 'In no workflow' }}</span>
+          <button type="button" aria-haspopup="menu" [disabled]="isBelow()" [title]="isBelow() ? hintFor('', false) : 'To one of the workflows on the board'" (click)="isFirst($event) && ask(card, $event)">Put on a stage</button>
+        }
+        @if (isOffered()) { <button type="button" class="tell" [attr.aria-expanded]="isOpen()" title="The words of this stage for its agent" (click)="isFirst($event) && turn(card)">Tell the agent?</button> }
+        <div role="group" aria-label="Whom it waits for">
+          <span>Waits for</span>
+          <p>@for (one of awaited(); track one.who) { <button type="button" class="person" [attr.aria-pressed]="one.time !== null" [title]="one.time === null ? 'Press it when the next turn is that of ' + one.who : 'Press it when that has come. Then it is with you again'" (click)="isFirst($event) && moves.waitFor(card, one.who, one.time !== null)">{{ one.who }}@if (one.time !== null) { <time>{{ one.time }}</time> }</button> }</p>
+          <button type="button" title="Somebody or something else: a release, another ticket" aria-label="Waits for somebody or something else" (click)="isFirst($event) && moves.askWhat(card)">{{ awaited().length === 0 ? 'somebody…' : '…' }}</button>
+        </div>
+      </nav>
+      @if (naming(); as asked) { <section><g-naming [asked]="asked" /></section> } @else if (isUnfolded()) { <section><g-offer [card]="card" /></section> }
+    }
+  `,
+  styleUrl: './stages.css',
+  host: { '[class.open]': 'isUnfolded()', '(keydown.escape)': 'isOpen.set(false)' },
+})
+export class Stages {
+  protected readonly moves = inject(Moves);
+  protected readonly isFirst = isFirst;
+  /** The card of the terminal in front. For one that stands below another it is the card of that one: they are one piece of work. */
+  protected readonly card = computed(() => this._board.find(this._desk.group()[0]?.address.number ?? null));
+  protected readonly isBelow = computed(() => this._desk.group()[0] !== this._desk.chosen());
+  protected readonly flow = computed(() => this._board.lanes().find(({ id }) => id === this.card()?.at?.workflow)?.workflow ?? null);
+  /** At which of the stages it is. */
+  protected readonly now = computed(() => this.flow()?.stages.findIndex(({ id }) => id === this.card()?.at?.stage) ?? -1);
+  /** Those who take part, and whoever else is waited for. Null is nobody waits for them. */
+  protected readonly awaited = computed(() => {
+    const [awaits, people] = [this.card()?.awaits ?? [], this.flow()?.people ?? []];
+    const others = awaits.map(({ who }) => who).filter((who) => !people.some((one) => isSameName(one, who)));
+    return [...people, ...others].map((who) => { const one = awaits.find((each) => isSameName(each.who, who)); return { who, time: one === undefined ? null : howLong(one.forMs + this._board.passed()) }; });
+  });
+  /** The words of its stage are offered. They are said only when somebody presses. */
+  protected readonly isOffered = computed(() => { const card = this.card(); return card !== null && !this.isBelow() && this._offers.wordsFor(card) !== null; });
+  protected readonly isOpen = signal(false);
+  /** On the board it is asked in the card. */
+  protected readonly naming = computed(() => { const naming = this.moves.naming(); return naming !== null && !this._board.isWanted() && naming.card.number === this.card()?.number ? naming : null; });
+
+  /** Something to write in lies over the terminal. */
+  protected readonly isUnfolded = computed(() => this.naming() !== null || (this.isOpen() && this.isOffered()));
+
+  private readonly _board = inject(Board);
+  private readonly _desk = inject(Desk);
+  private readonly _cardMenu = inject(CardMenu);
+  private readonly _menu = inject(Menu);
+  private readonly _offers = inject(Offers);
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** Which card it is, where it stands and with whom. */
+  private readonly _stand = computed(() => { const card = this.card(); return [`${card?.number} ${card?.at?.workflow}/${card?.at?.stage}`, ...(card?.awaits ?? []).map(({ who }) => who)].join('\n'); });
+  /** Where the person is: on the board, or in a terminal they have gone to. */
+  private readonly _whereabouts = computed(() => `${this._board.isWanted()} ${this._desk.choices()}`);
+
+  constructor() {
+    // Whatever was begun here has come to an end when they are somewhere else.
+    let before = untracked(this._whereabouts);
+    effect(() => {
+      const now = this._whereabouts();
+      if (now !== before) untracked(() => { this._leave(); });
+      before = now;
+    });
+    // The words of one stage are not those of the next.
+    effect(() => {
+      this._stand();
+      this.isOpen.set(false);
+    });
+    // Of many stages and many people those are seen that it is about.
+    afterRenderEffect(() => {
+      this._stand();
+      for (const one of ['[aria-current]', '[aria-pressed=true]']) this._host.querySelector(one)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    });
+    // Whoever has opened it writes there. Escape is not for the agent then: that would stop its work.
+    afterRenderEffect(() => { if (this.isOpen()) this._host.querySelector<HTMLElement>('g-offer input')?.focus(); });
+    // On the board its card takes the keyboard, and here the agent.
+    afterRenderEffect(() => {
+      const terminal = this._desk.chosen();
+      if (terminal === null || this._board.isWanted() || this._board.wantsKeys() !== this.card()?.number) return;
+      this._board.wantsKeys.set(null);
+      this._desk.choose(terminal.address);
+    });
+  }
+
+  protected hintFor(stage: string, isHere: boolean): string {
+    if (this.isBelow()) return `This one works for \u201C${this._desk.group()[0]?.name}\u201D, and stands where that stands`;
+    return isHere ? 'It is here. Press it for all that can be done with its card' : `Press it to move the terminal to \u201C${stage}\u201D`;
+  }
+
+  /** To that stage, or to all that can be done with the card when it stands there already. */
+  protected go(card: Card, stage: string, event: Event): void {
+    if (card.at === null || card.at.stage === stage) { this.ask(card, event); return; }
+    this._board.wantsKeys.set(card.number);
+    void this.moves.put(card, { at: { workflow: card.at.workflow, stage } });
+  }
+
+  protected ask(card: Card, { currentTarget }: Event): void {
+    this._cardMenu.ask(card, currentTarget as Element);
+  }
+
+  /** The words of the stage unfold, or the keyboard is with the agent again. What was asked before lay in the same place. */
+  protected turn({ number }: Card): void {
+    this.moves.forget();
+    this.isOpen.update((isOpen) => !isOpen);
+    if (!this.isOpen()) this._board.wantsKeys.set(number);
+  }
+
+  private _leave(): void {
+    this.isOpen.set(false);
+    this._menu.asked.set(null);
+    this.moves.forget();
+  }
+}

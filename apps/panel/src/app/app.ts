@@ -8,9 +8,11 @@ import { ByKeys } from './board/by-keys';
 import { CardMenu } from './board/card-menu';
 import { Carry } from './board/carry';
 import { Flows } from './board/flows';
-import { Menu } from './board/menu';
+import { Menu, MenuList } from './board/menu';
 import { Moves } from './board/moves';
+import { Note } from './board/note';
 import { Offers } from './board/offers';
+import { Stages } from './board/stages';
 import { CONNECTION } from './connection/connection';
 import { Questions } from './connection/questions';
 import { Desk } from './desk/desk';
@@ -58,7 +60,7 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
 @Component({
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BoardView, CloseQuestion, FileMenuList, FilesPanel, Keys, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
+  imports: [BoardView, CloseQuestion, FileMenuList, FilesPanel, Keys, LeavingOnes, MenuList, NewTerminal, Note, ScreenView, SettingsPanel, Stages, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
   providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, Desk, Doing, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -73,6 +75,8 @@ export class App {
   protected readonly attention = inject(Attention);
   protected readonly which = inject(WhichFile);
   protected readonly menu = inject(FileMenu);
+  /** What can be done with a card or a workflow. */
+  protected readonly aboutCards = inject(Menu);
   protected readonly leads = inject(Leads);
   protected readonly notice = inject(Notice);
   protected readonly errands = inject(Errands);
@@ -106,7 +110,7 @@ export class App {
     rename: () => { this.doing.begin('name'); },
     close: () => { this.askToClose(); },
     'close-finished': () => { this._withTheChosen((terminal) => { this.closeFinished(terminal); }); },
-    'bring-back': () => { const last = this.desk.returning().at(-1); if (last !== undefined) void this.bringBack(last.address); },
+    'bring-back': () => { this._takeBack(); },
     move: ({ way }) => { this.desk.step(way); },
     files: () => { this.showFiles(!this.files().open); },
     'full-width': () => { this._turnWidth(); },
@@ -127,7 +131,7 @@ export class App {
 
   /** A key that has nothing to do now is for the agent. */
   private readonly _isIdle: Readonly<Partial<Record<Action['kind'], () => boolean>>> = {
-    'bring-back': () => this.desk.returning().length === 0,
+    'bring-back': () => this.desk.returning().length === 0 && !this._moves.isLast(),
     'close-finished': () => this.desk.finished().length === 0,
     dismiss: () => !this.desk.canDismiss() || this.doing.creating(),
   };
@@ -257,6 +261,12 @@ export class App {
   protected take(event: DragEvent): void {
     if (carries(event)) void this._handOver.give(carried(event));
     else if (bringsFiles(event)) void this._handOver.bring([...event.dataTransfer?.files ?? []]);
+  }
+
+  private _takeBack(): void {
+    const last = this.desk.returning().at(-1);
+    if (this._moves.isLast()) void this._moves.undo();
+    else if (last !== undefined) void this.bringBack(last.address);
   }
 
   /** Whoever closes a busy one wants it to stop now. It may have become free while they were asked. */

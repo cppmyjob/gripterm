@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked } from '@angular/core';
 import { type Address, keyOf } from '@gripterm/core';
 import type { LeavingView } from '@gripterm/protocol';
+import { Moves } from '../board/moves';
 import { Desk } from '../desk/desk';
 import { Keys } from '../look/this-system';
 
@@ -59,8 +60,9 @@ export class LeavingOnes {
     return all.filter((one, place) => all.findIndex((other) => isWith(one, other)) === place).slice(0, MOST).map((one) => ({ one, count: all.filter((other) => isWith(one, other)).length }));
   });
 
-  /** The key brings this one back. */
-  protected readonly next = computed(() => (this.onBoard() ? undefined : this.shown().find(({ one }) => one.isOver !== true)?.one));
+  /** The key brings this one back, unless something has been done with a card since. */
+  protected readonly next = computed(() => (this.onBoard() || this._moves.isLast() ? undefined : this.shown().find(({ one }) => one.isOver !== true)?.one));
 
   private readonly _desk = inject(Desk);
+  private readonly _moves = inject(Moves);
 }

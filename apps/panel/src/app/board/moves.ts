@@ -29,6 +29,8 @@ export interface Unnamed {
 @Injectable()
 export class Moves {
   public readonly note = computed(() => { const note = this._note(); return note !== null && this._desk.clock().now - note.at < SHOWN_FOR_MS ? note : null; });
+  /** In a terminal the key takes back what has happened the last, a step with a card or the closing of a terminal, and only what somebody can read there. This tells that it is the step. */
+  public readonly isLast = computed(() => { const [note, closed] = [this.note(), this._desk.returning().at(-1)]; return note?.canUndo === true && (closed === undefined || note.at > this._desk.closedAt(closed)); });
   /** The terminal of this card is in the middle of something, and the person is asked whether it shall really be closed. */
   public readonly asking = signal<number | null>(null);
   public readonly naming = signal<Unnamed | null>(null);
@@ -60,8 +62,8 @@ export class Moves {
       if (this._board.find(card.number) === null) return `${nameOf(card)} is done, and leaves the board`;
       return `${nameOf(card)} ${isOver ? `does not wait for ${who} any more` : `waits for ${this._called(card, who)}`}`;
     });
-    // It may stand in another column now. Whoever writes about another one already is left alone.
-    if ((this.naming()?.card.number ?? card.number) === card.number) this._board.wantsKeys.set(card.number);
+    // It may stand in another column now. Whoever writes what one waits for is left alone.
+    if (this.naming() === null) this._board.wantsKeys.set(card.number);
     return isDone;
   }
 

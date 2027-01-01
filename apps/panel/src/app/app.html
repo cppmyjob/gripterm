@@ -24,6 +24,7 @@
     @if (desk.chosen(); as terminal) {
       <g-terminal-head [terminal]="terminal" [writing]="doing.writing()" (write)="doing.begin($event)" (written)="writeDown($event)" (closing)="askToClose()" />
     }
+    @if (board.lanes().length > 0 && desk.chosen() !== null) { <g-stages /> }
     <g-screen-view [listens]="doing.talking() && ended() === null" />
     @if (ended(); as state) {
       <g-stopped-bar [state]="state" [free]="doing.talking()" (restart)="restart($event)" (closing)="askToClose()" />
@@ -42,7 +43,10 @@
 
 @if (notice.words() !== null) { <p class="notice" role="alert">{{ notice.words() }}</p> }
 
-<g-leaving-ones [onBoard]="doing.onBoard()" [class.below]="doing.now() === 'close'" (back)="bringBack($event)" />
+<div class="corner">
+  @if (!doing.onBoard()) { <g-note /> }
+  <g-leaving-ones [onBoard]="doing.onBoard()" [class.below]="doing.now() === 'close'" (back)="bringBack($event)" />
+</div>
 
 @if (hasFiles()) {
   <g-files [attr.inert]="doing.onBoard() ? '' : null" [wide]="doing.wide()" (focusin)="attention.entered($event)" (pointerdown)="doing.adjusting.set(false)" (done)="showFiles(false)" />
@@ -51,6 +55,8 @@
 @if (menu.asked() !== null) { <g-file-menu [scale]="rest()" /> }
 
 @if (which.asked() !== null) { <g-which-file [scale]="rest()" /> }
+
+@if (aboutCards.asked(); as asked) { <g-menu [asked]="asked" [scale]="rest()" /> }
 
 @if (doing.adjusting()) { <g-settings (done)="doing.adjusting.set(false)" /> }
 

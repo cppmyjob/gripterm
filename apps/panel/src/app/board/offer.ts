@@ -21,10 +21,10 @@ const FIRST: Readonly<Partial<Record<TerminalState['kind'], string>>> = {
   selector: 'g-offer',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <form (submit)="$event.preventDefault(); canSend() && offers.send(card())" (keydown.escape)="board.wantsKeys.set(card().number)">
+    <form (submit)="$event.preventDefault(); canSend() && send()" (keydown.escape)="giveBack()">
       <label [attr.for]="'tell-' + card().number">Tell the agent?</label>
       <input #field [id]="'tell-' + card().number" autocomplete="off" spellcheck="false" [maxLength]="most" [value]="words()" (input)="offers.write(card(), field.value)">
-      <button type="submit" class="main" [disabled]="!canSend()">{{ offers.isUnderWay(card()) ? 'Sending…' : 'Send' }}</button><button type="button" class="quiet" (click)="isFirst($event) && offers.drop(card())">Not now</button>
+      <button type="submit" class="main" [disabled]="!canSend()">{{ offers.isUnderWay(card()) ? 'Sending…' : 'Send' }}</button><button type="button" class="quiet" (click)="isFirst($event) && drop()">Not now</button>
       @if (says(); as words) { <p role="status">{{ words }}</p> }
     </form>
   `,
@@ -40,7 +40,6 @@ const FIRST: Readonly<Partial<Record<TerminalState['kind'], string>>> = {
 export class Offer {
   public readonly card = input.required<Card>();
 
-  protected readonly board = inject(Board);
   protected readonly offers = inject(Offers);
   protected readonly isFirst = isFirst;
   protected readonly most = MOST_SIGNS;
@@ -48,6 +47,22 @@ export class Offer {
   protected readonly canSend = computed(() => this._first() === null && this.words().trim() !== '' && !this.offers.isUnderWay(this.card()));
   protected readonly says = computed(() => this.offers.whyStill(this.card()) ?? this._first());
 
+  private readonly _board = inject(Board);
   /** Why its agent hears nothing now; null when it does. */
   private readonly _first = computed(() => FIRST[this.card().terminal?.state.kind ?? 'stopped'] ?? null);
+
+  protected send(): void {
+    void this.offers.send(this.card());
+    this.giveBack();
+  }
+
+  protected drop(): void {
+    this.offers.drop(this.card());
+    this.giveBack();
+  }
+
+  /** The person goes on with the card, or with its agent. */
+  protected giveBack(): void {
+    this._board.wantsKeys.set(this.card().number);
+  }
 }
