@@ -47,7 +47,7 @@ export class WhichFile {
     }
   `,
   styles: `
-    section { position: fixed; z-index: 3; display: grid; max-width: 560px; max-height: 50vh; overflow-y: auto; padding: 6px; border: 1px solid var(--bar); border-radius: 8px; background: var(--side); box-shadow: 0 8px 24px #0009; }
+    section { position: fixed; z-index: 3; display: grid; max-width: 560px; max-height: 50vh; overflow-y: auto; padding: 6px; border: 1px solid var(--bar); border-radius: 8px; background: var(--side); box-shadow: 0 8px 24px var(--shade); }
     p { margin: 0; padding: 4px 8px 6px; color: var(--dim); }
     [role=alert] { color: var(--ink); }
     button { overflow: hidden; background: none; font-weight: 400; text-align: left; text-overflow: ellipsis; white-space: nowrap; }

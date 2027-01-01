@@ -18,7 +18,7 @@ export interface Written {
   `,
   styles: `
     :host { display: block; min-width: 0; }
-    input { width: 100%; height: 26px !important; padding: 0 7px !important; border-color: #56707f !important; font: var(--of-field, 13px var(--text)) !important; text-overflow: ellipsis; }
+    input { width: 100%; height: 26px !important; padding: 0 7px !important; border-color: var(--edge) !important; font: var(--of-field, 13px var(--text)) !important; text-overflow: ellipsis; }
     input[aria-invalid] { border-color: var(--ink) !important; }
     p { margin: 3px 0 2px; padding: 4px 8px; border-left: 3px solid var(--ink); background: var(--field); font-size: 12.5px; font-weight: 400; user-select: text; }
   `,

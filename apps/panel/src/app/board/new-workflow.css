@@ -6,10 +6,10 @@ header { padding-left: 14px; }
 .grows .hint { padding: 14px 0; }
 
 /* The text lies over bars that show which of its lines have become a stage. */
-.paper { position: relative; height: 348px; overflow: hidden; border: 1px solid #60788a; border-radius: 6px; background: var(--base); }
+.paper { position: relative; height: 348px; overflow: hidden; border: 1px solid var(--edge-field); border-radius: 6px; background: var(--base); }
 .bars { position: absolute; inset: 0; pointer-events: none; }
 .bars i { position: absolute; right: 0; left: 0; height: 20px; padding-left: 9px; background: var(--pick); font: 600 11.5px/20px var(--text); }
-.bars .bad { background: #6b3a35; }
+.bars .bad { background: var(--bad); }
 textarea { position: absolute; inset: 0; width: 100%; height: 100%; padding: 8px 10px 8px 32px; overflow: auto; border: 0; outline-offset: -2px; background: none; color: var(--ink); font: 13px/20px var(--mono); white-space: pre; resize: none; scrollbar-width: thin; scrollbar-color: var(--pick) transparent; user-select: text; }
 textarea::placeholder { color: var(--dim); }
 

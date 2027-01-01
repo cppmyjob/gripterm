@@ -18,23 +18,23 @@ svg { display: block; margin: auto; fill: none; stroke: currentcolor; stroke-wid
 /* It lies over all rows and has the height of the first, so it stays in sight as long as one of them is. */
 .heads { position: sticky; z-index: 4; top: 0; grid-row: 1 / -1; align-self: start; height: 30px; align-items: center; background: var(--side); }
 .who { padding: 5px 8px; overflow: hidden; color: var(--dim); font-size: 13px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
-.who.own { background: #212e35; }
+.who.own { background: var(--own); }
 .who.busy { color: var(--ink); font-weight: 600; }
 .rails { grid-row: 1 / -1; pointer-events: none; }
 .rail { position: relative; }
-.rail.own { background: #ffffff08; }
+.rail.own { background: var(--own-veil); }
 /* The edge between two columns can be taken anywhere, and looks so on top. */
 .edge { position: absolute; z-index: 5; top: 0; bottom: 0; left: -5px; width: 9px; cursor: col-resize; pointer-events: auto; touch-action: none; }
-.edge::after { position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: #30434f; content: ""; }
-.edge::before { position: absolute; top: 9px; left: 2px; width: 5px; height: 12px; border: solid #6d8796; border-width: 0 1.5px; background: var(--side); content: ""; }
+.edge::after { position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--line-column); content: ""; }
+.edge::before { position: absolute; top: 9px; left: 2px; width: 5px; height: 12px; border: solid var(--edge-hold); border-width: 0 1.5px; background: var(--side); content: ""; }
 .edge:is(:hover, :focus-visible)::after { left: 3.5px; width: 2px; background: var(--ink); }
 .edge:is(:hover, :focus-visible)::before { border-color: var(--ink); }
 .edge:focus-visible { outline: 0; }
 
 .stage { position: relative; min-height: 30px; margin: 4px 9px 5px 0; }
 /* A stage is a box of the diagram, as high as the cards beside it, and an arrow leads down to the next one. */
-.box { position: absolute; inset: 0; container-type: size; display: flex; align-items: flex-start; gap: 6px; overflow: hidden; padding: 4px 4px 4px 9px; border: 1px solid #3a5261; border-radius: 7px; background: var(--field); line-height: 20px; }
-.optional .box { border-color: #56707f; border-style: dashed; background: var(--side); }
+.box { position: absolute; inset: 0; container-type: size; display: flex; align-items: flex-start; gap: 6px; overflow: hidden; padding: 4px 4px 4px 9px; border: 1px solid var(--stage); border-radius: 7px; background: var(--field); line-height: 20px; }
+.optional .box { border-color: var(--edge); border-style: dashed; background: var(--side); }
 .num { flex: none; min-width: 9px; color: var(--dim); font-size: 12px; }
 .box b { flex: 1; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 /* One more terminal begins at this stage. */
@@ -55,20 +55,20 @@ svg { display: block; margin: auto; fill: none; stroke: currentcolor; stroke-wid
   .spent { top: 4px; right: 6px; left: auto; padding-left: 6px; background: inherit; }
   .spent ~ .add { visibility: hidden; }
 }
-.stage:not(.last)::after { position: absolute; z-index: 1; top: 100%; left: 21px; width: 9px; height: 9px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' fill='none' stroke='%2387a0ad' stroke-width='1.5'%3E%3Cpath d='M4.5 0V8M1.2 4.7l3.3 3.4 3.3-3.4'/%3E%3C/svg%3E") no-repeat; content: ""; }
+.stage:not(.last)::after { position: absolute; z-index: 1; top: 100%; left: 21px; width: 9px; height: 9px; background: var(--way); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M4.5 0V8M1.2 4.7l3.3 3.4 3.3-3.4'/%3E%3C/svg%3E") no-repeat; content: ""; }
 /* No agent goes on from this stage without the person. */
-.stage.asks-first::after { top: calc(100% - 1px); left: 20px; width: 10px; height: 10px; border: 1.5px solid var(--ink); background: var(--side); rotate: 45deg; }
-.been .box { border-color: #7f9aa8; }
+.stage.asks-first::after { top: calc(100% - 1px); left: 20px; width: 10px; height: 10px; border: 1.5px solid var(--ink); background: var(--side); mask: none; rotate: 45deg; }
+.been .box { border-color: var(--been); }
 .now .box { border-color: var(--ink); background: var(--pick); }
 .hot .box { border-color: var(--ink); border-style: solid; background: var(--pick); }
 /* From a stage back to an earlier one: out on its left, up, and in again with an arrow. */
-.back { position: relative; grid-column: 1; margin-top: 19px; margin-bottom: -19px; margin-right: 1px; border: 1.5px solid #87a0ad; border-right: 0; border-radius: 5px 0 0 5px; pointer-events: none; }
-.back::after { position: absolute; top: -4.5px; right: -1px; width: 6px; height: 6px; border: solid #87a0ad; border-width: 1.5px 1.5px 0 0; content: ""; rotate: 45deg; }
+.back { position: relative; grid-column: 1; margin-top: 19px; margin-bottom: -19px; margin-right: 1px; border: 1.5px solid var(--way); border-right: 0; border-radius: 5px 0 0 5px; pointer-events: none; }
+.back::after { position: absolute; top: -4.5px; right: -1px; width: 6px; height: 6px; border: solid var(--way); border-width: 1.5px 1.5px 0 0; content: ""; rotate: 45deg; }
 
 /* The cards of a column stand from left to right, and then down. The wider it is, the more of them in one line. */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr)); gap: 6px 8px; align-content: start; align-items: start; min-height: 39px; margin: 0; padding: 5px 8px; border-top: 1px solid #263741; list-style: none; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr)); gap: 6px 8px; align-content: start; align-items: start; min-height: 39px; margin: 0; padding: 5px 8px; border-top: 1px solid var(--line); list-style: none; }
 .cards.with { grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr)); }
-.cards.hot { border-radius: 6px; background: #ffffff10; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.cards.hot { border-radius: 6px; background: var(--veil-thin); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .cards li { min-width: 0; }
 .does { grid-column: 1 / -1; padding: 5px 0 0; overflow: hidden; color: var(--dim); font-size: 12px; line-height: 17px; text-overflow: ellipsis; }
 /* And so long with them. What they do there keeps its place: nothing moves while the mouse goes from card to card. */
@@ -77,7 +77,7 @@ svg { display: block; margin: auto; fill: none; stroke: currentcolor; stroke-wid
 .was b { position: absolute; top: 5px; left: 0; color: var(--ink); font-weight: 600; white-space: nowrap; }
 /* Whoever stands there says more than what somebody does there. */
 .with:has(g-card, .stub) .does { display: none; }
-.stub { display: block; width: 100%; min-height: 25px; padding: 0 8px; overflow: hidden; border: 1px dashed #4b6473; background: none; color: var(--dim); font-size: 12.5px; font-weight: 400; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.stub { display: block; width: 100%; min-height: 25px; padding: 0 8px; overflow: hidden; border: 1px dashed var(--stub); background: none; color: var(--dim); font-size: 12.5px; font-weight: 400; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .stub:hover { color: var(--ink); }
 .does.part::before { display: inline-block; width: 7px; height: 7px; margin-left: 2px; border-radius: 50%; background: var(--idle); content: ""; }
 

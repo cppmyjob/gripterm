@@ -32,9 +32,9 @@ import { Board } from './board';
     .words { display: -webkit-box; padding: 1px 0 2px 19px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
     .from { color: var(--dim); }
     /* Alone at a stage it is no card: that stands somewhere else. */
-    :host(.alone) button { padding: 4px 8px; border: 1px dashed #4b6473; border-radius: 8px; }
+    :host(.alone) button { padding: 4px 8px; border: 1px dashed var(--stub); border-radius: 8px; }
     :host(.alone) g-state-of { margin-left: 19px; }
-    :host(.alone.calls) button { border-color: #b65b50; }
+    :host(.alone.calls) button { border-color: var(--call-edge); }
     :host(.kin) button { border-color: var(--ink); background: var(--field); }
   `,
   host: { '[class.alone]': 'of() !== null', '[class.calls]': 'of() !== null && calls()', '[class.kin]': 'of() !== null && board.kin() === main()', '(pointerenter)': 'of() !== null && board.points(this, main())', '(pointerleave)': 'board.leaves(this)' },

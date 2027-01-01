@@ -87,7 +87,7 @@ import { binName, isMain, onAMac } from '../look/this-system';
     form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 12px 0 28px; }
     form input { flex: 1; height: 24px; min-width: 120px; padding: 0 6px; }
     form span { flex: 1 0 100%; }
-    .ignored { color: #8c8c8c; }
+    .ignored { color: var(--git-ignored); }
     [data-mark=new], [data-mark=moved] { color: var(--git-new); }
     [data-mark=added] { color: var(--git-added); }
     [data-mark=changed] { color: var(--git-changed); }

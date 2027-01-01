@@ -21,10 +21,10 @@ input[type=checkbox] { flex: none; width: 15px; height: 15px; margin: 0; accent-
 .box g-field { flex: 1; }
 .shift { flex: none; width: 22px; min-height: 24px; padding: 0; background: none; color: var(--idle); }
 .shift:hover:not(:disabled) { background: var(--pick); }
-.shift:disabled { color: #56707f; }
+.shift:disabled { color: var(--edge); }
 .between { position: absolute; z-index: 2; top: calc(100% - 7px); left: 14px; width: 21px; min-height: 21px; padding: 0; border-radius: 50%; font-size: 14px; line-height: 1; opacity: .75; }
 .between:is(:hover, :focus-visible) { opacity: 1; }
-.plus { min-height: 26px; margin: 2px 0 0 14px; padding: 0 9px; border: 1px dashed #56707f; background: none; color: var(--dim); font-size: 12.5px; font-weight: 400; }
+.plus { min-height: 26px; margin: 2px 0 0 14px; padding: 0 9px; border: 1px dashed var(--edge); background: none; color: var(--dim); font-size: 12.5px; font-weight: 400; }
 .plus:hover { background: none; color: var(--ink); }
 
 .words { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 4px; }
@@ -34,7 +34,7 @@ input[type=checkbox] { flex: none; width: 15px; height: 15px; margin: 0; accent-
 .rest { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 4px 0 2px 2px; color: var(--idle); font-size: 13px; }
 .rest label:not(.tick) { display: flex; align-items: center; gap: 7px; }
 .rest button { min-height: 26px; }
-select { height: 26px; max-width: 190px; padding: 0 4px; border: 1px solid #56707f; border-radius: 6px; background: var(--field); color: var(--ink); font: 13px var(--text); }
+select { height: 26px; max-width: 190px; padding: 0 4px; border: 1px solid var(--edge); border-radius: 6px; background: var(--field); color: var(--ink); font: 13px var(--text); }
 .with { display: flex; align-items: flex-start; gap: 5px; }
 .with input[type=checkbox] { margin-top: 5px; }
 .with g-field { flex: 1; }

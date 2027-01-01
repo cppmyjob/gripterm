@@ -4,13 +4,13 @@ nav { display: flex; align-items: center; height: 100%; padding: 0 12px 0 16px; 
 /* Of many stages those around this one are seen. */
 ol { display: flex; flex: 0 1 auto; align-items: center; min-width: 90px; margin: 0; padding: 0; overflow-x: auto; list-style: none; scrollbar-width: none; }
 li { display: flex; flex: none; align-items: center; }
-li:not(:last-child)::after { width: 10px; height: 1px; background: #56707f; content: ""; }
+li:not(:last-child)::after { width: 10px; height: 1px; background: var(--edge); content: ""; }
 button { flex: none; max-width: 220px; min-height: 26px; padding: 0 9px; background: none; color: var(--dim); overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 button:hover:not(:disabled) { background: var(--field); color: var(--ink); }
 /* There it was before. */
 .been { color: var(--ink); }
 button[aria-current] { border-color: var(--ink); background: var(--pick); color: var(--ink); font-weight: 600; }
-.optional:not([aria-current]) { text-decoration: underline dashed 1px #56707f; text-underline-offset: 4px; }
+.optional:not([aria-current]) { text-decoration: underline dashed 1px var(--edge); text-underline-offset: 4px; }
 /* The stages need their place more than many who take part. The button at the end is always seen. */
 div { display: flex; flex: 0 1 auto; align-items: center; min-width: 130px; max-width: 50%; margin-left: auto; padding-left: 14px; }
 div span { flex: none; margin-right: 4px; }
@@ -19,7 +19,7 @@ p { display: flex; flex-wrap: wrap; align-content: flex-start; min-width: 0; hei
 .full [aria-pressed=true] { order: -1; }
 .unseen { visibility: hidden; }
 .more { min-width: 36px; }
-.person[aria-pressed=true] { background: #ffffff1c; color: var(--ink); font-weight: 600; }
+.person[aria-pressed=true] { background: var(--veil); color: var(--ink); font-weight: 600; }
 time { margin-left: 3px; font-weight: 400; }
 .tell { margin-left: 10px; border-color: var(--bar); background: var(--side); color: var(--ink); font-weight: 600; }
 .tell[aria-expanded=true] { background: var(--pick); }
@@ -27,7 +27,7 @@ time { margin-left: 3px; font-weight: 400; }
 .tell.calls { border-color: var(--wait); color: var(--wait); }
 /* Over the terminal, which does not get another size for it. */
 g-wish { margin: 0; padding: 10px; border: 1px solid var(--bar); border-radius: 8px; background: var(--side); }
-section { position: absolute; z-index: 3; top: calc(100% + 6px); right: 12px; width: min(440px, calc(100% - 24px)); border-radius: 8px; box-shadow: 0 8px 24px #000b; }
+section { position: absolute; z-index: 3; top: calc(100% + 6px); right: 12px; width: min(440px, calc(100% - 24px)); border-radius: 8px; box-shadow: 0 8px 24px var(--shade-deep); }
 
 @container stages (max-width: 1000px) {
   .far { display: none; }

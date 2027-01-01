@@ -16,7 +16,7 @@ import { Moves } from './moves';
   `,
   styles: `
     :host { z-index: 1; pointer-events: none; }
-    p { display: flex; align-items: center; gap: 12px; max-width: 460px; min-height: 42px; margin: 0; padding: 6px 6px 6px 14px; border-radius: 8px; background: var(--field); color: var(--ink); font-size: 14px; box-shadow: 0 8px 22px #0009; pointer-events: auto; }
+    p { display: flex; align-items: center; gap: 12px; max-width: 460px; min-height: 42px; margin: 0; padding: 6px 6px 6px 14px; border-radius: 8px; background: var(--field); color: var(--ink); font-size: 14px; box-shadow: 0 8px 22px var(--shade); pointer-events: auto; }
     p:not(:has(button)) { padding-right: 14px; border-left: 3px solid var(--ink); }
     button { flex: none; background: var(--pick); }
   `,

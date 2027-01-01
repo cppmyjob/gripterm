@@ -58,10 +58,10 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
     h3 { margin: 0; font: 600 15px/1.3 var(--text); }
     ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr)); gap: 6px 8px; align-content: start; align-items: start; min-height: 39px; margin: 0; padding: 2px 2px 8px 10px; list-style: none; }
     li { min-width: 0; }
-    .hot { border-radius: 6px; background: #ffffff10; box-shadow: inset 0 0 0 1.5px var(--ink); }
+    .hot { border-radius: 6px; background: var(--veil-thin); box-shadow: inset 0 0 0 1.5px var(--ink); }
     .nobody { grid-column: 1 / -1; padding: 6px 0; color: var(--dim); font-size: 13px; }
     .gap { position: fixed; z-index: 1; border-radius: 2px; background: var(--ink); pointer-events: none; }
-    .ghost { position: fixed; z-index: 2; margin: 0; cursor: grabbing; pointer-events: none; rotate: 1.5deg; box-shadow: 0 16px 34px #000c; }
+    .ghost { position: fixed; z-index: 2; margin: 0; cursor: grabbing; pointer-events: none; rotate: 1.5deg; box-shadow: 0 16px 34px var(--shade-carried); }
     :host(:has(.ghost)) { cursor: grabbing; }
     g-note { position: absolute; right: 16px; bottom: 14px; max-width: calc(100% - 32px); }
   `,

@@ -88,8 +88,8 @@ interface Offers {
     .row[aria-current=true] { background: none; }
     li:has(> .row[aria-current=true]) { border-left-color: var(--ink); background: var(--pick); }
     /* It stands below the words it is about, and is as wide as its own. */
-    .offer { display: block; min-height: 26px; margin: -3px 12px 10px 38px; padding: 0 9px; background: #ffffff1c; font-size: 12.5px; }
-    .offer:hover { background: #ffffff33; }
+    .offer { display: block; min-height: 26px; margin: -3px 12px 10px 38px; padding: 0 9px; background: var(--veil); font-size: 12.5px; }
+    .offer:hover { background: var(--veil-hot); }
     .under .offer { margin: 0 12px 8px 68px; }
     .gather .offer { margin: 2px 12px 10px 38px; background: none; color: var(--dim); }
     .gather .offer:hover { background: var(--field); color: var(--ink); }
@@ -106,7 +106,7 @@ interface Offers {
     .at { flex: 1 1 0; column-gap: 0; max-width: max-content; }
     .at::before { width: 0; content: ""; }
     .at em { flex: 1 1 32px; max-width: max-content; overflow: hidden; color: var(--dim); font-size: 12.5px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
-    .note { flex: 1000 1 48px; max-width: max-content; padding: 1px 6px; overflow: hidden; border-radius: 4px; background: #ffffff1c; font: 400 12px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
+    .note { flex: 1000 1 48px; max-width: max-content; padding: 1px 6px; overflow: hidden; border-radius: 4px; background: var(--veil); font: 400 12px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
     .works { color: var(--dim); font-size: 12.5px; white-space: nowrap; }
     /* A row of its own only when there are any. */
     .words { grid-area: 3 / 2 / auto / -1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--dim); font: 400 12.5px/1.35 var(--text); overflow-wrap: anywhere; }

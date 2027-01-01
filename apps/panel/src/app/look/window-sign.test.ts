@@ -30,3 +30,12 @@ it('the icon and the title of the window say how many wait, and are the usual on
   }
   expect(seen).toStrictEqual([['Gripterm', null, true], ['(1) Gripterm', '1', false], ['(9) Gripterm', '9', false], ['(10) Gripterm', '9+', false], ['Gripterm', null, true]]);
 });
+
+it('the number stands in the colours that the window has', async () => {
+  const { style } = document.documentElement;
+  style.setProperty('--wait', '#123456');
+  style.setProperty('--base', '#abcdef');
+  await lay(many(1));
+  expect(["r='11.5' fill='%23123456'/>", "font-size='20' fill='%23abcdef'>"].map((one) => icon.getAttribute('href')?.includes(one))).toStrictEqual([true, true]);
+  for (const name of ['--wait', '--base']) style.removeProperty(name);
+});

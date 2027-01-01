@@ -20,7 +20,7 @@ const MOST = 3;
     <i aria-hidden="true" [style.animation-duration.ms]="lasts()"></i>
   `,
   styles: `
-    :host { position: relative; display: flex; align-items: center; gap: 12px; overflow: hidden; padding: 6px 6px 6px 14px; border-radius: 8px; background: var(--field); box-shadow: 0 8px 22px #0008; }
+    :host { position: relative; display: flex; align-items: center; gap: 12px; overflow: hidden; padding: 6px 6px 6px 14px; border-radius: 8px; background: var(--field); box-shadow: 0 8px 22px var(--shade-light); }
     span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     button { flex: none; background: var(--pick); }
     i { position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: var(--work); animation: runs-out linear forwards; }

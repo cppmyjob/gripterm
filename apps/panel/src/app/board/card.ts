@@ -81,9 +81,9 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     }
   `,
   styles: `
-    :host { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 6px 9px 5px; border: 1px solid #2f4350; border-radius: 8px; background: var(--base); cursor: pointer; scroll-margin: 44px 0 14px; }
-    :host(:hover) { border-color: #5a7585; }
-    :host(.calls) { border-color: #b65b50; }
+    :host { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 6px 9px 5px; border: 1px solid var(--card); border-radius: 8px; background: var(--base); cursor: pointer; scroll-margin: 44px 0 14px; }
+    :host(:hover) { border-color: var(--card-hot); }
+    :host(.calls) { border-color: var(--call-edge); }
     :host(.kin) { border-color: var(--ink); }
     :host(.on) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
     :host(:has(.title:focus-visible)) { outline: 2px solid var(--work); outline-offset: 2px; }
@@ -105,7 +105,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     .over { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13px; }
     .over i { width: 10px; height: 0; border-top: 2px solid var(--dim); }
     .over time { font-size: 12px; }
-    .chip { max-width: 100%; padding: 1px 6px; overflow: hidden; border-radius: 4px; background: #ffffff1c; font-size: 12px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+    .chip { max-width: 100%; padding: 1px 6px; overflow: hidden; border-radius: 4px; background: var(--veil); font-size: 12px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
     .gone { border: 1px dashed var(--dim); background: none; }
     .again { border: 1px solid var(--ink); background: none; font-weight: 600; }
     .on-again { min-height: 22px; margin-left: auto; padding: 0 7px; font-size: 12px; }
@@ -115,7 +115,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     :host(:is(:hover, :focus-within, .on)) .move { background: var(--field); color: var(--ink); }
     .words { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--dim); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
     /* Those that stand below it in the list: a line each. */
-    .under { display: grid; margin: 3px -5px 0; padding-top: 3px; border-top: 1px solid #2a3c47; }
+    .under { display: grid; margin: 3px -5px 0; padding-top: 3px; border-top: 1px solid var(--line-part); }
     .moved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; margin: 0; color: var(--work); font-size: 12px; }
     .moved button { min-height: 22px; padding: 0 8px; font-size: 12px; }
     .aside { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.35; }

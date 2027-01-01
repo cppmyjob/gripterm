@@ -41,7 +41,7 @@ const CLOSES = { later: ', closes when it is done', now: ', done: closes when yo
     /* The name is written where it stands, and so is the note. */
     h1 button, .note { flex: 0 1 auto; min-width: 0; min-height: 0; padding: 3px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
     h1 button { background: none; font: 600 16px/1.3 var(--text); }
-    .note { background: #ffffff1c; font: 400 13px/1.3 var(--text); }
+    .note { background: var(--veil); font: 400 13px/1.3 var(--text); }
     .none { background: none; color: var(--dim); }
     h1 button:hover, .note:hover { background: var(--field); }
     p { flex: none; margin: 0; overflow: hidden; color: var(--dim); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }

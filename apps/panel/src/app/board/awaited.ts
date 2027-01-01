@@ -17,7 +17,7 @@ import { Moves } from './moves';
   `,
   styles: `
     :host { display: contents; }
-    .chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 20px; padding: 0 6px; border-radius: 4px; background: #ffffff1c; font-size: 12px; white-space: nowrap; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 20px; padding: 0 6px; border-radius: 4px; background: var(--veil); font-size: 12px; white-space: nowrap; }
     b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
     button { min-height: 18px; margin-right: -5px; padding: 0 5px; background: none; color: var(--dim); font-size: 13px; }
     button:hover { color: var(--ink); }

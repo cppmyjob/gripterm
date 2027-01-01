@@ -66,7 +66,7 @@ export class FileMenu {
     }
   `,
   styles: `
-    div { position: fixed; z-index: 3; display: grid; min-width: 220px; padding: 5px; border: 1px solid var(--bar); border-radius: 8px; background: var(--side); box-shadow: 0 8px 24px #0009; }
+    div { position: fixed; z-index: 3; display: grid; min-width: 220px; padding: 5px; border: 1px solid var(--bar); border-radius: 8px; background: var(--side); box-shadow: 0 8px 24px var(--shade); }
     button { display: flex; justify-content: space-between; align-items: center; gap: 24px; min-height: 28px; padding: 0 10px; background: none; font-weight: 400; }
     button:hover, button:focus-visible { background: var(--pick); outline: 0; }
   `,

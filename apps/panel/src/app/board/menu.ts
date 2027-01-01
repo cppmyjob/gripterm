@@ -52,7 +52,7 @@ const APART = 4;
     }
   `,
   styles: `
-    :host { position: fixed; z-index: 3; display: grid; min-width: 236px; max-width: 320px; max-height: calc(80vh / var(--rest)); overflow: auto; padding: 5px; border: 1px solid var(--bar); border-radius: 8px; background: var(--side); box-shadow: 0 8px 24px #000b; }
+    :host { position: fixed; z-index: 3; display: grid; min-width: 236px; max-width: 320px; max-height: calc(80vh / var(--rest)); overflow: auto; padding: 5px; border: 1px solid var(--bar); border-radius: 8px; background: var(--side); box-shadow: 0 8px 24px var(--shade-deep); }
     p { margin: 0; padding: 4px 10px 6px; overflow: hidden; color: var(--dim); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
     hr { width: 100%; margin: 5px 0; border: 0; border-top: 1px solid var(--field); }
     button { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 10px; background: none; font: 400 14px/1.3 var(--text); text-align: left; }

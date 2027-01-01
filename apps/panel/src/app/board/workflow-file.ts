@@ -31,7 +31,7 @@ const COPIED_FOR_MS = 2000;
     pre { margin: 0; padding: 10px 0; overflow: auto; font: 12.5px/1.55 var(--mono); user-select: text; scrollbar-width: thin; scrollbar-color: var(--pick) transparent; }
     span { display: block; padding: 0 14px; }
     i { color: var(--work); font-style: normal; }
-    .bad { background: #6b3a35; }
+    .bad { background: var(--bad); }
     footer { grid-row: 4; padding: 8px 14px; border-top: 1px solid var(--field); color: var(--dim); font-size: 12.5px; }
   `,
   host: { role: 'region', '[attr.aria-label]': "'The file ' + lane().id + '.json'" },

@@ -25,7 +25,7 @@ const READ_AFTER_MS = 400;
     :host { position: absolute; z-index: 1; inset: 0; }
     .beside { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; cursor: default; }
     .beside, .beside:hover { background: none; }
-    section { position: absolute; top: 40px; right: 12px; display: grid; grid-template-columns: 1fr auto auto; gap: 8px; width: 340px; max-width: calc(100% - 24px); padding: 14px; border: 1px solid var(--bar); border-radius: 10px; background: var(--side); box-shadow: 0 10px 28px #0009; }
+    section { position: absolute; top: 40px; right: 12px; display: grid; grid-template-columns: 1fr auto auto; gap: 8px; width: 340px; max-width: calc(100% - 24px); padding: 14px; border: 1px solid var(--bar); border-radius: 10px; background: var(--side); box-shadow: 0 10px 28px var(--shade); }
     section::before { position: absolute; top: -7px; right: 28px; width: 12px; height: 12px; border: 1px solid var(--bar); border-width: 1px 0 0 1px; background: var(--side); content: ''; transform: rotate(45deg); }
     h2, p { grid-column: 1 / -1; margin: 0; }
     h2 { overflow: hidden; font: 600 15px/1.3 var(--text); text-overflow: ellipsis; }

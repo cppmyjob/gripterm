@@ -41,7 +41,7 @@ const ROWS: readonly Row[] = [
     </section>
   `,
   styles: `
-    section { display: grid; gap: 10px; min-width: 320px; padding: 14px 16px 12px; border: 1px solid var(--bar); border-radius: 8px; background: var(--side); box-shadow: 0 8px 24px #0009; }
+    section { display: grid; gap: 10px; min-width: 320px; padding: 14px 16px 12px; border: 1px solid var(--bar); border-radius: 8px; background: var(--side); box-shadow: 0 8px 24px var(--shade); }
     h2 { margin: 0; font: 600 15px/1.3 var(--text); }
     div { display: grid; grid-template-columns: 1fr 34px 64px 34px; align-items: center; }
     div button { padding: 0; font-size: 16px; }
