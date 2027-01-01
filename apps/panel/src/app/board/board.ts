@@ -112,6 +112,11 @@ export class Board {
     return this.lanes().find(({ id }) => id === at?.workflow)?.workflow?.stages.find(({ id }) => id === at?.stage) ?? null;
   }
 
+  /** The stage its agent asks to go on to; null when it asks for nothing. */
+  public nextOf({ at, wish }: Pick<Card, 'at' | 'wish'>): WorkflowView['stages'][number] | null {
+    return at === null || wish === undefined ? null : this.stageOf({ at: { ...at, stage: wish.stage } });
+  }
+
   /** In whose column it stands; null in the own one. */
   public columnOf(card: Card): string | null {
     return holderOf(card, { people: this.peopleAt(card) });

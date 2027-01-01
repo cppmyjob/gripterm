@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, inject, signal, untracked } from '@angular/core';
-import { isSameName } from '@gripterm/core';
+import { isSameName, reasonShown } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { isFirst } from '../terminals/presses';
 import { howLong } from '../terminals/words';
@@ -11,6 +11,7 @@ import { Moves } from './moves';
 import { Naming } from './naming';
 import { Offer } from './offer';
 import { Offers } from './offers';
+import { WishOf } from './wish';
 
 /**
  * The stages of the work above its terminal: where it stands, and whom the person waits for. A
@@ -21,7 +22,7 @@ import { Offers } from './offers';
 @Component({
   selector: 'g-stages',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Naming, Offer],
+  imports: [Naming, Offer, WishOf],
   template: `
     @if (card(); as card) {
       <nav [attr.aria-label]="flow() === null ? 'Stages' : 'Stages of ' + flow()?.name" (mousedown)="$event.preventDefault()">
@@ -36,14 +37,14 @@ import { Offers } from './offers';
           <span class="flow">{{ card.isGone ? 'Its stage is gone' : 'In no workflow' }}</span>
           <button type="button" aria-haspopup="menu" [disabled]="isBelow()" [title]="isBelow() ? hintFor('', false) : 'To one of the workflows on the board'" (click)="isFirst($event) && ask(card, $event)">Put on a stage</button>
         }
-        @if (isOffered()) { <button type="button" class="tell" [attr.aria-expanded]="isOpen()" title="The words of this stage for its agent" (click)="isFirst($event) && turn(card)">Tell the agent?</button> }
+        @if (next(); as stage) { <button type="button" class="tell" [class.calls]="isReady()" [attr.aria-expanded]="isOpen()" title="Its agent asks to go on. Press it to say whether it may" (click)="isFirst($event) && turn(card)">ready for {{ stage.name }}</button> } @else if (isOffered()) { <button type="button" class="tell" [attr.aria-expanded]="isOpen()" title="The words of this stage for its agent" (click)="isFirst($event) && turn(card)">Tell the agent?</button> }
         <div role="group" aria-label="Whom it waits for">
           <span>Waits for</span>
           <p>@for (one of awaited(); track one.who) { <button type="button" class="person" [attr.aria-pressed]="one.time !== null" [title]="one.time === null ? 'Press it when the next turn is that of ' + one.who : 'Press it when that has come. Then it is with you again'" (click)="isFirst($event) && moves.waitFor(card, one.who, one.time !== null)">{{ one.who }}@if (one.time !== null) { <time>{{ one.time }}</time> }</button> }</p>
           <button type="button" title="Somebody or something else: a release, another ticket" aria-label="Waits for somebody or something else" (click)="isFirst($event) && moves.askWhat(card)">{{ awaited().length === 0 ? 'somebody…' : '…' }}</button>
         </div>
       </nav>
-      @if (naming(); as asked) { <section><g-naming [asked]="asked" /></section> } @else if (isUnfolded()) { <section><g-offer [card]="card" /></section> }
+      @if (naming(); as asked) { <section><g-naming [asked]="asked" /></section> } @else if (isUnfolded()) { <section>@if (next() !== null) { <g-wish [card]="card" [isAbove]="true" /> } @else { <g-offer [card]="card" /> }</section> }
     }
   `,
   styleUrl: './stages.css',
@@ -66,12 +67,16 @@ export class Stages {
   });
   /** The words of its stage are offered. They are said only when somebody presses. */
   protected readonly isOffered = computed(() => { const card = this.card(); return card !== null && !this.isBelow() && this._offers.wordsFor(card) !== null; });
+  /** The stage its agent asks to go on to. Whoever stands below another one asks for nothing: its work is part of the work there. */
+  protected readonly next = computed(() => { const card = this.card(); return card === null || this.isBelow() ? null : this._board.nextOf(card); });
+  /** And that calls the person. It does not while it works on, and not when somebody else has the turn there. */
+  protected readonly isReady = computed(() => { const terminal = this.card()?.terminal ?? null; return terminal !== null && reasonShown(terminal)?.kind === 'ready'; });
   protected readonly isOpen = signal(false);
   /** On the board it is asked in the card. */
   protected readonly naming = computed(() => { const naming = this.moves.naming(); return naming !== null && !this._board.isWanted() && naming.card.number === this.card()?.number ? naming : null; });
 
   /** Something to write in lies over the terminal. */
-  protected readonly isUnfolded = computed(() => this.naming() !== null || (this.isOpen() && this.isOffered()));
+  protected readonly isUnfolded = computed(() => this.naming() !== null || (this.isOpen() && (this.isOffered() || this.next() !== null)));
 
   private readonly _board = inject(Board);
   private readonly _desk = inject(Desk);
@@ -103,7 +108,7 @@ export class Stages {
       for (const one of ['[aria-current]', '[aria-pressed=true]']) this._host.querySelector(one)?.scrollIntoView({ block: 'nearest', inline: 'center' });
     });
     // Whoever has opened it writes there. Escape is not for the agent then: that would stop its work.
-    afterRenderEffect(() => { if (this.isOpen()) this._host.querySelector<HTMLElement>('g-offer input')?.focus(); });
+    afterRenderEffect(() => { if (this.isOpen()) this._host.querySelector<HTMLElement>('g-offer input, g-wish .main')?.focus(); });
     // On the board its card takes the keyboard, and here the agent.
     afterRenderEffect(() => {
       if (this._board.isWanted() || this._board.wantsKeys() !== this.card()?.number) return;

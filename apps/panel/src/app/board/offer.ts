@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { TerminalState } from '@gripterm/core';
+import { FocusFirst } from '../look/focus-first';
 import { isFirst } from '../terminals/presses';
 import { Board } from './board';
 import type { Card } from './cards';
@@ -20,10 +21,11 @@ const FIRST: Readonly<Partial<Record<TerminalState['kind'], string>>> = {
 @Component({
   selector: 'g-offer',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FocusFirst],
   template: `
     <form (submit)="$event.preventDefault(); canSend() && send()" (keydown.escape)="giveBack()">
-      <label [attr.for]="'tell-' + card().number">Tell the agent?</label>
-      <input #field [id]="'tell-' + card().number" autocomplete="off" spellcheck="false" [maxLength]="most" [value]="words()" (input)="offers.write(card(), field.value)">
+      <label [attr.for]="'tell-' + card().number">{{ offers.isHeld(card()) ? 'What is still to be done?' : 'Tell the agent?' }}</label>
+      <input #field [gFocusFirst]="offers.isHeld(card())" [id]="'tell-' + card().number" autocomplete="off" spellcheck="false" [maxLength]="most" [value]="words()" (input)="offers.write(card(), field.value)">
       <button type="submit" class="main" [disabled]="!canSend()">{{ offers.isUnderWay(card()) ? 'Sending…' : 'Send' }}</button><button type="button" class="quiet" (click)="isFirst($event) && drop()">Not now</button>
       @if (says(); as words) { <p role="status">{{ words }}</p> }
     </form>

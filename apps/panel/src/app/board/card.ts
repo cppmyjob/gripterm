@@ -5,7 +5,7 @@ import { AgentMark } from '../look/agent-mark';
 import { FocusFirst } from '../look/focus-first';
 import { StateOf } from '../look/state-of';
 import { isFirst } from '../terminals/presses';
-import { howLong, namesOf, wordsFor } from '../terminals/words';
+import { howLong, namesOf, toHear, wordsFor } from '../terminals/words';
 import { Awaited } from './awaited';
 import { Board } from './board';
 import { CardMenu } from './card-menu';
@@ -15,6 +15,8 @@ import { Moves } from './moves';
 import { Naming } from './naming';
 import { Offer } from './offer';
 import { Offers } from './offers';
+import { Sights } from './sights';
+import { WishOf } from './wish';
 
 /** These have a meaning of their own, and a press on them leads into no terminal. */
 const OWN_MEANING = 'button:not(.title), form, input, [role=alertdialog]';
@@ -24,7 +26,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
 @Component({
   selector: 'g-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentMark, Awaited, FocusFirst, Naming, Offer, StateOf],
+  imports: [AgentMark, Awaited, FocusFirst, Naming, Offer, StateOf, WishOf],
   template: `
     <button type="button" class="title" [title]="hint()" [attr.aria-label]="label()">
       @if (card().place !== null) { <span class="no">{{ card().place }}</span> }
@@ -58,6 +60,9 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
         <button type="button" class="move more" aria-haspopup="menu" [attr.aria-label]="'Move ' + name() + ', and more'" (click)="isFirst($event) && ask($event)">⋯</button>
       </div>
     }
+    @if (card().wish !== undefined) { <g-wish [card]="card()" /> }
+    @if (waitsToGo(); as words) { <p class="moved">{{ words }}</p> }
+    @if (sights.isNew(card())) { <p class="moved">moved by its agent <button type="button" title="It goes back to where it was before that" (click)="isFirst($event) && moves.putBack(card())">Put back</button></p> }
     @if (naming(); as asked) { <g-naming [asked]="asked" /> } @else if (offers.wordsFor(card()) !== null) { <g-offer [card]="card()" /> }
     @if (card().closed?.isLost) {
       <section role="group" aria-label="Its conversation is gone">
@@ -110,6 +115,8 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     .under button { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 24px; padding: 2px 5px; background: none; font-weight: 400; text-align: left; }
     .under button:hover { background: var(--field); }
     .under b { flex: 1; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+    .moved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; margin: 0; color: var(--work); font-size: 12px; }
+    .moved button { min-height: 22px; padding: 0 8px; font-size: 12px; }
     section { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px -4px; padding: 8px; border: 1px solid var(--bar); border-radius: 6px; background: var(--side); cursor: default; }
     section p { flex: 1 0 100%; margin: 0; color: var(--idle); font-size: 12.5px; }
     section button { min-height: 26px; }
@@ -126,6 +133,7 @@ export class CardView {
   protected readonly board = inject(Board);
   protected readonly moves = inject(Moves);
   protected readonly offers = inject(Offers);
+  protected readonly sights = inject(Sights);
   protected readonly isFirst = isFirst;
   protected readonly inTheMiddle = inTheMiddle;
   /** It stands in the column of somebody else. */
@@ -141,6 +149,8 @@ export class CardView {
   protected readonly agent = computed(() => this.card().terminal?.agent ?? this.card().closed?.agent ?? '');
   protected readonly note = computed(() => { const { terminal, closed } = this.card(); return terminal === null ? closed?.note ?? null : terminal.note; });
   protected readonly words = computed(() => { const { address, terminal } = this.card(); return terminal === null ? null : this._desk.words().get(`${address.machine}/${address.number}`) ?? null; });
+  /** The person lets it go on, and its agent has not heard so yet. */
+  protected readonly waitsToGo = computed(() => { const { terminal } = this.card(); return terminal?.mayGo === true ? toHear({ ...terminal, mail: [], owed: [] }, this.board.passed()) : null; });
   protected readonly closedFor = computed(() => howLong((this.card().closed?.forMs ?? 0) + this.board.passed()));
   /** Somebody carries it, and this is where it was. */
   protected readonly isLifted = computed(() => this._carry.ghost()?.card.number === this.card().number);

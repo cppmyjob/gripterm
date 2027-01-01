@@ -12,6 +12,7 @@ import { Menu, MenuList } from './board/menu';
 import { Moves } from './board/moves';
 import { Note } from './board/note';
 import { Offers } from './board/offers';
+import { Sights } from './board/sights';
 import { Stages } from './board/stages';
 import { CONNECTION } from './connection/connection';
 import { Questions } from './connection/questions';
@@ -61,7 +62,7 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BoardView, CloseQuestion, FileMenuList, FilesPanel, Keys, LeavingOnes, MenuList, NewTerminal, Note, ScreenView, SettingsPanel, Stages, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
-  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, Desk, Doing, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, UnsentOnes, WhichFile, WindowSign],
+  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, Desk, Doing, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sights, Sizes, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },

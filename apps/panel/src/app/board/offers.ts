@@ -21,7 +21,9 @@ export class Offers {
   /** By the card and its stage: at the next one other words are offered. */
   private readonly _written = signal<ReadonlyMap<string, string>>(new Map());
   private readonly _sent = signal<ReadonlyMap<string, Sent>>(new Map());
-  private readonly _offered = computed(() => new Set(this._board.cards().filter(({ offers }) => offers === true).map((card) => this._keyOf(card))));
+  /** The card that is not to go on yet, and where it stands. The person can say what is still to be done. */
+  private readonly _held = signal<string | null>(null);
+  private readonly _offered = computed(() => new Set(this._board.cards().filter((card) => card.offers === true || this.isHeld(card)).map((card) => this._keyOf(card))));
 
   constructor() {
     // What is not offered any more is forgotten: the next time it is offered anew.
@@ -31,8 +33,18 @@ export class Offers {
     });
   }
 
+  /** It is asked what is still to be done there. */
+  public isHeld(card: Card): boolean {
+    return card.terminal !== null && this._held() === this._keyOf(card);
+  }
+
+  public hold(card: Card): void {
+    this._held.set(this._keyOf(card));
+  }
+
   /** What its agent would hear; null when nothing is offered there. */
   public wordsFor(card: Card): string | null {
+    if (this.isHeld(card)) return this._written().get(this._keyOf(card)) ?? '';
     const say = this._board.stageOf(card)?.say ?? '';
     return card.offers === true && card.terminal !== null && say !== '' ? this._written().get(this._keyOf(card)) ?? say : null;
   }
@@ -57,10 +69,13 @@ export class Offers {
     this._sent.update((all) => new Map([...all, [key, { at: null, refused: null }]]));
     const { refused } = await this._desk.ask({ kind: 'put', terminal: card.address, text: text.trim(), send: true });
     this._sent.update((all) => new Map([...all, [key, { at: Date.now(), refused }]]));
+    // What a stage offers the program takes away. This nobody knows of but the window.
+    if (refused === null) this._held.update((held) => (held === key ? null : held));
   }
 
-  public drop({ address }: Card): void {
-    void this._desk.ask({ kind: 'drop-offer', terminal: address });
+  public drop(card: Card): void {
+    if (this.isHeld(card)) this._held.set(null);
+    else void this._desk.ask({ kind: 'drop-offer', terminal: card.address });
   }
 
   private _keyOf({ number, at }: Card): string {

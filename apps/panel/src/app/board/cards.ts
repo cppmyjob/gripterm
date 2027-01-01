@@ -1,5 +1,5 @@
 import { type Address, type Spot, groupOf, isSameName, mainsOf, needsThePerson } from '@gripterm/core';
-import type { AwaitedView, BoardLetter, CardView, LaneView, TerminalView } from '@gripterm/protocol';
+import type { AwaitedView, BoardLetter, CardView, LaneView, TerminalView, WishView } from '@gripterm/protocol';
 
 /** Where a card stands, by the number of its terminal. */
 export interface Stand {
@@ -12,6 +12,10 @@ export interface Stand {
   readonly awaits: readonly AwaitedView[];
   /** The words of its stage are offered for its agent. Left out when they are not. */
   readonly offers?: true;
+  /** Its agent asks to go on. Left out when it does not. */
+  readonly wish?: WishView;
+  /** Its agent has put it there the last. Left out when that is not so. */
+  readonly moved?: NonNullable<CardView['moved']>;
 }
 
 /** A terminal that stands in the list by itself, or first in its group; or what is left of one that was closed. */
@@ -42,7 +46,7 @@ export function standsOf(terminals: readonly TerminalView[], letter: BoardLetter
   const [mains, live] = [new Set(mainsOf(terminals).map(numberOf)), new Set(terminals.map(numberOf))];
   const told = (letter?.cards ?? []).filter((card) => mains.has(numberOf(card)) || (card.closed !== null && !live.has(numberOf(card))));
   const known = new Set(told.map(numberOf));
-  return [...told.map(({ address, at, isGone, awaits, offers }) => ({ number: address.number, at, isGone, awaits, ...(offers ? { offers } : {}) })), ...[...mains].filter((number) => !known.has(number)).map((number) => ({ number, at: null, isGone: false, awaits: [] }))];
+  return [...told.map(({ address, at, isGone, awaits, offers, wish, moved }) => ({ number: address.number, at, isGone, awaits, ...(offers ? { offers } : {}), ...(wish === undefined ? {} : { wish }), ...(moved === undefined ? {} : { moved }) })), ...[...mains].filter((number) => !known.has(number)).map((number) => ({ number, at: null, isGone: false, awaits: [] }))];
 }
 
 /** The same with what is known about each now. */
@@ -64,14 +68,15 @@ function handedTo(awaits: readonly AwaitedView[], who: string): readonly Awaited
   return first !== undefined && isIt(first) ? awaits : [awaits.find(isIt) ?? { who, forMs: 0 }, ...others.filter((one) => !isIt(one))];
 }
 
+/** What is offered and asked at one stage is no matter of another one: what that offers only the program says. */
+const onlyThere = ({ offers, wish }: Stand): Partial<Stand> => ({ ...(offers === undefined ? {} : { offers }), ...(wish === undefined ? {} : { wish }) });
+
 /** As it will be when the program has heard of this. */
 export function withMove(stands: readonly Stand[], { number, at, before, who }: Move): readonly Stand[] {
   const one = stands.find((stand) => stand.number === number);
   if (one === undefined) return stands;
   const awaits = typeof who === 'string' ? handedTo(one.awaits, who) : who === null ? [] : one.awaits;
-  // What another stage offers only the program says.
-  const isOffered = one.offers === true && at !== null && isAt(one, at.workflow, at.stage);
-  const moved = { number, at, isGone: false, awaits, ...(isOffered ? { offers: true as const } : {}) };
+  const moved = { number, at, isGone: false, awaits, ...(at !== null && isAt(one, at.workflow, at.stage) ? onlyThere(one) : {}) };
   if (before === undefined || before === number) return stands.map((stand) => (stand === one ? moved : stand));
   const rest = stands.filter((stand) => stand !== one);
   const next = rest.findIndex((stand) => stand.number === before);

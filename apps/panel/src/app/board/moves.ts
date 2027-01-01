@@ -102,6 +102,19 @@ export class Moves {
     this.opened.set(opened);
   }
 
+  /** Its agent goes on to the stage it has asked for, or not yet. Tells whether that is done. */
+  public async letOn(card: Card, allowed: boolean): Promise<boolean> {
+    this.forget();
+    const [here, next] = [this._board.stageOf(card), this._board.nextOf(card)];
+    return await this.does({ kind: 'let-on', terminal: card.address, allowed }, () => `${nameOf(card)} ${allowed ? `may go on to \u201C${next?.name ?? ''}\u201D` : `stays at \u201C${here?.name ?? ''}\u201D`}`);
+  }
+
+  /** Its agent has moved it, and the person wants it where it was. */
+  public async putBack(card: Card): Promise<void> {
+    await this.does({ kind: 'put-back', terminal: card.address }, () => `${nameOf(card)} is where it was`);
+    this._board.wantsKeys.set(card.number);
+  }
+
   /** They have closed a terminal beside the board. That is the last step now, and the button of the note would take it back. */
   public forgetStep(): void {
     this._note.set(null);
