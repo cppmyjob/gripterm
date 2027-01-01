@@ -71,7 +71,7 @@ describe('a text of any kind', () => {
     ['people in a list', '1. Plan \u00B7 with: PM, DevOps\n2. Code \u00B7 say: /code\n3. Release \u00B7 with: DevOps', ['the numbered list', 'notes', 'PM DevOps', ['Plan PM+DevOps 1', 'Code /code 2', 'Release DevOps 3']]],
     ['words that look like people', '## 1. Call\n\nAt 3 PM. This can lead to trouble, so lead the way.\n\n## 2. Send\n\nThe tester has it.', ['the numbered headings', 'notes', 'QA', ['Call 1', 'Send QA 5']]],
     ['two with one name, and one without any', 'Plan\nplan\n\n**\nCode', ['the lines', 'notes', '', ['Plan 1', 'Code 5'], 'not: plan 2']],
-    ['numbers that do not go up are no stages', '1. One\n5. Five\n2. Two\n\n- a\n- b', ['the list', 'notes', '', ['a 5', 'b 6']]],
+    ['numbers that do not go up are no stages', '1. One\n5. Five\n2. Two\n\n- a\n- b', ['the list', 'notes', '', ['a 5', 'b 6'], 'not: One 1', 'not: Five 2', 'not: Two 3']],
   ])('%s', (_what, text, read) => {
     expect(reads(text)).toStrictEqual(read);
   });
@@ -93,6 +93,43 @@ describe('a text of any kind', () => {
     ['marks around parts of the words for an agent are words of it, and those around all of them are not', '1. Check \u00B7 say: `/lint` and then `/test`\n2. Read \u00B7 say: **Read** the plan and **stop**\n3. Ship \u00B7 say: **`/ship now`**', ['the numbered list', 'notes', '', ['Check `/lint` and then `/test` 1', 'Read **Read** the plan and **stop** 2', 'Ship /ship now 3']]],
     ['a list below each heading is no list of the stages, also when all of them begin with the same number', '## Plan\n1. Write it down\n\n## Code\n1. Do it with tests', ['the headings', 'notes', '', ['Plan 1', 'Code 4']]],
   ])('%s', (_what, text, read) => {
+    expect(reads(text)).toStrictEqual(read);
+  });
+
+  const THREE = ['Plan 1', 'Code 4', 'Review 6'];
+  it.each<[string, string, readonly unknown[]]>([
+    ['numbers below numbers', '1. Plan\n   1. ask the PM\n   2. write it down\n2. Code\n   1. tests first\n3. Review', ['the numbered list', 'notes', '', THREE, 'not: ask the PM 2', 'not: write it down 3', 'not: tests first 5']],
+    ['numbers below points', '- Plan\n  1. ask the PM\n  2. write it down\n- Code\n  - tests first\n- Review', ['the list', 'notes', '', THREE, 'not: ask the PM 2', 'not: write it down 3', 'not: tests first 5']],
+    ['points behind a tab', '- Plan\n\t- ask the PM\n  \t- write it down\n- Code\n\n- Review', ['the list', 'notes', '', THREE, 'not: ask the PM 2', 'not: write it down 3']],
+    ['a text between a stage and its parts', '- Plan\n\nFirst:\n  1. ask the PM\n  2. write it down\n- Code', ['the list', 'notes', '', ['Plan 1', 'Code 6'], 'not: ask the PM 4', 'not: write it down 5']],
+    ['a list below one point', '- How we work\n    - Plan\n    - Code\n        - tests first', ['the list', 'notes', '', ['How we work 1', 'Plan 2', 'Code 3'], 'not: tests first 4']],
+    ['what an agent has said', '\u25CF 1. Plan\n     - ask the PM\n  2. Code\n  3. Review', ['the numbered list', 'notes', '', ['Plan 1', 'Code 3', 'Review 4'], 'not: ask the PM 2']],
+    ['what an agent has said, without what stood before its first row', '1. Plan\n  2. Code\n  3. Review\n     1. by the lead', ['the numbered list', 'notes', '', ['Plan 1', 'Code 2', 'Review 3'], 'not: by the lead 4']],
+  ])('the parts of a stage are no stages, and it is said that they were not taken: %s', (_what, text, read) => {
+    expect(reads(text)).toStrictEqual(read);
+  });
+
+  it('of what was not taken from a list it is said why', () => {
+    const read = readWorkflow('1. Plan\n   - **Ask** the PM\n   - ---\n2. Code\n\n- lint\n  - twice\n\n1. More', 'notes');
+    expect('left' in read && read.left).toStrictEqual([
+      { words: 'Ask the PM', why: 'It is a part of \u201CPlan\u201D.', line: 2 }, { words: 'lint', why: 'It is in another list.', line: 6 }, { words: 'twice', why: 'It is in another list.', line: 7 }, { words: 'More', why: 'It is in another list.', line: 9 },
+    ]);
+  });
+
+  it.each<[string, string, readonly unknown[]]>([
+    ['one left out', '1. Plan\n2. Code\n4. Review\n5. Test', ['the numbered list', 'notes', '', ['Plan 1', 'Code 2', 'Review 3', 'Test 4']]],
+    ['one that goes back behind a heading is of another list', '1. Plan\n2. Code\n4. Review\n\n## Notes\n\n3. The third one', ['the numbered list', 'notes', '', ['Plan 1', 'Code 2', 'Review 3'], 'not: The third one 7']],
+    ['one twice, and behind a heading', '1. Plan\n2. Code\n2. Review\n\n## Later\n\n3. Test', ['the numbered list', 'notes', '', ['Plan 1', 'Code 2', 'Review 3', 'Test 7']]],
+    ['of headings, and things that only begin with a number', '## 1. Plan\n## 2. Code\n## 4. Review\n## 4. Test\n## 10 things\n## 3 things to know', ['the numbered headings', 'notes', '', ['Plan 1', 'Code 2', 'Review 3', 'Test 4']]],
+    ['of headings with the same word before it', '## Stage 1 Plan\n## Stage 2 Code\n## stage 4 Review\n## Top 10 mistakes', ['the numbered headings', 'notes', '', ['Plan 1', 'Code 2', 'Review 3']]],
+  ])('a number that is missing or there twice ends nothing: %s', (_what, text, read) => {
+    expect(reads(text)).toStrictEqual(read);
+  });
+
+  it.each<[string, string, readonly unknown[]]>([
+    ['with a column of numbers, and a command anywhere', 'How we work:\n\n| # | Stage | Who | Command |\n|---|:---:|---|---|\n| 1 | **Plan** | Dev | `/opsx:propose` |\n| 2 | Code \\| tests | Dev | run /opsx:apply |\n| 3 | Review (optional) | Lead | |\n| 4 | | | |\n\n| not | this |', ['the table', 'notes', '', ['Plan /opsx:propose 5', 'Code | tests /opsx:apply 6', 'Review? 7']]],
+    ['without signs at its edges, behind a small one', '| a | b |\n|---|---|\n| one | row |\n\nStage | Who\n--- | ---\n| 1. Plan | Dev\nCode | Dev', ['the table', 'notes', '', ['Plan 7', 'Code 8']]],
+  ])('a table: %s', (_what, text, read) => {
     expect(reads(text)).toStrictEqual(read);
   });
 

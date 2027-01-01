@@ -1,4 +1,5 @@
 import { asWords } from '../command/first-words';
+import { type Line, type Point, numberedList, pointsIn, topOf } from './lists';
 
 /** A stage as a text describes it, before anybody has given it a number. */
 export interface Described {
@@ -11,19 +12,21 @@ export interface Described {
   readonly line: number;
 }
 
-/** What was recognised in a text: how, and the stages. */
-export interface Found {
-  readonly by: 'the arrows' | 'the headings' | 'the lines' | 'the list' | 'the numbered headings' | 'the numbered list';
-  readonly stages: readonly Described[];
+/** A point of a list that is no stage. */
+interface NoStage {
+  readonly name: string;
+  /** Counts from 1. */
+  readonly line: number;
+  /** The name of the stage it belongs to; null when that is none either. */
+  readonly partOf: string | null;
 }
 
-/** One line of the text, and which one it is. */
-interface Line {
-  readonly at: number;
-  readonly text: string;
-}
-interface Numbered extends Line {
-  readonly number: number;
+/** What was recognised in a text: how, and the stages. */
+export interface Found {
+  readonly by: 'the arrows' | 'the headings' | 'the lines' | 'the list' | 'the numbered headings' | 'the numbered list' | 'the table';
+  readonly stages: readonly Described[];
+  /** All other points, when the stages are those of a list. */
+  readonly others: readonly NoStage[];
 }
 
 /** Without what makes a text bold, a link or code. */
@@ -88,23 +91,12 @@ function readable(lines: readonly string[]): readonly string[] {
   });
 }
 
-/** Numbers that go up by one from 0 or 1, and at least two of them. */
-function inARow<One extends Numbered>(items: readonly One[]): readonly One[] {
-  const rows: One[][] = [];
-  for (const item of items) {
-    const last = rows.at(-1);
-    if (last?.at(-1)?.number === item.number - 1) last.push(item);
-    else rows.push(item.number <= 1 ? [item] : []);
-  }
-  return rows.find((row) => row.length > 1) ?? [];
-}
-
 interface Heading extends Line {
   readonly level: number;
 }
 const HIGHEST = 6;
 /** "1. Plan", "Stage 2: Code" or the same with any other word before the number. */
-const WITH_A_NUMBER = /^(?:\p{L}+\s+)?(\d+)(?:\s?[.):\u2013\u2014-])?\s+(\S.*)$/u;
+const WITH_A_NUMBER = /^(?:(\p{L}+)\s+)?(\d+)(\s?[.):\u2013\u2014-])?\s+(\S.*)$/u;
 const headingsIn = (lines: readonly string[]): readonly Heading[] => lines.flatMap((line, at) => {
   const [, signs = '', text = ''] = /^(#{1,6})\s+(\S.*)$/u.exec(line) ?? [];
   // Some close a heading with the same signs.
@@ -117,17 +109,48 @@ function below(lines: readonly string[], all: readonly Heading[], heading: Headi
   while ((all[next]?.level ?? 0) > heading.level) next += 1;
   return lines.slice(heading.at + 1, all[next]?.at ?? lines.length).join('\n');
 }
+/** A name that nothing stands behind. */
+const wholeName = (text: string): string => seen(bare(text.split(PARTS)[0] ?? '').replace(SAYS_OPTIONAL, '').trim());
 function underHeading(lines: readonly string[], all: readonly Heading[], heading: Heading, text: string): Described {
   const own = described({ at: heading.at, text });
   const rest = below(lines, all, heading);
-  return { ...own, name: seen(bare(text.split(PARTS)[0] ?? '').replace(SAYS_OPTIONAL, '').trim()), say: own.say || commandIn(rest), optional: own.optional || OPTIONAL.test(rest), with: { ...rolesIn(rest), ...own.with } };
+  return { ...own, name: wholeName(text), say: own.say || commandIn(rest), optional: own.optional || OPTIONAL.test(rest), with: { ...rolesIn(rest), ...own.with } };
+}
+
+interface Numbered {
+  readonly heading: Heading;
+  readonly number: number;
+  /** What stands behind the number. */
+  readonly text: string;
+  /** What stands before it: "Stage", mostly. */
+  readonly word: string;
+  /** "4." counts, and "10 things" may not. */
+  readonly isCounted: boolean;
+}
+function numberOf(heading: Heading): readonly Numbered[] {
+  const [, word = '', number, sign, text = ''] = WITH_A_NUMBER.exec(heading.text) ?? [];
+  return number === undefined ? [] : [{ heading, number: Number(number), text, word: word.toLowerCase(), isCounted: sign !== undefined }];
+}
+/** When a number is missing or is there twice it has to be sure that it counts at all. */
+function countsOn(row: readonly Numbered[], { number, word, isCounted }: Numbered): boolean {
+  const [first, last] = [row[0], row.at(-1)];
+  if (first === undefined || last === undefined) return false;
+  return number === last.number + 1 || (number >= last.number && (isCounted || (word !== '' && word === first.word)));
+}
+/** At least two whose numbers go up from 0 or 1. */
+function inARow(headings: readonly Numbered[]): readonly Numbered[] {
+  const rows: Numbered[][] = [];
+  for (const one of headings) {
+    if (countsOn(rows.at(-1) ?? [], one)) rows.at(-1)?.push(one);
+    else rows.push(one.number <= 1 ? [one] : []);
+  }
+  return rows.find((row) => row.length > 1) ?? [];
 }
 
 function fromNumberedHeadings(lines: readonly string[]): readonly Described[] {
   const all = headingsIn(lines);
   for (let level = 1; level <= HIGHEST; level += 1) {
-    const numbered = all.filter((one) => one.level === level).flatMap((heading) => { const [, number, text = ''] = WITH_A_NUMBER.exec(heading.text) ?? []; return number === undefined ? [] : [{ at: heading.at, number: Number(number), text, heading }]; });
-    const row = inARow(numbered);
+    const row = inARow(all.filter((one) => one.level === level).flatMap(numberOf));
     if (row.length > 0) return row.map(({ heading, text }) => underHeading(lines, all, heading, text));
   }
   return [];
@@ -141,14 +164,24 @@ function fromHeadings(lines: readonly string[]): readonly Described[] {
   return second.length > MOST_HEADINGS ? [] : second.map((one) => underHeading(lines, all, one, one.text));
 }
 
-function fromNumberedList(lines: readonly string[]): readonly Described[] {
-  const items = lines.flatMap((line, at) => { const [, number, text = ''] = /^ {0,3}(\d+)[.)]\s+(\S.*)$/u.exec(line) ?? []; return number === undefined ? [] : [{ at, number: Number(number), text }]; });
-  // Whoever lets the numbers be counted by the one who shows them writes the same one everywhere. With a heading between them each begins a list of its own.
-  const isSame = items.length > 1 && items.every(({ number }) => number === 1) && !headingsIn(lines).some(({ at }) => at > (items[0]?.at ?? 0) && at < (items.at(-1)?.at ?? 0));
-  return (isSame ? items : inARow(items)).map(described);
+const cellsOf = (line: string): readonly string[] => line.trim().replace(/^\|/u, '').replace(/(?<!\\)\|$/u, '').split(/(?<!\\)\|/u).map((cell) => cell.replaceAll(String.raw`\|`, '|').trim());
+/** The line below the head of a table. */
+const isRule = (line: string): boolean => line.includes('|') && cellsOf(line).every((cell) => /^:?-+:?$/u.test(cell));
+/** The names stand in the first column that has more than numbers, and the command of a stage in any of them. */
+function fromRows(rows: readonly (readonly string[])[], line: number): readonly Described[] {
+  const column = rows.map((cells) => cells.findIndex((cell) => /\p{L}/u.test(cell))).filter((at) => at >= 0).reduce((least, at) => Math.min(least, at), Infinity);
+  return rows.map((cells, at) => ({ name: wholeName((cells[column] ?? '').replace(/^\d+[.)]\s+/u, '')), say: seen(commandIn(cells.join(' '))), optional: OPTIONAL.test(cells.join(' ')), with: {}, line: line + at })).filter(({ name }) => name !== '');
 }
-function fromList(lines: readonly string[]): readonly Described[] {
-  return lines.flatMap((line, at) => { const text = /^ {0,3}[-*+]\s+(?:\[[ x]\]\s+)?(\S.*)$/iu.exec(line)?.[1]; return text === undefined ? [] : [described({ at, text })]; });
+/** The first table with at least two names in it. */
+function fromTable(lines: readonly string[]): readonly Described[] {
+  for (let at = 1; at < lines.length; at += 1) {
+    if (lines[at - 1]?.includes('|') !== true || !isRule(lines[at] ?? '')) continue;
+    const begin = at + 1;
+    while (lines[at + 1]?.includes('|') === true) at += 1;
+    const stages = fromRows(lines.slice(begin, at + 1).map(cellsOf), begin + 1);
+    if (stages.length > 1) return stages;
+  }
+  return [];
 }
 
 /** "Plan \u2192 Code \u2192 Review", and also ->, => and >. */
@@ -167,17 +200,33 @@ function fromLines(lines: readonly string[]): readonly Described[] {
   return full.length > MOST_LINES || full.some(({ text }) => text.length > LONGEST) ? [] : full.map(described);
 }
 
+/** The stages are these points of the lists, and the others are none. */
+function ofPoints(all: readonly Point[], taken: readonly Point[]): Omit<Found, 'by'> {
+  const names = new Map(taken.map((one) => [one, described(one)]));
+  const others = all.filter((one) => !names.has(one)).map((one) => ({ name: described(one).name, line: one.at + 1, partOf: names.get(topOf(one))?.name ?? null }));
+  return { stages: [...names.values()], others: others.filter(({ name }) => name !== '') };
+}
+function fromNumberedList(lines: readonly string[]): Omit<Found, 'by'> {
+  const all = pointsIn(lines);
+  return ofPoints(all, numberedList(all.filter(({ above }) => above === null)));
+}
+function fromList(lines: readonly string[]): Omit<Found, 'by'> {
+  const all = pointsIn(lines);
+  return ofPoints(all, all.filter(({ above, number }) => above === null && number === null));
+}
+
+const alone = (way: (lines: readonly string[]) => readonly Described[]) => (lines: readonly string[]): Omit<Found, 'by'> => ({ stages: way(lines), others: [] });
 /** The first of these that finds at least two stages says how the text is meant. */
-const WAYS: readonly (readonly [Found['by'], (lines: readonly string[]) => readonly Described[]])[] = [
-  ['the numbered headings', fromNumberedHeadings], ['the numbered list', fromNumberedList], ['the list', fromList], ['the headings', fromHeadings], ['the arrows', fromArrows], ['the lines', fromLines],
+const WAYS: readonly (readonly [Found['by'], (lines: readonly string[]) => Omit<Found, 'by'>])[] = [
+  ['the numbered headings', alone(fromNumberedHeadings)], ['the numbered list', fromNumberedList], ['the list', fromList], ['the headings', alone(fromHeadings)], ['the table', alone(fromTable)], ['the arrows', alone(fromArrows)], ['the lines', alone(fromLines)],
 ];
 
 /** The stages in a text of any kind; null when nobody would see any there. */
 export function stagesInText(text: string): Found | null {
   const lines = readable(linesOf(text));
   for (const [by, way] of WAYS) {
-    const stages = way(lines);
-    if (stages.length > 1) return { by, stages };
+    const found = way(lines);
+    if (found.stages.length > 1) return { by, ...found };
   }
   return null;
 }

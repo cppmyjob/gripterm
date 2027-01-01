@@ -124,10 +124,11 @@ function fromText(text: string, called: string): ReadWorkflow | { readonly wrong
   if (found === null) return { wrong: { why: 'No stages found here. A stage is a line of its own, a part of a list, or a heading with a number.', line: null } };
   const { taken, left } = withoutTwins<Described>(found.stages.map((one) => ({ ...one, name: shortened(one.name) })), ({ name }) => name, lineOf);
   const tooLong = taken.filter(({ say }) => say.length > LONGEST_LINE).map(({ say, line }) => ({ words: say, why: `An agent is told at most ${LONGEST_LINE} signs.`, line }));
+  const noStages = found.others.map(({ name, line, partOf }) => ({ words: shortened(name), why: partOf === null ? 'It is in another list.' : `It is a part of \u201C${shortened(partOf)}\u201D.`, line }));
   const { people, left: others } = everybody([], taken);
   const stages = taken.map(({ name, say, optional, with: whom }) => ({ name, say: say.length > LONGEST_LINE ? '' : say, optional, with: withThose(whom, people) }));
   const read = workflowIn(JSON.stringify({ name: shortened(titleOf(text) || called), people, stages }), called);
-  return 'wrong' in read ? { wrong: { ...read.wrong, line: null } } : { by: found.by, workflow: read.workflow, lines: taken.map(({ line }) => line), left: [...left, ...tooLong, ...others] };
+  return 'wrong' in read ? { wrong: { ...read.wrong, line: null } } : { by: found.by, workflow: read.workflow, lines: taken.map(({ line }) => line), left: [...left, ...tooLong, ...others, ...noStages] };
 }
 
 /** A picture, a link or a box to tick begins with a bracket too. */
