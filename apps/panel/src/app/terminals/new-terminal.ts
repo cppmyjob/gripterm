@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, output, signal } from '@angular/core';
-import { type Address, type Works, sameAddress, samePath } from '@gripterm/core';
+import { type Address, type Spot, type Works, sameAddress, samePath } from '@gripterm/core';
 import type { EarlierView, VisitedView } from '@gripterm/protocol';
+import { Board } from '../board/board';
 import { Desk } from '../desk/desk';
 import { Sheets } from '../files/sheets';
 import { Attention } from '../look/attention';
@@ -31,6 +32,7 @@ const REST_MS = 150;
   template: `
     <form aria-labelledby="new" (submit)="$event.preventDefault(); start()" (keydown)="walk($event)">
       <h2 id="new">New terminal</h2>
+      @if (draft.at() !== null) { <p class="at">{{ stage() }} <button type="button" class="quiet" title="It is to stand in no workflow" aria-label="Not at this stage" (click)="draft.leaveStage()">×</button></p> }
       <label for="folder">Folder</label>
       <div class="folder">
         <input id="folder" name="folder" #folder autocomplete="off" spellcheck="false" [value]="place()" (input)="write(folder.value)" (focus)="at.set('folder')">
@@ -107,9 +109,17 @@ export class NewTerminal {
   /** The conversation to go on with; null for a new one, and any change above it brings that back. When the form has come back it is known before the list is. */
   protected readonly taken = computed<EarlierView | null>(() => { const chosen = this.draft.conversation(); return this.fitting().find(({ id }) => id === chosen?.id) ?? chosen; });
 
+  /** Where it is to stand, as the board calls that. */
+  protected readonly stage = computed(() => {
+    const at = this.draft.at();
+    const name = this._board.stageOf({ at })?.name;
+    return name === undefined ? 'Its stage is gone' : `At \u201C${name}\u201D of ${this._board.lanes().find(({ id }) => id === at?.workflow)?.workflow?.name}`;
+  });
+
   /** The words name a file whose changes only this window knows. */
   protected readonly isUnsaved = computed(() => this.draft.files().some((file) => this.draft.words().includes(file.words) && this._sheets.unsaved().includes(file.path)));
 
+  private readonly _board = inject(Board);
   private readonly _models = inject(Models);
   private readonly _sheets = inject(Sheets);
   private readonly _attention = inject(Attention);
@@ -139,6 +149,8 @@ export class NewTerminal {
     });
     inject(DestroyRef).onDestroy(() => {
       this._gone.set(true);
+      // The next one begins nowhere, unless this one is still to be sent.
+      if (!this.draft.isBegun()) this.draft.leaveStage();
       this.desk.stopBrowsing();
     });
     effect((onCleanup) => {
@@ -210,15 +222,23 @@ export class NewTerminal {
     this.pending.set(false);
     this.refused.set(refused);
     if (refused !== null) return;
-    if (opened !== null) this.desk.choose(opened);
+    if (opened !== null) this._isThere(opened);
     this.done.emit();
   }
 
+  /** It comes to the front, and its card has the keyboard when they are back on the board. */
+  private _isThere(opened: Address): void {
+    this.desk.choose(opened);
+    this._board.chosen.set(opened.number);
+    this._board.wantsKeys.set(opened.number);
+  }
+
   /** What most of them do without. */
-  private _more(words: string): { readonly words?: string; readonly under?: Address; readonly works?: Works } {
+  private _more(words: string): { readonly words?: string; readonly under?: Address; readonly at?: Spot; readonly works?: Works } {
     const above = this.draft.isUnder() ? this.above() : null;
     const works = this.draft.works(this._models.of(this.picked()));
-    return { ...(works.model === null && works.effort === null ? {} : { works }), ...(words.trim() === '' ? {} : { words }), ...(above === null ? {} : { under: above.address }) };
+    const at = this.draft.at();
+    return { ...(works.model === null && works.effort === null ? {} : { works }), ...(words.trim() === '' ? {} : { words }), ...(above === null ? {} : { under: above.address }), ...(at === null ? {} : { at: { workflow: at.workflow, stage: at.stage } }) };
   }
 
   private _walkFolders(step: number): void {

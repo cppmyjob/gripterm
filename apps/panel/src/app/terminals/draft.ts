@@ -1,6 +1,11 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { type Address, type Model, type Works, effortsWith } from '@gripterm/core';
+import { type Address, type Model, type Spot, type Works, effortsWith } from '@gripterm/core';
 import type { EarlierView } from '@gripterm/protocol';
+
+/** The stage of a workflow where a new terminal is to stand, and the words that has for an agent. */
+export interface Beginning extends Spot {
+  readonly say: string;
+}
 
 /** A file somebody wants a new agent for, and how the agent reads its path. */
 export interface Handed {
@@ -26,13 +31,15 @@ export class Draft {
   /** The first in the group of the terminal that was in front when this was begun. The new one can stand below it. */
   public readonly under = signal<Address | null>(null);
   public readonly isUnder = signal(false);
+  /** The stage it begins at; null for no workflow. */
+  public readonly at = signal<Beginning | null>(null);
   /** What the agent is to begin with. */
   public readonly words = signal('');
   /** The files that stand in the words. Their paths alone are no message yet. */
   public readonly files = signal<readonly Handed[]>([]);
   /** Another one, and the form does not know of it yet. */
   public readonly handed = signal<Handed | null>(null);
-  public readonly isBegun = computed(() => { const words = this.words().trim(); return words !== '' && words !== this.files().map((file) => file.words).join(' '); });
+  public readonly isBegun = computed(() => { const words = this.words().trim(); return words !== '' && words !== this.at()?.say && words !== this.files().map((file) => file.words).join(' '); });
   /** Pictures that were let go here, until their copies are made. */
   private _coming: Promise<unknown> = Promise.resolve();
 
@@ -45,6 +52,20 @@ export class Draft {
     this.under.set(under);
     this.isUnder.set(false);
     this._empty();
+  }
+
+  /** It is to stand there, and its agent begins with the words of that stage, unless the person has written some of their own. */
+  public beginAt(at: Beginning): void {
+    const isOwn = this.isBegun();
+    this.at.set(at);
+    if (!isOwn) this._empty();
+  }
+
+  /** It stands nowhere after all. The words of the stage go with that. */
+  public leaveStage(): void {
+    const isOwn = this.isBegun();
+    this.at.set(null);
+    if (!isOwn) this._empty();
   }
 
   /** Another agent has other conversations and other models. */
@@ -81,11 +102,14 @@ export class Draft {
 
   /** The terminal is there. What was written meanwhile is for another one. */
   public started(words: string): void {
-    if (this.words() === words) this._empty();
+    const isSame = this.words() === words;
+    this.at.set(null);
+    if (isSame) this._empty();
   }
 
+  /** Only what its stage has for it. */
   private _empty(): void {
-    this.words.set('');
+    this.words.set(this.at()?.say ?? '');
     this.files.set([]);
   }
 }

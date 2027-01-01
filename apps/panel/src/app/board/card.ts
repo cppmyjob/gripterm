@@ -13,6 +13,8 @@ import { type Card, callsOf, nameOf } from './cards';
 import { Carry } from './carry';
 import { Moves } from './moves';
 import { Naming } from './naming';
+import { Offer } from './offer';
+import { Offers } from './offers';
 
 /** These have a meaning of their own, and a press on them leads into no terminal. */
 const OWN_MEANING = 'button:not(.title), form, input, [role=alertdialog]';
@@ -22,7 +24,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
 @Component({
   selector: 'g-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentMark, Awaited, FocusFirst, Naming, StateOf],
+  imports: [AgentMark, Awaited, FocusFirst, Naming, Offer, StateOf],
   template: `
     <button type="button" class="title" [title]="hint()" [attr.aria-label]="label()">
       @if (card().place !== null) { <span class="no">{{ card().place }}</span> }
@@ -56,7 +58,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
         <button type="button" class="move more" aria-haspopup="menu" [attr.aria-label]="'Move ' + name() + ', and more'" (click)="isFirst($event) && ask($event)">⋯</button>
       </div>
     }
-    @if (naming(); as asked) { <g-naming [asked]="asked" /> }
+    @if (naming(); as asked) { <g-naming [asked]="asked" /> } @else if (offers.wordsFor(card()) !== null) { <g-offer [card]="card()" /> }
     @if (card().closed?.isLost) {
       <section role="group" aria-label="Its conversation is gone">
         <p>Its agent has thrown this conversation away.</p>
@@ -72,7 +74,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     }
   `,
   styles: `
-    :host { position: relative; display: grid; gap: 2px; padding: 6px 9px 5px; border: 1px solid #2f4350; border-radius: 8px; background: var(--base); cursor: pointer; scroll-margin: 44px 0 14px; }
+    :host { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 6px 9px 5px; border: 1px solid #2f4350; border-radius: 8px; background: var(--base); cursor: pointer; scroll-margin: 44px 0 14px; }
     :host(:hover) { border-color: #5a7585; }
     :host(.calls) { border-color: #b65b50; }
     :host(.on) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
@@ -123,6 +125,7 @@ export class CardView {
 
   protected readonly board = inject(Board);
   protected readonly moves = inject(Moves);
+  protected readonly offers = inject(Offers);
   protected readonly isFirst = isFirst;
   protected readonly inTheMiddle = inTheMiddle;
   /** It stands in the column of somebody else. */

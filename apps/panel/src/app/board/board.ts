@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import type { BoardArrangement } from '@gripterm/core';
-import type { BoardLetter } from '@gripterm/protocol';
+import type { BoardLetter, WorkflowView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
 import { type Card, type Move, type Stand, cardsOf, isAt, lanesIn, standsOf, withMove } from './cards';
@@ -105,6 +105,11 @@ export class Board {
   /** Those who take part where this card stands. */
   public peopleAt({ at }: Pick<Card, 'at'>): readonly string[] {
     return this.lanes().find(({ id }) => id === at?.workflow)?.workflow?.people ?? [];
+  }
+
+  /** The stage where this card stands; null when it stands at none. */
+  public stageOf({ at }: Pick<Card, 'at'>): WorkflowView['stages'][number] | null {
+    return this.lanes().find(({ id }) => id === at?.workflow)?.workflow?.stages.find(({ id }) => id === at?.stage) ?? null;
   }
 
   /** In whose column it stands; null in the own one. */

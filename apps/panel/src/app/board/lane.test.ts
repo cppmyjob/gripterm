@@ -26,7 +26,7 @@ const answers = async (refused: string | null = null): Promise<void> => { progra
 describe('a lane', () => {
   it('has its stages one below the other, with what the agent is told and who does what there. Lines on the left lead back', async () => {
     await open(TEAM);
-    expect([...root().querySelectorAll('.box')].map(wordsIn)).toStrictEqual(['1 Plan /plan', '2 Review', '3 Fixes', '4 Test', '5 PR']);
+    expect([...root().querySelectorAll('.box')].map(wordsIn)).toStrictEqual(['1 Plan + /plan', '2 Review +', '3 Fixes +', '4 Test +', '5 PR +']);
     expect([...root().querySelectorAll<HTMLElement>('.box')].map(({ title }) => title)).toStrictEqual(['Plan: /plan', 'Review. It may be skipped', 'Fixes', 'Test. No agent goes on from here without you', 'PR']);
     expect([[...root().querySelectorAll('.who')].map((one) => one.textContent), [...root().querySelectorAll('.does')].map((one) => [one.textContent, one.classList.contains('part')])]).toStrictEqual([['You', 'PM', 'QA'], [['answers questions', false], ['', true]]]);
     expect([...root().querySelectorAll<HTMLElement>('.back')].map(({ style }) => [style.gridRow, style.marginLeft])).toStrictEqual([['2 / 4', '0px'], ['3 / 5', '4px']]);

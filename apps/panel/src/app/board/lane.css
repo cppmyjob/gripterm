@@ -37,6 +37,10 @@ svg { display: block; margin: auto; fill: none; stroke: currentcolor; stroke-wid
 .optional .box { border-color: #56707f; border-style: dashed; background: var(--side); }
 .num { flex: none; min-width: 9px; color: var(--dim); font-size: 12px; }
 .box b { flex: 1; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* One more terminal begins at this stage. */
+.add { flex: none; width: 22px; min-height: 20px; padding: 0; background: none; color: var(--dim); font-size: 16px; font-weight: 400; line-height: 18px; opacity: .55; }
+.add:hover { background: var(--pick); color: var(--ink); }
+:is(.step:hover .add, .add:focus-visible) { opacity: 1; }
 .say { position: absolute; top: 27px; right: 8px; left: 24px; overflow: hidden; color: var(--dim); font: 11.5px/17px var(--mono); letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
 /* Half a line is no word. */
 @container (max-height: 42px) { .say { display: none; } }

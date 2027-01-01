@@ -10,6 +10,8 @@ export interface Stand {
   readonly isGone: boolean;
   /** Whom the person waits for there. It stands in the column of the first of them. */
   readonly awaits: readonly AwaitedView[];
+  /** The words of its stage are offered for its agent. Left out when they are not. */
+  readonly offers?: true;
 }
 
 /** A terminal that stands in the list by itself, or first in its group; or what is left of one that was closed. */
@@ -40,7 +42,7 @@ export function standsOf(terminals: readonly TerminalView[], letter: BoardLetter
   const [mains, live] = [new Set(mainsOf(terminals).map(numberOf)), new Set(terminals.map(numberOf))];
   const told = (letter?.cards ?? []).filter((card) => mains.has(numberOf(card)) || (card.closed !== null && !live.has(numberOf(card))));
   const known = new Set(told.map(numberOf));
-  return [...told.map(({ address, at, isGone, awaits }) => ({ number: address.number, at, isGone, awaits })), ...[...mains].filter((number) => !known.has(number)).map((number) => ({ number, at: null, isGone: false, awaits: [] }))];
+  return [...told.map(({ address, at, isGone, awaits, offers }) => ({ number: address.number, at, isGone, awaits, ...(offers ? { offers } : {}) })), ...[...mains].filter((number) => !known.has(number)).map((number) => ({ number, at: null, isGone: false, awaits: [] }))];
 }
 
 /** The same with what is known about each now. */
@@ -67,7 +69,9 @@ export function withMove(stands: readonly Stand[], { number, at, before, who }: 
   const one = stands.find((stand) => stand.number === number);
   if (one === undefined) return stands;
   const awaits = typeof who === 'string' ? handedTo(one.awaits, who) : who === null ? [] : one.awaits;
-  const moved = { ...one, at, isGone: false, awaits };
+  // What another stage offers only the program says.
+  const isOffered = one.offers === true && at !== null && isAt(one, at.workflow, at.stage);
+  const moved = { number, at, isGone: false, awaits, ...(isOffered ? { offers: true as const } : {}) };
   if (before === undefined || before === number) return stands.map((stand) => (stand === one ? moved : stand));
   const rest = stands.filter((stand) => stand !== one);
   const next = rest.findIndex((stand) => stand.number === before);

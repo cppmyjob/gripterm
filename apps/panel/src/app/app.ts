@@ -10,6 +10,7 @@ import { Carry } from './board/carry';
 import { Flows } from './board/flows';
 import { Menu } from './board/menu';
 import { Moves } from './board/moves';
+import { Offers } from './board/offers';
 import { CONNECTION } from './connection/connection';
 import { Questions } from './connection/questions';
 import { Desk } from './desk/desk';
@@ -58,7 +59,7 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BoardView, CloseQuestion, FileMenuList, FilesPanel, Keys, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
-  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, Desk, Doing, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, UnsentOnes, WhichFile, WindowSign],
+  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, Desk, Doing, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },

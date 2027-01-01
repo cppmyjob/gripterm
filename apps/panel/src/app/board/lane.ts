@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { type Address, needsThePerson } from '@gripterm/core';
 import type { LaneView, WorkflowView } from '@gripterm/protocol';
+import { Doing } from '../look/doing';
 import { Sizes } from '../settings/sizes';
+import { Draft } from '../terminals/draft';
 import { isFirst } from '../terminals/presses';
 import { Board } from './board';
 import { CardView } from './card';
@@ -65,7 +67,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
         @for (stage of flow.stages; track stage.id; let place = $index) {
           <div class="step" [attr.data-stage]="stage.id" [style.grid-row]="place + 2">
             <div class="stage" [class.optional]="stage.optional" [class.asks-first]="stage.askMe" [class.last]="$last" [class.hot]="hot()?.stage === stage.id">
-              <div class="box" [title]="toldOf(stage)"><span class="num">{{ place + 1 }}</span><b>{{ stage.name }}</b><span class="say">{{ stage.say }}</span></div>
+              <div class="box" [title]="toldOf(stage)"><span class="num">{{ place + 1 }}</span><b>{{ stage.name }}</b><button type="button" class="add" [title]="'New terminal at \u201C' + stage.name + '\u201D'" [attr.aria-label]="'New terminal at ' + stage.name" (click)="isFirst($event) && begin(stage)">+</button><span class="say">{{ stage.say }}</span></div>
             </div>
             <ul class="cards own" data-cell="" [class.hot]="isHot(stage.id, null)" [attr.aria-label]="stage.name">
               @for (card of cardsAt(stage.id, null); track card.number) { <li><g-card [card]="card" (enters)="enters.emit($event)" /></li> }
@@ -140,6 +142,8 @@ export class Lane {
   });
 
   private readonly _carry = inject(Carry);
+  private readonly _doing = inject(Doing);
+  private readonly _draft = inject(Draft);
   private readonly _menu = inject(Menu);
   private readonly _sizes = inject(Sizes);
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -172,6 +176,12 @@ export class Lane {
 
   protected toldOf({ name, say, optional, askMe }: WorkflowView['stages'][number]): string {
     return `${name}${say === '' ? '' : `: ${say}`}${optional ? '. It may be skipped' : ''}${askMe ? '. No agent goes on from here without you' : ''}`;
+  }
+
+  /** The usual form, and the stage with its words stand there already. */
+  protected begin({ id, say }: WorkflowView['stages'][number]): void {
+    this._draft.beginAt({ workflow: this.lane().id, stage: id, say });
+    this._doing.begin('new');
   }
 
   protected ask({ currentTarget }: Event): void {
