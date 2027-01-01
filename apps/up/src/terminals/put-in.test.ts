@@ -16,7 +16,7 @@ function line(before: string | null, after: { readonly paste?: (text: string) =>
       paste: (words) => { did.push(`paste ${words}`); now = (after.paste ?? ((same): string => same))(words); },
       enter: () => { did.push('enter'); now = (after.enter ?? ((): string => ''))(); },
     }, text, send);
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(20_000);
     return await answer;
   };
   return { did, put };
@@ -81,6 +81,19 @@ describe('a command that the agent does not know', () => {
     return { did, put: async (text) => { const answer = new Lines().put('one', its, text, true); await vi.advanceTimersByTimeAsync(20_000); return await answer; } };
   }
 
+  it('has not left its line while that is hidden for a moment, because the program draws', async () => {
+    const did: string[] = [];
+    let [now, said, hiddenUntil] = ['', '', Date.now() + 200];
+    const place = {
+      look: async () => await Promise.resolve({ rows: [said, now], written: [], cursor: Date.now() < hiddenUntil ? null : 1 }), paste: (text: string) => { now = text; },
+      type: (keys: string) => { did.push(keys); hiddenUntil = Date.now() + 300; if (keys !== '\r') now = ` ${now}`; else if (now.startsWith('/')) said = `unknown ${now}`; else now = ''; },
+    };
+    const its = lineOf(place, { line: ({ rows, cursor }) => (cursor === null ? null : rows[1]?.trim() ?? null), unknown: { isKeptBack: ({ rows }, text) => rows[0] === `unknown ${text}`, keys: 'home ' } });
+    const answer = new Lines().put('one', its, '/review', true);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect([await answer, did]).toStrictEqual([null, ['\r', 'home ', '\r']]);
+  });
+
   it('goes to it as a plain text when its program keeps it back, and all others go as they are', async () => {
     const [unknown, known, text] = [agent(true), agent(true), agent(true)];
     expect([await unknown.put('/review now'), unknown.did]).toStrictEqual([null, ['paste /review now', '\r', 'home ', '\r']]);
@@ -106,8 +119,10 @@ describe('a command that the agent does not know', () => {
   });
 
   it('of an agent that nobody knows here there is no line', async () => {
-    const place = { look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), paste: () => undefined, type: () => undefined };
-    expect(await new Lines().put('one', lineOf(place, undefined), 'x', true)).toBe('The agent shows no line to write in now. Have a look at its terminal.');
+    const place = { look: vi.fn(async () => await Promise.resolve({ rows: [], written: [], cursor: null })), paste: () => undefined, type: () => undefined };
+    const answer = new Lines().put('one', lineOf(place, undefined), 'x', true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([await answer, place.look.mock.calls.length > 1]).toStrictEqual(['The agent shows no line to write in now. Have a look at its terminal.', true]);
   });
 });
 

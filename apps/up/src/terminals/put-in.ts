@@ -23,6 +23,8 @@ export function lineOf(place: { readonly look: () => Promise<Seen>; readonly pas
 const EVERY_MS = 50;
 /** One that has the computer for itself takes a third of a second. Beside ten others at work it took more than three. */
 const WITHIN_MS = 10_000;
+/** An agent that draws hides its line for a moment, and a busy computer makes that longer. Only what is hidden for so long has given its place to a question. */
+const HIDDEN_FOR_MS = 500;
 /** Of a long text a small terminal may show no more than the end. */
 const ENOUGH = 40;
 
@@ -36,9 +38,20 @@ export function shows(line: string | null, text: string): boolean {
 
 const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
 
-async function comesTo({ look }: Line, is: (line: string | null) => Promise<boolean> | boolean): Promise<boolean> {
+/** What stands in the line, when the agent has done with drawing it. */
+async function drawn({ look }: Line): Promise<string | null> {
+  const began = Date.now();
+  let now = await look();
+  while (now === null && Date.now() - began < HIDDEN_FOR_MS) {
+    await pause(EVERY_MS);
+    now = await look();
+  }
+  return now;
+}
+
+async function comesTo(line: Line, is: (line: string | null) => Promise<boolean> | boolean): Promise<boolean> {
   for (const began = Date.now(); Date.now() - began < WITHIN_MS;) {
-    if (await is(await look())) return true;
+    if (await is(await drawn(line))) return true;
     await pause(EVERY_MS);
   }
   return false;
@@ -54,10 +67,10 @@ const isGone = (now: string | null): boolean => now === null || now === '';
 async function leaves(line: Line, text: string): Promise<boolean> {
   const { unknown } = line;
   if (!await comesTo(line, async (now) => isGone(now) || await unknown?.isKept(text) === true)) return false;
-  if (unknown === undefined || isGone(await line.look())) return true;
+  if (unknown === undefined || isGone(await drawn(line))) return true;
   unknown.asText();
   await pause(BEFORE_ENTER_MS);
-  if (!shows(await line.look(), text)) return false;
+  if (!shows(await drawn(line), text)) return false;
   line.enter();
   return await comesTo(line, isGone);
 }
@@ -78,7 +91,7 @@ interface Put {
 }
 
 async function putIn(line: Line, text: string, send: boolean): Promise<Put> {
-  const before = await line.look();
+  const before = await drawn(line);
   if (before === null) return { refused: 'The agent shows no line to write in now. Have a look at its terminal.' };
   if (send) return { refused: await sendIn(line, before, text) };
   line.paste(before === '' ? text : ` ${text}`);

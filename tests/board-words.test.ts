@@ -44,8 +44,16 @@ const cells = async (): Promise<readonly string[]> => await board.cells();
 const offer = (number: number): ReturnType<OpenedWindow['page']['locator']> => window.page.locator(`g-board [data-lane] [data-card="${number}"] g-offer`);
 const words = async (number: number): Promise<string> => await offer(number).locator('input').inputValue();
 const send = async (number: number): Promise<void> => { await offer(number).locator('button.main').click(); };
-/** Whether a model has heard this after so many questions. */
-const hears = async (text: string, from: number): Promise<void> => { await expect.poll(() => agents.heard().slice(from).some((one) => one.includes(text)), SOON).toBe(true); };
+/** Until a model has heard this after so many questions. When it does not, the board and that terminal are to tell why. */
+async function hears(number: number, text: string, from: number): Promise<void> {
+  try {
+    await vi.waitUntil(() => agents.heard().slice(from).some((one) => one.includes(text)), SOON);
+  } catch {
+    const [offers, where] = [await window.page.locator('g-offer').allInnerTexts(), await cells()];
+    await window.page.keyboard.press(`Alt+${number}`);
+    throw new Error(`No model has heard "${text}". The board: ${JSON.stringify({ offers, where, kinds: [await window.kind('two'), await window.kind('one')] })}\nThe terminal:\n${await window.screen()}`);
+  }
+}
 
 describe('the words of a stage', () => {
   it('are offered when a card is carried there, and go as the person has written them. Before that nobody hears anything', async () => {
@@ -61,7 +69,7 @@ describe('the words of a stage', () => {
     await expect.poll(async () => await words(1), SOON).toBe('Try it out');
     await offer(1).locator('input').fill('Try it out with two coupons');
     await window.page.keyboard.press('Enter');
-    await hears('Try it out with two coupons', before);
+    await hears(1, 'Try it out with two coupons', before);
     await expect.poll(async () => await offer(1).count(), SOON).toBe(0);
     await vi.waitUntil(async () => await window.kind('two') === 'idle', SOON);
   });
@@ -71,7 +79,7 @@ describe('the words of a stage', () => {
     await board.carry(1, 'shop/review');
     await expect.poll(async () => await words(1), SOON).toBe('/review-the-code now');
     await send(1);
-    await hears('/review-the-code now', before);
+    await hears(1, '/review-the-code now', before);
     await expect.poll(async () => await offer(1).count(), SOON).toBe(0);
     await vi.waitUntil(async () => await window.kind('two') === 'idle', SOON);
   });
@@ -81,7 +89,7 @@ describe('the words of a stage', () => {
     await board.carry(2, 'shop/code');
     await expect.poll(async () => await words(2), SOON).toBe('/known');
     await send(2);
-    await hears('These are the words of the known one.', before);
+    await hears(2, 'These are the words of the known one.', before);
     await expect.poll(async () => await offer(2).count(), SOON).toBe(0);
     await vi.waitUntil(async () => await window.kind('one') === 'idle', SOON);
     const now = agents.heard().length;
@@ -105,6 +113,6 @@ it('a new terminal begins at a stage with its words, and the person is back on t
   await window.page.keyboard.press('Enter');
   await expect.poll(async () => await board.isOpen(), SOON).toBe(true);
   await expect.poll(cells, SOON).toStrictEqual(['shop/code: 3', 'shop/review: 1 2']);
-  await hears('These are the words of the known one.', before);
+  await hears(3, 'These are the words of the known one.', before);
   expect([await offer(3).count(), await board.chosen()]).toStrictEqual([0, ['3', '3']]);
 });
