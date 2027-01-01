@@ -1,3 +1,4 @@
+import type { Agent } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Lines, lineOf } from './put-in';
 
@@ -16,7 +17,7 @@ function line(before: string | null, after: { readonly paste?: (text: string) =>
       paste: (words) => { did.push(`paste ${words}`); now = (after.paste ?? ((same): string => same))(words); },
       enter: () => { did.push('enter'); now = (after.enter ?? ((): string => ''))(); },
     }, text, send);
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(60_000);
     return await answer;
   };
   return { did, put };
@@ -39,10 +40,10 @@ describe('words that are to be sent', () => {
       const now = { line: '' };
       const takes = { look: async () => await Promise.resolve(now.line), paste: (text: string) => { setTimeout(() => { now.line = text; }, seconds * 1000); }, enter: () => { did.push('enter'); now.line = ''; } };
       const answer = new Lines().put('one', takes, 'look and fix it', true);
-      await vi.advanceTimersByTimeAsync(20_000);
+      await vi.advanceTimersByTimeAsync(60_000);
       return [await answer, did];
     };
-    expect([await after(8), await after(12)]).toStrictEqual([[null, ['enter']], ['Your words are not seen in the line of the agent, so they were not sent. Have a look at its terminal.', []]]);
+    expect([await after(18), await after(22)]).toStrictEqual([[null, ['enter']], ['Your words are not seen in the line of the agent, so they were not sent. Have a look at its terminal.', []]]);
   });
 
   it('do not go where something is begun, and not where there is no line', async () => {
@@ -63,6 +64,7 @@ describe('words that are to be sent', () => {
 });
 
 describe('a command that the agent does not know', () => {
+  const UNKNOWN: NonNullable<Agent['unknown']> = { isKeptBack: ({ rows }, text) => rows[0] === `unknown ${text}`, keys: 'home ', isText: ({ rows }) => rows[1]?.startsWith(' ') === true };
   /** It keeps every command back but one, and says so. */
   function agent(keeps: boolean): { readonly did: string[]; readonly put: (text: string) => Promise<string | null> } {
     const did: string[] = [];
@@ -77,8 +79,8 @@ describe('a command that the agent does not know', () => {
         else now = '';
       },
     };
-    const its = lineOf(place, { line: ({ rows }) => rows[1]?.trim() ?? null, ...(keeps ? { unknown: { isKeptBack: ({ rows }, text) => rows[0] === `unknown ${text}`, keys: 'home ' } } : {}) });
-    return { did, put: async (text) => { const answer = new Lines().put('one', its, text, true); await vi.advanceTimersByTimeAsync(20_000); return await answer; } };
+    const its = lineOf(place, { line: ({ rows }) => rows[1]?.trim() ?? null, ...(keeps ? { unknown: UNKNOWN } : {}) });
+    return { did, put: async (text) => { const answer = new Lines().put('one', its, text, true); await vi.advanceTimersByTimeAsync(60_000); return await answer; } };
   }
 
   it('has not left its line while that is hidden for a moment, because the program draws', async () => {
@@ -86,9 +88,9 @@ describe('a command that the agent does not know', () => {
     let [now, said, hiddenUntil] = ['', '', Date.now() + 200];
     const place = {
       look: async () => await Promise.resolve({ rows: [said, now], written: [], cursor: Date.now() < hiddenUntil ? null : 1 }), paste: (text: string) => { now = text; },
-      type: (keys: string) => { did.push(keys); hiddenUntil = Date.now() + 300; if (keys !== '\r') now = ` ${now}`; else if (now.startsWith('/')) said = `unknown ${now}`; else now = ''; },
+      type: (keys: string) => { did.push(keys); hiddenUntil = Date.now() + 1000; if (keys !== '\r') now = ` ${now}`; else if (now.startsWith('/')) said = `unknown ${now}`; else now = ''; },
     };
-    const its = lineOf(place, { line: ({ rows, cursor }) => (cursor === null ? null : rows[1]?.trim() ?? null), unknown: { isKeptBack: ({ rows }, text) => rows[0] === `unknown ${text}`, keys: 'home ' } });
+    const its = lineOf(place, { line: ({ rows, cursor }) => (cursor === null ? null : rows[1]?.trim() ?? null), unknown: UNKNOWN });
     const answer = new Lines().put('one', its, '/review', true);
     await vi.advanceTimersByTimeAsync(20_000);
     expect([await answer, did]).toStrictEqual([null, ['\r', 'home ', '\r']]);
@@ -100,17 +102,39 @@ describe('a command that the agent does not know', () => {
     expect([await known.put('/known'), known.did, await text.put('look at it'), text.did]).toStrictEqual([null, ['paste /known', '\r'], null, ['paste look at it', '\r']]);
   });
 
-  it('is not sent as a text when a question has come up meanwhile: Enter would be the answer to that', async () => {
+  it('is sent as a text only when it is seen that it is one: a busy program would take Enter for the end of a command it does not know', async () => {
     const did: string[] = [];
-    let rows = ['', ''];
+    let [now, said] = ['', ''];
     const place = {
-      look: async () => await Promise.resolve({ rows, written: [], cursor: 1 }), paste: (text: string) => { rows = ['', text]; },
-      type: (keys: string) => { did.push(keys); rows = keys === '\r' ? [`unknown ${rows[1] ?? ''}`, rows[1] ?? ''] : ['May I go on?']; },
+      look: async () => await Promise.resolve({ rows: [said, now], written: [], cursor: 1 }), paste: (text: string) => { now = text; },
+      type: (keys: string) => { did.push(keys); if (keys !== '\r') setTimeout(() => { now = ` ${now}`; }, 3000); else if (now.startsWith('/')) said = `unknown ${now}`; else now = ''; },
     };
-    const its = lineOf(place, { line: (now) => now.rows[1]?.trim() ?? null, unknown: { isKeptBack: (now, text) => now.rows[0] === `unknown ${text}`, keys: 'home ' } });
-    const answer = new Lines().put('one', its, '/review', true);
+    const answer = new Lines().put('one', lineOf(place, { line: ({ rows }) => rows[1]?.trim() ?? null, unknown: UNKNOWN }), '/review', true);
     await vi.advanceTimersByTimeAsync(20_000);
-    expect([await answer, did]).toStrictEqual(['Your words stand in the line of the agent and have not left it. Have a look at its terminal.', ['\r', 'home ']]);
+    expect([await answer, did, now]).toStrictEqual([null, ['\r', 'home ', '\r'], '']);
+  });
+
+  it('is not sent as a text when a question has come up meanwhile: Enter would be the answer to that', async () => {
+    const asks = async (afterMs: number, isTaken: boolean): Promise<readonly [string | null, readonly string[]]> => {
+      const did: string[] = [];
+      let rows = ['', ''];
+      const place = {
+        look: async () => await Promise.resolve({ rows, written: [], cursor: 1 }), paste: (text: string) => { rows = ['', text]; },
+        type: (keys: string) => {
+          did.push(keys);
+          const [, now = ''] = rows;
+          if (keys === '\r') { rows = [`unknown ${now}`, now]; return; }
+          if (isTaken) rows = ['', ` ${now}`];
+          setTimeout(() => { rows = ['May I go on?']; }, afterMs);
+        },
+      };
+      const answer = new Lines().put('one', lineOf(place, { line: (now) => now.rows[1]?.trim() ?? null, unknown: UNKNOWN }), '/review', true);
+      await vi.advanceTimersByTimeAsync(60_000);
+      return [await answer, did];
+    };
+    // A busy program has not even taken the keys yet when it asks, and another one asks in the moment before Enter.
+    const refused = ['Your words stand in the line of the agent and have not left it. Have a look at its terminal.', ['\r', 'home ']];
+    expect([await asks(1000, false), await asks(100, true)]).toStrictEqual([refused, refused]);
   });
 
   it('stays there when nobody knows how to make a text of it, and the person hears that', async () => {
@@ -144,7 +168,7 @@ describe('a path', () => {
     now.line = 'look at [Image #1]';
     await vi.advanceTimersByTimeAsync(1000);
     expect(did.slice(2)).toStrictEqual([' b.png']);
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(15_000);
     expect(did.slice(3)).toStrictEqual([]);
     await vi.advanceTimersByTimeAsync(5000);
     expect([await Promise.all(all), did.slice(3)]).toStrictEqual([[null, null, null], [' c.png']]);

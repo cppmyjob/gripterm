@@ -415,6 +415,12 @@ Seen in both versions with `-c mcp_servers.<name>.url="…"` and
   sign then (0.129.0) or behind the last one (0.180.0), so `Ctrl+U` does not empty the line in both.
 - `Ctrl+A`, a space and, 60 ms or 250 ms later, Enter send the same line to the model as a text, in
   both, three times of three.
+- On a computer with far too much to do (20 programs that only count beside six windows with two agents
+  each) Enter after 250 ms came before the space, or the space was not seen yet: 9 of 12 trials failed.
+  When Enter waits until the space is seen, 9 of 12 went, and in the other three the words themselves
+  had not been drawn within 10 s. Alone it draws pasted words after 0.13 s, there after 0.7 to 6.3 s.
+- On Windows 0.129.0 takes no `Ctrl+U`, `Ctrl+A`, `Ctrl+E`, `Ctrl+K` and `Ctrl+W` in its line, whether the
+  words in it were typed or pasted. 0.180.0 takes them. Home and Backspace work in both.
 - 0.180.0 does not come up in a folder of its own with a long path: the socket of its server has to be
   `shorter than SUN_LEN`.
 

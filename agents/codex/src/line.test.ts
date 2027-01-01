@@ -27,6 +27,15 @@ describe('the line where one writes to Codex', () => {
     expect(codex.unknown?.keys).toBe('\u0001 ');
   });
 
+  it('is a plain text when a space stands before the command, and that is seen only when the program has drawn it', () => {
+    const isText = (cursor: number | null, ...rows: readonly string[]): boolean | undefined => codex.unknown?.isText({ rows, written: rows, cursor });
+    expect([isText(1, 'said', '\u203A  /review now', '', FOOT), isText(1, 'said', '\u203A /review now', '', FOOT), isText(1, 'said', '\u203A', '', FOOT), isText(null, 'said', '\u203A  /review now')]).toStrictEqual([true, false, false, false]);
+  });
+
+  it('is emptied sign by sign: the key that empties a line does nothing in some versions', () => {
+    expect(codex.clears).toMatch(/^\u007F{100}$/u);
+  });
+
   it('is not there before the cursor has come to it', () => {
     expect(seen(0, '', '\u203A ~Explain this codebase~')).toBeNull();
   });

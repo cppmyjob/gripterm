@@ -11,6 +11,8 @@ import { SAY_IT_IN_THE_TITLE, readTitle } from './title';
 
 /** A new conversation begins with a word of the person, or with the start, and they may have typed on before its number is there. One that was begun so long before that is an older one, and they have gone back to it. */
 const OLDER_BY_MS = 5000;
+/** A line of Gripterm itself has hardly more than twice as many. */
+const SIGNS_AT_ONCE = 100;
 
 /** Everything Gripterm knows about Codex. Its title says all there is to say. */
 export const codex: Agent = {
@@ -52,7 +54,8 @@ export const codex: Agent = {
   said: saidOnScreen,
   // With Tab it waits until the turn that is under way is over.
   sends: ['\r', '\t'],
-  clears: '\u0015',
+  // Ctrl with U does nothing in some versions. So that many signs are taken away one by one.
+  clears: '\u007F'.repeat(SIGNS_AT_ONCE),
   earlier: async ({ folder, ask }, most) => await threads(ask, { folder, most }).then((all) => all?.flatMap(({ id, name, words, saidAt }) => {
     const called = name ?? words;
     return called === null ? [] : [{ id, called, isNamed: name !== null, at: saidAt }];

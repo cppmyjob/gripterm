@@ -55,7 +55,8 @@ describe.each([[CLAUDE.title, CLAUDE], [CODEX.title, CODEX]] as const)('the form
     await window.page.locator('g-terminal-head .note').click();
     await window.page.keyboard.type('waits for Ben');
     await window.page.keyboard.press('Enter');
-    // Closed for good: the next one begins it anew.
+    // Closed for good: the next one begins it anew. While it is still busy with its name the person would be asked first.
+    await rests();
     await window.page.keyboard.press('Alt+x');
     await expect.poll(names, SOON).toStrictEqual([]);
     await window.page.locator('g-leaving-ones button').waitFor({ state: 'detached', timeout: 30_000 });

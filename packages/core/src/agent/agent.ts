@@ -174,12 +174,13 @@ export interface Agent {
   /**
    * What it does with a line that begins like a command it does not know. Left out when such a one
    * leaves the line like all others. When it is kept back, it stands there still, and these keys
-   * make a plain text of it that the agent itself reads.
+   * make a plain text of it that the agent itself reads. `isText` tells when that is seen: whatever
+   * comes sooner a busy one takes for a part of the keys.
    */
-  readonly unknown?: { readonly isKeptBack: (seen: Seen, line: string) => boolean; readonly keys: string };
+  readonly unknown?: { readonly isKeptBack: (seen: Seen, line: string) => boolean; readonly keys: string; readonly isText: (seen: Seen) => boolean };
   /** The keys that send what stands in that line. The first one is Enter. */
   readonly sends: readonly string[];
-  /** The key that empties that line, or the row of it where the cursor is. Left out when there is none. */
+  /** The keys that empty that line, or take a part of it away. Left out when there are none. */
   readonly clears?: string;
   /** The last conversations it has had in a folder, and no more than `most`: the newest first, and those alone that its own list shows. Null when it cannot say. */
   readonly earlier?: (where: Pick<LaunchPlan, 'ask' | 'env' | 'folder'>, most: number) => Promise<readonly Earlier[] | null>;
