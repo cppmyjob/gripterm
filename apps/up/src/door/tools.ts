@@ -1,6 +1,9 @@
 /** A model of the newest kind sees no more of it before it looks for the tools. */
 const LONGEST_LINE = 247;
 
+/** With this tool an agent says at which stage it is. */
+export const MOVES = 'move_to_stage';
+
 /** What the program of an agent is told about a tool. */
 export interface Tool {
   readonly name: string;
@@ -123,7 +126,7 @@ const answer = (words: readonly string[], closes: boolean): Tool => ({
 
 /** The names come last: the program of an agent may cut what is too long. */
 const moveToStage = ({ stages, people }: Work): Tool => ({
-  name: 'move_to_stage',
+  name: MOVES,
   title: 'Say at which stage this work is',
   description: `Says at which stage the work of this terminal is, for the person who follows it on a board. Call it yourself, not from a subagent, before you begin a stage, also when you go back to an earlier one. It moves no other terminal and sets nobody to work. Where the person wants to look first you hear that you may not go on yet: then end your turn, and Gripterm tells you when you may. ${stages.length === 0 ? 'When the person has put this terminal into no workflow you hear that, and just go on.' : `These are the stages, in their order: ${stages.join(', ')}.`}${people.length === 0 ? '' : ` Beside the person take part: ${people.join(', ')}.`}`,
   inputSchema: {

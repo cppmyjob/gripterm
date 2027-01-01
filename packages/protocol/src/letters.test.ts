@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Desk } from '@gripterm/core';
+import { type Desk, NO_BOARD, laneOf } from '@gripterm/core';
 import { type DeskLetter, type PageLetter, type ProgramLetter, deskLetter, readPageLetter, readProgramLetter, writeLetter } from './letters';
 
 const HOME = { machine: 'home', number: 1 };
@@ -193,6 +193,14 @@ describe('the desk in a letter', () => {
   it('words that the agent has not taken yet count as a message somebody has begun, and which ones they are stays at home', () => {
     const begunWith = (firstWords: string | null): unknown => { const letter = deskLetter({ ...desk, terminals: desk.terminals.map((one) => ({ ...one, firstWords })) }, around); return [letter.terminals[0]?.begun, JSON.stringify(letter).includes('the price')]; };
     expect([begunWith('look at the price'), begunWith(null)]).toStrictEqual([[true, false], [false, false]]);
+  });
+
+  it('says whose agent may move its card on the board and has not heard so: it has asked too early what it can do', () => {
+    const SHOP = laneOf('shop', '{"stages":["Plan"]}', undefined);
+    const one = { address: HOME, name: 'x', agent: 'a', folder: '/', state: { kind: 'idle' }, since: 1, conversation: null, stands: { at: { workflow: 'shop', stage: 'plan' } } } as const;
+    const letter = deskLetter({ machine: { id: 'home', name: 'Home' }, nextNumber: 5, terminals: [{ ...one, knowsStages: false }, { ...one, address: { ...HOME, number: 2 }, knowsStages: true }, { ...one, address: { ...HOME, number: 3 } }, { ...one, address: { ...HOME, number: 4 }, knowsStages: false, stands: { at: null } }], board: { ...NO_BOARD, lanes: [SHOP] } }, { now: 1, folder: '/', agents: [], system: 'windows', version: VERSION, windowsBuild: null });
+    expect(letter.terminals.map(({ knowsBoard }) => knowsBoard)).toStrictEqual([false, undefined, undefined, undefined]);
+    expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
   });
 
   it('says who stands together, which agent has opened a terminal by the name its own had then, and who can go because the work is done', () => {

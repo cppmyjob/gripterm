@@ -2,7 +2,7 @@ import { type Address, type Author, type Deed, type Desk, NOT_YET, type News, ty
 import type { Answer } from '../desk/desk-keeper';
 import { notWhole } from '../programs/prepare';
 import type { Behind, Said, Wish } from './agents-door';
-import type { Standing } from './tools';
+import { MOVES, type Standing } from './tools';
 import type { WithWhat } from './with-what';
 
 /** What takes longer than thirty seconds the newest models have to come for once more. */
@@ -110,6 +110,10 @@ export class Requests implements Behind {
   /** The desk is another one now. */
   public changed(): void {
     for (const look of this._looks) look();
+  }
+
+  public knows(by: Address, tools: readonly string[], listens: boolean): void {
+    this._world.learn(by, { kind: 'knows-stages', isSo: listens || tools.includes(MOVES) });
   }
 
   /** `isGone` tells whether nobody is there any more to hear what comes back. */

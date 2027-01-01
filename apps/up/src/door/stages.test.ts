@@ -83,3 +83,15 @@ describe('the stage of the work of an agent', () => {
     expect(['work' in working('plan', [LANE('"agentsMove":false,')]).requests.stand(at(1)), 'work' in requests.stand(at(7)), 'work' in working('plan', []).requests.stand(at(1))]).toStrictEqual([false, false, false]);
   });
 });
+
+it('whether an agent knows that it can move its card: it has the tool for it, or hears by itself when it has', () => {
+  const learned: unknown[] = [];
+  const requests = new Requests({
+    version: '1', agents: () => [], desk: () => ({ machine: { id: 'home', name: 'Home' }, nextNumber: 2, terminals: [] }), journal: () => undefined, learn: ({ number }, news) => { learned.push([number, news]); }, isInView: () => false, looksAt: async () => await Promise.resolve(true),
+    withWhat: { find: async () => await Promise.resolve({ refused: '' }) }, command: async () => await Promise.resolve({ refused: null, opened: null }),
+  });
+  requests.knows(at(1), ['send_message'], false);
+  requests.knows(at(1), ['send_message'], true);
+  requests.knows(at(2), ['send_message', 'move_to_stage'], false);
+  expect(learned).toStrictEqual([[1, { kind: 'knows-stages', isSo: false }], [1, { kind: 'knows-stages', isSo: true }], [2, { kind: 'knows-stages', isSo: true }]]);
+});

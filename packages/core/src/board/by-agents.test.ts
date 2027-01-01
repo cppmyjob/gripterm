@@ -10,7 +10,7 @@ import { needsThePerson, reasonShown } from '../terminal/reason';
 import type { Terminal } from '../terminal/terminal';
 import { type Lane, type Standing, laneOf } from './board';
 import { boardOf, withBoard } from './cards';
-import { stagesFor, whyNoStage } from './stages';
+import { hasNotHeard, stagesFor, whyNoStage } from './stages';
 import { turnOf } from './turn';
 
 const HERE: Author = { kind: 'person', at: 'here' };
@@ -49,6 +49,17 @@ function listed(desk: Desk): string {
 /** At the stage where the person is asked first, and ready to go on. */
 const READY = comes(deskOf(terminal(1, { stands: { at: spot('test') } })), 'PR', 'QA');
 const ENDS: News = { kind: 'turn-over', how: 'question', at: 420 };
+
+it('an agent may have asked what it can do before there was a board. That is known where it would move its card, until its program is started again', () => {
+  const unheard = (...[desk, ...news]: Parameters<typeof hears>): boolean => { const one = find(hears(desk, ...news), at(1)); return one !== undefined && hasNotHeard(desk, one); };
+  const asked = (isSo: boolean): News => ({ kind: 'knows-stages', isSo });
+  const [there, theirs, nowhere] = [deskOf(terminal(1)), deskOf(terminal(1), [shop(STAGES, '"agentsMove":false,')]), deskOf(terminal(1, { stands: { at: null } }))];
+  expect([unheard(there), unheard(there, asked(false)), unheard(there, asked(false), asked(true)), unheard(theirs, asked(false)), unheard(nowhere, asked(false))]).toStrictEqual([false, true, false, false, false]);
+  const ends: News = { kind: 'ended', code: 0, why: null };
+  expect([find(hears(there, asked(false), ends), at(1))?.knowsStages, 'knowsStages' in (find(hears(there, ends), at(1)) ?? {})]).toStrictEqual([null, false]);
+  const knows = hears(there, asked(true));
+  expect(hears(knows, asked(true))).toBe(knows);
+});
 
 describe('an agent that says at which stage it is', () => {
   it('moves its card there. It names the stage as the person has written it, or as the file calls it', () => {

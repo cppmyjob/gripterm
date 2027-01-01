@@ -151,6 +151,17 @@ describe('a card that its agent has moved', () => {
   });
 });
 
+it('a card says that its agent does not know of the board yet: it asks what it can do only at its start', async () => {
+  const told = (): string | undefined => root().querySelector('g-board [data-card="1"] .aside')?.textContent;
+  await open([terminal(1)], cardWith(1, 'team/test'));
+  expect(told()).toBeUndefined();
+  await lay([terminal(1, { kind: 'idle' }, { knowsBoard: false })]);
+  expect(told()).toBe('Its agent hears of the board when it is started again');
+  // Somebody else has the turn there, and it is small.
+  await layBoard([cardWith(1, 'team/test', { awaits: [{ who: 'QA', forMs: 0 }] })], [TEAM]);
+  expect(told()).toBeUndefined();
+});
+
 describe('an agent that has not heard yet that it may go on', () => {
   const on = (over: Partial<TerminalView>): TerminalView => terminal(1, { kind: 'idle' }, { mayGo: true, hears: 'after-its-turn', ...over });
   const listed = (): string => find('g-terminal-list .hears').textContent;

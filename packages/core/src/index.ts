@@ -12,7 +12,7 @@ export { isAtWork, waitsForIts } from './board/parts';
 export { spentBy } from './board/trail';
 export { type Left, type ReadWorkflow, readWorkflow } from './board/read';
 export { turnOf } from './board/turn';
-export { partNamed, stagesFor, whyNoStage } from './board/stages';
+export { hasNotHeard, partNamed, stagesFor, whyNoStage } from './board/stages';
 export { type Stage, type Workflow, asFile, isSameName } from './board/workflow';
 export type { Author, Command, Deed } from './command/command';
 export { type Desk, type Machine, find, holderOf, sameConversation } from './desk/desk';

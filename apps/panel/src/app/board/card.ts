@@ -63,6 +63,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     }
     @if (card().wish !== undefined) { <g-wish [card]="card()" /> }
     @if (waitsToGo(); as words) { <p class="moved">{{ words }}</p> }
+    @if (!isAway() && card().terminal?.knowsBoard === false) { <p class="aside" title="It asks what it can do only at its start. Close it and press Go on: its conversation goes on, and then it moves its card itself">Its agent hears of the board when it is started again</p> }
     @if (sights.isNew(card())) { <p class="moved">{{ card().moved === 'after-its-agents' ? 'went after its agents' : 'moved by its agent' }} <button type="button" title="It goes back to where it was before that" (click)="isFirst($event) && moves.putBack(card())">Put back</button></p> }
     @if (naming(); as asked) { <g-naming [asked]="asked" /> } @else if (offers.wordsFor(card()) !== null) { <g-offer [card]="card()" /> }
     @if (card().closed?.isLost) {
@@ -117,6 +118,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     .under { display: grid; margin: 3px -5px 0; padding-top: 3px; border-top: 1px solid #2a3c47; }
     .moved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; margin: 0; color: var(--work); font-size: 12px; }
     .moved button { min-height: 22px; padding: 0 8px; font-size: 12px; }
+    .aside { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.35; }
     section { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px -4px; padding: 8px; border: 1px solid var(--bar); border-radius: 6px; background: var(--side); cursor: default; }
     section p { flex: 1 0 100%; margin: 0; color: var(--idle); font-size: 12.5px; }
     section button { min-height: 26px; }

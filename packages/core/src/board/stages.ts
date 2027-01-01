@@ -30,6 +30,9 @@ export function whyNoStage(desk: Desk, terminal: Terminal): string | null {
   return work.workflow.agentsMove ? null : `The person moves the terminals of this workflow. ${LATER}`;
 }
 
+/** Its agent may move the card that stands there, and does not know so: it has asked too early what it can do. It hears of it when it is started again. */
+export const hasNotHeard = (desk: Desk, terminal: Terminal): boolean => terminal.knowsStages === false && whyNoStage(desk, terminal) === null;
+
 /** What there is to say for an agent that may: the stages of its workflow and who takes part there, by their names. They are empty when it is in none. Null when it may not. */
 export function stagesFor(desk: Desk, terminal: Terminal): { readonly stages: readonly string[]; readonly people: readonly string[] } | null {
   const isOffered = !isUnder(desk.terminals, terminal) && boardOf(desk).lanes.some(({ workflow }) => workflow?.agentsMove === true);

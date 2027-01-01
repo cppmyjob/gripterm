@@ -24,18 +24,20 @@ export class Door {
     this._requests = new Requests({ ...world, desk: () => keeper.desk, command: async (by, deed) => await keeper.command(by, deed), learn: (terminal, news) => { keeper.learn(terminal, news); }, isInView: (terminal) => keeper.isInView(terminal) });
     // Whoever has ended or was closed has no business here, although a program of theirs may still hold the key.
     const isThere = (terminal: Address): boolean => (find(keeper.desk, terminal)?.state.kind ?? 'stopped') !== 'stopped';
-    this._door = new AgentsDoor((key) => { const terminal = this._keys.whose(key); return terminal !== null && isThere(terminal) ? terminal : null; }, this._requests);
+    this._door = new AgentsDoor((key) => { const terminal = this._keys.whose(key); return terminal !== null && isThere(terminal) ? terminal : null; }, this._requests, isThere);
   }
 
   /** For the program that is started there now, or null when it may not hear of the door. The key of the one before opens nothing any more, whoever has kept it. */
   public wayFor(terminal: Address, mayHear: boolean): Doorway | null {
     const key = this._keys.give(terminal);
+    this._door.leaves(terminal);
     return mayHear ? { url: this._url(), key } : null;
   }
 
   /** The desk is another one now. */
   public changed(): void {
     this._requests.changed();
+    this._door.changed();
   }
 
   public hear(request: IncomingMessage, response: ServerResponse): void {

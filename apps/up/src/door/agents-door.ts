@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Address } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
-import { type Standing, instructionsFor, toolsFor } from './tools';
+import { Streams } from './streams';
+import { type Standing, type Tool, instructionsFor, toolsFor } from './tools';
 
 /** Far more than the longest words somebody may give to a new agent. */
 const LONGEST = 1_048_576;
@@ -61,6 +62,8 @@ export interface Behind {
   readonly close: (by: Address, number: number, when: 'done' | 'now') => Promise<Said>;
   /** Its card goes to the stage with this name, and there it waits for somebody, when that is said. */
   readonly moveTo: (by: Address, stage: string, waitsFor: string | undefined) => Promise<Said>;
+  /** Its program was given this list the last, and `listens` when it hears by itself that there is another one. */
+  readonly knows: (by: Address, tools: readonly string[], listens: boolean) => void;
 }
 
 interface Letter {
@@ -76,7 +79,7 @@ interface Around {
 }
 type Reply = { readonly result: unknown } | { readonly error: { readonly code: number; readonly message: string } };
 
-const { record, text, whole, word, oneOf, orMissing, listOf } = shape;
+const { record, text, whole, word, oneOf, orMissing, listOf, yesOrNo } = shape;
 const isLetter = record<Letter>({ id: orMissing(oneOf<number | string>(whole, text)), method: text, params: orMissing(record<Readonly<Record<string, unknown>>>({})) });
 interface OpenArguments { readonly agent: string; readonly folder: string; readonly name: string; readonly first_words?: string | undefined; readonly wait_for?: readonly string[] | undefined; readonly when_done?: 'close' | 'stay' | undefined; readonly model?: string | undefined; readonly reasoning_effort?: string | undefined; readonly stage?: string | undefined }
 const asksToOpen = record<OpenArguments>({ agent: text, folder: text, name: text, first_words: orMissing(text), wait_for: orMissing(listOf(text)), when_done: orMissing(word('close', 'stay')), model: orMissing(text), reasoning_effort: orMissing(text), stage: orMissing(text) });
@@ -84,7 +87,10 @@ const isAbout = record<Readonly<Record<string, unknown>>>({});
 const asksToAnswer = record<{ readonly word: string }>({ word: text });
 const asksToWrite = record<{ readonly text: string; readonly to?: string | undefined; readonly stage?: string | undefined }>({ text, to: orMissing(text), stage: orMissing(text) });
 const asksToClose = record<{ readonly terminal: string; readonly how?: 'now' | 'when_done' | undefined }>({ terminal: text, how: orMissing(word('now', 'when_done')) });
+const asksToHear = record<{ readonly notifications: { readonly toolsListChanged: boolean } }>({ notifications: record<{ readonly toolsListChanged: boolean }>({ toolsListChanged: yesOrNo }) });
 const asksToMove = record<{ readonly stage: string; readonly waits_for?: string | undefined }>({ stage: text, waits_for: orMissing(text) });
+/** It wants to hear when there is another list of tools. */
+const wantsToHear = ({ method, params }: Letter): boolean => method === 'subscriptions/listen' && asksToHear(params) && params.notifications.toolsListChanged;
 /** As a terminal is called in what an agent reads. */
 const A_TERMINAL = /^\s*t?(\d{1,9})\s*$/iu;
 
@@ -126,11 +132,23 @@ function letterIn(words: string): Letter | null {
 export class AgentsDoor {
   private readonly _whose: (key: string) => Address | null;
   private readonly _behind: Behind;
+  private readonly _streams: Streams;
 
-  /** `whose` tells in which terminal this key is, as long as an agent runs there. */
-  constructor(whose: (key: string) => Address | null, behind: Behind) {
+  /** `whose` tells in which terminal this key is, as long as an agent runs there. `isThere` tells the same of a terminal. */
+  constructor(whose: (key: string) => Address | null, behind: Behind, isThere: (terminal: Address) => boolean) {
     this._whose = whose;
     this._behind = behind;
+    this._streams = new Streams({ toolsOf: (terminal) => (isThere(terminal) ? this._toolsFor(terminal).map(({ name }) => name) : null), knows: (terminal, tools, listens) => { behind.knows(terminal, tools, listens); } });
+  }
+
+  /** The desk is another one now, and there may be something else to ask for. */
+  public changed(): void {
+    this._streams.changed();
+  }
+
+  /** Another program begins in this terminal. */
+  public leaves(terminal: Address): void {
+    this._streams.leaves(terminal);
   }
 
   /** Whatever goes wrong here ends with this letter and not with the program: a caller may hang up in the middle of a word. */
@@ -148,7 +166,18 @@ export class AgentsDoor {
     const letter = by === null ? null : letterIn(words ?? '');
     const status = this._statusOf(request, { words, by, letter });
     if (status !== OK || by === null || letter === null) { response.writeHead(status, status === ONLY_LETTERS ? { Allow: 'POST' } : {}).end(); return; }
-    await this._reply(by, letter, response);
+    if (wantsToHear(letter)) this._streams.opens(by, { id: letter.id ?? '', response });
+    else await this._reply(by, letter, response);
+  }
+
+  private _toolsFor(by: Address): readonly Tool[] {
+    return toolsFor({ agents: this._behind.agents(), standing: this._behind.stand(by) });
+  }
+
+  private _list(by: Address): Reply {
+    const tools = this._toolsFor(by);
+    this._streams.gives(by, tools.map(({ name }) => name));
+    return { result: { ...FRESH, tools } };
   }
 
   /** The program of an agent names no page it comes from. A browser always does. */
@@ -169,12 +198,12 @@ export class AgentsDoor {
 
   private async _answer(by: Address, { method, params = {} }: Letter, isGone: () => boolean): Promise<Reply> {
     const { version } = this._behind;
-    const standing = this._behind.stand(by);
-    const instructions = instructionsFor(standing);
+    const instructions = instructionsFor(this._behind.stand(by));
     switch (method) {
       case 'initialize': return { result: { protocolVersion: text(params.protocolVersion) ? params.protocolVersion : OLDER, capabilities: { tools: {} }, serverInfo: { name: 'gripterm', version }, instructions } };
-      case 'server/discover': return { result: { ...FRESH, supportedVersions: [NEWER], capabilities: { tools: {} }, instructions, _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'gripterm', version } } } };
-      case 'tools/list': return { result: { ...FRESH, tools: toolsFor({ agents: this._behind.agents(), standing }) } };
+      case 'server/discover': return { result: { ...FRESH, supportedVersions: [NEWER], capabilities: { tools: { listChanged: true } }, instructions, _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'gripterm', version } } } };
+      case 'tools/list': return this._list(by);
+      case 'subscriptions/listen': return { error: { code: NOT_LIKE_THIS, message: 'Only toolsListChanged can be heard here.' } };
       case 'tools/call': return await this._call(by, params, isGone);
       case 'ping': return { result: {} };
       default: return { error: { code: NO_SUCH_METHOD, message: `There is no "${method}" here.` } };

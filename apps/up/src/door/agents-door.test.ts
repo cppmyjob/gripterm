@@ -28,7 +28,8 @@ beforeEach(async () => {
     close: async (by: Address, number: number, when: 'done' | 'now') => { asked.push([by.number, number, when]); return await Promise.resolve({ text: 'It is closed.', isError: false }); },
     moveTo: async (by: Address, stage: string, waitsFor: string | undefined) => { asked.push([by.number, stage, waitsFor]); return await Promise.resolve({ text: 'It is there.', isError: false }); },
     read: async (by: Address) => { asked.push([by.number, 'reads']); return await Promise.resolve({ text: 'It is slow.', isError: false }); },
-  });
+    knows: () => undefined,
+  }, () => true);
   link = new LocalLink(PAGE, PAGE_KEY, () => undefined, (come, response) => { door.hear(come, response).catch((error: unknown) => { fallen.push(error); }); });
   port = await link.open();
   key = keys.give(at(1));

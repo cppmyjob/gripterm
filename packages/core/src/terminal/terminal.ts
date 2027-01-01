@@ -114,6 +114,8 @@ export interface Terminal {
   readonly begun?: boolean;
   /** Why the person should come here, by what the window has concluded. Left out, or null, when there is no reason. */
   readonly reason?: Reason | null;
+  /** Its agent can say at which stage it is, or hears by itself as soon as it can. False when it has asked too early what it can do, and asks once more only at its next start. Null, or left out, as long as it has not asked. It is written down nowhere. */
+  readonly knowsStages?: boolean | null;
   /** The person has said something in the turn that is under way, and this is what stood there before. */
   readonly answered?: { readonly before: Reason | null } | null;
   /** How it was before the last turn has ended, and when that was. Its end may be told once more. The person may have been there, and it may have been scrolled up all the time. */
