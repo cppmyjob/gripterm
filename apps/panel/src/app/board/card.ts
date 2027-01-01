@@ -17,6 +17,7 @@ import { Offer } from './offer';
 import { Offers } from './offers';
 import { PartLine } from './part';
 import { Sights } from './sights';
+import { Trails } from './trails';
 import { WishOf } from './wish';
 
 /** These have a meaning of their own, and a press on them leads into no terminal. */
@@ -39,6 +40,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
         @if (card().terminal; as terminal) { <g-state-of [terminal]="terminal" [isAskedBelow]="words() !== null" /> } @else { <span class="over"><i aria-hidden="true"></i>closed <time>{{ closedFor() }}</time></span> }
         @if (card().isGone) { <span class="chip gone" title="The file of its workflow does not have that stage any more. When it is there again the card goes back to it">its stage is gone</span> }
         @if (note(); as own) { <span class="chip">{{ own }}</span> }
+        @if (trails.comesAgain(card()); as again) { <span class="chip again" title="So often it has come to this stage. Maybe the work goes round in circles">{{ again }}</span> }
         @if (!isAway()) {
           @if (!isUnnamed()) { <g-awaited [card]="card()" /> }
           @if (card().closed?.isLost === false) { <button type="button" class="on-again" title="Its conversation goes on in a new terminal" (click)="isFirst($event) && moves.goOn(card(), false)">Go on</button> }
@@ -104,6 +106,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     .over time { font-size: 12px; }
     .chip { max-width: 100%; padding: 1px 6px; overflow: hidden; border-radius: 4px; background: #ffffff1c; font-size: 12px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
     .gone { border: 1px dashed var(--dim); background: none; }
+    .again { border: 1px solid var(--ink); background: none; font-weight: 600; }
     .on-again { min-height: 22px; margin-left: auto; padding: 0 7px; font-size: 12px; }
     .on-again + .move { margin-left: 0; }
     .more { min-width: 26px; padding: 0 4px; font-size: 15px; line-height: 1; }
@@ -132,6 +135,7 @@ export class CardView {
   protected readonly moves = inject(Moves);
   protected readonly offers = inject(Offers);
   protected readonly sights = inject(Sights);
+  protected readonly trails = inject(Trails);
   protected readonly isFirst = isFirst;
   protected readonly inTheMiddle = inTheMiddle;
   /** It stands in the column of somebody else. */

@@ -1,0 +1,83 @@
+import type { CardView } from '@gripterm/protocol';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cardWith, layBoard, laneWith, stageWith } from '../testing/board';
+import { ALT, find, inFront, key, lay, openPage, page, root } from '../testing/open-page';
+import { terminal } from '../testing/pretend-connection';
+
+const [MINUTE, HOUR] = [60_000, 3_600_000];
+const teamWith = (tooOften: number | null): ReturnType<typeof laneWith> => laneWith('Team', [stageWith('Plan', { with: { PM: 'answers questions' } }), 'Code', stageWith('Review', { tooOften }), 'PR'], { people: ['PM', 'QA'] });
+const BLOG = laneWith('Blog', ['Draft']);
+const stays = (stage: string, ms: number, times = 1, ...waited: readonly { readonly who: string; readonly ms: number }[]): NonNullable<CardView['spent']>[number] => ({ stage, ms, times, waited });
+/** It has gone round three times, and is at the review for the fourth. The other one has only begun. */
+const ROUND = [stays('plan', 40 * MINUTE, 1, { who: 'PM', ms: 12 * MINUTE }, { who: '', ms: 5 * MINUTE }), stays('code', 85 * MINUTE), stays('review', 49 * MINUTE, 4, { who: 'QA', ms: 2 * HOUR })];
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'Date'] });
+  await openPage();
+  await lay([terminal(1, undefined, { group: 1 }), terminal(2), terminal(3), terminal(4, undefined, { group: 1, opener: 1 })]);
+});
+afterEach(() => {
+  page.destroy();
+  vi.useRealTimers();
+});
+const first = (over: Partial<CardView> = {}): CardView => cardWith(1, 'team/review', { spent: ROUND, ...over });
+const open = async (one = first(), tooOften: number | null = null): Promise<void> => {
+  await layBoard([one, cardWith(2, 'team/code', { spent: [stays('code', 20 * 1000)] }), cardWith(3, 'blog/draft')], [teamWith(tooOften), BLOG]);
+  await key('KeyA', ALT);
+};
+const mouse = async (number: number, what: 'pointerenter' | 'pointerleave'): Promise<void> => { find(`g-board [data-card="${number}"]`).dispatchEvent(new PointerEvent(what)); await page.whenStable(); };
+/** "Code 1 h 25 min": every stage that has a time, and * for the one where the card stands. */
+const times = (): readonly string[] => [...root().querySelectorAll('g-board .stage.been')].map((one) => `${one.querySelector('.box > b')?.textContent} ${one.querySelector('.spent')?.textContent}${one.classList.contains('now') ? '*' : ''}`);
+/** "plan PM 12 min". */
+const waited = (): readonly string[] => [...root().querySelectorAll<HTMLElement>('g-board .was')].map((one) => `${one.closest<HTMLElement>('[data-stage]')?.dataset.stage} ${one.closest<HTMLElement>('[data-name]')?.dataset.name} ${one.querySelector('b')?.textContent}`);
+const passes = async (ms: number): Promise<void> => { vi.advanceTimersByTime(ms); await page.whenStable(); };
+
+describe('the stages show the way of one card', () => {
+  it('that of the chosen one: how long it was there, how often, and for whom the person has waited', async () => {
+    await open();
+    expect([times(), waited()]).toStrictEqual([['Plan 40 min', 'Code 1 h 25 min', 'Review 49 min \u00D74*'], ['plan PM 12 min', 'review QA 2 h']]);
+    // What somebody does there keeps its place below that.
+    expect(find('g-board [data-stage="plan"] .was span').textContent).toBe('answers questions');
+  });
+
+  it('or that of the one under the mouse, as long as it is there. Another lane shows nothing of it', async () => {
+    await open();
+    await mouse(2, 'pointerenter');
+    expect([times(), waited()]).toStrictEqual([['Code 20 s*'], []]);
+    await mouse(2, 'pointerleave');
+    await mouse(3, 'pointerenter');
+    expect(times()).toStrictEqual([]);
+    await mouse(3, 'pointerleave');
+    expect(times().length).toBe(3);
+  });
+
+  it('and where it stands the time goes on, also of the one it waits for just now', async () => {
+    await open(first({ awaits: [{ who: 'release 2', forMs: 3 * MINUTE }, { who: 'QA', forMs: HOUR }] }));
+    await passes(5 * MINUTE);
+    expect([times(), waited()]).toStrictEqual([['Plan 40 min', 'Code 1 h 25 min', 'Review 54 min \u00D74*'], ['plan PM 12 min', 'plan Other 5 min', 'review QA 2 h 5 min']]);
+  });
+});
+
+describe('a card that comes again and again', () => {
+  const again = (): string | undefined => root().querySelector('g-board [data-card="1"] .again')?.textContent;
+
+  it('is marked from the time on that the person has set for this stage, and never when they have set none', async () => {
+    await open(first(), 4);
+    expect(again()).toBe('4th time');
+    for (const [most, said] of [[3, '4th time'], [5, undefined], [null, undefined]] as const) { await layBoard([first()], [teamWith(most), BLOG]); expect(again()).toBe(said); }
+    // In no workflow, and after a start with a list that knows nothing of it, there is nothing to count.
+    for (const one of [cardWith(1), first({ spent: undefined })]) { await layBoard([one], [teamWith(2), BLOG]); expect(again()).toBeUndefined(); }
+  });
+});
+
+describe('above the terminal of a card', () => {
+  const hints = (): readonly string[] => [...root().querySelectorAll<HTMLElement>('g-stages ol button')].map((one) => `${one.classList.contains('been') ? '+ ' : ''}${one.title}`);
+
+  it('each stage where it was says how long and how often. One that stands below another has no time of its own', async () => {
+    await layBoard([first(), cardWith(4)], [teamWith(null), BLOG]);
+    expect(hints()).toStrictEqual(['+ 40 min. Press it to move the terminal to \u201CPlan\u201D', '+ 1 h 25 min. Press it to move the terminal to \u201CCode\u201D', '+ 49 min, 4 times. It is here. Press it for all that can be done with its card', 'Press it to move the terminal to \u201CPR\u201D']);
+    // To the first one of the group, and to the next one below it.
+    await key('Digit1', ALT);
+    await key('Digit1', ALT);
+    expect([hints()[0], inFront()]).toStrictEqual(['Press it if it works at this one', 'task 4']);
+  });
+});

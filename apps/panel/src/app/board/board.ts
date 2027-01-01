@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
-import type { BoardArrangement, Spot } from '@gripterm/core';
-import type { BoardLetter, WorkflowView } from '@gripterm/protocol';
+import type { BoardArrangement } from '@gripterm/core';
+import type { BoardLetter, CardView, WorkflowView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
 import { type Card, type Move, type Stand, cardsOf, isAt, lanesIn, standsOf, withMove } from './cards';
@@ -109,9 +109,9 @@ export class Board {
     return this.lanes().find(({ id }) => id === at?.workflow)?.workflow?.people ?? [];
   }
 
-  /** At which stage one works that stands below another; null when nobody has said so. */
-  public partOf(number: number): Spot | null {
-    return (this._letter()?.cards ?? []).find(({ address }) => address.number === number)?.at ?? null;
+  /** What the program has said of this one the last, also when it stands below another. */
+  public told(number: number): CardView | null {
+    return this._letter()?.cards.find(({ address }) => address.number === number) ?? null;
   }
 
   /** The stage where this card stands; null when it stands at none. */

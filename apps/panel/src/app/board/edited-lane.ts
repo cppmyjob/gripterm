@@ -5,6 +5,7 @@ import { isFirst } from '../terminals/presses';
 import { Board } from './board';
 import { Field, type Written } from './field';
 import { Flows, calledAs } from './flows';
+import { nth } from './trails';
 import { backsOf, editedTracks, leastEdited } from './widths';
 
 /** As the core has them. */
@@ -15,9 +16,6 @@ const NEW_STAGE = 'New stage';
 /** From which time on somebody can be marked who comes to a stage again. */
 const OFTEN = { least: 2, most: 6 };
 const TIMES = Array.from({ length: OFTEN.most - OFTEN.least + 1 }, (_, more) => OFTEN.least + more);
-const ENDINGS: Readonly<Record<string, string>> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
-const ORDINAL = new Intl.PluralRules('en', { type: 'ordinal' });
-const nth = (count: number): string => `${count}${ENDINGS[ORDINAL.select(count)]}`;
 
 type StageView = WorkflowView['stages'][number];
 /** The first of these that is not there yet, or the last one with a number behind it. */

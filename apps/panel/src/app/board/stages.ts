@@ -11,6 +11,7 @@ import { Moves } from './moves';
 import { Naming } from './naming';
 import { Offer } from './offer';
 import { Offers } from './offers';
+import { Trails } from './trails';
 import { WishOf } from './wish';
 
 /**
@@ -30,7 +31,7 @@ import { WishOf } from './wish';
           <span class="flow" [title]="flow.name">{{ flow.name }}</span>
           <ol>
             @for (stage of flow.stages; track stage.id; let place = $index) {
-              <li [class.far]="place < now() - 1 || place > now() + 1"><button type="button" [class.optional]="stage.optional" [attr.aria-current]="place === now() ? 'step' : null" [title]="hintFor(stage.name, place === now())" (click)="isFirst($event) && go(card, stage.id, $event)">{{ stage.name }}</button></li>
+              <li [class.far]="place < now() - 1 || place > now() + 1"><button type="button" [class.optional]="stage.optional" [class.been]="spent(card, stage.id) !== ''" [attr.aria-current]="place === now() ? 'step' : null" [title]="spent(card, stage.id) + hintFor(stage.name, place === now())" (click)="isFirst($event) && go(card, stage.id, $event)">{{ stage.name }}</button></li>
             }
           </ol>
         } @else {
@@ -86,11 +87,12 @@ export class Stages {
   private readonly _cardMenu = inject(CardMenu);
   private readonly _menu = inject(Menu);
   private readonly _offers = inject(Offers);
+  private readonly _trails = inject(Trails);
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /** The stage where the terminal in front works itself for the one above it; null when nobody has said so, or when it has a card. */
   private readonly _own = computed(() => {
     const terminal = this._desk.chosen();
-    const at = terminal === null || !this.isBelow() ? null : this._board.partOf(terminal.address.number);
+    const at = terminal === null || !this.isBelow() ? null : this._board.told(terminal.address.number)?.at ?? null;
     return at !== null && at.workflow === this.card()?.at?.workflow ? at.stage : null;
   });
   /** Which card it is, where it stands and with whom. */
@@ -129,6 +131,12 @@ export class Stages {
   protected hintFor(stage: string, isHere: boolean): string {
     if (this.isBelow()) return isHere ? `\u201C${this._desk.chosen()?.name}\u201D works at this stage` : 'Press it if it works at this one';
     return isHere ? 'It is here. Press it for all that can be done with its card' : `Press it to move the terminal to \u201C${stage}\u201D`;
+  }
+
+  /** "49 min, 4 times. ", before what a press does; empty where the card was never. One that stands below another has no time of its own. */
+  protected spent(card: Card, stage: string): string {
+    const said = this.isBelow() ? null : this._trails.saidOf(card, stage);
+    return said === null ? '' : `${said}. `;
   }
 
   /** To that stage, or to all that can be done with the card when it stands there already. */

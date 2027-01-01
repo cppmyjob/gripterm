@@ -15,6 +15,7 @@ import { Flows, calledAs } from './flows';
 import { Menu } from './menu';
 import { Moves } from './moves';
 import { PartLine } from './part';
+import { Trails } from './trails';
 import { backsOf, columnsOf, leastWidth, pulled, tracksOf, usualAt } from './widths';
 
 /** With every press of an arrow an edge goes so far. */
@@ -67,8 +68,9 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
         }
         @for (stage of flow.stages; track stage.id; let place = $index) {
           <div class="step" [attr.data-stage]="stage.id" [style.grid-row]="place + 2">
-            <div class="stage" [class.optional]="stage.optional" [class.asks-first]="stage.askMe" [class.last]="$last" [class.hot]="hot()?.stage === stage.id">
-              <div class="box" [title]="toldOf(stage)"><span class="num">{{ place + 1 }}</span><b>{{ stage.name }}</b><button type="button" class="add" [title]="'New terminal at \u201C' + stage.name + '\u201D'" [attr.aria-label]="'New terminal at ' + stage.name" (click)="isFirst($event) && begin(stage)">+</button><span class="say">{{ stage.say }}</span></div>
+            @let way = trails.shownAt(lane().id, stage.id);
+            <div class="stage" [class.optional]="stage.optional" [class.asks-first]="stage.askMe" [class.last]="$last" [class.been]="way !== null" [class.now]="way?.isNow" [class.hot]="hot()?.stage === stage.id">
+              <div class="box" [title]="toldOf(stage)"><span class="num">{{ place + 1 }}</span><b>{{ stage.name }}</b>@if (way !== null) { <span class="spent">{{ way.words }}</span> }<button type="button" class="add" [title]="'New terminal at \u201C' + stage.name + '\u201D'" [attr.aria-label]="'New terminal at ' + stage.name" (click)="isFirst($event) && begin(stage)">+</button><span class="say">{{ stage.say }}</span></div>
             </div>
             <ul class="cards own" data-cell="" [class.hot]="isHot(stage.id, null)" [attr.aria-label]="stage.name">
               @for (card of cardsAt(stage.id, null); track card.number) { <li><g-card [card]="card" (enters)="enters.emit($event)" /></li> }
@@ -76,7 +78,8 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
             </ul>
             @for (who of others(); track who) {
               <ul class="cards with" [attr.data-cell]="who" [attr.data-name]="called(who)" [class.hot]="isHot(stage.id, who)" [attr.aria-label]="stage.name + (who === OTHER ? ', waits for something else' : ', with ' + who)">
-                @if (stage.with[who] !== undefined) { <li class="does" [class.part]="stage.with[who] === ''" [title]="stage.with[who] === '' ? who + ' takes part here' : ''">{{ stage.with[who] }}</li> }
+                @let waited = trails.shownWith(lane().id, stage.id, who);
+                @if (stage.with[who] !== undefined || waited !== null) { <li class="does" [class.part]="stage.with[who] === ''" [class.was]="waited !== null" [title]="stage.with[who] === '' ? who + ' takes part here' : ''"><span>{{ stage.with[who] }}</span>@if (waited !== null) { <b>{{ waited }}</b> }</li> }
                 @for (card of cardsAt(stage.id, who); track card.number) { <li><g-card [card]="card" (enters)="enters.emit($event)" /></li> }
                 @for (card of alsoAt(stage.id, who); track card.number) { <li><button type="button" class="stub" [title]="'It waits for ' + (who === OTHER ? 'something else' : who) + ' too. Its card stands with ' + card.awaits[0]?.who" (click)="isFirst($event) && board.show(card)">{{ nameOf(card) }}</button></li> }
               </ul>
@@ -98,6 +101,7 @@ export class Lane {
   protected readonly board = inject(Board);
   protected readonly moves = inject(Moves);
   protected readonly flows = inject(Flows);
+  protected readonly trails = inject(Trails);
   protected readonly isFirst = isFirst;
   protected readonly usualAt = usualAt;
   protected readonly backsOf = backsOf;

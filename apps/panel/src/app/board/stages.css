@@ -7,6 +7,8 @@ li { display: flex; flex: none; align-items: center; }
 li:not(:last-child)::after { width: 10px; height: 1px; background: #56707f; content: ""; }
 button { flex: none; max-width: 220px; min-height: 26px; padding: 0 9px; background: none; color: var(--dim); overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 button:hover:not(:disabled) { background: var(--field); color: var(--ink); }
+/* There it was before. */
+.been { color: var(--ink); }
 button[aria-current] { border-color: var(--ink); background: var(--pick); color: var(--ink); font-weight: 600; }
 .optional:not([aria-current]) { text-decoration: underline dashed 1px #56707f; text-underline-offset: 4px; }
 /* The stages need their place more than many who take part. The button at the end is always seen. */
