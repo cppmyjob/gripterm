@@ -6,10 +6,12 @@ import { keysHere } from './this-system.ts';
 import { onDesktop } from './unseen-desktop.ts';
 
 const PROGRAM = path.join(import.meta.dirname, '../apps/up/dist/gripterm.mjs');
-/** Together forty seconds. The first browsers of a computer take longer than ten when six of them start at once. */
+/** The first browsers of a computer take longer than ten seconds when six of them start at once. */
+const OPENS_WITHIN_MS = 60_000;
 const TRIES = 800;
 const PAUSE_MS = 50;
 const ANSWERS_WITHIN_MS = 2000;
+const CONNECTS_WITHIN_MS = 10_000;
 const STEP_OF_THE_REST = 10;
 
 interface Where {
@@ -53,14 +55,21 @@ function addressOf(data: string): string {
 }
 
 async function browserOf(data: string): Promise<Browser> {
-  for (let attempt = 1; ; attempt += 1) {
+  for (const began = Date.now(); ;) {
     try {
-      return await chromium.connectOverCDP(addressOf(data));
+      return await chromium.connectOverCDP(addressOf(data), { timeout: CONNECTS_WITHIN_MS });
     } catch (error) {
-      if (attempt === TRIES) throw error;
+      if (Date.now() - began > OPENS_WITHIN_MS) throw error;
       await pause(PAUSE_MS);
     }
   }
+}
+
+/** One that stands still says nothing by itself. This says how far it has come. */
+async function inTime<What>(what: Promise<What>, where: () => string): Promise<What> {
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const gone = new Promise<never>((_resolve, reject) => { late = setTimeout(() => { reject(new Error(`The window is not open: ${where()}`)); }, OPENS_WITHIN_MS + OPENS_WITHIN_MS); });
+  return await Promise.race([what, gone]).finally(() => { clearTimeout(late); });
 }
 
 /**
@@ -100,14 +109,21 @@ export class OpenedWindow {
     const around = { cwd: folder, windowsHide: true, env: { ...env, INIT_CWD: folder, GRIPTERM_HOME: data, GRIPTERM_WINDOW_ARGS: `${desktop === undefined ? '--headless=new ' : ''}--remote-debugging-port=0` } };
     const here = desktop === undefined ? { file: process.execPath, args: [PROGRAM, 'up'] } : onDesktop(desktop, `"${process.execPath}" "${PROGRAM}" up`);
     const program = command === undefined ? spawn(here.file, here.args, around) : spawn(`${command} up`, { ...around, shell: true });
-    try {
+    let [said, step] = ['', 'its browser does not answer'];
+    for (const output of [program.stdout, program.stderr]) output.on('data', (text: Buffer) => { said += text.toString(); });
+    const opens = async (): Promise<OpenedWindow> => {
       const browser = await browserOf(data);
       const [page] = browser.contexts()[0]?.pages() ?? [];
       if (page === undefined) throw new Error('The window has no page.');
+      step = 'its page does not show the list';
       await page.locator('g-terminal-list').waitFor();
+      step = 'its page does nothing any more';
       await page.addInitScript({ content: OWN_CLIPBOARD });
       await page.evaluate(OWN_CLIPBOARD);
       return new OpenedWindow(program, browser, page, data);
+    };
+    try {
+      return await inTime(opens(), () => `${step}. The program has ${program.exitCode === null ? 'not ended' : `ended with ${program.exitCode}`} and has said: ${said}`);
     } catch (error) {
       program.kill();
       throw error;

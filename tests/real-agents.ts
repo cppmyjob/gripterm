@@ -131,7 +131,11 @@ export function handsOf(window: OpenedWindow, agent: RealAgent, name: string): P
   /** Nobody presses Enter before they see what they have written. On a busy computer that takes a while. */
   const seen = async (text: string): Promise<void> => {
     const plain = (words: string): string => words.replaceAll(/\s/gu, '');
-    for (let look = 0; look < LOOKS && !plain(await window.screen()).includes(plain(text)); look += 1) await pause(BETWEEN_KEYS_MS);
+    for (let look = 0; look < LOOKS; look += 1) {
+      if (plain(await window.screen()).includes(plain(text))) return;
+      await pause(BETWEEN_KEYS_MS);
+    }
+    throw new Error(`Nobody sees "${text}" in the terminal:\n${await window.screen()}`);
   };
   const write = async (text: string): Promise<void> => {
     // A message that was interrupted may be back in the field.

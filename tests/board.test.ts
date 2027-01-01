@@ -95,6 +95,8 @@ describe('cards on the board', () => {
     await page.mouse.move(600, rolls.y + rolls.height - 12, { steps: 4 });
     const publish = 'g-board [data-lane="writing"] [data-stage="publish"] [data-cell]';
     await expect.poll(async () => { const { y, height } = await board.box(publish); return y + height < rolls.y + rolls.height - 60; }, SOON).toBe(true);
+    // Away from the edge first: as long as the mouse is there the board rolls on.
+    await page.mouse.move(600, rolls.y + rolls.height / 2);
     const to = await board.box(publish);
     await page.mouse.move(to.x + 60, to.y + 14, { steps: 4 });
     await page.mouse.up();
