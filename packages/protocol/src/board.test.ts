@@ -26,6 +26,13 @@ describe('the letter about the board', () => {
     ]);
   });
 
+  it('says of a line whose stage the person has said that it is so, and of nobody else', () => {
+    const spot = { workflow: 'shop', stage: 'code' };
+    const said = boardLetter(deskOf([terminal(1, undefined, { stands: { at: spot, leads: true, isSaid: true } }), terminal(2, undefined, { stands: { at: spot, leads: true } }), terminal(3, undefined, { stands: { at: spot, own: spot, leads: true, isSaid: true } })]), 0);
+    expect(said.cards.map((card) => card.isSaid)).toStrictEqual([true, undefined, undefined]);
+    expect(readProgramLetter(writeLetter(said))).toStrictEqual({ ok: true, letter: said });
+  });
+
   it('says nothing of folders and conversations: it may go to another computer', () => {
     expect(JSON.stringify(letter)).not.toMatch(/secret|"c[12]"/u);
   });

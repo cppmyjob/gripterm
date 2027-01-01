@@ -68,9 +68,6 @@ export function namedByAgent(stands: Standing, who: string | null, now: number):
   return waiting(stands, [...before, awaits.find(isFor(who)) ?? { who, since: now, by: 'agent' }], passedAt);
 }
 
-/** Nobody has put it anywhere, and nobody is waited for there. */
-export const standsNowhere = ({ stands }: Pick<Terminal, 'stands'>): boolean => stands === undefined || (stands.at === null && stands.awaits === undefined);
-
 /** What an agent asks or says may wait for somebody else. What Gripterm asks itself may not, and neither may work that was cut off. */
 const PASSES: ReadonlySet<Reason['kind'] | undefined> = new Set(['asks', 'ready', 'unseen']);
 

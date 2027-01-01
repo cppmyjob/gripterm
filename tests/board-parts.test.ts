@@ -130,4 +130,14 @@ describe.each([[CLAUDE.title, CODEX.title, CLAUDE, 'claude-code', CODEX, 'codex'
     await expect.poll(async () => await window.kind('one'), SOON).toBe('idle');
     expect(await board.cells()).toStrictEqual(['shop/review: 1']);
   });
+
+  it('the line of one that has nothing to do stands where the person puts it', async () => {
+    await expect.poll(async () => [await board.cells(), await inCard()], SOON).toStrictEqual([['shop/review: 1'], ['the review', 'the test']]);
+    await turns(false);
+    await window.page.locator('g-terminal-list .name').getByText('the test', { exact: true }).click();
+    await expect.poll(inFront, SOON).toBe('the test');
+    await window.page.locator('g-stages nav button', { hasText: 'Test' }).click();
+    await turns(true);
+    await expect.poll(all, SOON).toStrictEqual([['shop/review: 1'], ['the review'], [], ['the test']]);
+  });
 });

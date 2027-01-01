@@ -62,6 +62,8 @@ export interface CardView {
   readonly wish?: WishView | undefined;
   /** Its own agent has put it there the last, or it has gone there after those that one has opened. The person can have it back where it was. Left out when that is not so. */
   readonly moved?: 'after-its-agents' | 'by-its-agent' | undefined;
+  /** Of one that stands below another: the person has said that it is there, so its line stands there also when it does nothing. Left out when that is not so. */
+  readonly isSaid?: boolean | undefined;
   /** Left out when nobody knows. */
   readonly spent?: readonly SpentView[] | undefined;
   /** Null for a terminal in the list: the desk says what it does. */
@@ -105,7 +107,7 @@ const workflow = record<WorkflowView>({ name: text, agentsMove: yesOrNo, people:
 export const isBoardLetter: Check<BoardLetter> = record<BoardLetter>({
   kind: word('board'),
   lanes: listOf(record<LaneView>({ id: text, workflow: orNull(workflow), wrong: orNull(record<Wrong>({ why: text, line: orNull(whole) })) })),
-  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, wish: orMissing(record<WishView>({ stage: text, forMs: count, isKnown: yesOrNo })), moved: orMissing(word('after-its-agents', 'by-its-agent')), spent: orMissing(listOf(record<SpentView>({ stage: text, ms: count, times: count, waited: listOf(record<Waited>({ who: text, ms: count })) }))), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, isLost: yesOrNo })) })),
+  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, wish: orMissing(record<WishView>({ stage: text, forMs: count, isKnown: yesOrNo })), moved: orMissing(word('after-its-agents', 'by-its-agent')), isSaid: orMissing(yesOrNo), spent: orMissing(listOf(record<SpentView>({ stage: text, ms: count, times: count, waited: listOf(record<Waited>({ who: text, ms: count })) }))), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, isLost: yesOrNo })) })),
   canUndo: yesOrNo,
 });
 
@@ -120,10 +122,10 @@ function wishView(lanes: readonly Lane[], { at, wish }: Standing, now: number): 
   return found === null || wish === undefined ? {} : { wish: { stage: found.stage.id, forMs: Math.max(0, now - wish.since), isKnown: wish.isKnown === true } };
 }
 function cardView(lanes: readonly Lane[], { stands, closed, ...card }: Wanted, now: number): CardView {
-  const { at: wanted, awaits = [], offers } = stands;
+  const { at: wanted, awaits = [], offers, own, isSaid } = stands;
   const at = findSpot(lanes, wanted)?.at ?? null;
   const spent = spentBy(lanes, stands, now).map(({ waited = [], ...stays }) => ({ ...stays, waited }));
-  return { ...card, at, isGone: wanted !== null && at === null, awaits: awaits.map((one) => awaitedView(one, now)), offers: offers === true, ...wishView(lanes, stands, now), ...(spent.length === 0 ? {} : { spent }), closed };
+  return { ...card, at, isGone: wanted !== null && at === null, awaits: awaits.map((one) => awaitedView(one, now)), offers: offers === true, ...wishView(lanes, stands, now), ...(isSaid === true && own === undefined ? { isSaid } : {}), ...(spent.length === 0 ? {} : { spent }), closed };
 }
 
 /** Where it was before is still there. */

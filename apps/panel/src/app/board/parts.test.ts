@@ -51,6 +51,12 @@ describe('whoever works for a card at another stage', () => {
     expect([inCard(1), standing('review')]).toStrictEqual([['task 2', 'task 3', 'task 4'], []]);
   });
 
+  it('stays there also when it does nothing, as long as the person was the last who has said so', async () => {
+    const rests = (number: number): TerminalView => part(number, { state: { kind: 'idle' }, isAtWork: false });
+    await open([main(), rests(2), rests(3)], cardWith(1, 'team/code'), cardWith(2, 'team/review', { isSaid: true }), cardWith(3, 'team/review'));
+    expect([standing('review'), inCard(1)]).toStrictEqual([['task 2 for task 1'], ['task 3']]);
+  });
+
   it('stays there while the person puts the card somewhere else', async () => {
     await open([main(), part(2)], cardWith(1, 'team/review'), cardWith(2, 'team/review'));
     expect(standing('review')).toStrictEqual(['1']);
@@ -128,7 +134,7 @@ describe('above the terminal of one that works for another', () => {
     button('Test').click();
     await page.whenStable();
     await answers();
-    expect([deeds(), note(), inTheTerminal()]).toStrictEqual([[{ kind: 'place', terminal: at(2), at: { workflow: 'team', stage: 'test' } }], 'task 2 works at \u201CTest\u201D Undo Alt+Z', true]);
+    expect([deeds(), note(), inTheTerminal()]).toStrictEqual([[{ kind: 'place', terminal: at(2), at: { workflow: 'team', stage: 'test' } }], 'task 2 is at \u201CTest\u201D Undo Alt+Z', true]);
   });
 
   it('a press on the stage where it stands already changes nothing, so there is nothing to take back: the last step is another one', async () => {
@@ -140,7 +146,7 @@ describe('above the terminal of one that works for another', () => {
     program.answer(null, null, false);
     await new Promise((resolve) => { setTimeout(resolve); });
     await page.whenStable();
-    expect([deeds(), note()]).toStrictEqual([[{ kind: 'place', terminal: at(2), at: { workflow: 'team', stage: 'review' } }], 'task 2 works at \u201CReview\u201D']);
+    expect([deeds(), note()]).toStrictEqual([[{ kind: 'place', terminal: at(2), at: { workflow: 'team', stage: 'review' } }], 'task 2 is at \u201CReview\u201D']);
   });
 
   it('stands that of its card as long as nobody has said so, and the one in no workflow has none', async () => {

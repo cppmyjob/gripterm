@@ -53,11 +53,18 @@ it('what an agent has asked for, whom it has named, and that it may go on are th
   expect([copied, desk.terminals.map(({ stands, movedFrom }) => [stands, movedFrom])]).toStrictEqual([null, [...all.map(({ stands }) => [stands, undefined]), [{ at: spot('plan') }, undefined]]]);
 });
 
+it('a stage that the person has said for one below another is there the next time, and nothing of that is left when it was only for a while', () => {
+  const said = { at: spot('code'), leads: true, isSaid: true } as const;
+  save([terminal(1, { stands: { at: spot('plan') } }), terminal(2, { stands: said }), terminal(3, { stands: { at: spot('plan'), own: spot('code'), leads: true, isSaid: true } })]);
+  expect(open().read(2).desk.terminals.map(({ stands }) => stands)).toStrictEqual([{ at: spot('plan') }, said, { at: spot('plan') }]);
+});
+
 describe('something about the board that nobody can read', () => {
   it.each<[string, Parameters<typeof change>[0], unknown]>([
     ['the place of one terminal', ({ terminals }) => { Object.assign(terminals[0] ?? {}, { stands: 'plan' }); }, [[undefined, { at: spot('plan') }], [5], [5, 1]]],
     ['how long it was where', ({ terminals }) => { Object.assign(terminals[0] ?? {}, { stands: { at: spot('plan'), trail: { since: 5, past: [{ stage: 'plan', ms: 'long', times: 1 }] } } }); }, [[undefined, { at: spot('plan') }], [5], [5, 1]]],
     ['whether a card may go after one', ({ terminals }) => { Object.assign(terminals[0] ?? {}, { stands: { at: spot('plan'), leads: 'maybe' } }); }, [[undefined, { at: spot('plan') }], [5], [5, 1]]],
+    ['whether the person has said it', ({ terminals }) => { Object.assign(terminals[0] ?? {}, { stands: { at: spot('plan'), leads: true, isSaid: 'yes' } }); }, [[undefined, { at: spot('plan') }], [5], [5, 1]]],
     ['a closed card without its folder', (kept) => { kept.closed = [{ number: 7 }, ...kept.closed as readonly object[]]; }, [[{ at: spot('plan') }, { at: spot('plan') }], [5], [5, 1]]],
     ['closed cards that are no list', (kept) => { kept.closed = 'none'; }, [[{ at: spot('plan') }, { at: spot('plan') }], [], [5, 1]]],
     ['an order with words in it', (kept) => { kept.order = [5, 'first', 1]; }, [[{ at: spot('plan') }, { at: spot('plan') }], [5], [5, 1]]],

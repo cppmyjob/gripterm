@@ -2,7 +2,7 @@ import type { Desk } from '../desk/desk';
 import { isUnder } from '../desk/groups';
 import { everybody, withChange } from '../desk/leaving';
 import { type Standing, type Step, type Went, findSpot } from './board';
-import { asLine, boardOf, closedWith, isDoneAt, isOfALine, isSameStanding, terminalWith, withBoard, withTheirPlace, withoutWish } from './cards';
+import { asLine, boardOf, closedWith, isOfALine, isSameStanding, standsNowhere, terminalWith, withBoard, withTheirPlace, withoutWish } from './cards';
 import { hasLeft } from './trail';
 import { asBefore, hasHeard } from './wish';
 
@@ -60,7 +60,7 @@ const hasMoved = (desk: Desk, { number, after }: Went, now: Standing): boolean =
 /** It was a line in the card of another then. */
 const hasACard = (desk: Desk, { number, after }: Went): boolean => after.at !== null && isOfALine(after) && isNow(desk, number) === 'a-card';
 /** Closed there it would have left no card. */
-const isDone = (desk: Desk, { number, before, wasClosed }: Went): boolean => wasClosed !== true && closedWith(desk, number) !== undefined && isDoneAt(desk, before);
+const isDone = (desk: Desk, { number, before, wasClosed }: Went): boolean => wasClosed !== true && closedWith(desk, number) !== undefined && standsNowhere({ stands: before });
 
 /** Why this one stays where it stands `now` when the step is taken back; null when it goes back. */
 export function whyNotBack(desk: Desk, one: Went, now: Standing): WhyNot | null {

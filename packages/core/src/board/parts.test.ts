@@ -58,6 +58,21 @@ describe('at which stage one works that stands below another', () => {
     expect([where(held, 2), where(lets(true), 2), where(lets(false), 2), where(hears(held, 1, { kind: 'answered' }), 2)]).toStrictEqual(['review>', 'fixes>', 'review>', 'fixes>']);
   });
 
+  it('the person may have said, and their word stands until somebody else names one. Said of the stage where it is already it is a word of theirs too', () => {
+    const said = (desk: Desk): Standing | undefined => find(desk, at(2))?.stands;
+    const [HERS, ITS] = [{ at: spot('review'), leads: true, isSaid: true }, { at: spot('review'), leads: true }];
+    const desk = does(deskOf([main('code', { state: { kind: 'working' } }), review({ state: { kind: 'idle' } })]), HERE, puts(2, 'review'));
+    expect([said(desk), boardOf(desk).steps.length, boardOf(does(desk, HERE, puts(2, 'review'))).steps.length, said(does(desk, HERE, { kind: 'undo' }))]).toStrictEqual([HERS, 1, 1, ITS]);
+    // In the form for a new one they name it too. The command in the first words of an agent is no word of theirs.
+    expect(find(does(desk, HERE, { ...OPEN, under: at(1), at: spot('review') }), at(10))?.stands).toStrictEqual(HERS);
+    expect(find(does(desk, AGENT, { ...OPEN, words: '/review' }), at(10))?.stands).toStrictEqual(ITS);
+    expect(said(does(desk, AGENT, { kind: 'write', terminal: at(1), to: 2, text: 'Once more', at: spot('review') }))).toStrictEqual(ITS);
+    // It is there again when the one above was closed and is back, and as long as that is gone nobody forgets it.
+    const alone = does(desk, HERE, { kind: 'close', terminal: at(1) });
+    expect(said(alone)).toMatchObject({ at: spot('code'), own: spot('review'), leads: true, isSaid: true });
+    expect(said(does(does(desk, HERE, { kind: 'let-go', terminal: at(1) }), HERE, { kind: 'bring-back', terminal: at(1) }))).toStrictEqual(HERS);
+  });
+
   it('the person says above its terminal. They can take that back, and it is no part they take in its work', () => {
     const desk = deskOf([main('code'), review({ closes: 'done', hadPerson: false })]);
     const moved = does(desk, HERE, puts(2, 'test'));

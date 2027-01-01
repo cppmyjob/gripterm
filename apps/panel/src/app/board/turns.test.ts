@@ -118,12 +118,12 @@ describe('to turn to somebody else', () => {
     expect(program.deeds).toStrictEqual([{ kind: 'wait-for', terminal: at(1), who: 'PM', isOver: false }]);
   });
 
-  it('the last one gone, a closed card is done where its work is', async () => {
+  it('the last one gone, a closed card stays where it is', async () => {
     await open({ ...closedCard(9, 'team/pr'), awaits: waits('PM') });
     card(9).querySelector<HTMLElement>('.chip button')?.click();
-    await layBoard([], [TEAM, BLOG]);
+    await layBoard([closedCard(9, 'team/pr')], [TEAM, BLOG]);
     await answers();
-    expect(note()).toBe('closed 9 is done, and leaves the board');
+    expect(note()).toBe('closed 9 does not wait for PM any more');
   });
 
   it('for something else it is asked what that is. What the program does not take can be mended, and without an answer nothing is noted', async () => {

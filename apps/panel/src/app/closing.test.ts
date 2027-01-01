@@ -1,5 +1,6 @@
 import type { TerminalView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cardWith, closedCard, layBoard } from './testing/board';
 import { inTheTerminal } from './testing/look';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root } from './testing/open-page';
 import { PATIENTLY } from './testing/patience';
@@ -39,6 +40,12 @@ describe('closing a terminal', () => {
     await lay([terminal(1), terminal(3)]);
     program.answer(null, 3);
     await vi.waitFor(() => { expect(inFront()).toBe('task 3'); }, PATIENTLY);
+  });
+
+  it('of one that stands on the board it is said that its card stays there', async () => {
+    await lay([terminal(1)], { leaving: [2, 3].map((number) => ({ address: at(number), name: `task ${number}`, leftMs: 9000 })) });
+    await layBoard([closedCard(2, 'shop/plan'), cardWith(1)]);
+    expect([...root().querySelectorAll('g-leaving-one span')].map((one) => one.textContent)).toStrictEqual(['task 3 is closed', 'task 2 is closed. Its card stays']);
   });
 
   it('one that an agent has closed is told of with the name of that. What was stopped in the middle of its work does not come back, and the key is for the one that does', async () => {

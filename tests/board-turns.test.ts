@@ -137,12 +137,12 @@ describe('a closed terminal', () => {
     await expect.poll(cells, SOON).toStrictEqual(['shop/plan/PM: 4', 'shop/review: 2*', 'shop/test: 3']);
   });
 
-  it('closed at the last stage it is done, and leaves the board', async () => {
+  it('closed at the last stage it leaves its card like at any other', async () => {
     await board.byMenu(3, /Production/u);
     await expect.poll(cells, SOON).toStrictEqual(['shop/plan/PM: 4', 'shop/review: 2*', 'shop/production: 3']);
     await board.byMenu(3, /Close the terminal/u);
-    await expect.poll(note, SOON).toBe('export is done, and leaves the board');
-    expect(await cells()).toStrictEqual(['shop/plan/PM: 4', 'shop/review: 2*']);
+    await expect.poll(note, SOON).toBe('export is closed. Its card stays');
+    expect(await cells()).toStrictEqual(['shop/plan/PM: 4', 'shop/review: 2*', 'shop/production: 3*']);
     await window.page.locator('g-board .note button').click();
     await expect.poll(cells, SOON).toStrictEqual(['shop/plan/PM: 4', 'shop/review: 2*', 'shop/production: 3']);
   });

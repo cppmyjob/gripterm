@@ -116,7 +116,7 @@ function openForAnAgent(desk: Desk, by: Address, deed: Opening, around: Now): Ou
 function beginsAt(desk: Desk, { at, under }: Opening): Pick<Terminal, 'stands'> | { readonly refused: string } {
   if (at === undefined) return {};
   const found = findSpot(boardOf(desk).lanes, at);
-  return found === null ? { refused: 'This stage is not there any more.' } : { stands: { at: found.at, ...(under === undefined ? {} : { leads: true }) } };
+  return found === null ? { refused: 'This stage is not there any more.' } : { stands: { at: found.at, ...(under === undefined ? {} : { leads: true, isSaid: true }) } };
 }
 
 function openForThePerson(desk: Desk, deed: Opening, { now }: Now): Outcome {

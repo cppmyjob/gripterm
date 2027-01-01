@@ -2,7 +2,7 @@ import type { Desk } from '../desk/desk';
 import { isUnder } from '../desk/groups';
 import { everybody, findLeaving, withChange } from '../desk/leaving';
 import type { Terminal } from '../terminal/terminal';
-import { type Board, type ClosedCard, NO_BOARD, type Spot, type Standing, findSpot } from './board';
+import { type Board, type ClosedCard, NO_BOARD, type Spot, type Standing } from './board';
 import { isSameName } from './workflow';
 
 export const boardOf = ({ board = NO_BOARD }: Pick<Desk, 'board'>): Board => board;
@@ -83,13 +83,15 @@ export function isSameSpot({ at: one }: Pick<Standing, 'at'>, { at: other }: Pic
 
 /** A line in the card of another stands at most at a stage that somebody has said. Everything else is known only of a card. */
 export const isOfALine = ({ at, leads, own, isLent, awaits }: Standing): boolean => own === undefined && isLent === undefined && awaits === undefined && (at === null) === (leads === undefined);
+/** Who has said where it works itself. Nothing when nobody has. */
+export const whoSaid = ({ leads, isSaid }: Standing): Pick<Standing, 'isSaid' | 'leads'> => (leads === undefined ? {} : { leads, ...(isSaid === undefined ? {} : { isSaid }) });
 /** So its line stands where it works itself, whatever becomes of the card it has as long as the one above it is gone. */
-export const asLine = (stands: Standing): Standing => { const { at, own = at, leads } = stands; if (isOfALine(stands)) return stands; return leads === undefined || own === null ? { at: null } : { at: own, leads }; };
+export const asLine = (stands: Standing): Standing => { const { at, own = at, leads } = stands; if (isOfALine(stands)) return stands; return leads === undefined || own === null ? { at: null } : { at: own, ...whoSaid(stands) }; };
 /** Where it works itself below another one, when somebody has said so: also while it has the card of that one. */
-export const ofItsOwn = ({ at, own = at ?? undefined, leads }: Standing): Pick<Standing, 'leads' | 'own'> => (leads === undefined || own === undefined ? {} : { own, leads });
+export const ofItsOwn = (stands: Standing): Pick<Standing, 'isSaid' | 'leads' | 'own'> => { const { at, own = at ?? undefined, leads } = stands; return leads === undefined || own === undefined ? {} : { own, ...whoSaid(stands) }; };
 export function withoutItsOwn(stands: Standing): Standing {
-  const { own, leads, ...rest } = stands;
-  return own === undefined && leads === undefined ? stands : rest;
+  const { own, leads, isSaid, ...rest } = stands;
+  return own === undefined && leads === undefined && isSaid === undefined ? stands : rest;
 }
 /** Somebody has put it there themselves. What its agent has asked for or may do it has said of the stage before. */
 export function asTheirs(stands: Standing, at: Spot | null): Standing {
@@ -141,15 +143,13 @@ export function behind(desk: Desk, number: number): readonly number[] {
   return all.slice(all.indexOf(number) + 1);
 }
 
-/** The work is done there, and the person waits for nobody: nobody has to come back to it. A stage that is gone from the file says nothing of that. */
-export function isDoneAt(desk: Desk, { at, awaits = [] }: Standing): boolean {
-  return awaits.length === 0 && (at === null || findSpot(boardOf(desk).lanes, at)?.isLast === true);
-}
+/** Nobody has put it anywhere, and nobody is waited for there. */
+export const standsNowhere = ({ stands }: Pick<Terminal, 'stands'>): boolean => stands === undefined || (stands.at === null && stands.awaits === undefined);
 
 /** It is no part of another one, or the person has said themselves where it stands, and somebody has said something there: then there is something to go on with. */
 function leavesCard(desk: Desk, terminal: Terminal): boolean {
-  const { stands = NOWHERE, isSilent = false } = terminal;
-  return !isDoneAt(desk, stands) && !isSilent && stands.isLent === undefined && !isUnder(desk.terminals, terminal);
+  const { stands, isSilent = false } = terminal;
+  return !standsNowhere(terminal) && !isSilent && stands?.isLent === undefined && !isUnder(desk.terminals, terminal);
 }
 
 const asClosed = ({ address, name, written, agent, folder, conversation, works, note, stands = NOWHERE }: Terminal, closedAt: number): ClosedCard => ({ address, name, written, agent, folder, conversation, works, note, stands: withoutWish(stands), closedAt });

@@ -56,10 +56,13 @@ export interface Move {
 
 const numberOf = ({ address }: { readonly address: Address }): number => address.number;
 
-/** Those below each card, by its number. */
+/** Those below each card, by its number. One that has nothing to do has its line where the person has put that, and in the card when they have not. */
 function partsIn(terminals: readonly TerminalView[], letter: BoardLetter | null): ReadonlyMap<number, readonly Below[]> {
-  const where = new Map((letter?.cards ?? []).map((card) => [numberOf(card), card.at]));
-  return new Map(mainsOf(terminals).map((main) => [numberOf(main), groupOf(terminals, main).slice(1).map((one) => ({ number: numberOf(one), at: one.isAtWork === true ? where.get(numberOf(one)) ?? null : null }))]));
+  const told = new Map((letter?.cards ?? []).map((card) => [numberOf(card), card]));
+  return new Map(mainsOf(terminals).map((main) => [numberOf(main), groupOf(terminals, main).slice(1).map((one) => {
+    const [number, { at = null, isSaid = false } = {}] = [numberOf(one), told.get(numberOf(one))];
+    return { number, at: one.isAtWork === true || isSaid ? at : null };
+  })]));
 }
 
 /** Everybody who has a card, in the order of the board. Whoever the board has not heard of yet stands behind the others: nobody from the list may be missing here. */

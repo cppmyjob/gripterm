@@ -134,10 +134,9 @@ describe('a step that is taken back takes nothing back that came after it', () =
     expect(waits(both)).toStrictEqual([['PM'], 'code', ['PM', 'Lead']]);
   });
 
-  it('a card of a closed terminal does not go to the last stage: closed there it would have left none', () => {
+  it('a card of a closed terminal goes back to the last stage like to any other', () => {
     const deleted = does(deskOf(one(1, { at: spot('pr') })), edits({ what: 'drop-stage', stage: 'pr', to: 'fixes' }), { kind: 'close', terminal: at(1) });
-    const followed = does(deskOf(one(1, { at: spot('pr') }), part(2, null)), puts(2, 'code'), { kind: 'close', terminal: at(1) });
-    expect([deleted, followed].map((after) => [where(after, 1), where(does(after, UNDO, UNDO), 1)])).toStrictEqual([['fixes', 'fixes'], ['code', 'code']]);
+    expect([where(deleted, 1), where(does(deleted, UNDO, UNDO), 1)]).toStrictEqual(['fixes', 'pr']);
   });
 
   it('whoever was only a line then, and whose agent goes there by itself now, keeps its card. One that was closed for a moment is a line again', () => {

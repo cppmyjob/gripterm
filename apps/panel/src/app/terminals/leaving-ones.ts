@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked } from '@angular/core';
 import { type Address, keyOf } from '@gripterm/core';
 import type { LeavingView } from '@gripterm/protocol';
+import { Board } from '../board/board';
 import { Moves } from '../board/moves';
 import { Desk } from '../desk/desk';
 import { Keys } from '../look/this-system';
@@ -14,7 +15,7 @@ const MOST = 3;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Keys],
   template: `
-    <span>@if (count() > 1) {{{ count() }} terminals are closed} @else {<strong>{{ one().name }}</strong> is closed@if (one().by; as by) { by <strong>{{ by }}</strong>}}</span>
+    <span>@if (count() > 1) {{{ count() }} terminals are closed} @else {<strong>{{ one().name }}</strong> is closed@if (one().by; as by) { by <strong>{{ by }}</strong>}@if (hasCard()) {. Its card stays}}</span>
     @if (one().isOver !== true) { <button type="button" (mousedown)="$event.preventDefault()" (click)="back.emit()">Undo @if (isNext()) { <kbd>{{ 'Alt+Z' | keys }}</kbd> }</button> }
     <i aria-hidden="true" [style.animation-duration.ms]="lasts()"></i>
   `,
@@ -35,8 +36,12 @@ class LeavingOne {
   public readonly isNext = input.required<boolean>();
   public readonly back = output();
 
+  /** It was on the board, and what is left of it still is. */
+  protected readonly hasCard = computed(() => this._board.find(this.one().address.number) !== null);
   /** Said once: the line would jump if it was told anew with every letter how much is left. */
   protected readonly lasts = computed(() => untracked(this.one).leftMs);
+
+  private readonly _board = inject(Board);
 }
 
 /** Whoever has closed the wrong one brings it back here, for a few seconds. */

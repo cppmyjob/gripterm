@@ -6,7 +6,7 @@ import { NOT_HERE, type Outcome, done, refused } from '../desk/outcome';
 import { withPart } from '../desk/took-part';
 import type { Address } from '../terminal/address';
 import { type Found, type Spot, type Standing, findSpot } from './board';
-import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameSpot, isSameStanding, onBoard, terminalWith, withLastWord, withPlaceBefore, withStanding, withTheirPlace, withoutClosed } from './cards';
+import { type OnBoard, asTheirs, boardOf, isSameSpot, isSameStanding, onBoard, terminalWith, withLastWord, withPlaceBefore, withStanding, withTheirPlace, withoutClosed } from './cards';
 import { withCardStep } from './steps';
 import { asWho, handedTo, notWaitingFor, waitingFor } from './turn';
 import { asAllowed, isAskedFor } from './wish';
@@ -29,11 +29,9 @@ function withTheirs(desk: Desk, number: number): Desk {
   return Object.keys(difference).length === 0 ? desk : withChange(desk, terminal.address, difference);
 }
 
-/** A closed one goes when its work is done there and nobody is waited for. */
-function moved(desk: Desk, number: number, { closed, stands: before }: OnBoard, stands: Standing): Desk {
+function moved(desk: Desk, number: number, { stands: before }: OnBoard, stands: Standing): Desk {
   const said = isSameSpot(before, stands) ? desk : withLastWord(desk, number);
-  const there = withTheirs(withTheirPlace(said, number, stands), number);
-  return closed !== null && isDoneAt(desk, stands) ? withoutClosed(there, number) : there;
+  return withTheirs(withTheirPlace(said, number, stands), number);
 }
 
 /** Among the others it goes before that one, or to the end. It stays where it is when nobody has said so, and before itself it stands already. */
@@ -64,14 +62,14 @@ function standing(desk: Desk, card: OnBoard, { at: wanted, who }: Placing, now: 
   return { stands: isAskedFor(card.stands, found) ? asAllowed(stands, card.stands, who, now) : offering(card.stands, stands, found) };
 }
 
-/** The person says at which stage one works that stands below another: its line stands there, and its terminal does not hear of it. Said once more of the stage where it is that gives it the last word again. */
+/** The person says at which stage one works that stands below another: its line stands there from now on, and its terminal does not hear of it. Said once more of the stage where it is that gives it the last word again. */
 function placePart(desk: Desk, { terminal: { number }, at }: Placing): Outcome {
   const found = findSpot(boardOf(desk).lanes, at);
   if (at !== null && found === null) return refused('This stage is not there any more.');
-  const stands: Standing = found === null ? { at: null } : { at: found.at, leads: true };
+  const stands: Standing = found === null ? { at: null } : { at: found.at, leads: true, isSaid: true };
   const was = onBoard(desk, number)?.stands ?? { at: null };
-  const isSaid = isSameStanding(was, stands) && was.leads === stands.leads;
-  return done(isSaid ? desk : withCardStep(desk, withStanding(desk, number, stands), number, stands));
+  const isKnown = isSameStanding(was, stands) && was.leads === stands.leads && was.isSaid === stands.isSaid;
+  return done(isKnown ? desk : withCardStep(desk, withStanding(desk, number, stands), number, stands));
 }
 
 /** The person puts a card at a stage, or in no workflow, before another one and with somebody else when they say so. */

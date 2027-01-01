@@ -85,15 +85,15 @@ describe('a terminal that is closed', () => {
     expect(cards(does(deskOf(terminal(1, 'code')), { kind: 'close', terminal: at(1) }))).toBe('1* code');
   });
 
-  it.each<[string, Desk]>([
-    ['it stood at no stage', deskOf(terminal(1))],
-    ['it stood at the last stage: the work is done', deskOf(terminal(1, 'pr'))],
-    ['nobody has said a word there', deskOf(terminal(1, 'plan', { isSilent: true }))],
-    ['it was opened below another one', deskOf(terminal(2, null, { group: 2 }), terminal(1, 'plan', { group: 2, origin: { by: 'person' } }))],
-    ['it was opened by an agent, and stands first now', deskOf(terminal(1, null, { group: 2, origin: { by: 'agent', number: 2, name: 'x' }, stands: { at: spot('plan'), isLent: true } }))],
-    ['it stands there only for the one above it, which was closed', deskOf(terminal(1, null, { stands: { at: spot('plan'), isLent: true } }))],
-  ])('leaves none when %s', (_why, desk) => {
-    expect(boardOf(does(desk, letsGo(1))).closed).toStrictEqual([]);
+  it.each<[string, Desk, readonly number[]]>([
+    ['it stood at the last stage: the person says when the work is done, and not the place of the card', deskOf(terminal(1, 'pr')), [1]],
+    ['none when it stood at no stage', deskOf(terminal(1)), []],
+    ['none when nobody has said a word there', deskOf(terminal(1, 'plan', { isSilent: true })), []],
+    ['none when it was opened below another one', deskOf(terminal(2, null, { group: 2 }), terminal(1, 'plan', { group: 2, origin: { by: 'person' } })), []],
+    ['none when it was opened by an agent, and stands first now', deskOf(terminal(1, null, { group: 2, origin: { by: 'agent', number: 2, name: 'x' }, stands: { at: spot('plan'), isLent: true } })), []],
+    ['none when it stands there only for the one above it, which was closed', deskOf(terminal(1, null, { stands: { at: spot('plan'), isLent: true } })), []],
+  ])('leaves its card as long as there is something to go on with: %s', (_what, desk, left) => {
+    expect(boardOf(does(desk, letsGo(1))).closed.map(({ address }) => address.number)).toStrictEqual(left);
   });
 
   it('leaves one when its stage is gone from the file: that says nothing of the work', () => {
@@ -112,16 +112,15 @@ describe('a terminal that is closed', () => {
   it('comes back for ten seconds, and stands where its card was put meanwhile', () => {
     const back = done(does(deskOf(terminal(1, 'plan')), letsGo(1), puts(1, 'code')), { kind: 'bring-back', terminal: at(1) });
     expect([cards(back.desk), boardOf(back.desk).closed, back.opened]).toStrictEqual(['1 code', [], at(1)]);
-    // Its card has gone, because the work is done there. The terminal is there all the same, and that step can be taken back.
-    const finished = does(deskOf(terminal(1, 'plan')), letsGo(1), puts(1, 'pr'), { kind: 'bring-back', terminal: at(1) });
-    expect([cards(finished), cards(does(finished, UNDO))]).toStrictEqual(['1 pr', '1 plan']);
+    // Also from the last stage, and that step can be taken back.
+    const last = does(deskOf(terminal(1, 'plan')), letsGo(1), puts(1, 'pr'));
+    const again = does(last, { kind: 'bring-back', terminal: at(1) });
+    expect([cards(last), cards(again), cards(does(again, UNDO))]).toStrictEqual(['1* pr', '1 pr', '1 plan']);
   });
 
-  it('its card can be moved and taken off, and goes when it is put at the last stage. Into no workflow it does not go', () => {
+  it('its card can be moved and taken off, and never goes by itself. Into no workflow it does not go', () => {
     const closed = does(deskOf(terminal(1, 'plan'), terminal(2)), letsGo(1));
-    expect([puts(1, 'review'), { kind: 'take-off', terminal: at(1) } as Deed, puts(1, 'pr')].map((deed) => cards(does(closed, deed)))).toStrictEqual(['1* review, 2 -', '2 -', '2 -']);
-    // It has gone, so it has no place among the others either.
-    expect(boardOf(does(closed, puts(1, 'pr', null))).order).toStrictEqual([]);
+    expect([puts(1, 'review'), { kind: 'take-off', terminal: at(1) } as Deed, puts(1, 'pr')].map((deed) => cards(does(closed, deed)))).toStrictEqual(['1* review, 2 -', '2 -', '1* pr, 2 -']);
     expect([why(command(closed, puts(1, null))), why(command(closed, { kind: 'take-off', terminal: at(2) }))]).toStrictEqual(['Its terminal is closed. Take the card off the board, or go on with it first.', 'Its terminal is open, so it stays on the board.']);
   });
 });
@@ -176,9 +175,9 @@ describe('taking back', () => {
   it('the card of a closed terminal does not go into no workflow by that: it could not stay there', () => {
     const moved = does(deskOf(terminal(1), terminal(2)), puts(1, 'code'), { kind: 'close', terminal: at(1) }, UNDO);
     expect([done(moved, UNDO).but, cards(done(moved, UNDO).desk)]).toStrictEqual(['"task 1" is closed, so its card stays where it is.', '1* code, 2 -']);
-    // Closed at the last stage it would have left no card, so it does not come to stand there either.
+    // At the last stage it stays like at any other, so it goes back there.
     const last = does(deskOf(terminal(1, 'pr')), puts(1, 'code'), { kind: 'close', terminal: at(1) }, UNDO);
-    expect([done(last, UNDO).but, cards(done(last, UNDO).desk)]).toStrictEqual(['"task 1" is closed, so its card stays where it is.', '1* code']);
+    expect([done(last, UNDO).but, cards(done(last, UNDO).desk)]).toStrictEqual([undefined, '1* pr']);
   });
 
   it('what closes by itself is no step of the person, and neither is what has come back already', () => {

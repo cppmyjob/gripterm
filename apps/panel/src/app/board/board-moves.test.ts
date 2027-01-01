@@ -226,7 +226,7 @@ describe('taking back', () => {
 });
 
 describe('closing the terminal of a card', () => {
-  it('a free one goes at once, and its card stays, or it has left the board because its work is done', async () => {
+  it('a free one goes at once, and its card stays. One that was nowhere leaves none', async () => {
     title(1).focus();
     await key('KeyX', ALT);
     expect(program.deeds).toStrictEqual([{ kind: 'let-go', terminal: at(1) }]);
@@ -239,7 +239,7 @@ describe('closing the terminal of a card', () => {
     await layBoard([closedCard(1, 'shop/plan'), cardWith(3)]);
     await lay([terminal(3, { kind: 'working' })]);
     await answers();
-    expect(note()).toBe('task 2 is done, and leaves the board Undo Alt+Z');
+    expect(note()).toBe('task 2 is closed Undo Alt+Z');
     // It had the keyboard, and nobody has it now. The arrows go on all the same.
     expect(document.activeElement).toBe(document.body);
     await key('ArrowDown');
@@ -301,13 +301,13 @@ describe('closing the terminal of a card', () => {
   });
 });
 
-it('a closed card that is put at the last stage has done its work', async () => {
+it('a closed card that is put at the last stage stays there like at any other', async () => {
   find('g-card[data-card="9"] .move').click();
   await page.whenStable();
   await choose('PR');
-  await layBoard([]);
+  await layBoard([closedCard(9, 'shop/pr')]);
   await answers();
-  expect(note()).toBe('closed 9 is done, and leaves the board Undo Alt+Z');
+  expect(note()).toBe('closed 9 is at \u201CPR\u201D Undo Alt+Z');
 });
 
 it('without a workflow that can be read the menu has only what is about the card', async () => {

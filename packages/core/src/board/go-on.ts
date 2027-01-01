@@ -7,9 +7,8 @@ import { nameFor } from '../desk/names';
 import { NOT_HERE, type Now, type Outcome, done, refused } from '../desk/outcome';
 import type { Terminal } from '../terminal/terminal';
 import type { ClosedCard, Step } from './board';
-import { asTheirs, boardOf, closedWith, inOrder, withBoard, withoutClosed } from './cards';
+import { asTheirs, boardOf, closedWith, inOrder, standsNowhere, withBoard, withoutClosed } from './cards';
 import { trailFrom } from './trail';
-import { standsNowhere } from './turn';
 import { withEach } from './went';
 
 /** The same step, with the number its terminal has now. The closed card is that terminal from now on, so nobody gets it back beside it. */

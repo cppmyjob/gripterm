@@ -80,10 +80,10 @@ describe('a press on the card of a closed terminal', () => {
     expect([cards(without), cards(does(without, { kind: 'undo' }))]).toStrictEqual(['10 draft, 3 -', '1* plan, 10 draft, 3 plan']);
   });
 
-  it('and when the work of the new one is done, the old card does not come back with that', () => {
-    const over = does(desk, puts(2, 'plan'), goOn(2), { ...puts(10, 'pr'), who: null } as Deed, close(10));
-    const undone = [1, 2, 3].map((count) => does(over, ...Array.from({ length: count }, (): Deed => ({ kind: 'undo' }))));
-    expect([cards(over), ...undone.map(cards), done(undone[1] ?? over, { kind: 'undo' }).but]).toStrictEqual([...Array.from({ length: 4 }, () => '1 plan, 3 plan'), '"task 2" is closed for good, so that stays as it is.']);
+  it('and when the new one is closed and off the board, the old card does not come back with that', () => {
+    const over = does(desk, puts(2, 'plan'), goOn(2), { ...puts(10, 'pr'), who: null } as Deed, close(10), { kind: 'take-off', terminal: at(10) });
+    const undone = [1, 2, 3, 4].map((count) => cards(does(over, ...Array.from({ length: count }, (): Deed => ({ kind: 'undo' })))));
+    expect([cards(over), ...undone]).toStrictEqual(['1 plan, 3 plan', '1 plan, 10* pr, 3 plan', '1 plan, 10* pr, 3 plan', '1 plan, 10* plan, 3 plan', '1 plan, 10* code, 3 plan']);
   });
 
   it('is only for a person at this computer, with an agent this program knows, and for a card that is there', () => {

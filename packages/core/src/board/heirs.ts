@@ -2,9 +2,8 @@ import type { Desk } from '../desk/desk';
 import { groupOf, isUnder } from '../desk/groups';
 import type { Terminal } from '../terminal/terminal';
 import { type Spot, type Standing, findSpot } from './board';
-import { asLine, boardOf, isOfALine } from './cards';
+import { asLine, boardOf, isOfALine, standsNowhere, whoSaid } from './cards';
 import { isAtWork } from './parts';
-import { standsNowhere } from './turn';
 import { isSameName } from './workflow';
 
 const isIn = ({ terminals }: Desk, { address }: Terminal): boolean => terminals.some((one) => one.address.number === address.number);
@@ -18,10 +17,11 @@ function placeFor(desk: Desk, own: Spot | null, above: Spot | null, isWorking: b
 /** Where its line stood: at the stage where it works itself, or in the card of the one that was above it and is gone. Null when nobody was, or when neither of them stood anywhere. */
 function leftTo(before: Desk, after: Desk, terminal: Terminal): Standing | null {
   if (!isUnder(before.terminals, terminal) || isUnder(after.terminals, terminal)) return null;
-  const { at, leads } = terminal.stands ?? { at: null };
+  const { stands = { at: null } } = terminal;
+  const { at } = stands;
   const above = groupOf(before.terminals, terminal)[0]?.stands?.at ?? null;
   if (at === null && above === null) return null;
-  return { ...placeFor(after, at, above, isAtWork(before.terminals, terminal)), ...(leads === undefined ? {} : { leads }), isLent: true };
+  return { ...placeFor(after, at, above, isAtWork(before.terminals, terminal)), ...whoSaid(stands), isLent: true };
 }
 
 /** Whoever was below a closed one and is the first now goes on with that work, so its card stands there too. When the one above is back it has none of its own any more. */

@@ -50,9 +50,9 @@ export class Moves {
     } else await this._put(card, where);
   }
 
-  /** One that stands below another works at this stage. Its line goes there, and the card stays. */
+  /** One that stands below another is at this stage. Its line goes there, and the card stays. */
   public async putPart({ address, name }: TerminalView, at: Spot): Promise<void> {
-    await this.does({ kind: 'place', terminal: address, at }, () => `${name} works at \u201C${this._board.stageOf({ at })?.name ?? at.stage}\u201D`);
+    await this.does({ kind: 'place', terminal: address, at }, () => `${name} is at \u201C${this._board.stageOf({ at })?.name ?? at.stage}\u201D`);
   }
 
   /** It is asked whom or what this one waits for. It stays where it is. */
@@ -63,10 +63,7 @@ export class Moves {
 
   /** The person waits for this one there from now on, or not any more. */
   public async waitFor(card: Card, who: string, isOver: boolean): Promise<boolean> {
-    const isDone = await this.does({ kind: 'wait-for', terminal: card.address, who, isOver }, () => {
-      if (this._board.find(card.number) === null) return `${nameOf(card)} is done, and leaves the board`;
-      return `${nameOf(card)} ${isOver ? `does not wait for ${who} any more` : `waits for ${this._called(card, who)}`}`;
-    });
+    const isDone = await this.does({ kind: 'wait-for', terminal: card.address, who, isOver }, () => `${nameOf(card)} ${isOver ? `does not wait for ${who} any more` : `waits for ${this._called(card, who)}`}`);
     // It may stand in another column now. Whoever writes what one waits for is left alone.
     if (this.naming() === null) this._board.wantsKeys.set(card.number);
     return isDone;
@@ -137,12 +134,9 @@ export class Moves {
   }
 
   /** It may have become free while they were asked. */
-  public async end({ number, at }: Card, { name, state, address }: TerminalView): Promise<void> {
+  public async end({ number }: Card, { name, state, address }: TerminalView): Promise<void> {
     this.asking.set(null);
-    await this.does({ kind: inTheMiddle(state) ? 'close' : 'let-go', terminal: address }, () => {
-      if (this._board.find(number) !== null) return `${name} is closed. Its card stays`;
-      return this._isLast(at) ? `${name} is done, and leaves the board` : `${name} is closed`;
-    });
+    await this.does({ kind: inTheMiddle(state) ? 'close' : 'let-go', terminal: address }, () => `${name} is closed${this._board.find(number) === null ? '' : '. Its card stays'}`);
   }
 
   public async takeOff(card: Card): Promise<void> {
@@ -196,8 +190,6 @@ export class Moves {
   /** Empty when it is where it was. */
   private _whatHappens(card: Card, { at, who }: Where): string {
     const isThere = at === null ? card.at === null : isAt(card, at.workflow, at.stage);
-    const isWaiting = who === undefined ? card.awaits.length > 0 : who !== null;
-    if (card.closed !== null && this._isLast(at) && !isWaiting) return 'is done, and leaves the board';
     return [isThere ? '' : this._whereItIs(at), this._whoseTurn(card, who)].filter((words) => words !== '').join(', and ');
   }
 
@@ -220,9 +212,4 @@ export class Moves {
   private _stages(at: Spot): NonNullable<LaneView['workflow']>['stages'] {
     return this._board.lanes().find(({ id }) => id === at.workflow)?.workflow?.stages ?? [];
   }
-
-  private _isLast(at: Spot | null): boolean {
-    return at !== null && this._stages(at).at(-1)?.id === at.stage;
-  }
-
 }

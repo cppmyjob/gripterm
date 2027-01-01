@@ -80,6 +80,8 @@ export interface Standing {
   readonly offers?: true;
   /** Only of one that stands below another: this is the stage of that work where it works itself, and somebody has said so. True when they have said it after the card was put where it is: then that may go after it. */
   readonly leads?: boolean;
+  /** And the person was the last who has said so: its line stands there also as long as it has nothing to do. */
+  readonly isSaid?: true;
   /** What its agent has asked the person. */
   readonly wish?: Wish;
   /** The person lets it go on to this stage, as it has asked to, and its agent has not heard so yet. */
@@ -88,7 +90,7 @@ export interface Standing {
   readonly trail?: Trail;
 }
 
-/** What stays of a terminal that was closed before its work was done. */
+/** What stays of a terminal that was closed. */
 export interface ClosedCard {
   readonly address: Address;
   readonly name: string;
@@ -124,7 +126,7 @@ export interface Off {
 
 /** Something the person has done here, and what it takes to take it back. Everybody who stands otherwise because of it is among those who `went`. */
 export type Step =
-  /** With one card, or with the line of one that stands below another: that is its `own` way. `closed` is the card of a closed terminal as it was: it may be gone since, because its work is done there or because they have taken it off. `below` stood behind it, the nearest one first. */
+  /** With one card, or with the line of one that stands below another: that is its `own` way. `closed` is the card of a closed terminal as it was: it may be gone since, because they have taken it off. `below` stood behind it, the nearest one first. */
   | { readonly kind: 'card'; readonly name: string; readonly own: Went; readonly closed: ClosedCard | null; readonly below: readonly number[]; readonly went: readonly Went[] }
   /** With a workflow: it is another one, it has come, or it has gone from the board. `off` are the cards of closed terminals that have gone with it. */
   | { readonly kind: 'workflow'; readonly id: string; readonly before: Lane | null; readonly after: Lane | null; readonly went: readonly Went[]; readonly off: readonly Off[] }
@@ -153,7 +155,6 @@ export interface Found {
   readonly at: Spot;
   readonly workflow: Workflow;
   readonly stage: Stage;
-  readonly isLast: boolean;
 }
 
 /** Where that is; null when the stage, or the whole workflow, is gone from the files. */
@@ -161,5 +162,5 @@ export function findSpot(lanes: readonly Lane[], at: Spot | null): Found | null 
   const lane = at === null ? undefined : lanes.find(({ id }) => isSameName(id, at.workflow));
   const workflow = lane?.workflow ?? null;
   const stage = workflow?.stages.find(({ id }) => isSameName(id, at?.stage ?? ''));
-  return lane === undefined || workflow === null || stage === undefined ? null : { at: { workflow: lane.id, stage: stage.id }, workflow, stage, isLast: workflow.stages.at(-1) === stage };
+  return lane === undefined || workflow === null || stage === undefined ? null : { at: { workflow: lane.id, stage: stage.id }, workflow, stage };
 }

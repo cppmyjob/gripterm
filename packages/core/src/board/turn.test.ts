@@ -132,13 +132,13 @@ describe('a card whose terminal is closed', () => {
     expect([left(closed()), left(does(does(deskOf(terminal(1)), 300, puts(1, null, 'PM')), 400, { kind: 'close', terminal: at(1) }))]).toStrictEqual([['pr PM 300'], ['- PM 300']]);
   });
 
-  it('goes with the last one who was waited for, and is back when that is taken back', () => {
-    const [two, gone] = [closed(waits(1, 'QA')), closed(isOver(1, 'PM'))];
-    expect([left(two), left(does(two, 500, isOver(1, 'PM'))), left(gone), left(does(gone, 500, { kind: 'undo' }))]).toStrictEqual([['pr PM 300, QA 400'], ['pr QA 400'], [], ['pr PM 300']]);
+  it('stays when nobody is waited for any more, and with one more step that is taken back', () => {
+    const [two, free] = [closed(waits(1, 'QA')), closed(isOver(1, 'PM'))];
+    expect([left(two), left(does(two, 500, isOver(1, 'PM'))), left(free), left(does(free, 500, { kind: 'undo' }))]).toStrictEqual([['pr PM 300, QA 400'], ['pr QA 400'], ['pr '], ['pr PM 300']]);
   });
 
   it('that stands in no workflow may be handed to somebody else there', () => {
     const loose = does(does(deskOf(terminal(1)), 300, puts(1, null, 'PM')), 400, { kind: 'close', terminal: at(1) });
-    expect([left(does(loose, 500, puts(1, null, 'QA'))), left(does(loose, 500, puts(1, null, null)))]).toStrictEqual([['- QA 500'], []]);
+    expect([left(does(loose, 500, puts(1, null, 'QA'))), left(does(loose, 500, puts(1, null, null)))]).toStrictEqual([['- QA 500'], ['- ']]);
   });
 });
