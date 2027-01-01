@@ -1,7 +1,7 @@
-import { type Stats, statSync } from 'node:fs';
+import { type Stats, existsSync, readFileSync, statSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { type Lane, asFile, isSameName, laneOf } from '@gripterm/core';
+import { type Lane, type NotNow, asFile, inFolderOrder, isSameName, laneOf } from '@gripterm/core';
 import { meaningOf } from '../files/read-file';
 import { writeWhole } from '../storage/whole-file';
 
@@ -11,6 +11,7 @@ const IS_ONE = /^([^.].*)\.json$/iu;
 const LARGEST = 300_000;
 /** Nobody writes over words that the person has not seen. */
 const IS_ANOTHER = 'This file was changed meanwhile. The board shows it now: do it once more.';
+const IS_TAKEN = 'There is a file with this name already. The board shows it now: do it once more.';
 
 const strict = new TextDecoder('utf-8', { fatal: true });
 
@@ -32,18 +33,18 @@ const isMissing = (error: unknown): boolean => codeOf(error) === 'ENOENT';
 const signsOf = ({ mtimeMs, ctimeMs, size, ino }: Stats): string => [mtimeMs, ctimeMs, size, ino].join(' ');
 const unread = ({ id, before }: Asked, why: string): Lane => ({ id, workflow: before?.lane.workflow ?? null, wrong: { why, line: null } });
 
-function decoded(bytes: Buffer): string | null {
+function textIn(bytes: Buffer): NotNow | { readonly text: string } {
+  if (bytes.length > LARGEST) return { refused: 'This file is too large for a workflow.' };
   try {
-    return strict.decode(bytes);
+    return { text: strict.decode(bytes) };
   } catch {
-    return null;
+    return { refused: 'This file is not written in UTF-8. Save it so.' };
   }
 }
 
 function laneFrom(asked: Asked, bytes: Buffer): Lane {
-  if (bytes.length > LARGEST) return unread(asked, 'This file is too large for a workflow.');
-  const text = decoded(bytes);
-  return text === null ? unread(asked, 'This file is not written in UTF-8. Save it so.') : laneOf(asked.id, text, asked.before?.lane);
+  const read = textIn(bytes);
+  return 'refused' in read ? unread(asked, read.refused) : laneOf(asked.id, read.text, asked.before?.lane);
 }
 
 /** Without the path: the page may be on another computer. */
@@ -55,6 +56,9 @@ function held(asked: Asked, error: unknown): Known {
   return asked.before !== undefined && asked.before.lane.wrong?.why === lane.wrong?.why ? asked.before : { signs: '', lane };
 }
 
+/** Moves a file to where the system keeps what was thrown away, or says why not. */
+type ToTheBin = (file: string) => Promise<NotNow | null>;
+
 /** The workflows of the person, each in a file of its own. They may write there by hand, or let an agent do it, whenever they like. */
 export class WorkflowFiles {
   private readonly _folder: string;
@@ -62,6 +66,10 @@ export class WorkflowFiles {
   private _lanes: readonly Lane[] = [];
   /** So often something was written here. */
   private _writes = 0;
+  /** Those whose files are on their way to the bin. The board has not heard of that yet. */
+  private readonly _going = new Map<string, Known>();
+  /** What was in the files that have gone there, letter by letter: somebody may want one back. */
+  private readonly _gone = new Map<Lane, Buffer>();
 
   constructor(data: string) {
     this._folder = path.join(data, 'workflows');
@@ -72,10 +80,11 @@ export class WorkflowFiles {
     const writes = this._writes;
     const names = await readdir(this._folder).catch((error: unknown): readonly string[] | null => (isMissing(error) ? [] : null));
     if (names === null) return this._lanes;
-    const found = await Promise.all(names.toSorted((one, other) => one.localeCompare(other, 'en')).map(async (name) => await this._read(name)));
+    const found = await Promise.all(names.map(async (name) => await this._read(name)));
     // What was read before the last word was written is not true any more.
     if (writes !== this._writes) return this._lanes;
-    const known = found.filter((one) => one !== null);
+    const there = found.filter((one) => one !== null);
+    const known = [...there, ...[...this._going.values()].filter(({ lane: { id } }) => !there.some(({ lane }) => lane.id === id))].toSorted((one, other) => inFolderOrder(one.lane, other.lane));
     this._known = new Map(known.map((one) => [one.lane.id, one]));
     const lanes = known.map(({ lane }) => lane);
     if (lanes.length !== this._lanes.length || lanes.some((lane, place) => lane !== this._lanes[place])) this._lanes = lanes;
@@ -84,19 +93,63 @@ export class WorkflowFiles {
 
   /** Writes down what the person has changed on the board, from what they have seen there `before`. Null when it is done, or why not. */
   public keep(before: readonly Lane[], after: readonly Lane[]): string | null {
+    if (before === after) return null;
     for (const lane of after) {
       const was = before.find(({ id }) => id === lane.id);
-      const why = lane === was || lane.workflow === null ? null : this._write(was, lane, asFile(lane.workflow));
+      const text = this._gone.get(lane) ?? (lane.workflow === null ? null : asFile(lane.workflow));
+      const why = lane === was || text === null ? null : this._write(was, lane, text);
       if (why !== null) return why;
     }
+    if (before.some(({ id }) => !after.some((lane) => lane.id === id))) this._writes += 1;
     this._lanes = after;
     return null;
   }
 
-  private _write(was: Lane | undefined, lane: Lane, text: string): string | null {
-    const [file, known] = [path.join(this._folder, `${lane.id}.json`), this._known.get(lane.id)];
+  /** Before the person takes a workflow off the board its file goes to where the system keeps what was thrown away. That may take a second, and as long the lane stands as it was. Null when it is done, or why not. */
+  public async takeAway(before: readonly Lane[], after: readonly Lane[], toTheBin: ToTheBin): Promise<string | null> {
+    const lane = before.find(({ id }) => !after.some((one) => one.id === id));
+    const known = lane === undefined ? undefined : this._known.get(lane.id);
+    if (lane === undefined || known === undefined) return null;
+    this._going.set(lane.id, known);
+    // By then the board has heard of it, or it was not done after all.
+    return await this._throwAway(lane, known, toTheBin).finally(() => { setTimeout(() => { this._going.delete(lane.id); }); });
+  }
+
+  /** The file as it is written there now, also one that nobody can read as a workflow. */
+  public async textOf(id: string): Promise<NotNow | { readonly path: string; readonly text: string }> {
+    if (!this._known.has(id)) return { refused: 'This workflow is not here any more.' };
+    const file = this._fileOf(id);
     try {
-      if (known?.lane !== was || signsOf(statSync(file)) !== known?.signs) return IS_ANOTHER;
+      const read = textIn(await readFile(file));
+      return 'refused' in read ? read : { path: file, text: read.text };
+    } catch (error) {
+      return { refused: whyNot(error) };
+    }
+  }
+
+  private _fileOf(id: string): string {
+    return path.join(this._folder, `${id}.json`);
+  }
+
+  private async _throwAway(lane: Lane, known: Known, toTheBin: ToTheBin): Promise<string | null> {
+    const file = this._fileOf(lane.id);
+    try {
+      const bytes = readFileSync(file);
+      if (known.lane !== lane || signsOf(statSync(file)) !== known.signs) return IS_ANOTHER;
+      const why = await toTheBin(file);
+      if (why === null) this._gone.set(lane, bytes);
+      return why?.refused ?? null;
+    } catch (error) {
+      // Somebody else has thrown it away already.
+      return isMissing(error) ? null : whyNot(error);
+    }
+  }
+
+  private _write(was: Lane | undefined, lane: Lane, text: Buffer | string): string | null {
+    const [file, known] = [this._fileOf(lane.id), this._known.get(lane.id)];
+    try {
+      if (was === undefined && existsSync(file)) return IS_TAKEN;
+      if (was !== undefined && (known?.lane !== was || signsOf(statSync(file)) !== known.signs)) return IS_ANOTHER;
       writeWhole(file, text);
       this._writes += 1;
       this._known = new Map([...this._known, [lane.id, { signs: signsOf(statSync(file)), lane }]]);

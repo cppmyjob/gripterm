@@ -1,6 +1,6 @@
 import type { Works } from '../agent/works';
 import type { Spot } from '../board/board';
-import type { WorkflowChange } from '../board/change';
+import type { WorkflowChange } from '../board/edit';
 import type { Address } from '../terminal/address';
 
 /**
@@ -60,6 +60,10 @@ export type Deed =
   | { readonly kind: 'go-on'; readonly terminal: Address; readonly fresh: boolean }
   /** The card of a closed terminal goes from the board. */
   | { readonly kind: 'take-off'; readonly terminal: Address }
+  /** One more workflow stands on the board, as this `text` of a file says. */
+  | { readonly kind: 'add-workflow'; readonly text: string }
+  /** It goes from the board, and its file to where the system keeps what was thrown away. Its terminals stay. */
+  | { readonly kind: 'take-workflow-off'; readonly workflow: string }
   /** A workflow is another one from now on, and so is its file. */
   | { readonly kind: 'change-workflow'; readonly workflow: string; readonly change: WorkflowChange }
   /** What the person has done on the board the last is taken back. */

@@ -1,5 +1,5 @@
 import { withCards } from '../board/cards';
-import { changeWorkflow } from '../board/change';
+import { addWorkflow, changeWorkflow, takeWorkflowOff } from '../board/change';
 import { goOn, withRevived } from '../board/go-on';
 import { withHeirs } from '../board/heirs';
 import { place, takeOff, waitFor } from '../board/move';
@@ -126,8 +126,8 @@ const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'drop-o
 type OfAnAgent = Extract<Deed, { kind: 'answer' | 'end' | 'read' | 'write' }>;
 const isOfAnAgent = (deed: Deed): deed is OfAnAgent => ['answer', 'end', 'read', 'write'].includes(deed.kind);
 
-type AboutTheBoard = Extract<Deed, { kind: 'change-workflow' | 'go-on' | 'place' | 'take-off' | 'undo' | 'wait-for' }>;
-const isAboutTheBoard = (deed: Deed): deed is AboutTheBoard => ['change-workflow', 'go-on', 'place', 'take-off', 'undo', 'wait-for'].includes(deed.kind);
+type AboutTheBoard = Extract<Deed, { kind: 'add-workflow' | 'change-workflow' | 'go-on' | 'place' | 'take-off' | 'take-workflow-off' | 'undo' | 'wait-for' }>;
+const isAboutTheBoard = (deed: Deed): deed is AboutTheBoard => ['add-workflow', 'change-workflow', 'go-on', 'place', 'take-off', 'take-workflow-off', 'undo', 'wait-for'].includes(deed.kind);
 
 function obeyOnBoard(desk: Desk, by: Author, deed: AboutTheBoard, now: Now): Outcome {
   switch (deed.kind) {
@@ -135,6 +135,8 @@ function obeyOnBoard(desk: Desk, by: Author, deed: AboutTheBoard, now: Now): Out
     case 'wait-for': return waitFor(desk, deed, now.now);
     case 'go-on': return goOn(desk, by, deed, now);
     case 'take-off': return takeOff(desk, deed.terminal);
+    case 'add-workflow': return addWorkflow(desk, by, deed.text);
+    case 'take-workflow-off': return takeWorkflowOff(desk, by, deed.workflow);
     case 'change-workflow': return changeWorkflow(desk, by, deed);
     case 'undo': return undo(desk);
   }

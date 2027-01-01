@@ -71,7 +71,12 @@ it('what a person does on the board arrives as it was written', () => {
     { kind: 'place', terminal: HOME, at }, { kind: 'place', terminal: HOME, at: null, before: null }, { kind: 'place', terminal: HOME, at, before: { machine: 'home', number: 2 } }, { kind: 'take-off', terminal: HOME }, { kind: 'undo' },
     { kind: 'place', terminal: HOME, at, who: null }, { kind: 'place', terminal: HOME, at, who: 'PM' }, { kind: 'wait-for', terminal: HOME, who: 'release 2', isOver: true }, { kind: 'go-on', terminal: HOME, fresh: true },
     { kind: 'change-workflow', workflow: 'shop', change: { what: 'widths', widths: { PM: 150, stages: null } } },
+    { kind: 'add-workflow', text: '{}' }, { kind: 'take-workflow-off', workflow: 'shop' }, ...([
+      { what: 'name', name: 'Shop' }, { what: 'agents-move', isOn: false }, { what: 'add-person', who: 'QA' }, { what: 'rename-person', who: 'PM', name: 'Ann' }, { what: 'drop-person', who: 'PM' }, { what: 'does', stage: 'plan', who: 'PM', does: null },
+      { what: 'add-stage', name: 'Code', before: null }, { what: 'stage', stage: 'plan', now: { say: '/plan' } }, { what: 'stage', stage: 'plan', now: { name: 'Think', optional: true, backTo: null, tooOften: 3, askMe: true } }, { what: 'move-stage', stage: 'plan', before: 'code' }, { what: 'drop-stage', stage: 'plan', to: 'code' },
+    ] as const).map((change) => ({ kind: 'change-workflow', workflow: 'shop', change }) as const),
   ] as const).map((deed) => ({ kind: 'command', id: 'a1', deed }));
   expect(letters.map((one) => readPageLetter(writeLetter(one)))).toStrictEqual(letters.map((letter) => ({ ok: true, letter })));
   expect(readPageLetter('{"v":1,"kind":"command","id":"a1","deed":{"kind":"place","terminal":{"machine":"home","number":1},"at":"plan"}}')).toStrictEqual({ ok: false, why: 'unreadable' });
+  expect([{ what: 'stage', stage: 'plan', now: { optional: 'yes' } }, { what: 'everything' }].map((change) => readPageLetter(JSON.stringify({ v: 1, kind: 'command', id: 'a1', deed: { kind: 'change-workflow', workflow: 'shop', change } })).ok)).toStrictEqual([false, false]);
 });

@@ -203,6 +203,8 @@ interface Subjects {
   /** Keeps a draft while the page may be loaded again, or forgets it. */
   readonly draft: { readonly ask: { readonly path: string; readonly draft: Draft | null }; readonly told: object };
   readonly drafts: { readonly ask: object; readonly told: { readonly drafts: readonly Draft[] } };
+  /** The file of a workflow as it is written now, and where it lies: somebody may want to give it away, or to mend it. */
+  readonly workflow: { readonly ask: { readonly id: string }; readonly told: { readonly path: string; readonly text: string } };
 }
 export type Subject = keyof Subjects;
 export type Question<Kind extends Subject = Subject> = { [One in Kind]: { readonly kind: One } & Subjects[One]['ask'] }[Kind];
@@ -255,6 +257,7 @@ export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'save'>>({ kind: word('save'), ...draftFields }),
   record<Question<'draft'>>({ kind: word('draft'), path: text, draft: orNull(isDraft) }),
   record<Question<'drafts'>>({ kind: word('drafts') }),
+  record<Question<'workflow'>>({ kind: word('workflow'), id: text }),
 );
 
 export const isTold: Check<Told> = oneOf<Told>(
@@ -278,4 +281,5 @@ export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'save'>>({ kind: word('save'), stamp: orNull(text), now: orNull(textFile) }),
   record<Told<'draft'>>({ kind: word('draft') }),
   record<Told<'drafts'>>({ kind: word('drafts'), drafts: listOf(isDraft) }),
+  record<Told<'workflow'>>({ kind: word('workflow'), path: text, text }),
 );

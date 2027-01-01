@@ -72,6 +72,14 @@ describe('a press on the card of a closed terminal', () => {
     expect(boardOf(does(after, { kind: 'undo' })).steps.map(({ kind }) => kind)).toStrictEqual(['workflow']);
   });
 
+  it('also when it had gone to another stage together with its workflow', () => {
+    const after = does(desk, { kind: 'change-workflow', workflow: 'shop', change: { what: 'drop-stage', stage: 'code', to: 'plan' } }, { kind: 'take-workflow-off', workflow: 'shop' }, { kind: 'undo' }, goOn(2));
+    expect([cards(after), cards(does(after, { kind: 'undo' }))]).toStrictEqual(['1 plan, 10 plan, 3 plan', '1 plan, 10 code, 3 plan']);
+    // Those that are off the board stand before it as before.
+    const without = does(desk, close(1), { kind: 'add-workflow', text: '{"name":"Blog","stages":["Draft"]}' }, { kind: 'place', terminal: at(2), at: { workflow: 'blog', stage: 'draft' } }, { kind: 'take-workflow-off', workflow: 'shop' }, goOn(2));
+    expect([cards(without), cards(does(without, { kind: 'undo' }))]).toStrictEqual(['10 draft, 3 -', '1* plan, 10 draft, 3 plan']);
+  });
+
   it('and when the work of the new one is done, the old card does not come back with that', () => {
     const over = does(desk, puts(2, 'plan'), goOn(2), { ...puts(10, 'pr'), who: null } as Deed, close(10));
     const undone = [1, 2, 3].map((count) => does(over, ...Array.from({ length: count }, (): Deed => ({ kind: 'undo' }))));

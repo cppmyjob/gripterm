@@ -1,8 +1,9 @@
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Address } from '@gripterm/core';
 import type { BoardLetter } from '@gripterm/protocol';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { here } from './system/here';
 import { type TestPage, begin, finish, home, openPage, said, start, stops, windows, withOneTerminal } from './testing/started';
 
 const SOON = { timeout: 40_000 };
@@ -82,4 +83,32 @@ it('the next time everybody stands where they stood, also the card of a closed t
   expect(board(again)?.cards.at(-1)?.closed).toMatchObject({ name: 'second', agent: 'stand-in' });
   const copy = readdirSync(inData()).find((name) => name.startsWith('desk.unreadable')) ?? '';
   expect([readFileSync(inData(copy), 'utf8') === broken, said.filter((line) => line.includes(copy)).length]).toStrictEqual([true, 1]);
+});
+
+it('a workflow comes to the board, is changed there, goes to the bin with its file, and all of that can be taken back', async () => {
+  const bin = vi.spyOn(here, 'recycle').mockResolvedValueOnce({ refused: 'It is too large for the bin.' }).mockImplementation(async (file) => { rmSync(file); return await Promise.resolve(null); });
+  const [file, desk] = [inData('workflows', 'our-shop.json'), inData('desk.json')];
+  void start();
+  const { page, terminal } = await withOneTerminal();
+  const does = async (deed: Parameters<TestPage['ask']>[0]): Promise<string | null> => (await page.ask(deed)).refused;
+  const change = (what: object): Parameters<TestPage['ask']>[0] => ({ kind: 'change-workflow', workflow: 'our-shop', change: what }) as Parameters<TestPage['ask']>[0];
+  expect([await does({ kind: 'add-workflow', text: '{"name":"Our shop","stages":["Plan","Code","PR"]}' }), await does({ kind: 'place', terminal, at: { workflow: 'our-shop', stage: 'code' } })]).toStrictEqual([null, null]);
+  expect([await does(change({ what: 'stage', stage: 'code', now: { name: 'Build', say: '/build' } })), await does(change({ what: 'drop-stage', stage: 'code', to: null })), await does(change({ what: 'drop-stage', stage: 'plan', to: null }))]).toStrictEqual([null, 'Terminals stand at this stage. Say first where they go.', null]);
+  await expect.poll(() => [lane(page), cards(page)], SOON).toStrictEqual([[['our-shop', ['Build', 'PR'], null]], '1 code']);
+  const text = readFileSync(file, 'utf8');
+  expect(JSON.parse(text)).toMatchObject({ name: 'Our shop', stages: [{ id: 'code', name: 'Build', say: '/build' }, { id: 'pr', name: 'PR' }] });
+  expect((await page.question({ kind: 'workflow', id: 'our-shop' })).told).toStrictEqual({ kind: 'workflow', path: file, text });
+
+  const off = { kind: 'take-workflow-off', workflow: 'our-shop' } as const;
+  expect([await does(off), lane(page)]).toStrictEqual(['It is too large for the bin.', [['our-shop', ['Build', 'PR'], null]]]);
+  expect(await does(off)).toBeNull();
+  await expect.poll(() => [lane(page), cards(page), page.desk()?.terminals.length, existsSync(file)], SOON).toStrictEqual([[], '1 -', 1, false]);
+  expect(bin.mock.calls.map(([gone]) => gone)).toStrictEqual([file, file]);
+  // Both at once: the second waits for nothing the first has begun.
+  expect(await does({ kind: 'undo' })).toBeNull();
+  await expect.poll(() => [lane(page), cards(page)], SOON).toStrictEqual([[['our-shop', ['Build', 'PR'], null]], '1 code']);
+  expect(readFileSync(file, 'utf8')).toBe(text);
+  for (let step = 0; step < 4; step += 1) expect(await does({ kind: 'undo' })).toBeNull();
+  await expect.poll(() => [lane(page), cards(page), board(page)?.canUndo, existsSync(file)], SOON).toStrictEqual([[], '1 -', false, false]);
+  expect(existsSync(desk)).toBe(true);
 });

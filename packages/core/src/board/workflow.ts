@@ -96,7 +96,7 @@ function nameIn(place: Located, text: string, what: string): string {
 const unknownIn = ({ inside }: Located, ...known: readonly string[]): Readonly<Record<string, unknown>> => Object.fromEntries([...inside].filter(([name]) => !known.includes(name)).map(([name, { value }]) => [name, value]));
 
 /** A letter with a sign above it is written in two ways, and the names of files on a Mac come in the other one. */
-const plain = (text: string): string => text.normalize('NFC').toLowerCase();
+export const plain = (text: string): string => text.normalize('NFC').toLowerCase();
 /** Nobody types a name twice in the same way, so large letters make no difference. */
 export const isSameName = (one: string, other: string): boolean => plain(one) === plain(other);
 

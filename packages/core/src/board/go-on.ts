@@ -16,7 +16,7 @@ function renumbered(step: Step, was: number, is: number): Step {
   switch (step.kind) {
     case 'card': return { ...step, number: now(step.number), before: { ...step.before, below: step.before.below.map(now), closed: step.number === was ? null : step.before.closed } };
     case 'closing': return { ...step, numbers: step.numbers.map(now) };
-    case 'workflow': return step;
+    case 'workflow': return { ...step, went: step.went.map((one) => ({ ...one, number: now(one.number) })), off: step.off.map((one) => ({ ...one, below: one.below.map(now) })) };
   }
 }
 

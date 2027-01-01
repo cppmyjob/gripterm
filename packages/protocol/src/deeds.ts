@@ -26,6 +26,8 @@ export const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'go-on' }>>({ kind: word('go-on'), terminal: address, fresh: yesOrNo }),
   record<Extract<Deed, { kind: 'take-off' }>>({ kind: word('take-off'), terminal: address }),
   record<Extract<Deed, { kind: 'undo' }>>({ kind: word('undo') }),
+  record<Extract<Deed, { kind: 'add-workflow' }>>({ kind: word('add-workflow'), text }),
+  record<Extract<Deed, { kind: 'take-workflow-off' }>>({ kind: word('take-workflow-off'), workflow: text }),
   record<Extract<Deed, { kind: 'change-workflow' }>>({ kind: word('change-workflow'), workflow: text, change: isWorkflowChange }),
   record<Extract<Deed, { kind: 'type' }>>({ kind: word('type'), terminal: address, text }),
   record<Extract<Deed, { kind: 'put' }>>({ kind: word('put'), terminal: address, text, send: yesOrNo }),

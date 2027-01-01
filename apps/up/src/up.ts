@@ -127,7 +127,7 @@ function longName(folder: string): string {
 }
 
 /** The files of this computer, as they are seen from the terminals. */
-function filesAround({ keeper, conversations, drafts, models, data }: { readonly keeper: DeskKeeper; readonly conversations: Conversations; readonly drafts: Drafts; readonly models: Models; readonly data: string }, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
+function filesAround({ keeper, conversations, drafts, models, flows, data }: { readonly keeper: DeskKeeper; readonly conversations: Conversations; readonly drafts: Drafts; readonly models: Models; readonly flows: WorkflowFiles; readonly data: string }, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
   const env = ownEnvironment(given);
   const { locale } = Intl.DateTimeFormat().resolvedOptions();
   const reach = new Reach(() => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? [])]));
@@ -152,6 +152,7 @@ function filesAround({ keeper, conversations, drafts, models, data }: { readonly
   return { works, reach, errands, answer: answersFrom({
     ...texts({ reach, home, locale, drafts }), ...copies(data), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, notesOf: (kind) => conversations.notesOf(kind), around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
     models: async (asked) => await models.models(asked),
+    workflow: async ({ id }) => await flows.textOf(id),
     folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
     names: async ({ folders }) => ({ folders: await allNames(folders, { git, reach, keepers: new Keepers(home) }) }),
   }) };
@@ -193,6 +194,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
       if (why !== null) workflows.lookNow();
       return why;
     },
+    throwAway: async (before, after) => await files.takeAway(before, after, async (gone) => await here.recycle(gone, env)),
     changed: (now, words) => {
       for (const line of linesFor(now)) journal.write(line);
       works.changed(now);
@@ -202,7 +204,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
       door.changed();
     },
   });
-  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), models, data }, options, { journal, complain, tell });
+  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), models, flows: files, data }, options, { journal, complain, tell });
   const door: Door = new Door({
     keeper, url: doorAt, version: version.number, agents: () => views.filter(({ found }) => found).map(({ kind }) => kind),
     withWhat: new WithWhat({ agents, env, models }), looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },

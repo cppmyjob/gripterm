@@ -34,6 +34,8 @@ interface World {
   readonly save: (desk: Desk) => void;
   /** Writes down what the person has changed of the workflows. Null when it is done, or why not. */
   readonly keepWorkflows: (before: readonly Lane[], after: readonly Lane[]) => string | null;
+  /** Before that the files of those that go are thrown away: that may take a while. */
+  readonly throwAway?: (before: readonly Lane[], after: readonly Lane[]) => Promise<string | null>;
   /** `words` are the last ones of its agents, as far as they stand in the list. They go nowhere but to a page. */
   readonly changed: (desk: Desk, words: readonly WordsView[]) => void;
 }
@@ -224,6 +226,8 @@ export class DeskKeeper {
     if (this._over) return 'Gripterm is closing.';
     const outcome = this._obey(by, deed);
     if (outcome.kind === 'refused') return outcome.why;
+    const [before, after] = [boardOf(this._desk).lanes, boardOf(outcome.desk).lanes];
+    if (before !== after) return await this._world.throwAway?.(before, after) ?? null;
     const terminal = outcome.opened === null || !STARTS_ONE.has(deed.kind) ? undefined : find(outcome.desk, outcome.opened);
     return terminal === undefined || find(this._desk, terminal.address) !== undefined ? null : await this._cannotStart(terminal);
   }

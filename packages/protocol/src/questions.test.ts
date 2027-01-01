@@ -42,6 +42,7 @@ const QUESTIONS: readonly Question[] = [
   { kind: 'draft', path: 'C:\\shop\\a.ts', draft: DRAFT },
   { kind: 'draft', path: 'C:\\shop\\a.ts', draft: null },
   { kind: 'drafts' },
+  { kind: 'workflow', id: 'shop' },
 ];
 const COMMIT = { id: '1a2b', title: 'Change the limit', author: 'Ann', agoMs: 60_000 } as const;
 const HISTORY: History = {

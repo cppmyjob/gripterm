@@ -53,12 +53,26 @@ export interface ClosedCard {
   readonly isLost?: true;
 }
 
+/** A card that has gone to another place together with a change of its workflow. */
+export interface Went {
+  /** Of its terminal. */
+  readonly number: number;
+  readonly before: Standing;
+  readonly after: Standing;
+}
+
+/** The card of a closed terminal that has gone from the board, and who stood behind it there, the nearest one first. */
+export interface Off {
+  readonly card: ClosedCard;
+  readonly below: readonly number[];
+}
+
 /** Something the person has done here, and what it takes to take it back. */
 export type Step =
   /** With one card: it was put to where `after` says. `closed` is there when it was one of a terminal that is closed. That may be gone since, because its work is done there or because they have taken it off. */
   | { readonly kind: 'card'; readonly number: number; readonly name: string; readonly before: { readonly stands: Standing; readonly closed: ClosedCard | null; readonly below: readonly number[] }; readonly after: Standing }
-  /** With a workflow. */
-  | { readonly kind: 'workflow'; readonly id: string; readonly before: Workflow; readonly after: Workflow }
+  /** With a workflow: it is another one, it has come, or it has gone from the board. With it `went` the cards of its terminals, and `off` are those of closed ones. */
+  | { readonly kind: 'workflow'; readonly id: string; readonly before: Lane | null; readonly after: Lane | null; readonly went: readonly Went[]; readonly off: readonly Off[] }
   /** The terminals they have closed with one press. */
   | { readonly kind: 'closing'; readonly numbers: readonly number[]; readonly name: string };
 

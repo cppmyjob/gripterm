@@ -6,7 +6,7 @@ import { NOT_HERE, type Outcome, done, refused } from '../desk/outcome';
 import { withPart } from '../desk/took-part';
 import type { Address } from '../terminal/address';
 import { type Found, type Spot, type Standing, findSpot } from './board';
-import { type OnBoard, boardOf, isDoneAt, isSameStanding, onBoard, terminalWith, withPlaceBefore, withStanding, withoutClosed } from './cards';
+import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameStanding, onBoard, terminalWith, withPlaceBefore, withStanding, withoutClosed } from './cards';
 import { withCardStep } from './steps';
 import { asWho, handedTo, notWaitingFor, waitingFor } from './turn';
 
@@ -41,9 +41,6 @@ function amongOthers(desk: Desk, number: number, before: Address | null | undefi
 
 /** Whoever takes part where the card stands. */
 const peopleAt = (desk: Desk, at: Spot | null): readonly string[] => findSpot(boardOf(desk).lanes, at)?.workflow.people ?? [];
-
-/** They have said so themselves. */
-const asTheirs = ({ awaits, passedAt }: Standing, at: Spot | null): Standing => ({ at, ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }) });
 
 type Placing = Omit<Extract<Deed, { kind: 'place' }>, 'kind'>;
 /** Where a card stands when it was put there, or why it cannot be. */

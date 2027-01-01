@@ -109,8 +109,9 @@ describe('what the person changes on the board', () => {
     const now = await files.look();
     expect([files.keep(before, changed(before, 'Think')), readFileSync(place('shop.json'), 'utf8')]).toStrictEqual([why, '{"stages":["By hand"]}']);
     expect(files.keep(now, changed(now, 'Think'))).toBeNull();
+    // Once it is gone nothing is written over: it comes back.
     rmSync(place('shop.json'));
-    expect(files.keep(await files.look(), changed(now, 'Once more'))).toBe('This file is not there any more.');
+    expect(files.keep(await files.look(), changed(now, 'Once more'))).toBeNull();
   });
 
   it('counts more than what a look has found that began before', async () => {

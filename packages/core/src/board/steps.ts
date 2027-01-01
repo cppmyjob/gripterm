@@ -2,9 +2,9 @@ import type { Command } from '../command/command';
 import type { Desk } from '../desk/desk';
 import { bringBack } from '../desk/open';
 import { type Outcome, done } from '../desk/outcome';
-import type { Standing, Step } from './board';
-import { asFile } from './workflow';
-import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameStanding, onBoard, withBoard, withPlaceBefore, withStanding, withWorkflow } from './cards';
+import type { Lane, Standing, Step } from './board';
+import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameStanding, onBoard, withBoard, withPlaceBefore, withStanding } from './cards';
+import { isSameLane, laneWith, titleOf, withAllBack, withLane, withOffAgain, withoutLane } from './lanes';
 
 /** Nobody remembers more of what they have done. */
 const MOST = 20;
@@ -17,9 +17,9 @@ export function withCardStep(before: Desk, after: Desk, number: number, stands: 
   return was === null || before === after ? after : withStep(after, { kind: 'card', number, name: was.name, before: { stands: was.stands, closed: was.closed, below: behind(before, number) }, after: stands });
 }
 
-/** They have changed a workflow. */
+/** They have changed a workflow, have brought one more, or have taken one off. */
 export function withWorkflowStep(desk: Desk, step: Omit<Extract<Step, { kind: 'workflow' }>, 'kind'>): Desk {
-  return asFile(step.before) === asFile(step.after) ? desk : withStep(desk, { kind: 'workflow', ...step });
+  return isSameLane(step.before, step.after) && step.went.length === 0 ? desk : withStep(desk, { kind: 'workflow', ...step });
 }
 
 const CLOSES: ReadonlySet<Command['deed']['kind']> = new Set(['close', 'close-finished', 'let-go']);
@@ -60,12 +60,18 @@ function openAgain(desk: Desk, { numbers, name }: Extract<Step, { kind: 'closing
   return { ...done(desk), but: `"${name}" is closed for good. ${isCard ? 'Press its card to go on with the same conversation.' : 'Its conversation is among those of "New terminal".'}` };
 }
 
+/** What somebody else has done with the file since. */
+function whatIsNow(now: Lane | null, after: Lane | null): string {
+  if (after === null) return 'is there again';
+  return now?.wrong === null ? 'was changed since' : 'cannot be read now';
+}
+
 /** The file may be another one by now, by the hand of somebody else. Then nobody writes over that. */
-function asItWas(desk: Desk, { id, before, after }: Extract<Step, { kind: 'workflow' }>): Outcome {
-  const lane = boardOf(desk).lanes.find((one) => one.id === id);
-  const now = lane === undefined || lane.workflow === null || lane.wrong !== null ? null : asFile(lane.workflow);
-  if (now === asFile(after)) return done(withWorkflow(desk, id, before));
-  return { ...done(desk), but: `The file of "${after.name}" ${now === null ? 'cannot be read now' : 'was changed since'}, so that stays as it is.` };
+function asItWas(desk: Desk, { id, before, after, went, off }: Extract<Step, { kind: 'workflow' }>): Outcome {
+  const now = laneWith(desk, id) ?? null;
+  if (!isSameLane(now, after)) return { ...done(desk), but: `The file of "${titleOf(id, after, before)}" ${whatIsNow(now, after)}, so that stays as it is.` };
+  if (before === null) return done(withoutLane(desk, id).desk);
+  return done(withOffAgain(withAllBack(withLane(desk, id, before), went), off));
 }
 
 /** The last step is taken back. What cannot be had back is said, and with that this step is done: the next press takes the one before it. */

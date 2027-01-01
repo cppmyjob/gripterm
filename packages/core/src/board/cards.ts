@@ -3,7 +3,7 @@ import { isUnder } from '../desk/groups';
 import { withChange } from '../desk/leaving';
 import type { Terminal } from '../terminal/terminal';
 import { type Board, type ClosedCard, NO_BOARD, type Spot, type Standing, findSpot } from './board';
-import { type Workflow, isSameName } from './workflow';
+import { isSameName } from './workflow';
 
 export const boardOf = ({ board = NO_BOARD }: Desk): Board => board;
 export const withBoard = (desk: Desk, difference: Partial<Board>): Desk => ({ ...desk, board: { ...boardOf(desk), ...difference } });
@@ -13,8 +13,6 @@ export function withLanes(desk: Desk, lanes: Board['lanes']): Desk {
   const before = boardOf(desk).lanes;
   return lanes === before || lanes.length + before.length === 0 ? desk : withBoard(desk, { lanes });
 }
-
-export const withWorkflow = (desk: Desk, id: string, workflow: Workflow): Desk => withBoard(desk, { lanes: boardOf(desk).lanes.map((lane) => (lane.id === id ? { ...lane, workflow } : lane)) });
 
 const NOWHERE: Standing = { at: null };
 const numberOf = ({ address }: Pick<Terminal, 'address'>): number => address.number;
@@ -44,6 +42,9 @@ export function withStanding(desk: Desk, number: number, stands: Standing): Desk
 }
 
 export const withoutClosed = (desk: Desk, number: number): Desk => withBoard(desk, { closed: boardOf(desk).closed.filter((one) => numberOf(one) !== number) });
+
+/** Somebody has put it there themselves. */
+export const asTheirs = ({ awaits, passedAt }: Standing, at: Spot | null): Standing => ({ at, ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }) });
 
 /** The same place, whatever else is known about it. */
 function isSameSpot({ at: one }: Standing, { at: other }: Standing): boolean {
