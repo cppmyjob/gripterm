@@ -51,8 +51,8 @@ describe('cards on the board', () => {
   it('stand where they were left the last time, also what is left of a closed terminal', async () => {
     await window.page.keyboard.press('Alt+a');
     await expect.poll(cells, SOON).toStrictEqual(['shop/plan: 6*', 'shop/code: 2 3', 'shop/review: 1', 'writing/draft: 5', '-: 4']);
-    // The question in a card and its state are those of the list.
-    expect(await window.page.locator('g-board [data-lane] [data-card="1"] g-state-of').innerText()).toMatch(/^free/u);
+    // The question in a card and its state are those of the list. Its program may still be starting.
+    await expect.poll(async () => await window.page.locator('g-board [data-lane] [data-card="1"] g-state-of').innerText(), SOON).toMatch(/^free/u);
   });
 
   it('are carried with the mouse: from no workflow to a stage, out of it, and before another one', async () => {

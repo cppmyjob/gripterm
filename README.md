@@ -26,9 +26,17 @@ Mac hold `⌃` and `⌘` where `Alt` stands.
 - **One agent hands work to another.** Tell an agent to send its change to testing. It opens a
   terminal for the tester below its own, and when that one says `passed` or `failed` it reads the
   word and goes on. You need not carry it from one terminal to the other.
+- **Follows your work by stages.** `Alt+A` opens a board with your own way of working: plan, code,
+  review, whatever it is. Every terminal has a card there. Carry it on, and the words of the next
+  stage are offered for its agent. You see whose turn it is, yours or that of the PM, how long it
+  took, and what goes round in circles. Agents move their own cards, and ask you first where you
+  want to have a look.
+
+  ![A board with one workflow. The stages go down, and across them stands whose turn it is: yours first, then a column for the PM, the lead and the tester. One card asks you something, two work, one comes to the review for the third time, and the stages show how long it was at each. Two cards wait for the lead and for the PM.](docs/pictures/board.png)
+
 - **Real terminals.** An agent has your computer, your settings and your account, as always.
-  Gripterm never answers for you. The one line it types by itself tells an agent what came of a
-  terminal that agent has opened, and says that it is not from you.
+  Gripterm never answers for you. What it types by itself is one line at a time: what came of a
+  terminal that agent has opened, or that you let it go on. It says that it is not from you.
 - **Shows what was changed.** `Alt+F` opens the files beside the agent: what is not committed yet,
   the whole project, and every difference since the last commit. Put one back, or write into the
   file yourself.

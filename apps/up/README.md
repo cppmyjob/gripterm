@@ -178,6 +178,58 @@ change your settings, your account or your rights are refused.
 A proxy that the environment names does not stand between the agents and Gripterm. One that stands
 in the settings of the agent itself does: let it leave out `127.0.0.1`.
 
+## The board: your work by stages
+
+`Alt+A` opens the board, and `Alt+A` leads back to the terminal. It shows how you work, stage by stage,
+and where each of your terminals stands. Without it everything is as it was.
+
+![A board with one workflow. The stages go down, and across them stands whose turn it is: yours first, then a column for the PM, the lead and the tester. Each terminal has a card at its stage, with what it does and what it asks.](https://raw.githubusercontent.com/cppmyjob/gripterm/main/docs/pictures/board.png)
+
+`New workflow` takes the stages, one on each line. Or paste any text that has them, or drop a file:
+JSON, Markdown and plain text can be read, and what was not taken is said. `Edit` changes them later:
+their order, the words for the agent at each, who takes part beside you, which stage may be skipped, and
+from where the work goes back. Each workflow is a file in `workflows`, in the folder where Gripterm keeps
+its data: `%LOCALAPPDATA%\Gripterm`, on a Mac `~/Library/Application Support/Gripterm`. What you change
+there by hand is on the board a moment later, and a file with a mistake costs nothing: the board says in
+which line, and shows it as it was.
+
+**Put a terminal on a stage** with `Move` on its card or `M`, or carry the card with the mouse or with
+`Shift` and the arrows. In the terminal itself a press on a stage in the line above it does the same.
+`Alt+Z` takes your last step back, up to twenty of them.
+
+**The words of a stage**, `/review-code` for example, are offered when you have put a card there. They go to
+the agent only when you press `Send`, and you can change them before. `+` at a stage begins a new terminal
+there, with these words.
+
+**Whose turn it is.** Carry a card into the column of the PM when you wait for them, or press their name
+above the terminal. It stands there, smaller, with how long already, and nothing in it calls you until its
+agent says something new. With `Waits for something else…` you wait for a release or another ticket.
+
+**A terminal you close before its work is done leaves its card.** A press on that goes on with the same
+conversation. At the last stage no card is left.
+
+**An agent can say where it is.** It has a tool for that, `move_to_stage`, and knows the names of your
+stages from it. Its card says who has moved it, and `Put back` is beside that. In your own skills one line
+is enough:
+
+    If there is a tool move_to_stage, call it first, with the stage that begins now.
+
+It moves no card but its own, and sets nobody to work with it. Tick `ask me before the next` at a stage,
+under `More`, and no agent goes on from there without you: it says `ready for PR`, and you press `Allow`, or
+`Not yet` and what is still to be done. Untick `Agents may move their terminals` in `Edit`, and in that
+workflow only you move them. In plan mode Claude Code asks you before it uses the tool.
+
+**Those it has opened work at stages of their own.** It names the stage with `open_terminal` or
+`send_message`. Or its first words tell, when they begin with the command of one stage. There each has a
+line with the name of the work. While the first agent waits for them its card goes after them, to the
+earliest stage where one still works.
+
+**How long it took.** Point at a card, or go to it with the arrows: each stage shows how long it was there
+and how often, and each column how long you have waited for that person. A stage that was passed in less
+than half a minute does not count. With `Mark who comes again` a card says `4th time` when the work goes round
+in circles. For a new task in the same terminal take its card to `In no workflow` and back: then it counts
+anew. `/clear` does not do that.
+
 ## Files
 
 `Alt+F` opens the files of the terminal in front, on the right. The line **Works in** says of which
@@ -276,6 +328,9 @@ With the window closed:
 When a version does not start at all, npm brings another one:
 
     npm install -g gripterm@0.1.0
+
+A version before 0.1.10 has no board. Your terminals, your notes and the files of your workflows stay. But it
+forgets where the cards stood, and the cards of closed terminals are gone.
 
 ## Licence
 

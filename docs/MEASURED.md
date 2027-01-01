@@ -436,6 +436,17 @@ Seen in both versions with `-c mcp_servers.<name>.url="…"` and
 - Two of its servers that began at the same time in an empty home both answered, 28 times of 28 with
   each other. Once before one had failed with "failed to initialize state runtime".
 
+## A stage that an agent names, both agents with a scripted model, 2026-12-31
+
+Claude Code 2.1.358 and Codex 0.129.0, each in its terminal in Gripterm.
+
+- Neither asks the person about `move_to_stage`. Each has the names of the stages and of the people from
+  what the tool says of itself, and hears them again when it names another one.
+- The line that says that it may go on gets through when the person has allowed that before the end of
+  its turn, after a question of its own, after `Esc`, with its screen scrolled up, and after a restart.
+- Each lets two others work at stages of their own, at once and one after the other, and its card goes
+  after them.
+
 ## Keys the agents use with Alt, 2026-12-27
 
 Claude Code: B, D, F, M, O, P, T, V, W, Y, Up, Down, Enter. Codex: B, D, F, R, comma,
@@ -581,6 +592,16 @@ back in the same run (2026-12-31). At a question of Claude Code any Alt with a l
   Gripterm stayed in front after a choice (2026-12-29).
 - The browser remembers a zoom of its own for `127.0.0.1` whatever the port, so it is still
   there at the next start. It was written into the profile; the keys were not tried by hand.
+
+## The board: Edge 159, 2026-12-31
+
+- With 30 terminals and 100 closed cards it is there 0.18 to 0.3 s after the key when a page opens it
+  for the first time: the browser shapes every text then. Later it takes 0.03 to 0.05 s. Fewer styles
+  change nothing of that.
+- The terminal below gets no other size while the board opens, closes and moves its cards.
+- With 0.1.9 on the same data, and then this one again, the list of terminals is whole, and so are the
+  files of the workflows. Where the cards stood, the card of a closed terminal and what an agent had
+  asked for are gone: 0.1.9 writes the file without them.
 
 ## Files and git: Node 24, git 2.45.1, Windows 11 build 26300, 2026-12-28
 
