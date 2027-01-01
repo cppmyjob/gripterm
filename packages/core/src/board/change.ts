@@ -6,11 +6,10 @@ import { type Outcome, done, refused } from '../desk/outcome';
 import type { Lane, Spot, Standing } from './board';
 import { asTheirs, boardOf, isSameSpot } from './cards';
 import { type WorkflowChange, edited } from './edit';
-import { idFor, isSameLane, laneWith, withAllThere, withLane, withoutLane } from './lanes';
+import { idFor, isSameLane, laneWith, withAll, withLane, withNames, withoutLane } from './lanes';
 import { withWorkflowStep } from './steps';
-import { calledInTrail, isInTrail } from './trail';
 import { asAllowed, isAskedFor } from './wish';
-import { type Workflow, isSameName, workflowIn } from './workflow';
+import { type Workflow, workflowIn } from './workflow';
 
 const NOT_FROM_THERE = 'Only a person at this computer can change a workflow.';
 const NOT_HERE = 'This workflow is not here any more.';
@@ -31,30 +30,14 @@ function atAnother(stands: Standing, at: Spot, now: number): Standing {
   return mayGo === undefined && trail === undefined ? { ...stands, at } : { ...rest, at };
 }
 
-/** Somebody who takes part is called otherwise now: where they are waited for or were, and where an agent would wait for them. */
-function renamed(stands: Standing, was: string, called: string): Standing {
-  const { awaits = [], wish, trail } = stands;
-  const isIt = (who: string): boolean => isSameName(who, was);
-  const other = {
-    ...(awaits.some(({ who }) => isIt(who)) ? { awaits: awaits.map((one) => (isIt(one.who) ? { ...one, who: called } : one)) } : {}),
-    ...(wish?.waitsFor !== undefined && isIt(wish.waitsFor) ? { wish: { ...wish, waitsFor: called } } : {}),
-    ...(trail !== undefined && isInTrail(trail, was) ? { trail: calledInTrail(trail, was, called) } : {}),
-  };
-  return Object.keys(other).length === 0 ? stands : { ...stands, ...other };
-}
-
 /** Whoever stands at the stage that goes stands at that one now, and so does the line of one that has a card only for a while. */
-function afterDrop(stands: Standing, { stage, to }: Extract<WorkflowChange, { what: 'drop-stage' }>, now: number): Standing {
-  if (to === null) return stands;
-  const { at } = stands;
-  const there = at !== null && isSameName(at.stage, stage) ? atAnother(stands, { ...at, stage: to }, now) : stands;
-  const { own } = there;
-  return own !== undefined && isSameName(own.stage, stage) ? { ...there, own: { ...own, stage: to } } : there;
-}
-/** Where a card of this workflow stands after the change, and whom it waits for: as they are `called` now. The very same when that is as before. */
-function after(stands: Standing, change: WorkflowChange, { called, now }: { readonly called: string; readonly now: number }): Standing {
-  if (change.what === 'rename-person') return renamed(stands, change.who, called);
-  return change.what === 'drop-stage' ? afterDrop(stands, change, now) : stands;
+function withoutStage(desk: Desk, id: string, { stage, to }: Extract<WorkflowChange, { what: 'drop-stage' }>, now: number): Desk {
+  if (to === null) return desk;
+  const [gone, next] = [{ at: { workflow: id, stage } }, { workflow: id, stage: to }];
+  return withAll(desk, (stands) => {
+    const there = isSameSpot(stands, gone) ? atAnother(stands, next, now) : stands;
+    return there.own !== undefined && isSameSpot({ at: there.own }, gone) ? { ...there, own: next } : there;
+  });
 }
 
 /** No card is left at a stage that is not there any more. Whoever stands below another one has none: its line goes into the card of that. */
@@ -75,9 +58,8 @@ export function changeWorkflow(desk: Desk, by: Author, { workflow: id, change }:
   const lane = { ...found.lane, workflow: next.workflow };
   // The very name it has already, for example.
   if (isSameLane(found.lane, lane)) return done(desk);
-  const called = 'who' in change ? next.workflow.people[found.workflow.people.findIndex((one) => isSameName(one, change.who))] ?? '' : '';
-  const moved = withAllThere(desk, id, (stands) => after(stands, change, { called, now }));
-  return done(withWorkflowStep(withLane(moved, id, lane), { id, before: found.lane, after: lane, off: [] }));
+  const there = change.what === 'drop-stage' ? withoutStage(desk, id, change, now) : withNames(desk, { id, before: found.lane, after: lane });
+  return done(withWorkflowStep(withLane(there, id, lane), { id, before: found.lane, after: lane, off: [] }));
 }
 
 /** One more stands on the board from now on. */

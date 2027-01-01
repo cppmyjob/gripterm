@@ -2,7 +2,7 @@ import type { Desk } from '../desk/desk';
 import { groupOf, isUnder } from '../desk/groups';
 import type { Terminal } from '../terminal/terminal';
 import { type Spot, type Standing, findSpot } from './board';
-import { boardOf } from './cards';
+import { asLine, boardOf, isOfALine } from './cards';
 import { isAtWork } from './parts';
 import { standsNowhere } from './turn';
 import { isSameName } from './workflow';
@@ -24,16 +24,11 @@ function leftTo(before: Desk, after: Desk, terminal: Terminal): Standing | null 
   return { ...placeFor(after, at, above, isAtWork(before.terminals, terminal)), ...(leads === undefined ? {} : { leads }), isLent: true };
 }
 
-/** It has the card of the one above it that is back now, or had it when it was closed itself. */
-const hadCard = (before: Desk, one: Terminal): boolean => one.stands?.isLent === true || (isIn(before, one) && !isUnder(before.terminals, one));
-/** It has none of its own any more. Where it works there is as it was said. */
-export const backBelow = ({ at, own, leads }: Standing): Standing => (leads === undefined ? { at: null } : { at: own ?? at, leads });
-
 /** Whoever was below a closed one and is the first now goes on with that work, so its card stands there too. When the one above is back it has none of its own any more. */
 export function withHeirs(before: Desk, after: Desk): Desk {
   if (before.terminals.length === after.terminals.length || !after.terminals.some((one) => one.group !== undefined)) return after;
   const terminals = after.terminals.map((one) => {
-    if (isUnder(after.terminals, one)) return one.stands !== undefined && hadCard(before, one) ? { ...one, stands: backBelow(one.stands) } : one;
+    if (isUnder(after.terminals, one)) return one.stands === undefined || isOfALine(one.stands) ? one : { ...one, stands: asLine(one.stands) };
     const stands = isIn(before, one) && (standsNowhere(one) || one.stands?.leads !== undefined) ? leftTo(before, after, one) : null;
     return stands === null ? one : { ...one, stands };
   });

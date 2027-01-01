@@ -67,9 +67,10 @@ function partsOf(desk: Desk, number: number): readonly Terminal[] {
   const group = main?.group ?? null;
   return main === undefined || group === null || (main === listed && isUnder(desk.terminals, main)) ? [] : all.filter((one) => one !== main && one.group === group);
 }
-/** Somebody has said where its card stands. None of those below it has said anything since, so it goes after none of them any more. */
+/** Somebody has said where its card stands. None of those it has opened has said anything since, so it goes after none of them any more. */
 export function withLastWord(desk: Desk, number: number): Desk {
-  return partsOf(desk, number).reduce((now, { address, stands }) => (stands?.leads === true ? withChange(now, address, { stands: { ...stands, leads: false } }) : now), desk);
+  const isOfThis = ({ origin }: Terminal): boolean => origin?.by === 'agent' && origin.number === number;
+  return partsOf(desk, number).reduce((now, one) => (isOfThis(one) && one.stands?.leads === true ? withChange(now, one.address, { stands: { ...one.stands, leads: false } }) : now), desk);
 }
 
 export const withoutClosed = (desk: Desk, number: number): Desk => withBoard(desk, { closed: boardOf(desk).closed.filter((one) => numberOf(one) !== number) });
@@ -80,13 +81,21 @@ export function isSameSpot({ at: one }: Pick<Standing, 'at'>, { at: other }: Pic
   return isSame('workflow') && isSame('stage');
 }
 
+/** A line in the card of another stands at most at a stage that somebody has said. Everything else is known only of a card. */
+export const isOfALine = ({ at, leads, own, isLent, awaits }: Standing): boolean => own === undefined && isLent === undefined && awaits === undefined && (at === null) === (leads === undefined);
+/** So its line stands where it works itself, whatever becomes of the card it has as long as the one above it is gone. */
+export const asLine = (stands: Standing): Standing => { const { at, own = at, leads } = stands; if (isOfALine(stands)) return stands; return leads === undefined || own === null ? { at: null } : { at: own, leads }; };
 /** Where it works itself below another one, when somebody has said so: also while it has the card of that one. */
 export const ofItsOwn = ({ at, own = at ?? undefined, leads }: Standing): Pick<Standing, 'leads' | 'own'> => (leads === undefined || own === undefined ? {} : { own, leads });
+export function withoutItsOwn(stands: Standing): Standing {
+  const { own, leads, ...rest } = stands;
+  return own === undefined && leads === undefined ? stands : rest;
+}
 /** Somebody has put it there themselves. What its agent has asked for or may do it has said of the stage before. */
 export function asTheirs(stands: Standing, at: Spot | null): Standing {
   const { awaits, passedAt, wish, mayGo } = stands;
   const isThere = isSameSpot(stands, { at });
-  return { at, ...(at === null ? {} : ofItsOwn(stands)), ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }), ...(isThere && wish !== undefined ? { wish } : {}), ...(isThere && mayGo !== undefined ? { mayGo } : {}) };
+  return { at, ...ofItsOwn(stands), ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }), ...(isThere && wish !== undefined ? { wish } : {}), ...(isThere && mayGo !== undefined ? { mayGo } : {}) };
 }
 
 /** Nobody wants to tell its agent the words of the stage. The very same desk when nothing was offered. */

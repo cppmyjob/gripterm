@@ -2,8 +2,7 @@ import type { Desk } from '../desk/desk';
 import { isUnder } from '../desk/groups';
 import { everybody, withChange } from '../desk/leaving';
 import { type Standing, type Step, type Went, findSpot } from './board';
-import { boardOf, isSameStanding, terminalWith, withBoard, withTheirPlace, withoutWish } from './cards';
-import { backBelow } from './heirs';
+import { asLine, boardOf, closedWith, isDoneAt, isOfALine, isSameStanding, terminalWith, withBoard, withTheirPlace, withoutWish } from './cards';
 import { hasLeft } from './trail';
 import { asBefore, hasHeard } from './wish';
 
@@ -12,7 +11,7 @@ export const standings = (desk: Desk): ReadonlyMap<number, Standing> => new Map(
 
 const isGone = (desk: Desk, { at }: Standing): boolean => at !== null && findSpot(boardOf(desk).lanes, at) === null;
 /** It stood like this on that desk, and stands otherwise since a step. */
-export const wentFrom = (desk: Desk, number: number, before: Standing, after: Standing): Went => ({ number, before, after, ...(isGone(desk, before) ? { wasGone: true } : {}) });
+export const wentFrom = (desk: Desk, number: number, before: Standing, after: Standing): Went => ({ number, before, after, ...(isGone(desk, before) ? { wasGone: true } : {}), ...(closedWith(desk, number) === undefined ? {} : { wasClosed: true }) });
 
 /** Of a step that is only just taken: who goes with it is known when everything has been done. */
 export const NOT_KNOWN: readonly Went[] = [];
@@ -22,9 +21,9 @@ export function withWent(before: Desk, after: Desk): Desk {
   const step = steps.at(-1);
   if (step?.went !== NOT_KNOWN) return after;
   const are = standings(after);
-  const all = [...standings(before)].flatMap(([number, was]) => { const now = are.get(number) ?? was; return now === was ? [] : [wentFrom(before, number, was, now)]; });
+  const all = [...standings(before)].flatMap(([number, was]) => { const now = are.get(number); return now === undefined ? [] : [wentFrom(before, number, was, now)]; });
   const isOwn = ({ number }: Went): boolean => step.kind === 'card' && number === step.own.number;
-  const went = all.filter((one) => !isOwn(one));
+  const went = all.filter((one) => one.before !== one.after && !isOwn(one));
   return withBoard(after, { steps: [...steps.slice(0, -1), step.kind === 'card' ? { ...step, own: all.find(isOwn) ?? step.own, went } : { ...step, went }] });
 }
 
@@ -44,38 +43,49 @@ export function withoutWishes(desk: Desk, number: number): Desk {
   return steps.length === 0 ? after : withBoard(after, { steps: steps.map((step) => withEach(step, unasked)) });
 }
 
-/** Nobody can go back who has moved since, has got a card of its own, or whose agent has heard that it may be there, and nobody to a stage that is gone. */
-export type WhyNot = 'has-a-card' | 'has-heard' | 'has-moved' | 'is-gone';
+/** Nobody can go back who has moved since, has got a card of its own, or whose agent has heard that it may be there. Nobody goes to a stage that is gone, and no card of a closed terminal to where that would have left none. */
+export type WhyNot = 'has-a-card' | 'has-heard' | 'has-moved' | 'is-done' | 'is-gone';
 
-/** A line has no times that tell it. But whoever says at which stage it is says so with a spot of its own. */
-function wasSaidAgain(desk: Desk, { number, after }: Went, now: Standing): boolean {
+/** What it has on the board now. One that is leaving has nothing there: it is as it was when it comes back. */
+function isNow(desk: Desk, number: number): 'a-card' | 'a-line' | null {
   const terminal = terminalWith(desk, number);
-  return terminal !== undefined && isUnder(desk.terminals, terminal) && now.at !== after.at;
+  if (terminal === undefined) return null;
+  return isUnder(desk.terminals, terminal) ? 'a-line' : 'a-card';
 }
+/** As it is for one that has only a line by now: the card that it had for a while is no matter any more. */
+const asItIs = (desk: Desk, one: Went): Went => (isNow(desk, one.number) === 'a-line' ? { ...one, before: asLine(one.before), after: asLine(one.after) } : one);
+
+/** It is not where the step has left it. A line has no times that tell so, but whoever says at which stage it is says so with a spot of its own. */
+const hasMoved = (desk: Desk, { number, after }: Went, now: Standing): boolean => !isSameStanding(now, after) || hasLeft(after, now) || (isNow(desk, number) === 'a-line' && now.at !== after.at);
+/** It was a line in the card of another then. */
+const hasACard = (desk: Desk, { number, after }: Went): boolean => after.at !== null && isOfALine(after) && isNow(desk, number) === 'a-card';
+/** Closed there it would have left no card. */
+const isDone = (desk: Desk, { number, before, wasClosed }: Went): boolean => wasClosed !== true && closedWith(desk, number) !== undefined && isDoneAt(desk, before);
 
 /** Why this one stays where it stands `now` when the step is taken back; null when it goes back. */
 export function whyNotBack(desk: Desk, one: Went, now: Standing): WhyNot | null {
-  const { before, after, wasGone = false } = one;
-  if (!isSameStanding(now, after) || hasLeft(after, now) || wasSaidAgain(desk, one, now)) return 'has-moved';
-  if (now.isLent === true && after.isLent !== true) return 'has-a-card';
-  if (hasHeard(before, after, now)) return 'has-heard';
-  return !wasGone && isGone(desk, before) ? 'is-gone' : null;
+  const went = asItIs(desk, one);
+  if (hasACard(desk, went)) return 'has-a-card';
+  if (hasMoved(desk, went, now)) return 'has-moved';
+  if (hasHeard(went.before, went.after, now)) return 'has-heard';
+  if (isDone(desk, went)) return 'is-done';
+  return went.wasGone !== true && isGone(desk, went.before) ? 'is-gone' : null;
 }
 
 /** It stands where it was before the step. What was said since then stays. */
-export function withBack(desk: Desk, { number, before, after }: Went, now: Standing): Desk {
-  const was = asBefore(before, after, now);
-  const terminal = terminalWith(desk, number);
-  // It had a card only as long as the one above it was gone.
-  const isLine = was.isLent === true && terminal !== undefined && isUnder(desk.terminals, terminal);
-  return withTheirPlace(desk, number, isLine ? backBelow(was) : was);
+export function withBack(desk: Desk, one: Went, now: Standing): Desk {
+  const { number, before, after } = asItIs(desk, one);
+  // It was only put before another one.
+  return before === after ? desk : withTheirPlace(desk, number, asBefore(before, after, now));
 }
 
-/** All of these go back who can. */
-export function withAllBack(desk: Desk, went: readonly Went[]): Desk {
+/** Those of these who cannot go back. */
+export function whoStays(desk: Desk, went: readonly Went[]): readonly Went[] {
   const are = standings(desk);
-  return went.reduce((all, one) => {
-    const now = are.get(one.number);
-    return now === undefined || whyNotBack(desk, one, now) !== null ? all : withBack(all, one, now);
-  }, desk);
+  return went.filter((one) => { const now = are.get(one.number); return now === undefined || whyNotBack(desk, one, now) !== null; });
+}
+/** All the others do. */
+export function withAllBack(desk: Desk, went: readonly Went[]): Desk {
+  const [are, stay] = [standings(desk), whoStays(desk, went)];
+  return went.reduce((all, one) => { const now = are.get(one.number); return now === undefined || stay.includes(one) ? all : withBack(all, one, now); }, desk);
 }

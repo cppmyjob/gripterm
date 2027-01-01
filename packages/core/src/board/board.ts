@@ -112,6 +112,8 @@ export interface Went {
   readonly after: Standing;
   /** The stage where it stood was gone from the file already then. */
   readonly wasGone?: true;
+  /** Its terminal was closed already then. */
+  readonly wasClosed?: true;
 }
 
 /** The card of a closed terminal that has gone from the board, and who stood behind it there, the nearest one first. */

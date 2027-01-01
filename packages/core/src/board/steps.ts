@@ -3,9 +3,9 @@ import type { Desk } from '../desk/desk';
 import { bringBack } from '../desk/open';
 import { type Outcome, done } from '../desk/outcome';
 import type { Lane, Standing, Step } from './board';
-import { behind, boardOf, closedWith, isDoneAt, onBoard, terminalWith, withBoard, withPlaceBefore, withTheirPlace } from './cards';
-import { isSameLane, laneWith, titleOf, withLane, withOffAgain, withoutLane } from './lanes';
-import { NOT_KNOWN, type WhyNot, standings, wentFrom, whyNotBack, withAllBack, withBack } from './went';
+import { behind, boardOf, closedWith, onBoard, terminalWith, withBoard, withPlaceBefore, withTheirPlace } from './cards';
+import { isSameLane, laneWith, titleOf, withLane, withNames, withOffAgain, withoutLane } from './lanes';
+import { NOT_KNOWN, type WhyNot, standings, wentFrom, whoStays, whyNotBack, withAllBack, withBack } from './went';
 
 /** Nobody remembers more of what they have done. */
 const MOST = 20;
@@ -43,15 +43,14 @@ const WHY_NOT: Readonly<Record<WhyNot, (name: string) => string>> = {
   'has-a-card': (name) => `"${name}" has a card of its own by now, so it stays where it is.`,
   'has-heard': (name) => `The agent of "${name}" knows already that it may go on, so that stays as it is.`,
   'has-moved': (name) => `"${name}" has moved since, so it stays where it is.`,
+  'is-done': (name) => `"${name}" is closed, so its card stays where it is.`,
   'is-gone': (name) => `The stage where "${name}" was is not there any more, so it stays where it is.`,
 };
 /** Why that cannot be taken back any more; null when it can. */
 function whyStays(desk: Desk, { name, own, closed }: Extract<Step, { kind: 'card' }>, now: Standing | null): string | null {
   if (now === null) return closed === null ? `"${name}" is closed for good, so that stays as it is.` : null;
   const why = whyNotBack(desk, own, now);
-  if (why !== null) return WHY_NOT[why](name);
-  // It was in the list then, and closed there it would have left no card.
-  return closed === null && closedWith(desk, own.number) !== undefined && isDoneAt(desk, own.before) ? `"${name}" is closed, so its card stays where it is.` : null;
+  return why === null ? null : WHY_NOT[why](name);
 }
 
 /** The card is where it was, and it is there again when it had gone. So is everybody who stood otherwise because of that. */
@@ -83,7 +82,10 @@ function asItWas(desk: Desk, { id, before, after, went, off }: Extract<Step, { k
   const now = laneWith(desk, id) ?? null;
   if (!isSameLane(now, after)) return { ...done(desk), but: `The file of "${titleOf(id, after, before)}" ${whatIsNow(now, after)}, so that stays as it is.` };
   if (before === null) return done(withoutLane(desk, id).desk);
-  return done(withOffAgain(withAllBack(withLane(desk, id, before), went), off));
+  const there = withLane(desk, id, before);
+  // Who of them has moved since stays there, and the one it waits for has the old name again.
+  const stay = whoStays(there, went).map(({ number }) => number);
+  return done(withOffAgain(withNames(withAllBack(there, went), { id, before: after, after: before }, stay), off));
 }
 
 /** The last step is taken back. What cannot be had back is said, and with that this step is done: the next press takes the one before it. */

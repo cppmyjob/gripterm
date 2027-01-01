@@ -36,10 +36,11 @@ const isStanding = record<Omit<Standing, 'offers' | 'own'>>({
 });
 const isCard = record<KeptCard>({ number: count, name: text, written: orMissing(orNull(isWritten)), agent: text, folder: text, conversation: orNull(text), works: orMissing(isWorks), note: orMissing(text), stands: isStanding, closedAt: count });
 
-/** All but what is only offered, and but the line of one that stands there for another: that one cannot come back any more when the window is gone. */
+/** All but what is only offered, and but the line of one that has the card of another: that one cannot come back any more when the window is gone. */
 function standsAsKept(stands: Standing): Standing {
-  const { offers, own, ...kept } = stands;
-  return offers === undefined && own === undefined ? stands : kept;
+  const { offers, own, leads, ...kept } = stands;
+  if (offers === undefined && own === undefined) return stands;
+  return own === undefined && leads !== undefined ? { ...kept, leads } : kept;
 }
 const cardAsKept = ({ address, name, written, agent, folder, conversation, works, note = null, stands, closedAt }: ClosedCard): KeptCard => ({ number: address.number, name, written, agent, folder, conversation: conversation?.id ?? null, works, ...(note === null ? {} : { note }), stands: standsAsKept(stands), closedAt });
 

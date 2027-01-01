@@ -48,7 +48,7 @@ it('what an agent has asked for, whom it has named, and that it may go on are th
   const all: readonly Partial<Terminal>[] = [
     { stands: { at: spot('test'), wish: { stage: 'pr', since: 7, waitsFor: 'QA', isKnown: true } } }, { stands: { at: spot('test'), wish: { stage: 'pr', since: 7 }, awaits, passedAt: 8 } }, { stands: { at: spot('pr'), mayGo: true } },
   ];
-  save([...all.map((over, place) => terminal(place + 1, over)), terminal(4, { stands: { at: spot('plan'), offers: true, own: spot('code') }, movedFrom: { at: null } })]);
+  save([...all.map((over, place) => terminal(place + 1, over)), terminal(4, { stands: { at: spot('plan'), offers: true, own: spot('code'), leads: true }, movedFrom: { at: null } })]);
   const { copied, desk } = open().read(2);
   expect([copied, desk.terminals.map(({ stands, movedFrom }) => [stands, movedFrom])]).toStrictEqual([null, [...all.map(({ stands }) => [stands, undefined]), [{ at: spot('plan') }, undefined]]]);
 });

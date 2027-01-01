@@ -101,6 +101,10 @@ describe('who comes back', () => {
     expect(back(name, below, names)).toBe(after);
   });
 
+  it('the first is above all of its group, also when those have come back in another order', () => {
+    expect(back('1', '1a 1b 2', '2 1b 1a')).toBe('2 1 1b 1a');
+  });
+
   it('above the whole group when its neighbour is not the first there any more', () => {
     expect(back('4', '1b 1a', '2 1a 1b')).toBe('2 4 1a 1b');
   });

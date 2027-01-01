@@ -73,11 +73,11 @@ export function stepFrom(listed: readonly Grouped[], from: Address, way: 'down' 
   return { before: (rows[way === 'up' ? place - 1 : place + 2] ?? behind)?.address ?? null };
 }
 
-/** The list with somebody in it again who has left: above the nearest of those who stood below them, in their own group as long as there is one, and never in the middle of another. */
+/** The list with somebody in it again who has left: in their own group, as long as there is one, above all who stood below them, and else above the nearest of those. Never in the middle of another group. */
 export function backIn<One extends Grouped>(listed: readonly One[], one: One, below: readonly Address[]): readonly One[] {
   const own = groupOf(listed, one);
-  const nearest = (among: readonly One[]): One | undefined => below.map((address) => among[indexOf(among, address)]).find((found) => found !== undefined);
-  const next = nearest(own.length > 0 ? own : listed);
+  const nearest = below.map((address) => listed[indexOf(listed, address)]).find((found) => found !== undefined);
+  const next = own.length > 0 ? own.find(({ address }) => below.some((other) => sameAddress(other, address))) : nearest;
   const last = own.at(-1);
   if (next !== undefined) return listed.toSpliced(listed.indexOf(own.length > 0 ? next : mainOf(listed, next)), 0, one);
   return listed.toSpliced(last === undefined ? listed.length : listed.indexOf(last) + 1, 0, one);
