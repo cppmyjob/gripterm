@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Talk } from './models/anthropic.ts';
+import { hears } from './hearing.ts';
 import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CLAUDE, CODEX, type Call, type RealAgent, handsOf, realAgents } from './real-agents.ts';
 import { BoardHands, leaveOnDisk } from './the-board.ts';
@@ -19,22 +20,16 @@ let board: BoardHands;
 
 const ORDER = /for (\w+): move to \[([^\]]+)\](?: with \[([^\]]+)\])?(?: then ask)?/gu;
 const HEARS = 'Gripterm, not the person: the person lets you go on to the stage you have asked for.';
-/** What the model of each terminal was told of the tool, and how many orders it has carried out. */
+/** What the model of each terminal was told of the tool. */
 const told: Record<string, string> = {};
-const done: Record<string, number> = {};
-/** Whether the last of so many orders is a new one for the model of this terminal. */
-function isNew(name: string, orders: number): boolean {
-  const before = done[name] ?? 0;
-  done[name] = orders;
-  return orders !== before;
-}
-/** A model that calls the tool whenever the person says so, and then says something. */
+const CALLED = /"type":"(?:function_call|tool_use)"[^{}]*move_to_stage/u;
+/** A model that calls the tool whenever the person says so, and then says something. Whether it has done so stands in the conversation: a question that was lost on its way comes once more. */
 function script({ whole }: Talk): Call | string | null {
   const orders = [...whole.matchAll(ORDER)];
   const [last, name = '', stage = '', who] = orders.at(-1) ?? [];
   if (last === undefined) return null;
   [told[name] = ''] = /Says at which stage.*?(?:"|$)/u.exec(whole) ?? [];
-  if (isNew(name, orders.length)) return { tool: 'move_to_stage', input: { stage, ...(who === undefined ? {} : { waits_for: who }) } };
+  if (!CALLED.test(whole.slice(whole.lastIndexOf(last)))) return { tool: 'move_to_stage', input: { stage, ...(who === undefined ? {} : { waits_for: who }) } };
   return last.endsWith('then ask') ? 'I have said so. Shall I go on?' : 'I have said so.';
 }
 
@@ -67,8 +62,7 @@ const inFront = async (name: string): Promise<void> => { await window.page.locat
 const isAt = async (): Promise<readonly string[]> => await window.page.locator('g-stages [aria-current=step]').allInnerTexts();
 const press = async (words: string): Promise<void> => { await window.page.locator('g-stages button').getByText(words, { exact: true }).click(); };
 const word = async (name: string): Promise<string> => (await window.says(name)).word;
-/** Whether a model has heard this after so many questions. */
-const hears = async (words: string, from: number): Promise<void> => { await expect.poll(() => agents.heard().slice(from).some((one) => one.replaceAll('\\', '').includes(words)), SOON).toBe(true); };
+const heard = async (name: string, words: string, from: number): Promise<void> => { await hears({ agents, window, name }, words, from); };
 /** The person writes to the one in front, and its model says where it is. */
 const orders = async (agent: RealAgent, name: string, what: string): Promise<number> => { const from = agents.heard().length; await handsOf(window, agent, name).write(`for ${name}: move to ${what}`); return from; };
 /** It is at the stage that asks first, and wants to go on. */
@@ -77,7 +71,7 @@ async function wishes(agent: RealAgent, name: string, what = '[PR]'): Promise<nu
   if ((await isAt())[0] !== 'Test') await press('Test');
   await expect.poll(isAt, SOON).toStrictEqual(['Test']);
   const from = await orders(agent, name, what);
-  await hears('Not yet: the person wants to look first. End your turn now.', from);
+  await heard(name, 'Not yet: the person wants to look first. End your turn now.', from);
   return agents.heard().length;
 }
 
@@ -85,12 +79,12 @@ describe.each(BOTH)('%s', (_title, agent, name) => {
   it('says at which stage it is, without a question of its program. It knows the stages from the tool, and hears them when it names another one', async () => {
     await inFront(name);
     const first = await orders(agent, name, '[review]');
-    await hears('This terminal is at "Review" now. The person sees it on the board.', first);
+    await heard(name, 'This terminal is at "Review" now. The person sees it on the board.', first);
     await expect.poll(isAt, SOON).toStrictEqual(['Review']);
     expect(told[name]).toContain('These are the stages, in their order: Plan, Code, Review, Fixes, Test, PR, Demo, Production. Beside the person take part: PM, QA.');
     await expect.poll(async () => await window.kind(name), SOON).toBe('idle');
     const second = await orders(agent, name, '[Ship it]');
-    await hears('here. These are the stages: Plan, Code, Review, Fixes, Test, PR, Demo, Production. Name one of them.', second);
+    await heard(name, 'here. These are the stages: Plan, Code, Review, Fixes, Test, PR, Demo, Production. Name one of them.', second);
     await expect.poll(async () => await window.kind(name), SOON).toBe('idle');
     await orders(agent, name, '[Test] with [QA]');
     await expect.poll(async () => await word(name), SOON).toBe('waits for QA');
@@ -104,7 +98,7 @@ describe.each(BOTH)('%s', (_title, agent, name) => {
     await press('ready for PR');
     await press('Allow');
     await expect.poll(isAt, SOON).toStrictEqual(['PR']);
-    await hears(HEARS, from);
+    await heard(name, HEARS, from);
     await expect.poll(async () => await window.kind(name), SOON).toBe('idle');
   });
 
@@ -117,7 +111,7 @@ describe.each(BOTH)('%s', (_title, agent, name) => {
     await window.page.mouse.wheel(0, -400);
     await window.page.keyboard.press('Alt+a');
     await window.page.locator(`g-board [data-lane] g-card:has-text("${name}") g-wish .main`).click();
-    await hears(HEARS, from);
+    await heard(name, HEARS, from);
     await window.page.keyboard.press('Alt+a');
     await expect.poll(async () => await window.kind(name), SOON).toBe('idle');
   });
@@ -129,7 +123,7 @@ describe.each(BOTH)('%s', (_title, agent, name) => {
     await expect.poll(async () => await window.kind(name), SOON).toBe('idle');
     await press('ready for PR');
     await press('Allow');
-    await hears(HEARS, from);
+    await heard(name, HEARS, from);
     await expect.poll(async () => await window.kind(name), SOON).toBe('idle');
   });
 });
@@ -147,12 +141,12 @@ it('the next time each still asks, or hears what the person has allowed in the e
   await window.end();
   await open();
   await expect.poll(async () => await word('one'), SOON).toBe('ready for PR');
-  if (!isHeard) await hears(HEARS, from);
+  if (!isHeard) await heard('two', HEARS, from);
   await expect.poll(async () => await board.isOpen(), SOON).toBe(false);
   await inFront('one');
   await press('ready for PR');
   const next = agents.heard().length;
   await press('Allow');
-  await hears(HEARS, next);
+  await heard('one', HEARS, next);
   expect(readFileSync(at('data/log.txt'), 'utf8')).not.toMatch(/PR|Not yet|goes on/u);
 });
