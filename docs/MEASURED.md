@@ -226,6 +226,12 @@ Seen with `--mcp-config=<json>`: `type: http` on 127.0.0.1, a key in a header th
 - `NO_PROXY` without a proxy changes other programs: Python 3.12 finds something in the environment
   then, and does not look at the proxy in the settings of Windows any more.
 
+### A command it does not know, 2026-12-31
+
+- `/review-the-code now`, pasted and sent, leaves its line. The screen says `∷ Unknown command:
+  /review-the-code`, and with words behind it also `∷ Args from unknown skill: now`. The model hears
+  nothing of it, and it stays `idle`. With a space before the slash the model gets it as a text.
+
 ### Its models, 2026-12-31
 
 - `claude -p` with `--input-format stream-json --output-format stream-json --verbose` answers the
@@ -395,6 +401,16 @@ Seen in both versions with `-c mcp_servers.<name>.url="…"` and
   like `--`, and 7889 signs.
 - 0.180.0 offers a newer model before it begins (`Try new model`, `Use existing model`), without a
   title of its own. The first words wait behind that and arrive after the answer.
+
+### A command it does not know, 2026-12-31
+
+- Both keep `/review-the-code now` in the line and say `• Unrecognized command '/review-the-code'. Type
+  "/" for a list of supported commands.` after 0.06 s (0.129.0). The cursor stands before the first
+  sign then (0.129.0) or behind the last one (0.180.0), so `Ctrl+U` does not empty the line in both.
+- `Ctrl+A`, a space and, 60 ms or 250 ms later, Enter send the same line to the model as a text, in
+  both, three times of three.
+- 0.180.0 does not come up in a folder of its own with a long path: the socket of its server has to be
+  `shorter than SUN_LEN`.
 
 ### Its models, 2026-12-31
 

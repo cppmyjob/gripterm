@@ -20,6 +20,13 @@ describe('the line where one writes to Codex', () => {
     expect(seen(null, '\u203A do it', '', '  Would you like to run the following command?', '', '\u203A 1. Yes, proceed (y)', '  2. No')).toBeNull();
   });
 
+  it('keeps a command back that it does not know, and says so, also in a narrow terminal', () => {
+    const keeps = (line: string, ...rows: readonly string[]): boolean | undefined => codex.unknown?.isKeptBack({ rows, written: rows, cursor: null }, line);
+    const SAID = '\u2022 Unrecognized command \'/review-the-code\'. Type "/" for a list of supported commands.';
+    expect([keeps('/review-the-code now', SAID, '', '\u203A /review-the-code now'), keeps('/review-the-code', '\u2022 Unrecognized command \'/review-the', '  -code\'. Type "/" for a list'), keeps('/review', SAID), keeps('/review-the-code', '\u203A /review-the-code')]).toStrictEqual([true, true, false, false]);
+    expect(codex.unknown?.keys).toBe('\u0001 ');
+  });
+
   it('is not there before the cursor has come to it', () => {
     expect(seen(0, '', '\u203A ~Explain this codebase~')).toBeNull();
   });

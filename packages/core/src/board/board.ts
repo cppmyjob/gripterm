@@ -35,6 +35,8 @@ export interface Standing {
   readonly passedAt?: number;
   /** The one above it was closed, and it stands there for that one. The person has not said so. */
   readonly isLent?: true;
+  /** The person has put it at this stage, and its agent has not heard the words of it. They are offered, and go only when the person sends them. Nobody writes that down. */
+  readonly offers?: true;
 }
 
 /** What stays of a terminal that was closed before its work was done. */

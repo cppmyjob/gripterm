@@ -6,7 +6,7 @@ import { NOT_HERE, type Outcome, done, refused } from '../desk/outcome';
 import { withPart } from '../desk/took-part';
 import type { Address } from '../terminal/address';
 import { type Found, type Spot, type Standing, findSpot } from './board';
-import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameStanding, onBoard, terminalWith, withPlaceBefore, withStanding, withoutClosed } from './cards';
+import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameSpot, isSameStanding, onBoard, terminalWith, withPlaceBefore, withStanding, withoutClosed } from './cards';
 import { withCardStep } from './steps';
 import { asWho, handedTo, notWaitingFor, waitingFor } from './turn';
 
@@ -42,6 +42,12 @@ function amongOthers(desk: Desk, number: number, before: Address | null | undefi
 /** Whoever takes part where the card stands. */
 const peopleAt = (desk: Desk, at: Spot | null): readonly string[] => findSpot(boardOf(desk).lanes, at)?.workflow.people ?? [];
 
+/** With a stage come its words, when it is another one and nobody else has the turn there. Nothing but that offers them. */
+function offering(before: Standing, stands: Standing, found: Found | null): Standing {
+  const isOffered = isSameSpot(before, stands) ? before.offers === true : (found?.stage.say ?? '') !== '';
+  return isOffered && stands.awaits === undefined ? { ...stands, offers: true } : stands;
+}
+
 type Placing = Omit<Extract<Deed, { kind: 'place' }>, 'kind'>;
 /** Where a card stands when it was put there, or why it cannot be. */
 function standing(desk: Desk, card: OnBoard, { at: wanted, who }: Placing, now: number): { readonly stands: Standing } | { readonly refused: string } {
@@ -49,7 +55,7 @@ function standing(desk: Desk, card: OnBoard, { at: wanted, who }: Placing, now: 
   const why = whyNotThere(card, wanted, found);
   if (why !== null) return { refused: why };
   const there = asTheirs(card.stands, found?.at ?? null);
-  if (typeof who !== 'string') return { stands: who === null ? handedTo(there, null, now) : there };
+  if (typeof who !== 'string') return { stands: offering(card.stands, who === null ? handedTo(there, null, now) : there, found) };
   const named = asWho(who, found?.workflow.people ?? []);
   return 'refused' in named ? named : { stands: handedTo(there, named.who, now) };
 }

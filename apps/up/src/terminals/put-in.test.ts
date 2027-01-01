@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Lines } from './put-in';
+import { Lines, lineOf } from './put-in';
 
 const LONG = 'word and '.repeat(20).trim();
 
@@ -59,6 +59,42 @@ describe('words that are to be sent', () => {
   it('that are still there after Enter have not left, and the person hears it. A line that goes away has taken them', async () => {
     expect(await line('', { enter: () => 'yes' }).put('yes')).toBe('Your words stand in the line of the agent and have not left it. Have a look at its terminal.');
     expect(await line('', { enter: () => null }).put('/model')).toBeNull();
+  });
+});
+
+describe('a command that the agent does not know', () => {
+  /** It keeps every command back but one, and says so. */
+  function agent(keeps: boolean): { readonly did: string[]; readonly put: (text: string) => Promise<string | null> } {
+    const did: string[] = [];
+    let [now, said] = ['', ''];
+    const seen = (): { readonly rows: readonly string[]; readonly written: readonly string[]; readonly cursor: number } => ({ rows: [said, now], written: [], cursor: 1 });
+    const place = {
+      look: async () => await Promise.resolve(seen()), paste: (text: string) => { did.push(`paste ${text}`); now = text; },
+      type: (keys: string) => {
+        did.push(keys);
+        if (keys !== '\r') now = ` ${now}`;
+        else if (now.startsWith('/') && now !== '/known') said = `unknown ${now}`;
+        else now = '';
+      },
+    };
+    const its = lineOf(place, { line: ({ rows }) => rows[1]?.trim() ?? null, ...(keeps ? { unknown: { isKeptBack: ({ rows }, text) => rows[0] === `unknown ${text}`, keys: 'home ' } } : {}) });
+    return { did, put: async (text) => { const answer = new Lines().put('one', its, text, true); await vi.advanceTimersByTimeAsync(20_000); return await answer; } };
+  }
+
+  it('goes to it as a plain text when its program keeps it back, and all others go as they are', async () => {
+    const [unknown, known, text] = [agent(true), agent(true), agent(true)];
+    expect([await unknown.put('/review now'), unknown.did]).toStrictEqual([null, ['paste /review now', '\r', 'home ', '\r']]);
+    expect([await known.put('/known'), known.did, await text.put('look at it'), text.did]).toStrictEqual([null, ['paste /known', '\r'], null, ['paste look at it', '\r']]);
+  });
+
+  it('stays there when nobody knows how to make a text of it, and the person hears that', async () => {
+    const other = agent(false);
+    expect([await other.put('/review'), other.did]).toStrictEqual(['Your words stand in the line of the agent and have not left it. Have a look at its terminal.', ['paste /review', '\r']]);
+  });
+
+  it('of an agent that nobody knows here there is no line', async () => {
+    const place = { look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), paste: () => undefined, type: () => undefined };
+    expect(await new Lines().put('one', lineOf(place, undefined), 'x', true)).toBe('The agent shows no line to write in now. Have a look at its terminal.');
   });
 });
 

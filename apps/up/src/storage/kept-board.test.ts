@@ -70,6 +70,13 @@ describe('something about the board that nobody can read', () => {
   });
 });
 
+it('that the words of a stage are offered is not written down, and gone with the window', () => {
+  const stands = { at: spot('plan'), offers: true } as const;
+  save([terminal(1, { stands })], { closed: [{ ...CLOSED, address: at(5), conversation: { id: 'c5' }, stands }] });
+  const { desk, copied } = open().read(2);
+  expect([copied, desk.terminals[0]?.stands, boardOf(desk).closed[0]?.stands]).toStrictEqual([null, { at: spot('plan') }, { at: spot('plan') }]);
+});
+
 it('whom the person waits for is there the next time too, since when, and what they have passed on; and that a place is only lent', () => {
   const stands = { at: spot('plan'), awaits: [{ who: 'PM', since: 5 }, { who: 'release 2', since: 6 }], passedAt: 7 };
   const loose = { at: null, awaits: [{ who: 'PM', since: 5 }], passedAt: 5 };

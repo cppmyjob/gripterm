@@ -171,6 +171,12 @@ export interface Agent {
    * when the end of it is not to be seen: the screen is scrolled up, or something lies over it.
    */
   readonly said: (seen: Seen) => Said | null;
+  /**
+   * What it does with a line that begins like a command it does not know. Left out when such a one
+   * leaves the line like all others. When it is kept back, it stands there still, and these keys
+   * make a plain text of it that the agent itself reads.
+   */
+  readonly unknown?: { readonly isKeptBack: (seen: Seen, line: string) => boolean; readonly keys: string };
   /** The keys that send what stands in that line. The first one is Enter. */
   readonly sends: readonly string[];
   /** The key that empties that line, or the row of it where the cursor is. Left out when there is none. */

@@ -11,7 +11,7 @@ const closed = { address: { machine: 'home', number: 2 }, name: 'closed', agent:
 
 describe('the letter about the board', () => {
   const awaits = [{ who: 'PM', since: 3000 }, { who: 'release 2', since: 4500 }];
-  const letter = boardLetter(deskOf([terminal(3), terminal(1, undefined, { stands: { at: { workflow: 'SHOP', stage: 'Plan' }, awaits, passedAt: 4500 } }), terminal(4, 'test')], { closed: [{ ...closed, note: 'ask Ann', isLost: true }], order: [4] }), 5000);
+  const letter = boardLetter(deskOf([terminal(3, undefined, { stands: { at: { workflow: 'shop', stage: 'code' }, offers: true } }), terminal(1, undefined, { stands: { at: { workflow: 'SHOP', stage: 'Plan' }, awaits, passedAt: 4500 } }), terminal(4, 'test')], { closed: [{ ...closed, note: 'ask Ann', isLost: true }], order: [4] }), 5000);
 
   it('says what the stages are and where everybody stands, in their order', () => {
     expect(letter.lanes).toStrictEqual([{ id: 'shop', wrong: null, workflow: { name: 'Shop', agentsMove: true, people: ['PM'], widths: { PM: 150 }, stages: [
@@ -19,10 +19,10 @@ describe('the letter about the board', () => {
       { id: 'code', name: 'Code', say: '/code', optional: true, backTo: 'plan', tooOften: 3, askMe: true, with: { PM: 'answers' } },
     ] } }]);
     expect(letter.cards).toStrictEqual([
-      { address: { machine: 'home', number: 4 }, at: null, isGone: true, awaits: [], closed: null },
-      { address: HOME, at: { workflow: 'shop', stage: 'plan' }, isGone: false, awaits: [{ who: 'PM', forMs: 2000 }, { who: 'release 2', forMs: 500 }], closed: null },
-      { address: { machine: 'home', number: 2 }, at: { workflow: 'shop', stage: 'code' }, isGone: false, awaits: [], closed: { name: 'closed', agent: 'first', note: 'ask Ann', forMs: 1000, isLost: true } },
-      { address: { machine: 'home', number: 3 }, at: null, isGone: false, awaits: [], closed: null },
+      { address: { machine: 'home', number: 4 }, at: null, isGone: true, awaits: [], offers: false, closed: null },
+      { address: HOME, at: { workflow: 'shop', stage: 'plan' }, isGone: false, awaits: [{ who: 'PM', forMs: 2000 }, { who: 'release 2', forMs: 500 }], offers: false, closed: null },
+      { address: { machine: 'home', number: 2 }, at: { workflow: 'shop', stage: 'code' }, isGone: false, awaits: [], offers: false, closed: { name: 'closed', agent: 'first', note: 'ask Ann', forMs: 1000, isLost: true } },
+      { address: { machine: 'home', number: 3 }, at: { workflow: 'shop', stage: 'code' }, isGone: false, awaits: [], offers: true, closed: null },
     ]);
   });
 
@@ -70,6 +70,7 @@ it('what a person does on the board arrives as it was written', () => {
   const letters: readonly PageLetter[] = ([
     { kind: 'place', terminal: HOME, at }, { kind: 'place', terminal: HOME, at: null, before: null }, { kind: 'place', terminal: HOME, at, before: { machine: 'home', number: 2 } }, { kind: 'take-off', terminal: HOME }, { kind: 'undo' },
     { kind: 'place', terminal: HOME, at, who: null }, { kind: 'place', terminal: HOME, at, who: 'PM' }, { kind: 'wait-for', terminal: HOME, who: 'release 2', isOver: true }, { kind: 'go-on', terminal: HOME, fresh: true },
+    { kind: 'drop-offer', terminal: HOME }, { kind: 'open', name: '', agent: 'first', folder: '/work', at },
     { kind: 'change-workflow', workflow: 'shop', change: { what: 'widths', widths: { PM: 150, stages: null } } },
     { kind: 'add-workflow', text: '{}' }, { kind: 'take-workflow-off', workflow: 'shop' }, ...([
       { what: 'name', name: 'Shop' }, { what: 'agents-move', isOn: false }, { what: 'add-person', who: 'QA' }, { what: 'rename-person', who: 'PM', name: 'Ann' }, { what: 'drop-person', who: 'PM' }, { what: 'does', stage: 'plan', who: 'PM', does: null },

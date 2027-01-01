@@ -1,9 +1,23 @@
+import type { Agent, Seen } from '@gripterm/core';
+
 /** The line where one writes to an agent, for somebody who looks at it first. */
 interface Line {
   /** What stands in it; null when it is not on the screen. */
   readonly look: () => Promise<string | null>;
   readonly paste: (text: string) => void;
   readonly enter: () => void;
+  /** Whether the agent has kept this back because it knows no such command, and what makes a plain text of it. Left out when it keeps nothing back. */
+  readonly unknown?: { readonly isKept: (text: string) => Promise<boolean>; readonly asText: () => void };
+}
+
+/** The list may come from a newer program, with an agent that nobody knows here. */
+const NOBODY: Pick<Agent, 'line' | 'unknown'> = { line: () => null };
+/** The line of this agent, as it stands on its screen. */
+export function lineOf(place: { readonly look: () => Promise<Seen>; readonly paste: (text: string) => void; readonly type: (keys: string) => void }, { line, unknown } = NOBODY): Line {
+  return {
+    look: async () => line(await place.look()), paste: (text) => { place.paste(text); }, enter: () => { place.type('\r'); },
+    ...(unknown === undefined ? {} : { unknown: { isKept: async (text) => unknown.isKeptBack(await place.look(), text), asText: () => { place.type(unknown.keys); } } }),
+  };
 }
 
 const EVERY_MS = 50;
@@ -20,12 +34,31 @@ export function shows(line: string | null, text: string): boolean {
   return wanted.endsWith(seen) && seen.length >= Math.min(ENOUGH, wanted.length);
 }
 
-async function comesTo({ look }: Line, is: (line: string | null) => boolean): Promise<boolean> {
+const pause = async (ms: number): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, ms); }); };
+
+async function comesTo({ look }: Line, is: (line: string | null) => Promise<boolean> | boolean): Promise<boolean> {
   for (const began = Date.now(); Date.now() - began < WITHIN_MS;) {
-    if (is(await look())) return true;
-    await new Promise((resolve) => { setTimeout(resolve, EVERY_MS); });
+    if (await is(await look())) return true;
+    await pause(EVERY_MS);
   }
   return false;
+}
+
+/** What is typed faster than that is taken for one piece, and Enter in it begins a new line. */
+const BEFORE_ENTER_MS = 250;
+
+/** Nothing stands there any more, or a question has taken its place. */
+const isGone = (now: string | null): boolean => now === null || now === '';
+
+/** A command that the agent does not know goes to it once more, as a plain text. */
+async function leaves(line: Line, text: string): Promise<boolean> {
+  const { unknown } = line;
+  if (!await comesTo(line, async (now) => isGone(now) || await unknown?.isKept(text) === true)) return false;
+  if (unknown === undefined || isGone(await line.look())) return true;
+  unknown.asText();
+  await pause(BEFORE_ENTER_MS);
+  line.enter();
+  return await comesTo(line, isGone);
 }
 
 /** Sends it only when it is seen there. A question that has come up meanwhile has taken its place, and nothing answers that. */
@@ -34,7 +67,7 @@ async function sendIn(line: Line, before: string, text: string): Promise<string 
   line.paste(text);
   if (!await comesTo(line, (now) => shows(now, text))) return 'Your words are not seen in the line of the agent, so they were not sent. Have a look at its terminal.';
   line.enter();
-  return await comesTo(line, (now) => now === null || now === '') ? null : 'Your words stand in the line of the agent and have not left it. Have a look at its terminal.';
+  return await leaves(line, text) ? null : 'Your words stand in the line of the agent and have not left it. Have a look at its terminal.';
 }
 
 /** What came of a text: why it is not there, and whether it was seen. The next one waits for that. */

@@ -1,6 +1,6 @@
 import type { AgentNews } from '../agent/agent';
 import type { Works } from '../agent/works';
-import { withLatest } from '../board/cards';
+import { withLatest, withoutOffer } from '../board/cards';
 import { withRevived } from '../board/go-on';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
@@ -156,7 +156,7 @@ function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns, now: numb
   if (news.kind === 'looked' && terminal.state.kind === 'starting') return desk;
   const difference = { ...learnTurn(terminal, news), ...doneAfter(terminal, news), ...(news.kind === 'answered' ? withThePerson(terminal) : {}), ...(news.kind === 'turn-over' && news.how !== 'shortened' ? withUnread(terminal) : {}) };
   const after = Object.keys(difference).length === 0 ? desk : change(desk, terminal.address, difference);
-  return news.kind === 'answered' ? sendHeld(after, terminal) : after;
+  return news.kind === 'answered' ? sendHeld(withoutOffer(after, terminal.address.number), terminal) : after;
 }
 
 const isAboutTellings = (news: News): news is NewsOfTellings => news.kind === 'heard' || news.kind === 'no-turn' || news.kind === 'told';

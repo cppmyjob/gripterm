@@ -39,6 +39,8 @@ export interface CardView {
   readonly isGone: boolean;
   /** Whom the person waits for there. The card stands with the first of them. */
   readonly awaits: readonly AwaitedView[];
+  /** The words of its stage are offered for its agent. */
+  readonly offers: boolean;
   /** Null for a terminal in the list: the desk says what it does. */
   readonly closed: ClosedView | null;
 }
@@ -80,7 +82,7 @@ const workflow = record<WorkflowView>({ name: text, agentsMove: yesOrNo, people:
 export const isBoardLetter: Check<BoardLetter> = record<BoardLetter>({
   kind: word('board'),
   lanes: listOf(record<LaneView>({ id: text, workflow: orNull(workflow), wrong: orNull(record<Wrong>({ why: text, line: orNull(whole) })) })),
-  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, isLost: yesOrNo })) })),
+  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, isLost: yesOrNo })) })),
   canUndo: yesOrNo,
 });
 
@@ -89,9 +91,9 @@ const workflowView = ({ name, agentsMove, people, widths, stages }: Workflow): W
 
 /** Where somebody was put, whether that is still there or not. */
 type Wanted = Pick<CardView, 'address' | 'closed'> & { readonly stands: Standing };
-function cardView(lanes: readonly Lane[], { address: where, closed, stands: { at: wanted, awaits = [] } }: Wanted, now: number): CardView {
+function cardView(lanes: readonly Lane[], { address: where, closed, stands: { at: wanted, awaits = [], offers } }: Wanted, now: number): CardView {
   const at = findSpot(lanes, wanted)?.at ?? null;
-  return { address: where, at, isGone: wanted !== null && at === null, awaits: awaits.map((one) => awaitedView(one, now)), closed };
+  return { address: where, at, isGone: wanted !== null && at === null, awaits: awaits.map((one) => awaitedView(one, now)), offers: offers === true, closed };
 }
 
 /** The board as a page may see it, wherever that is: it hears of no folder and of no conversation. */

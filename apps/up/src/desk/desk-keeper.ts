@@ -4,7 +4,7 @@ import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
 import { here } from '../system/here';
 import type { Place } from '../terminals/place';
-import { Lines } from '../terminals/put-in';
+import { Lines, lineOf } from '../terminals/put-in';
 import { LastWords } from './last-words';
 import { StartQueue } from './start-queue';
 import { Stops } from './stops';
@@ -299,12 +299,7 @@ export class DeskKeeper {
 
   /** The state on the desk may be older than the screen, so the agent looks at that first. */
   private async _put(terminal: Terminal, { text, send }: Extract<Effect, { kind: 'put' }>): Promise<string | null> {
-    const [place, agent] = [this._placeOf(terminal.address), this._agent(terminal.agent)];
-    return await this._lines.put(keyOf(terminal.address), {
-      look: async () => agent?.line(await place.look()) ?? null,
-      paste: (words) => { place.paste(words); },
-      enter: () => { place.type('\r'); },
-    }, text, send);
+    return await this._lines.put(keyOf(terminal.address), lineOf(this._placeOf(terminal.address), this._agent(terminal.agent)), text, send);
   }
 
   /** The next one in the queue can start, and this one gets what was kept for it as soon as it is there. */

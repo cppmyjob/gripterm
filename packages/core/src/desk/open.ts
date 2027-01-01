@@ -1,4 +1,6 @@
 import { canBeTold } from '../agent/works';
+import { type Spot, findSpot } from '../board/board';
+import { boardOf } from '../board/cards';
 import { notForAnAgent } from '../command/begun-by-an-agent';
 import type { Author, Deed } from '../command/command';
 import { asExpected } from '../command/expected';
@@ -109,13 +111,22 @@ function openForAnAgent(desk: Desk, by: Address, deed: Opening, around: Now): Ou
   return start(after, { ...terminal, hadPerson: false, ...(asked.expected.length === 0 ? {} : { answers: asked.expected, expects: asked.expected }), ...(deed.closes === true ? { closes: 'done' as const } : {}) }, { above: find(after, by) ?? above, origin: { by: 'agent', number: by.number, name: above.name } });
 }
 
+/** Where its card stands from the first moment. Nowhere when nobody has said that. */
+function beginsAt(desk: Desk, at: Spot | undefined): Pick<Terminal, 'stands'> | { readonly refused: string } {
+  if (at === undefined) return {};
+  const found = findSpot(boardOf(desk).lanes, at);
+  return found === null ? { refused: 'This stage is not there any more.' } : { stands: { at: found.at } };
+}
+
 function openForThePerson(desk: Desk, deed: Opening, { now }: Now): Outcome {
   const first = asWords(deed.words ?? '');
   if ('refused' in first) return refused(first.refused);
   const there = deed.conversation === undefined ? undefined : holderOf(desk, deed.agent, deed.conversation.id);
   if (there !== undefined) return leadTo(desk, there, first.words);
+  const begins = beginsAt(desk, deed.at);
+  if ('refused' in begins) return refused(begins.refused);
   const above = deed.under === undefined ? undefined : find(desk, deed.under);
-  return start(desk, newTerminal(desk, { ...deed, ...first }, { taken: desk.terminals, now }), above === undefined ? undefined : { above, origin: { by: 'person' } });
+  return start(desk, { ...newTerminal(desk, { ...deed, ...first }, { taken: desk.terminals, now }), ...begins }, above === undefined ? undefined : { above, origin: { by: 'person' } });
 }
 
 export function open(desk: Desk, by: Author, deed: Opening, now: Now): Outcome {

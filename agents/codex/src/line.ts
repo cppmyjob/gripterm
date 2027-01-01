@@ -1,5 +1,13 @@
 import type { Seen } from '@gripterm/core';
 
+const plain = (words: string): string => words.replaceAll(/\s/gu, '');
+/** In a narrow terminal its words are broken into rows. */
+export const UNKNOWN = {
+  isKeptBack: ({ rows }: Pick<Seen, 'rows'>, line: string): boolean => plain(rows.join('')).includes(plain(`Unrecognized command '${line.trim().split(/\s/u)[0]}'`)),
+  // To the beginning of the line, and a space there.
+  keys: '\u0001 ',
+};
+
 /** The second one stands there when it was told to try as hard as it can. */
 const SIGN = /^[\u203A\u00BB](?=\s|$)/u;
 const ENDS = /^(?:\s*$|\u2500{3})/u;

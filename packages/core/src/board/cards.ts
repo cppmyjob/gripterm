@@ -46,8 +46,14 @@ export const withoutClosed = (desk: Desk, number: number): Desk => withBoard(des
 /** Somebody has put it there themselves. */
 export const asTheirs = ({ awaits, passedAt }: Standing, at: Spot | null): Standing => ({ at, ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }) });
 
+/** Its agent has heard something from the person, or they do not want to tell it anything. The very same desk when nothing was offered. */
+export function withoutOffer(desk: Desk, number: number): Desk {
+  const { offers, ...stands } = onBoard(desk, number)?.stands ?? NOWHERE;
+  return offers === undefined ? desk : withStanding(desk, number, stands);
+}
+
 /** The same place, whatever else is known about it. */
-function isSameSpot({ at: one }: Standing, { at: other }: Standing): boolean {
+export function isSameSpot({ at: one }: Standing, { at: other }: Standing): boolean {
   const isSame = (what: keyof Spot): boolean => isSameName(one?.[what] ?? '', other?.[what] ?? '');
   return isSame('workflow') && isSame('stage');
 }

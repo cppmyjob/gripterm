@@ -12,7 +12,7 @@ export const BLOG = laneWith('Blog', ['Draft', 'Publish']);
 /** Where a terminal stands: "shop/code", or nothing for no workflow. */
 export function cardWith(number: number, where = '', over: Partial<CardView> = {}): CardView {
   const [workflow = '', stage = ''] = where.split('/');
-  return { address: { machine: 'home', number }, at: where === '' ? null : { workflow, stage }, isGone: false, awaits: [], closed: null, ...over };
+  return { address: { machine: 'home', number }, at: where === '' ? null : { workflow, stage }, isGone: false, awaits: [], offers: false, closed: null, ...over };
 }
 export const closedCard = (number: number, where: string, over: Partial<NonNullable<CardView['closed']>> = {}): CardView => cardWith(number, where, { closed: { name: `closed ${number}`, agent: 'first', note: null, forMs: 0, isLost: false, ...over } });
 

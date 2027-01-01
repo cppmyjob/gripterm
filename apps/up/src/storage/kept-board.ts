@@ -24,17 +24,19 @@ interface KeptBoard {
   readonly order?: readonly number[];
 }
 
-const isStanding = record<Standing>({ at: orNull(record<Spot>({ workflow: text, stage: text })), awaits: orMissing(listOf(record<Awaited>({ who: text, since: count }))), passedAt: orMissing(count), isLent: orMissing((value): value is true => value === true) });
+const isStanding = record<Omit<Standing, 'offers'>>({ at: orNull(record<Spot>({ workflow: text, stage: text })), awaits: orMissing(listOf(record<Awaited>({ who: text, since: count }))), passedAt: orMissing(count), isLent: orMissing((value): value is true => value === true) });
 const isCard = record<KeptCard>({ number: count, name: text, written: orMissing(orNull(isWritten)), agent: text, folder: text, conversation: orNull(text), works: orMissing(isWorks), note: orMissing(text), stands: isStanding, closedAt: count });
 
-const cardAsKept = ({ address, name, written, agent, folder, conversation, works, note = null, stands, closedAt }: ClosedCard): KeptCard => ({ number: address.number, name, written, agent, folder, conversation: conversation?.id ?? null, works, ...(note === null ? {} : { note }), stands, closedAt });
+/** All but what is only offered: that is gone with the window. */
+const standsAsKept = ({ at, awaits, passedAt, isLent }: Standing): Standing => ({ at, ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }), ...(isLent === undefined ? {} : { isLent }) });
+const cardAsKept = ({ address, name, written, agent, folder, conversation, works, note = null, stands, closedAt }: ClosedCard): KeptCard => ({ number: address.number, name, written, agent, folder, conversation: conversation?.id ?? null, works, ...(note === null ? {} : { note }), stands: standsAsKept(stands), closedAt });
 
 export function boardAsKept(desk: Desk): KeptBoard {
   const { closed, order } = boardOf(desk);
   return { ...(closed.length === 0 ? {} : { closed: closed.map(cardAsKept) }), ...(order.length === 0 ? {} : { order }) };
 }
 /** Where a terminal stands, and that nobody has said a word there. */
-export const placeAsKept = ({ stands, isSilent = false }: Terminal): object => ({ ...(stands === undefined || (stands.at === null && stands.awaits === undefined) ? {} : { stands }), ...(isSilent ? { silent: true } : {}) });
+export const placeAsKept = ({ stands, isSilent = false }: Terminal): object => ({ ...(stands === undefined || (stands.at === null && stands.awaits === undefined) ? {} : { stands: standsAsKept(stands) }), ...(isSilent ? { silent: true } : {}) });
 
 function cardAgain({ number, conversation, works, ...rest }: KeptCard, at: (number: number) => Address): ClosedCard {
   return { ...rest, address: at(number), conversation: conversation === null ? null : { id: conversation }, works: works === undefined ? undefined : worksAgain(works) };
