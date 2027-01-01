@@ -13,7 +13,7 @@ export interface Written {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FocusFirst],
   template: `
-    <input #field autocomplete="off" spellcheck="false" [gFocusFirst]="takesKeys()" [value]="value()" [placeholder]="hint()" [maxLength]="most()" [attr.aria-label]="label()" [attr.aria-invalid]="why() === null ? null : true" (input)="why.set(null)" (change)="write(field)" (keydown.enter)="again(field)" (keydown.escape)="back(field)">
+    <input #field autocomplete="off" spellcheck="false" [gFocusFirst]="takesKeys()" [value]="value()" [placeholder]="hint()" [maxLength]="most()" [attr.aria-label]="label()" [attr.aria-invalid]="why() === null ? null : true" (input)="begins()" (change)="write(field)" (keydown.enter)="write(field)" (keydown.escape)="back(field)">
     @if (why(); as words) { <p role="alert">{{ words }}</p> }
   `,
   styles: `
@@ -33,21 +33,27 @@ export class Field {
   public readonly written = output<Written>();
 
   protected readonly why = signal<string | null>(null);
+  /** These are on their way, or have been taken. Nobody has written anything since. */
+  private _sent: string | null = null;
 
+  /** Enter says it, and then the browser does too, but of the words it has told of before it says nothing. What was refused may be possible now, so the same words go once more when the person says so. */
   protected write(field: HTMLInputElement): void {
     const words = field.value.trim();
     field.value = words;
+    if (words === this._sent) return;
     this.why.set(null);
-    if (words !== this.value()) this.written.emit({ words, says: (why) => { this.why.set(why); } });
+    if (words === this.value()) return;
+    this._sent = words;
+    this.written.emit({ words, says: (why) => { this.why.set(why); if (why !== null) this._sent = null; } });
   }
 
-  /** What was refused may be possible now. The browser tells of the same words only once. */
-  protected again(field: HTMLInputElement): void {
-    if (this.why() !== null) this.write(field);
+  protected begins(): void {
+    this.why.set(null);
+    this._sent = null;
   }
 
   protected back(field: HTMLInputElement): void {
     field.value = this.value();
-    this.why.set(null);
+    this.begins();
   }
 }

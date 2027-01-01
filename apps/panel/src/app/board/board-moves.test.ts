@@ -52,6 +52,16 @@ describe('the menu of a card', () => {
     expect(program.deeds).toStrictEqual([{ kind: 'place', terminal: at(3), at: spot('publish', 'blog') }]);
   });
 
+  it('opened with the mouse and put away with Escape it leaves the keyboard with the card, so the arrows go on from there', async () => {
+    find('g-card[data-card="3"] .move').click();
+    await page.whenStable();
+    (document.activeElement as HTMLElement).blur();
+    await key('Escape');
+    find('g-menu').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await page.whenStable();
+    expect([root().querySelector('g-menu'), document.activeElement === title(3)]).toStrictEqual([null, true]);
+  });
+
   it('the second press of a double click on its button chooses nothing, wherever the menu has come to lie', async () => {
     find('g-card[data-card="1"] .move').click();
     await page.whenStable();

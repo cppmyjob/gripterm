@@ -157,6 +157,16 @@ describe('a workflow that is changed', () => {
   });
 });
 
+it('beside the tick for the agents stands who cannot do that before they are started again, and nobody from another workflow', async () => {
+  const told = (): readonly string[] => [...root().querySelectorAll('g-edited-lane header p')].map((one) => one.textContent);
+  expect(told()).toStrictEqual(['Every change counts at once']);
+  await lay([terminal(1, undefined, { knowsBoard: false }), terminal(2, undefined, { knowsBoard: false }), terminal(3, undefined, { knowsBoard: false })]);
+  await layBoard([...CARDS, cardWith(3, 'team/pr')], [TEAM, BLOG]);
+  expect(told()).toStrictEqual(['Every change counts at once', 'task 1 and task 3 hear of it when they are started again']);
+  await lay([terminal(1), terminal(2, undefined, { knowsBoard: false }), terminal(3, undefined, { knowsBoard: false })]);
+  expect(told()).toStrictEqual(['Every change counts at once', 'task 3 hears of it when it is started again']);
+});
+
 describe('what the program does not take', () => {
   it('a tick and a choice show again what is there, so the next press means what it says', async () => {
     await presses('g-edited-lane [aria-label="More about Fixes"]');
@@ -177,13 +187,24 @@ describe('what the program does not take', () => {
     expect([program.deeds.at(-1), optional.checked]).toStrictEqual([change({ what: 'stage', stage: 'fixes', now: { optional: true } }), true]);
   });
 
-  it('the words of a field go once more with Enter, and only when they were refused', async () => {
-    const enter = async (): Promise<void> => { field('Name of stage 2').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await page.whenStable(); };
+  it('the words of a field go once more with Enter when they were refused, also when somebody has written the same again. The browser says nothing of that', async () => {
+    const one = (): HTMLInputElement => field('Name of stage 2');
+    const enter = async (): Promise<void> => { one().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await page.whenStable(); };
+    const types = (words: string): void => { one().value = words; one().dispatchEvent(new Event('input', { bubbles: true })); };
     await enter();
-    await writes('Name of stage 2', 'Build');
+    // With Enter the browser says it too.
+    types('Build');
+    await enter();
+    one().dispatchEvent(new Event('change', { bubbles: true }));
+    const sent = (): number => program.deeds.length;
+    expect(sent()).toBe(1);
     await answers('This file was changed meanwhile. The board shows it now: do it once more.');
     await enter();
-    expect(program.deeds).toStrictEqual(Array.from({ length: 2 }, () => change({ what: 'stage', stage: 'code', now: { name: 'Build' } })));
+    expect(sent()).toBe(2);
+    await answers('This file was changed meanwhile. The board shows it now: do it once more.');
+    types('Build');
+    await enter();
+    expect(program.deeds).toStrictEqual(Array.from({ length: 3 }, () => change({ what: 'stage', stage: 'code', now: { name: 'Build' } })));
   });
 });
 

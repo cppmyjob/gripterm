@@ -31,7 +31,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
     <header>
       <h3>New workflow</h3>
       <p>Write its stages, one on each line. Or paste any text that has them, or drop a file here.</p>
-      @if (board.lanes().length > 0) { <button type="button" class="quiet" (click)="isFirst($event) && bringing.end()">Cancel</button> }
+      @if (board.lanes().length > 0) { <button type="button" class="quiet" title="What you have written is still here the next time" (click)="isFirst($event) && bringing.hide()">Cancel</button> }
     </header>
     <div class="two">
       <div class="paper">
@@ -128,6 +128,6 @@ export class NewWorkflow {
 
   /** Nothing is lost with that key. */
   protected leave(): void {
-    if (this.bringing.text() === '') this.bringing.end();
+    if (this.bringing.text() === '') this.bringing.hide();
   }
 }

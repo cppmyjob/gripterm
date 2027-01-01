@@ -18,6 +18,8 @@ interface Asked {
   readonly items: readonly (Item | null)[];
   /** Below this, in the points of the screen. */
   readonly beside: DOMRect;
+  /** The person has put it away with a key, and goes on where they were. */
+  readonly left?: (() => void) | undefined;
 }
 
 /** What can be done with something on the board, for whoever has pressed its button. */
@@ -25,8 +27,8 @@ interface Asked {
 export class Menu {
   public readonly asked = signal<Asked | null>(null);
 
-  public ask(title: string, items: Asked['items'], beside: Element): void {
-    this.asked.set({ title, items, beside: beside.getBoundingClientRect() });
+  public ask(title: string, items: Asked['items'], beside: Element, left?: Asked['left']): void {
+    this.asked.set({ title, items, beside: beside.getBoundingClientRect(), left });
   }
 }
 
@@ -103,7 +105,11 @@ export class MenuList {
     event.stopPropagation();
     if (step !== undefined) this._go(step);
     else if (DIGIT.test(event.key)) this._chooseBy(Number(event.key));
-    else this._menu.asked.set(null);
+    else {
+      const { left } = this.asked();
+      this._menu.asked.set(null);
+      left?.();
+    }
   }
 
   private _go(step: number): void {

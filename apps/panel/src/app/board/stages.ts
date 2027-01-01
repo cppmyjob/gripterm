@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, signal, untracked } from '@angular/core';
 import { isSameName, reasonShown } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { isFirst } from '../terminals/presses';
@@ -13,6 +13,8 @@ import { Offer } from './offer';
 import { Offers } from './offers';
 import { Trails } from './trails';
 import { WishOf } from './wish';
+
+const NAMES = new Intl.ListFormat('en');
 
 /**
  * The stages of the work above its terminal: where it stands, and whom the person waits for. A
@@ -42,8 +44,9 @@ import { WishOf } from './wish';
         @if (isOffered()) { <button type="button" class="tell" [attr.aria-expanded]="unfolds() === 'offer'" title="The words of this stage for its agent" (click)="isFirst($event) && turn(card, 'offer')">Tell the agent?</button> }
         <div role="group" aria-label="Whom it waits for">
           <span>Waits for</span>
-          <p>@for (one of awaited(); track one.who) { <button type="button" class="person" [attr.aria-pressed]="one.time !== null" [title]="one.time === null ? 'Press it when the next turn is that of ' + one.who : 'Press it when that has come. Then it is with you again'" (click)="isFirst($event) && moves.waitFor(card, one.who, one.time !== null)">{{ one.who }}@if (one.time !== null) { <time>{{ one.time }}</time> }</button> }</p>
-          <button type="button" title="Somebody or something else: a release, another ticket" aria-label="Waits for somebody or something else" (click)="isFirst($event) && moves.askWhat(card)">{{ awaited().length === 0 ? 'somebody…' : '…' }}</button>
+          <p [class.full]="unseen().length > 0">@for (one of awaited(); track one.who) { <button type="button" class="person" [class.unseen]="unseen().includes(one.who)" [attr.data-who]="one.who" [attr.aria-pressed]="one.time !== null" [title]="one.time === null ? 'Press it when the next turn is that of ' + one.who : 'Press it when that has come. Then it is with you again'" (click)="isFirst($event) && moves.waitFor(card, one.who, one.time !== null)">{{ one.who }}@if (one.time !== null) { <time>{{ one.time }}</time> }</button> }</p>
+          @if (unseen().length > 0) { <button type="button" class="more" aria-haspopup="menu" [title]="names.format(unseen()) + ', or something else'" [attr.aria-label]="'Waits for ' + names.format(unseen()) + ', or something else'" (click)="isFirst($event) && ask(card, $event)">+{{ unseen().length }}</button> }
+          @else { <button type="button" class="more" title="Somebody or something else: a release, another ticket" aria-label="Waits for somebody or something else" (click)="isFirst($event) && moves.askWhat(card)">{{ awaited().length === 0 ? 'somebody…' : '…' }}</button> }
         </div>
       </nav>
       @if (naming(); as asked) { <section><g-naming [asked]="asked" /></section> } @else if (isUnfolded()) { <section>@if (unfolds() === 'wish') { <g-wish [card]="card" [isAbove]="true" /> } @else { <g-offer [card]="card" /> }</section> }
@@ -56,6 +59,7 @@ export class Stages {
   protected readonly moves = inject(Moves);
   protected readonly isFirst = isFirst;
   protected readonly nameOf = nameOf;
+  protected readonly names = NAMES;
   /** The card of the terminal in front. For one that stands below another it is the card of that one: they are one piece of work. */
   protected readonly card = computed(() => this._board.find(this._desk.group()[0]?.address.number ?? null));
   protected readonly isBelow = computed(() => this._desk.group()[0] !== this._desk.chosen());
@@ -68,6 +72,8 @@ export class Stages {
     const others = awaits.map(({ who }) => who).filter((who) => !people.some((one) => isSameName(one, who)));
     return [...people, ...others].map((who) => { const one = awaits.find((each) => isSameName(each.who, who)); return { who, time: one === undefined ? null : howLong(one.forMs + this._board.passed()) }; });
   });
+  /** Those of them for whom there is no room. */
+  protected readonly unseen = signal<readonly string[]>([]);
   /** The words of its stage are offered. They are said only when somebody presses. */
   protected readonly isOffered = computed(() => { const card = this.card(); return card !== null && !this.isBelow() && this._offers.wordsFor(card) !== null; });
   /** The stage its agent asks to go on to. Whoever stands below another one asks for nothing: its work is part of the work there. */
@@ -113,11 +119,18 @@ export class Stages {
       this._stand();
       this.unfolds.set(null);
     });
-    // Of many stages and many people those are seen that it is about.
+    // Of many stages those are seen that it is about.
     afterRenderEffect(() => {
       this._stand();
-      for (const one of ['[aria-current]', '[aria-pressed=true]']) this._host.querySelector(one)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+      this._host.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     });
+    afterRenderEffect(() => {
+      this.awaited();
+      this._look();
+    });
+    const room = new ResizeObserver(() => { this._look(); });
+    afterNextRender(() => { room.observe(this._host); });
+    inject(DestroyRef).onDestroy(() => { room.disconnect(); });
     // Whoever has opened it writes there. Escape is not for the agent then: that would stop its work.
     afterRenderEffect(() => { if (this.unfolds() !== null) this._host.querySelector<HTMLElement>('g-offer input, g-wish .main')?.focus(); });
     // On the board its card takes the keyboard, and here the agent.
@@ -157,6 +170,14 @@ export class Stages {
     this.moves.forget();
     this.unfolds.update((now) => (now === what ? null : what));
     if (this.unfolds() === null) this._board.wantsKeys.set(number);
+  }
+
+  /** Whoever has no room in the line of those who take part lies below it, and nobody sees that. */
+  private _look(): void {
+    const all = [...this._host.querySelectorAll<HTMLElement>('.person')];
+    const line = Math.min(...all.map(({ offsetTop }) => offsetTop));
+    const unseen = all.filter(({ offsetTop }) => offsetTop > line).map(({ dataset }) => dataset.who ?? '');
+    if (unseen.join('\n') !== this.unseen().join('\n')) this.unseen.set(unseen);
   }
 
   private _leave(): void {

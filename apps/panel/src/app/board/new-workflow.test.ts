@@ -80,11 +80,16 @@ describe('one more workflow', () => {
     expect(isThere()).toBe(false);
     await key('KeyA', ALT);
     expect([isThere(), field().value]).toStrictEqual([true, 'Plan\nCode']);
+    // Nothing is lost when they want it later, and only what is on the board is not here any more.
     await press('Cancel');
     expect(isThere()).toBe(false);
     await press('New workflow');
+    expect(field().value).toBe('Plan\nCode');
+    await press('Put it on the board');
+    await answers();
+    await press('New workflow');
     expect(field().value).toBe('');
-    // Nothing is lost with that key.
+    // With this key it goes only as long as nothing is written.
     field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await page.whenStable();
     expect(isThere()).toBe(false);
@@ -211,6 +216,10 @@ describe('a file', () => {
     expect([said(), field().value]).toStrictEqual(['This file is too large for a list of stages.', 'Plan\nCode']);
     await drops(Object.assign(new File([], 'folder'), { arrayBuffer: async () => await Promise.reject(new Error('a folder')) }));
     expect([said(), field().value]).toStrictEqual(['Nobody can read this as a text.', 'Plan\nCode']);
+    await writes(field(), 'Plan\nCode\nPR');
+    // A picture is no text either, and the letters of an old program would make two stages of it.
+    await drops(new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 255, 3, 200])], 'board.png'));
+    expect([said(), field().value]).toStrictEqual(['Nobody can read this as a text.', 'Plan\nCode\nPR']);
     await writes(field(), 'A\nB');
     expect(said()).toBe('2 stages from the lines.');
     await drops(new File(['A\nB'], '.md'));

@@ -2,6 +2,7 @@ import type { AwaitedView, CardView, LeavingView, TerminalView } from '@gripterm
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardWith, layBoard, laneWith, stageWith } from '../testing/board';
 import { wordsIn } from '../testing/files-page';
+import { resizeWindow } from '../testing/browser-parts';
 import { inTheTerminal } from '../testing/look';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
@@ -99,6 +100,28 @@ describe('whom a terminal waits for', () => {
     await pressOn('QA');
     await pressOn('PM');
     expect(deeds()).toStrictEqual([['QA', false], ['PM', true]].map(([who, isOver]) => ({ kind: 'wait-for', terminal: at(1), who, isOver })));
+  });
+
+  it('has room for as many of them as there is, and a button says how many more there are. It opens all that can be done with the card', async () => {
+    await open(cardWith(1, 'team/code', { awaits: waits('release 2') }));
+    const people = (): readonly HTMLElement[] => [...root().querySelectorAll<HTMLElement>('g-stages .person')];
+    const last = (): HTMLButtonElement => find('g-stages .more') as HTMLButtonElement;
+    const seen = (): readonly unknown[] => [people().filter((one) => !one.classList.contains('unseen')).map((one) => one.dataset.who), last().textContent];
+    expect(seen()).toStrictEqual([['PM', 'QA', 'release 2'], '\u2026']);
+    // The line is full, and the one that is waited for comes before the others.
+    const lies = (...tops: readonly number[]): void => { for (const [place, one] of people().entries()) Object.defineProperty(one, 'offsetTop', { configurable: true, value: tops[place] }); };
+    lies(32, 32, 6);
+    resizeWindow();
+    await page.whenStable();
+    expect([seen(), last().title, people().at(-1)?.parentElement?.classList.contains('full')]).toStrictEqual([[['release 2'], '+2'], 'PM and QA, or something else', true]);
+    last().click();
+    await page.whenStable();
+    expect([...root().querySelectorAll('g-menu button')].map((one) => wordsIn(one)).filter((words) => words.startsWith('Waits'))).toStrictEqual(['Waits for PM', 'Waits for QA', 'Waits no longer for release 2 3 min', 'Waits for something else\u2026']);
+    await escapes();
+    lies(6, 6, 6);
+    resizeWindow();
+    await page.whenStable();
+    expect(seen()).toStrictEqual([['PM', 'QA', 'release 2'], '\u2026']);
   });
 
   it('somebody else is written over the terminal. Then the keyboard is with the agent again', async () => {

@@ -25,11 +25,13 @@ const NOTHING_OUT: { readonly stages: readonly string[]; readonly people: readon
 const MARKS: Readonly<Partial<Record<string, string>>> = { fffe: 'utf-16le', feff: 'utf-16be' };
 const HEX = 16;
 
-/** In the letters of today, or in those the file says it has, or in the likely ones of an old program. */
-function textOf(bytes: ArrayBuffer, locale: string): string {
-  const begins = [...new Uint8Array(bytes.slice(0, 2))].map((byte) => byte.toString(HEX)).join('');
+/** In the letters of today, or in those the file says it has, or in the likely ones of an old program. Null for what is no text, a picture for example: no text has a zero in it. */
+function textOf(bytes: ArrayBuffer, locale: string): string | null {
+  const all = new Uint8Array(bytes);
+  const mark = MARKS[[...all.slice(0, 2)].map((byte) => byte.toString(HEX)).join('')];
+  if (mark === undefined && all.includes(0)) return null;
   try {
-    return new TextDecoder(MARKS[begins] ?? 'utf-8', { fatal: true }).decode(bytes);
+    return new TextDecoder(mark ?? 'utf-8', { fatal: true }).decode(bytes);
   } catch {
     return new TextDecoder(likelyLetters(locale)).decode(bytes);
   }
@@ -103,9 +105,14 @@ export class Bringing {
     this._out.set(NOTHING_OUT);
   }
 
-  /** It is on the board, or is not wanted any more. */
-  public end(): void {
+  /** It is not wanted now. What is written waits there for the next time. */
+  public hide(): void {
     this.isWanted.set(false);
+  }
+
+  /** It is on the board. */
+  public end(): void {
+    this.hide();
     this.give('');
   }
 }

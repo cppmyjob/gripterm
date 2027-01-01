@@ -18,7 +18,7 @@ export class CardMenu {
   /** `beside` is the button it opens at. Without a lane it is the one where the card stands, or the first. */
   public ask(card: Card, beside: Element, lane = this._laneFor(card)): void {
     this._board.chosen.set(card.number);
-    this._menu.ask(lane === undefined ? nameOf(card) : `${nameOf(card)} \u2192 ${lane.workflow?.name ?? lane.id}`, [...this._stages(card, lane), ...this._others(card, beside, lane), null, ...this._turns(card), null, ...this._deeds(card)], beside);
+    this._menu.ask(lane === undefined ? nameOf(card) : `${nameOf(card)} \u2192 ${lane.workflow?.name ?? lane.id}`, [...this._stages(card, lane), ...this._others(card, beside, lane), null, ...this._turns(card), null, ...this._deeds(card)], beside, () => { this._board.wantsKeys.set(card.number); });
   }
 
   private _laneFor({ at }: Card): LaneView | undefined {

@@ -14,7 +14,11 @@ button[aria-current] { border-color: var(--ink); background: var(--pick); color:
 /* The stages need their place more than many who take part. The button at the end is always seen. */
 div { display: flex; flex: 0 1 auto; align-items: center; min-width: 130px; max-width: 50%; margin-left: auto; padding-left: 14px; }
 div span { flex: none; margin-right: 4px; }
-p { display: flex; min-width: 0; margin: 0; overflow-x: auto; scrollbar-width: none; }
+/* Whoever has no room lies in a line below, and the last button says how many those are. */
+p { display: flex; flex-wrap: wrap; align-content: flex-start; min-width: 0; height: 26px; margin: 0; overflow: clip; }
+.full [aria-pressed=true] { order: -1; }
+.unseen { visibility: hidden; }
+.more { min-width: 36px; }
 .person[aria-pressed=true] { background: #ffffff1c; color: var(--ink); font-weight: 600; }
 time { margin-left: 3px; font-weight: 400; }
 .tell { margin-left: 10px; border-color: var(--bar); background: var(--side); color: var(--ink); font-weight: 600; }
@@ -26,7 +30,7 @@ g-wish { margin: 0; padding: 10px; border: 1px solid var(--bar); border-radius: 
 section { position: absolute; z-index: 3; top: calc(100% + 6px); right: 12px; width: min(440px, calc(100% - 24px)); border-radius: 8px; box-shadow: 0 8px 24px #000b; }
 
 @container stages (max-width: 1000px) {
-  .far, .person[aria-pressed=false] { display: none; }
+  .far { display: none; }
 }
 @container stages (max-width: 560px) {
   .flow { display: none; }

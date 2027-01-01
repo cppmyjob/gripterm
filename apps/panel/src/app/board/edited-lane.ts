@@ -17,6 +17,8 @@ const NEW_STAGE = 'New stage';
 const OFTEN = { least: 2, most: 6 };
 const TIMES = Array.from({ length: OFTEN.most - OFTEN.least + 1 }, (_, more) => OFTEN.least + more);
 
+const NAMES = new Intl.ListFormat('en');
+
 type StageView = WorkflowView['stages'][number];
 /** The first of these that is not there yet, or the last one with a number behind it. */
 function freeName(names: readonly string[], all: readonly string[]): string {
@@ -36,6 +38,7 @@ function freeName(names: readonly string[], all: readonly string[]): string {
       <g-field class="called" label="Name of the workflow" [value]="flow().name" [most]="most.name" [takesKeys]="true" (written)="edit({ what: 'name', name: $event.words }, $event)" />
       <p>Every change counts at once</p>
       <label class="tick"><input #move type="checkbox" [checked]="flow().agentsMove" (change)="turn(move, flow().agentsMove, { what: 'agents-move', isOn: move.checked })">Agents may move their terminals</label>
+      @if (unaware(); as words) { <p>{{ words }}</p> }
       <button type="button" class="main" (click)="isFirst($event) && done()">Done</button>
     </header>
     <div class="table" [class.stacked]="isStacked()" [style.--cols]="tracks()" [style.--stages]="flow().stages.length">
@@ -104,6 +107,12 @@ export class EditedLane {
   protected readonly fresh = signal<string | null>(null);
   protected readonly tracks = computed(() => editedTracks(this.flow().people.length));
   protected readonly isStacked = computed(() => this._width() > 0 && this._width() < leastEdited(this.flow().people.length));
+
+  /** Those who stand here and whose agents cannot do that yet. */
+  protected readonly unaware = computed(() => {
+    const all = this._board.cards().flatMap(({ at, terminal }) => (at?.workflow === this.lane().id && terminal?.knowsBoard === false ? [terminal.name] : []));
+    return all.length === 0 ? null : `${NAMES.format(all)} ${all.length === 1 ? 'hears of it when it is' : 'hear of it when they are'} started again`;
+  });
 
   private readonly _board = inject(Board);
   private readonly _flows = inject(Flows);
