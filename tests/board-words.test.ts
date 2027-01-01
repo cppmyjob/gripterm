@@ -60,6 +60,8 @@ describe('the words of a stage', () => {
     await window.page.reload();
     await expect.poll(async () => await words(1), SOON).toBe('Try it out');
     await offer(1).locator('input').fill('Try it out with two coupons');
+    // An agent that is only starting hears nothing, and the card says so. Nobody presses before that is over.
+    await expect.poll(async () => await offer(1).locator('button.main').isEnabled(), SOON).toBe(true);
     await window.page.keyboard.press('Enter');
     await heard('two', 'Try it out with two coupons', before);
     await expect.poll(async () => await offer(1).count(), SOON).toBe(0);

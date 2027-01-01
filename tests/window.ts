@@ -65,10 +65,10 @@ async function browserOf(data: string): Promise<Browser> {
   }
 }
 
-/** One that stands still says nothing by itself. This says how far it has come. */
-async function inTime<What>(what: Promise<What>, where: () => string): Promise<What> {
+/** One that stands still says nothing by itself. */
+async function inTime<What>(what: Promise<What>): Promise<What> {
   let late: ReturnType<typeof setTimeout> | undefined;
-  const gone = new Promise<never>((_resolve, reject) => { late = setTimeout(() => { reject(new Error(`The window is not open: ${where()}`)); }, OPENS_WITHIN_MS + OPENS_WITHIN_MS); });
+  const gone = new Promise<never>((_resolve, reject) => { late = setTimeout(() => { reject(new Error('Nobody waits any longer.')); }, OPENS_WITHIN_MS + OPENS_WITHIN_MS); });
   return await Promise.race([what, gone]).finally(() => { clearTimeout(late); });
 }
 
@@ -125,10 +125,11 @@ export class OpenedWindow {
       return new OpenedWindow(program, browser, { page, data, said });
     };
     try {
-      return await inTime(opens(), () => `${step}. The program has ${program.exitCode === null ? 'not ended' : `ended with ${program.exitCode}`} and has said: ${said}`);
-    } catch (error) {
+      return await inTime(opens());
+    } catch (cause) {
+      const end = program.exitCode === null ? 'not ended' : `ended with ${program.exitCode}`;
       program.kill();
-      throw error;
+      throw new Error(`The window is not open: ${step}. The program has ${end} and has said: ${said}`, { cause });
     }
   }
 

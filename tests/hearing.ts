@@ -18,10 +18,14 @@ interface Around {
 async function whatIsThere({ window, name }: Around): Promise<string> {
   const { page } = window;
   const asks = await page.locator('g-offer, g-wish').allInnerTexts();
-  if (await page.locator('g-board').count() > 0) await page.keyboard.press('Alt+a');
+  const isOnBoard = await page.locator('g-board').count() > 0;
+  if (isOnBoard) await page.keyboard.press('Alt+a');
   const list = await page.locator('g-terminal-list li').allInnerTexts();
   await page.locator('g-terminal-list .name').getByText(name, { exact: true }).click();
-  return `The list: ${JSON.stringify(list)}. What is offered or asked: ${JSON.stringify(asks)}. The terminal of ${name}:\n${await window.screen()}`;
+  const screen = await window.screen();
+  // What comes after this begins where the person was.
+  if (isOnBoard) await page.keyboard.press('Alt+a');
+  return `The list: ${JSON.stringify(list)}. What is offered or asked: ${JSON.stringify(asks)}. The terminal of ${name}:\n${screen}`;
 }
 
 /** Until a model has heard these words after so many questions. */

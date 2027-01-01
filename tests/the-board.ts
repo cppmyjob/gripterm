@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Trail } from '../packages/core/src';
 import type { OpenedWindow } from './window.ts';
 
 /** Two workflows, as a person would write their files. */
@@ -19,15 +20,17 @@ export interface Left {
   readonly name: string;
   readonly at?: string;
   readonly is: 'closed' | 'ended' | 'running';
+  /** How long it was where. */
+  readonly trail?: Trail;
 }
 
 /** What lies on the disk when the window opens. The terminals have the numbers from 1 up. */
 export function leaveOnDisk({ data, folder, agent }: { readonly data: string; readonly folder: string; readonly agent: string }, all: readonly Left[]): void {
   mkdirSync(path.join(data, 'workflows'), { recursive: true });
   for (const [id, workflow] of Object.entries(WORKFLOWS)) writeFileSync(path.join(data, 'workflows', `${id}.json`), `${JSON.stringify(workflow, null, 2)}\n`);
-  const kept = all.map(({ name, at, is }, place) => {
+  const kept = all.map(({ name, at, is, trail }, place) => {
     const [workflow = '', stage = ''] = at?.split('/') ?? [];
-    return { is, card: { number: place + 1, name, written: { name, at: 1, conversation: null, isKnown: true }, agent, folder, conversation: null, stands: { at: at === undefined ? null : { workflow, stage } } } };
+    return { is, card: { number: place + 1, name, written: { name, at: 1, conversation: null, isKnown: true }, agent, folder, conversation: null, stands: { at: at === undefined ? null : { workflow, stage }, ...(trail === undefined ? {} : { trail }) } } };
   });
   writeFileSync(path.join(data, 'desk.json'), JSON.stringify({
     version: 1, nextNumber: all.length + 1,
