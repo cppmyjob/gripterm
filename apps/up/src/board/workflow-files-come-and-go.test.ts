@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Lane, type NotNow, laneOf } from '@gripterm/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowFiles } from './workflow-files';
 
 let data = '';
@@ -65,6 +65,16 @@ describe('a workflow that goes from the board', () => {
     expect([await goes, files.keep(before, after), await files.look(), binned]).toStrictEqual([null, null, after, ['shop.json']]);
     await aMoment();
     expect(await files.look()).toBe(after);
+  });
+
+  it('is gone as soon as the board has heard of it, and not only a moment later', async () => {
+    const { files, before, after } = await withTwo();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    await files.takeAway(before, after, toTheBin);
+    files.keep(before, after);
+    const now = await files.look();
+    vi.useRealTimers();
+    expect(now).toBe(after);
   });
 
   it.each<[string, string]>([['as somebody has written it', WRITTEN], ['also when nobody could read it', '{ "stages": [']])('comes back letter by letter: %s', async (_what, text) => {

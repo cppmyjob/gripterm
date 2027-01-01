@@ -112,3 +112,21 @@ it('a workflow comes to the board, is changed there, goes to the bin with its fi
   await expect.poll(() => [lane(page), cards(page), board(page)?.canUndo, existsSync(file)], SOON).toStrictEqual([[], '1 -', false, false]);
   expect(existsSync(desk)).toBe(true);
 });
+
+it('what somebody does while the bin is at work waits for it, so an undo takes back what it was pressed for', async () => {
+  const bin = Promise.withResolvers<null>();
+  vi.spyOn(here, 'recycle').mockImplementationOnce(async (file) => { rmSync(file); return await bin.promise; });
+  write('{"stages":["Plan","Code"]}');
+  void start();
+  const { page, terminal } = await withOneTerminal();
+  await expect.poll(() => lane(page), SOON).toStrictEqual([['shop', ['Plan', 'Code'], null]]);
+  await page.ask({ kind: 'add-workflow', text: '{"name":"Second","stages":["A"]}' });
+  const undone = page.ask({ kind: 'undo' });
+  await expect.poll(() => existsSync(inData('workflows', 'second.json')), SOON).toBe(false);
+  const placed = page.ask({ kind: 'place', terminal, at: { workflow: 'shop', stage: 'plan' } });
+  // Whatever is no step goes on meanwhile.
+  expect((await page.ask({ kind: 'rename', terminal, name: 'another name' })).refused).toBeNull();
+  bin.resolve(null);
+  expect([(await undone).refused, (await placed).refused]).toStrictEqual([null, null]);
+  await expect.poll(() => [lane(page), cards(page), board(page)?.canUndo], SOON).toStrictEqual([[['shop', ['Plan', 'Code'], null]], '1 plan', true]);
+});

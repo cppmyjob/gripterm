@@ -100,7 +100,10 @@ export class WorkflowFiles {
       const why = lane === was || text === null ? null : this._write(was, lane, text);
       if (why !== null) return why;
     }
-    if (before.some(({ id }) => !after.some((lane) => lane.id === id))) this._writes += 1;
+    for (const { id } of before.filter((lane) => !after.some((one) => one.id === lane.id))) {
+      this._going.delete(id);
+      this._writes += 1;
+    }
     this._lanes = after;
     return null;
   }
@@ -111,7 +114,7 @@ export class WorkflowFiles {
     const known = lane === undefined ? undefined : this._known.get(lane.id);
     if (lane === undefined || known === undefined) return null;
     this._going.set(lane.id, known);
-    // By then the board has heard of it, or it was not done after all.
+    // When it is not taken off after all the board sees what has become of its file.
     return await this._throwAway(lane, known, toTheBin).finally(() => { setTimeout(() => { this._going.delete(lane.id); }); });
   }
 

@@ -84,4 +84,4 @@ export function lanesIn(lanes: readonly LaneView[], order: readonly string[]): r
 export const nameOf = ({ terminal, closed }: Pick<Card, 'closed' | 'terminal'>): string => terminal?.name ?? closed?.name ?? '';
 /** It needs the person, or one of those below it does. */
 export const callsOf = ({ terminal, under }: Pick<Card, 'terminal' | 'under'>): boolean => [...(terminal === null ? [] : [terminal]), ...under].some((one) => needsThePerson(one));
-export const isAt = ({ at }: Stand, lane: string, stage: string): boolean => at?.workflow === lane && at.stage === stage;
+export const isAt = ({ at }: Pick<Stand, 'at'>, lane: string, stage: string): boolean => at?.workflow === lane && at.stage === stage;

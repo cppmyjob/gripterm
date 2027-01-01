@@ -3,7 +3,7 @@ import type { BoardArrangement } from '@gripterm/core';
 import type { BoardLetter } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
-import { type Card, type Move, type Stand, cardsOf, lanesIn, standsOf, withMove } from './cards';
+import { type Card, type Move, type Stand, cardsOf, isAt, lanesIn, standsOf, withMove } from './cards';
 import { holderOf } from './columns';
 
 /** A mouse that has not moved for so long rests. */
@@ -22,8 +22,14 @@ export class Board {
   public readonly cards = computed(() => cardsOf(this.stands(), this._desk.terminals(), this._letter()));
   /** The last one the person had to do with. */
   public readonly chosen = signal<number | null>(null);
-  /** The one that is outlined: the keys are for it. In a folded lane nobody sees one. */
-  public readonly outlined = computed(() => { const card = this.find(this.chosen()); return card !== null && this.folded().has(card.at?.workflow ?? '') ? null : card; });
+  /** The lane that is changed row by row now. */
+  public readonly changing = signal<string | null>(null);
+  /** The one that is outlined: the keys are for it. In a folded lane nobody sees one, and neither in one that is changed. */
+  public readonly outlined = computed(() => {
+    const card = this.find(this.chosen());
+    const lane = card?.at?.workflow ?? '';
+    return this.folded().has(lane) || this.changing() === lane ? null : card;
+  });
   /** This one takes the keyboard as soon as it is there. */
   public readonly wantsKeys = signal<number | null>(null);
   /** The person has put a card somewhere, and the program has not heard of it yet. */
@@ -106,9 +112,15 @@ export class Board {
     return holderOf(card, { people: this.peopleAt(card) });
   }
 
-  /** The person is led to this card. Its lane may be folded. */
+  /** So many stand at this stage, closed ones and those below others too. */
+  public standingAt(lane: string, stage: string): number {
+    return (this._letter()?.cards ?? []).filter((card) => isAt(card, lane, stage)).length;
+  }
+
+  /** The person is led to this card. Its lane may be folded, or may be changed just now. */
   public show({ number, at }: Card): void {
     if (at !== null && this.folded().has(at.workflow)) this.fold(at.workflow);
+    this.changing.update((lane) => (lane === at?.workflow ? null : lane));
     this.chosen.set(number);
     this.wantsKeys.set(number);
   }

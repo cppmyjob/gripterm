@@ -136,7 +136,7 @@ describe('a workflow that is changed', () => {
     expect(note()).toBe('\u201CPR\u201D is gone from Team Undo Alt+Z');
     const asks = async (stage: string): Promise<HTMLSelectElement> => { await presses(`g-edited-lane [aria-label="More about ${stage}"]`); await presses('g-edited-lane button', 'Delete this stage'); return find('g-edited-lane .rest select') as HTMLSelectElement; };
     const to = await asks('Code');
-    expect([row('code').querySelector('.rest label')?.firstChild?.textContent, [...to.options].map(({ text }) => text), to.value]).toStrictEqual(['2 cards stand at \u201CCode\u201D. Where to?', ['Plan', 'Fixes'], 'plan']);
+    expect([row('code').querySelector('.rest label')?.firstChild?.textContent, [...to.options].map(({ text }) => text), to.value]).toStrictEqual(['2 stand at \u201CCode\u201D. Where to?', ['Plan', 'Fixes'], 'plan']);
     await press('Keep it');
     expect([program.deeds.length, names().length]).toStrictEqual([1, 3]);
     await presses('g-edited-lane button', 'Delete this stage');
@@ -150,10 +150,62 @@ describe('a workflow that is changed', () => {
     await answers();
     // The first one offers the next, and there is always one left.
     const first = await asks('Plan');
-    expect([row('plan').querySelector('.rest label')?.firstChild?.textContent, first.value]).toStrictEqual(['1 card stands at \u201CPlan\u201D. Where to?', 'fixes']);
+    expect([row('plan').querySelector('.rest label')?.firstChild?.textContent, first.value]).toStrictEqual(['1 stands at \u201CPlan\u201D. Where to?', 'fixes']);
     await layBoard([cardWith(1, 'team/plan'), cardWith(2)], [teamWith(['Plan']), BLOG]);
     await press('Keep it');
     expect([row('plan').textContent.includes('may be skipped'), row('plan').textContent.includes('Delete this stage')]).toStrictEqual([true, false]);
+  });
+});
+
+describe('what the program does not take', () => {
+  it('a tick and a choice show again what is there, so the next press means what it says', async () => {
+    await presses('g-edited-lane [aria-label="More about Fixes"]');
+    const [optional] = [...row('fixes').querySelectorAll<HTMLInputElement>('.rest input')];
+    const [back] = [...row('fixes').querySelectorAll('select')];
+    if (optional === undefined || back === undefined) throw new Error('something is missing');
+    await ticks(optional);
+    await answers('This file was changed meanwhile. The board shows it now: do it once more.');
+    expect([optional.checked, note()]).toStrictEqual([false, 'This file was changed meanwhile. The board shows it now: do it once more.']);
+    await chooses(back, 'plan');
+    await answers('no');
+    expect(back.value).toBe('code');
+    await ticks(field('QA takes part at Plan'));
+    await answers('no');
+    expect(field('QA takes part at Plan').checked).toBe(true);
+    await ticks(optional);
+    await answers();
+    expect([program.deeds.at(-1), optional.checked]).toStrictEqual([change({ what: 'stage', stage: 'fixes', now: { optional: true } }), true]);
+  });
+
+  it('the words of a field go once more with Enter, and only when they were refused', async () => {
+    const enter = async (): Promise<void> => { field('Name of stage 2').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await page.whenStable(); };
+    await enter();
+    await writes('Name of stage 2', 'Build');
+    await answers('This file was changed meanwhile. The board shows it now: do it once more.');
+    await enter();
+    expect(program.deeds).toStrictEqual(Array.from({ length: 2 }, () => change({ what: 'stage', stage: 'code', now: { name: 'Build' } })));
+  });
+});
+
+describe('the cards of a workflow that is changed', () => {
+  it('nobody sees them, so no key is for one of them. Whoever is led to one sees it again', async () => {
+    await press('Done');
+    find('g-card[data-card="1"] .title').focus();
+    await presses('g-lane[data-lane="team"] button', 'Edit');
+    program.forget();
+    await key('KeyX', ALT);
+    expect(program.deeds).toStrictEqual([]);
+    await layBoard([{ ...cardWith(1, 'team/code'), awaits: [{ who: 'PM', forMs: 1 }] }, cardWith(2, 'blog/draft')], [TEAM, BLOG]);
+    await press('You wait for');
+    expect([isOpen(), document.activeElement?.closest<HTMLElement>('g-card')?.dataset.card]).toStrictEqual([false, '1']);
+  });
+
+  it('one that stands there below another one counts too when its stage goes', async () => {
+    await lay([terminal(1, { kind: 'idle' }, { group: 1 }), terminal(2, { kind: 'idle' }, { group: 1 })]);
+    await layBoard([cardWith(1, 'team/code'), cardWith(2, 'team/pr')], [TEAM, BLOG]);
+    await presses('g-edited-lane [aria-label="More about PR"]');
+    await presses('g-edited-lane button', 'Delete this stage');
+    expect([program.deeds, row('pr').querySelector('.rest label')?.firstChild?.textContent]).toStrictEqual([[], '1 stands at \u201CPR\u201D. Where to?']);
   });
 });
 

@@ -98,7 +98,7 @@ describe('a stage that goes', () => {
 
 it('whoever is called another way is waited for under the new name, by those of this workflow', () => {
   const desk = withTerminals(terminal(1, 'team/code', 'QA', 'pm'), terminal(2, 'blog/draft', 'PM'));
-  const after = does(desk, changes({ what: 'rename-person', who: 'PM', name: 'Ann' }));
+  const after = does(desk, changes({ what: 'rename-person', who: 'PM', name: ' An\u200Bn' }));
   expect([cards(after), cards(does(after, UNDO)), cards(does(after, changes({ what: 'drop-person', who: 'Ann' })))]).toStrictEqual(['1 team/code QA Ann, 2 blog/draft PM', cards(desk), '1 team/code QA Ann, 2 blog/draft PM']);
 });
 

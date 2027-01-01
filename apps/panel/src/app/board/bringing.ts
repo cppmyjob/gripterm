@@ -13,7 +13,7 @@ export interface Taken {
   readonly workflow: Workflow;
   /** From which line each stage is. */
   readonly lines: readonly number[];
-  /** So many stages were left out by the person. */
+  /** So many stages and people the person has left out. */
   readonly out: number;
   /** What nobody could take, and why. */
   readonly left: readonly Left[];
@@ -59,7 +59,7 @@ export class Bringing {
     ];
     // The last stage stays: there is no workflow without one.
     const workflow = changes.reduce((now, change) => { const next = edited(now, change); return 'refused' in next ? now : next.workflow; }, all);
-    return { workflow, by, left, out: all.stages.length - workflow.stages.length, lines: workflow.stages.map(({ id }) => lines[all.stages.findIndex((one) => one.id === id)] ?? 0) };
+    return { workflow, by, left, out: all.stages.length - workflow.stages.length + all.people.length - workflow.people.length, lines: workflow.stages.map(({ id }) => lines[all.stages.findIndex((one) => one.id === id)] ?? 0) };
   });
   public readonly name = computed(() => this.named() ?? this.taken()?.workflow.name ?? '');
   /** The file it would become now, and how it is called there. */
@@ -90,8 +90,9 @@ export class Bringing {
   public async open(file: File): Promise<void> {
     this.isWanted.set(true);
     const text = file.size > LARGEST ? null : await file.arrayBuffer().then((bytes) => textOf(bytes, navigator.language), () => null);
-    this.give(text ?? '', file.name.replace(/\.[^.]+$/u, ''));
+    // What they have written so far is still there when nobody can read the file.
     if (text === null) this.trouble.set(file.size > LARGEST ? TOO_LARGE : NO_TEXT);
+    else this.give(text, file.name.replace(/\.[^.]+$/u, '') || NAMELESS);
   }
 
   public leaveOut(what: 'people' | 'stages', name: string): void {

@@ -21,12 +21,12 @@ function readable(desk: Desk, id: string): { readonly lane: Lane; readonly workf
   return lane.workflow === null || lane.wrong !== null ? { refused: 'Its file cannot be read now. Mend that first.' } : { lane, workflow: lane.workflow };
 }
 
-/** Where a card of this workflow stands after the change, and whom it waits for. The very same when that is as before. */
-function after(stands: Standing, change: WorkflowChange): Standing {
+/** Where a card of this workflow stands after the change, and whom it waits for: as they are `called` now. The very same when that is as before. */
+function after(stands: Standing, change: WorkflowChange, called: string): Standing {
   const { at, awaits = [] } = stands;
   if (change.what === 'drop-stage' && at !== null && change.to !== null && isSameName(at.stage, change.stage)) return { ...stands, at: { ...at, stage: change.to } };
   if (change.what !== 'rename-person' || !awaits.some(({ who }) => isSameName(who, change.who))) return stands;
-  return { ...stands, awaits: awaits.map((one) => (isSameName(one.who, change.who) ? { ...one, who: change.name } : one)) };
+  return { ...stands, awaits: awaits.map((one) => (isSameName(one.who, change.who) ? { ...one, who: called } : one)) };
 }
 
 /** Nobody on the board is left at a stage that is not there any more. */
@@ -44,7 +44,8 @@ export function changeWorkflow(desk: Desk, by: Author, { workflow: id, change }:
   const now = edited(found.workflow, change);
   if ('refused' in now) return refused(now.refused);
   const lane = { ...found.lane, workflow: now.workflow };
-  const { desk: moved, went } = withAllThere(desk, id, (stands) => after(stands, change));
+  const called = 'who' in change ? now.workflow.people[found.workflow.people.findIndex((one) => isSameName(one, change.who))] ?? '' : '';
+  const { desk: moved, went } = withAllThere(desk, id, (stands) => after(stands, change, called));
   return done(withWorkflowStep(withLane(moved, id, lane), { id, before: found.lane, after: lane, went, off: [] }));
 }
 

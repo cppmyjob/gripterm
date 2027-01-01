@@ -10,8 +10,6 @@ export const calledAs = ({ id, workflow }: LaneView): string => workflow?.name ?
 /** What a person does with the workflows themselves: each thing is one step that they can take back. */
 @Injectable()
 export class Flows {
-  /** The lane that is changed row by row now. */
-  public readonly changing = signal<string | null>(null);
   /** The one whose file is shown beside the board. */
   public readonly shown = signal<string | null>(null);
 
@@ -39,14 +37,14 @@ export class Flows {
 
   public begin({ id }: LaneView): void {
     if (this._board.folded().has(id)) this._board.fold(id);
-    this.changing.set(id);
+    this._board.changing.set(id);
   }
 
   /** No terminal is closed with that. */
   public async takeOff(lane: LaneView): Promise<void> {
     const isDone = await this._moves.does({ kind: 'take-workflow-off', workflow: lane.id }, () => `${calledAs(lane)} is off the board. Its terminals stay`);
     if (!isDone) return;
-    this.changing.update((id) => (id === lane.id ? null : id));
+    this._board.changing.update((id) => (id === lane.id ? null : id));
     this.shown.update((id) => (id === lane.id ? null : id));
   }
 }

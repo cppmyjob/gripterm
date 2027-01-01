@@ -104,7 +104,7 @@ export class Lane {
   protected readonly name = computed(() => calledAs(this.lane()));
   /** Nobody changes what nobody can read. */
   protected readonly canChange = computed(() => this.lane().workflow !== null && this.lane().wrong === null);
-  protected readonly isChanged = computed(() => this.canChange() && this.flows.changing() === this.lane().id);
+  protected readonly isChanged = computed(() => this.canChange() && this.board.changing() === this.lane().id);
   protected readonly isFolded = computed(() => this.board.folded().has(this.lane().id));
   protected readonly cards = computed(() => this.board.cards().filter(({ at }) => at?.workflow === this.lane().id));
   /** Those who have a column beside that of the person. */

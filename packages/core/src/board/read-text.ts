@@ -27,7 +27,12 @@ interface Numbered extends Line {
 }
 
 /** Without what makes a text bold, a link or code. */
-const bare = (text: string): string => text.replaceAll(/!?\[([^\]]*)\]\([^)]*\)/gu, '$1').replaceAll(/[*_~`]+/gu, '').replaceAll(/\s+/gu, ' ').trim();
+const bare = (text: string): string => text.replaceAll(/!?\[([^\]]*)\]\([^)]*\)/gu, '$1').replaceAll(/(?<![\p{L}\p{N}])[*_~`]+(?=\S)/gu, '').replaceAll(/(?<=\S)[*_~`]+(?![\p{L}\p{N}])/gu, '').replaceAll(/\s+/gu, ' ').trim();
+/** What an agent is told stays sign by sign. Only marks around the whole of it are none of its words. */
+function unwrapped(text: string): string {
+  const [mark = ''] = /^[*_`]+/u.exec(text) ?? [];
+  return mark !== '' && text.length > 2 * mark.length && text.endsWith(mark) ? text.slice(mark.length, -mark.length).trim() : text;
+}
 /** Signs that nobody sees are no part of it. What they turn round nobody can read as it was meant. */
 const seen = (text: string): string => { const read = asWords(text); return 'refused' in read ? '' : read.words; };
 
@@ -45,17 +50,26 @@ const rolesIn = (text: string): Readonly<Record<string, string>> => Object.fromE
 
 /** The part of a line behind a word like "say:", up to the next sign that divides such parts. */
 const partIn = (text: string, what: 'say' | 'with'): string => new RegExp(`(?:^|[\\u00B7|;]\\s*)${what}:\\s*([^\\u00B7|${what === 'with' ? ';' : ''}]+)`, 'iu').exec(text)?.[1]?.trim() ?? '';
+const PARTS = /\s*[\u00B7|;]\s*(?:say|with):/iu;
 const peopleIn = (text: string): Readonly<Record<string, string>> => Object.fromEntries(partIn(text, 'with').split(',').map((who) => bare(who)).filter((who) => who !== '').map((who) => [who, '']));
 
 /** Where the name of a stage ends and what is said about it begins. */
 const ENDS_A_NAME = /\s+[\u00B7|]\s+|\s+[-\u2013\u2014]\s+|:\s+|\.\s+/u;
 
+/** "**Plan**: write it down" and "**Plan:** write it down". In "**Ship** it" only one word of the name is bold. */
+function boldName(text: string): string | null {
+  const mark = ['**', '__'].find((one) => text.trimStart().startsWith(one)) ?? '**';
+  const [before = '', name = '', ...rest] = text.split(mark);
+  const isName = before.trim() === '' && name !== '' && rest.length > 0;
+  return isName && (/[.:]$/u.test(name) || /^\s*(?:[:.;,\u00B7|\u2013\u2014-]|$)/u.test(rest.join(mark))) ? name : null;
+}
+const HAS_A_NAME = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
+
 /** "Plan \u00B7 say: Write a plan \u00B7 with: PM, QA", "**Plan**: write it down", "Plan - write it down". */
 function described({ text, at }: Line): Described {
-  const bold = /^\s*(?:\*\*|__)(.+?)(?:\*\*|__)/u.exec(text)?.[1];
-  const head = bold ?? text.split(ENDS_A_NAME)[0] ?? '';
+  const head = boldName(text) ?? text.split(ENDS_A_NAME)[0] ?? '';
   const name = bare(head).replace(SAYS_OPTIONAL, '').replace(/[.:;,]$/u, '').trim();
-  return { name: seen(name), say: seen(bare(partIn(text, 'say')) || commandIn(text)), optional: OPTIONAL.test(text), with: peopleIn(text), line: at + 1 };
+  return { name: HAS_A_NAME.test(name) ? seen(name) : '', say: seen(unwrapped(partIn(text, 'say')) || commandIn(text)), optional: OPTIONAL.test(text), with: peopleIn(text), line: at + 1 };
 }
 
 /** A name, the longest words for an agent and all who take part fit into so many signs. Whatever comes behind them is no part of a stage, and to look for one there takes a while. */
@@ -105,7 +119,7 @@ function below(lines: readonly string[], all: readonly Heading[], heading: Headi
 function underHeading(lines: readonly string[], all: readonly Heading[], heading: Heading, text: string): Described {
   const own = described({ at: heading.at, text });
   const rest = below(lines, all, heading);
-  return { ...own, name: seen(bare(text).replace(SAYS_OPTIONAL, '').trim()), say: own.say || commandIn(rest), optional: own.optional || OPTIONAL.test(rest), with: { ...rolesIn(rest), ...own.with } };
+  return { ...own, name: seen(bare(text.split(PARTS)[0] ?? '').replace(SAYS_OPTIONAL, '').trim()), say: own.say || commandIn(rest), optional: own.optional || OPTIONAL.test(rest), with: { ...rolesIn(rest), ...own.with } };
 }
 
 function fromNumberedHeadings(lines: readonly string[]): readonly Described[] {
@@ -127,7 +141,10 @@ function fromHeadings(lines: readonly string[]): readonly Described[] {
 }
 
 function fromNumberedList(lines: readonly string[]): readonly Described[] {
-  return inARow(lines.flatMap((line, at) => { const [, number, text = ''] = /^ {0,3}(\d+)[.)]\s+(\S.*)$/u.exec(line) ?? []; return number === undefined ? [] : [{ at, number: Number(number), text }]; })).map(described);
+  const items = lines.flatMap((line, at) => { const [, number, text = ''] = /^ {0,3}(\d+)[.)]\s+(\S.*)$/u.exec(line) ?? []; return number === undefined ? [] : [{ at, number: Number(number), text }]; });
+  // Whoever lets the numbers be counted by the one who shows them writes the same one everywhere.
+  const isSame = items.length > 1 && items.every(({ number }) => number === 1);
+  return (isSame ? items : inARow(items)).map(described);
 }
 function fromList(lines: readonly string[]): readonly Described[] {
   return lines.flatMap((line, at) => { const text = /^ {0,3}[-*+]\s+(?:\[[ x]\]\s+)?(\S.*)$/iu.exec(line)?.[1]; return text === undefined ? [] : [described({ at, text })]; });
@@ -145,7 +162,7 @@ function fromArrows(lines: readonly string[]): readonly Described[] {
 const LONGEST = 90;
 const MOST_LINES = 40;
 function fromLines(lines: readonly string[]): readonly Described[] {
-  const full = lines.map((line, at) => ({ text: line.trim(), at })).filter(({ text }) => text !== '');
+  const full = lines.map((line, at) => ({ text: line.trim().replace(/^\d+[.)]\s+/u, ''), at })).filter(({ text }) => text !== '');
   return full.length > MOST_LINES || full.some(({ text }) => text.length > LONGEST) ? [] : full.map(described);
 }
 

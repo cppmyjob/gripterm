@@ -109,7 +109,7 @@ describe('one more workflow', () => {
     await page.whenStable();
     find('.grows [aria-label="Leave out PM"]').click();
     await page.whenStable();
-    expect([diagram(), bars(), said()]).toStrictEqual([['Plano', 'Ship'], ['1: 1', '3: 2'], '2 stages from the numbered list. QA takes part. 1 left out. Take all']);
+    expect([diagram(), bars(), said()]).toStrictEqual([['Plano', 'Ship'], ['1: 1', '3: 2'], '2 stages from the numbered list. QA takes part. 2 left out. Take all']);
     await writes(field(), '1. Plan \u00B7 with: PM, QA\n2. Code\n3. Ship it \u00B7 with: PM');
     expect(diagram()).toStrictEqual(['Plano', 'Ship it']);
     find('.grows [aria-label="Leave out Plan"]').click();
@@ -119,6 +119,10 @@ describe('one more workflow', () => {
     expect(given()).toMatchObject([{ stages: [{ name: 'Ship it' }] }]);
     await press('Take all');
     expect(diagram()).toStrictEqual(['Plano|o', 'Code|', 'Ship ito|']);
+    // Somebody alone who was left out can be had back too.
+    find('.grows [aria-label="Leave out QA"]').click();
+    await page.whenStable();
+    expect(said()).toBe('3 stages from the numbered list. PM takes part. 1 left out. Take all');
   });
 
   it('what nobody can take is said with its line, three of them and how many more', async () => {
@@ -152,7 +156,8 @@ describe('one more workflow', () => {
 
 describe('a file', () => {
   beforeEach(async () => { await open(SHOP); });
-  const settles = async (): Promise<void> => { for (let turn = 0; turn < 3; turn += 1) { await new Promise((resolve) => { setTimeout(resolve); }); await page.whenStable(); } };
+  /** Until the file is read: nobody knows how long that takes. */
+  const settles = async (): Promise<void> => { for (let turn = 0; turn < 10; turn += 1) { await new Promise((resolve) => { setTimeout(resolve, 5); }); await page.whenStable(); } };
   const dropped = (kind: string, file?: File, types: readonly string[] = ['Files']): DragEvent => Object.assign(new Event(kind, { bubbles: true, cancelable: true }), { dataTransfer: { types, files: file === undefined ? [] : [file], dropEffect: 'none' } }) as unknown as DragEvent;
   const drops = async (file: File): Promise<void> => { find('g-board .rolls').dispatchEvent(dropped('drop', file)); await settles(); };
 
@@ -199,12 +204,16 @@ describe('a file', () => {
     expect(diagram()).toStrictEqual(['A', '\u00E9']);
   });
 
-  it('that is too large, or no file at all, says so', async () => {
+  it('that is too large, or no file at all, says so, and what was written so far is still there', async () => {
+    await press('New workflow');
+    await writes(field(), 'Plan\nCode');
     await drops(new File(['x'.repeat(300_001)], 'large.md'));
-    expect([said(), field().value]).toStrictEqual(['This file is too large for a list of stages.', '']);
+    expect([said(), field().value]).toStrictEqual(['This file is too large for a list of stages.', 'Plan\nCode']);
     await drops(Object.assign(new File([], 'folder'), { arrayBuffer: async () => await Promise.reject(new Error('a folder')) }));
-    expect(said()).toBe('Nobody can read this as a text.');
+    expect([said(), field().value]).toStrictEqual(['Nobody can read this as a text.', 'Plan\nCode']);
     await writes(field(), 'A\nB');
     expect(said()).toBe('2 stages from the lines.');
+    await drops(new File(['A\nB'], '.md'));
+    expect(name().value).toBe('My workflow');
   });
 });

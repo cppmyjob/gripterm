@@ -5,6 +5,7 @@ import type { Conversations } from '../storage/conversations';
 import { here } from '../system/here';
 import type { Place } from '../terminals/place';
 import { Lines, lineOf } from '../terminals/put-in';
+import { InTurn } from './in-turn';
 import { LastWords } from './last-words';
 import { StartQueue } from './start-queue';
 import { Stops } from './stops';
@@ -66,6 +67,7 @@ export class DeskKeeper {
   private readonly _person = new Whereabouts();
   private readonly _words = new LastWords();
   private readonly _lines = new Lines();
+  private readonly _inTurn = new InTurn();
   private readonly _teller: Teller;
   private readonly _stops = new Stops(inVain, (terminal) => { this.learn(terminal, { kind: 'in-vain' }); });
   /** Not one the person has before them: they may read it without moving anything. */
@@ -105,16 +107,7 @@ export class DeskKeeper {
   }
 
   public async command(by: Author, wanted: Deed): Promise<Answer> {
-    const deed = wanted.kind === 'open' ? { ...wanted, folder: here.oneName(wanted.folder) } : wanted;
-    const refused = await this._whyNot(by, deed);
-    if (refused !== null) return { refused, opened: null };
-    // The desk may have changed while the folder was looked at.
-    const outcome = this._obey(by, deed);
-    const notKept = outcome.kind === 'refused' ? outcome.why : this._world.keepWorkflows(boardOf(this._desk).lanes, boardOf(outcome.desk).lanes);
-    if (outcome.kind === 'refused' || notKept !== null) return { refused: notKept, opened: null };
-    this._become(outcome.desk);
-    const [whyNot = null] = await Promise.all(outcome.effects.map(async (effect) => await this._do(effect)));
-    return { refused: outcome.but ?? whyNot, opened: outcome.opened };
+    return await this._inTurn.after(wanted, async () => await this._does(by, wanted));
   }
 
   /**
@@ -214,6 +207,19 @@ export class DeskKeeper {
     clearTimeout(this._wanted);
     for (const timer of this._leaving.values()) clearTimeout(timer);
     for (const place of this._places.values()) place.close();
+  }
+
+  private async _does(by: Author, wanted: Deed): Promise<Answer> {
+    const deed = wanted.kind === 'open' ? { ...wanted, folder: here.oneName(wanted.folder) } : wanted;
+    const refused = await this._whyNot(by, deed);
+    if (refused !== null) return { refused, opened: null };
+    // The desk may have changed while the folder was looked at.
+    const outcome = this._obey(by, deed);
+    const notKept = outcome.kind === 'refused' ? outcome.why : this._world.keepWorkflows(boardOf(this._desk).lanes, boardOf(outcome.desk).lanes);
+    if (outcome.kind === 'refused' || notKept !== null) return { refused: notKept, opened: null };
+    this._become(outcome.desk);
+    const [whyNot = null] = await Promise.all(outcome.effects.map(async (effect) => await this._do(effect)));
+    return { refused: outcome.but ?? whyNot, opened: outcome.opened };
   }
 
   private _obey(by: Author, deed: Deed): ReturnType<typeof obey> {

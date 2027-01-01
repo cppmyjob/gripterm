@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, inject, input, signal } from '@angular/core';
-import { type StageNow, type WorkflowChange, isSameName } from '@gripterm/core';
+import { type WorkflowChange, isSameName } from '@gripterm/core';
 import type { LaneView, WorkflowView } from '@gripterm/protocol';
 import { isFirst } from '../terminals/presses';
 import { Board } from './board';
-import { isAt } from './cards';
 import { Field, type Written } from './field';
 import { Flows, calledAs } from './flows';
 import { backsOf, editedTracks, leastEdited } from './widths';
@@ -38,7 +37,7 @@ function freeName(names: readonly string[], all: readonly string[]): string {
     <header>
       <g-field class="called" label="Name of the workflow" [value]="flow().name" [most]="most.name" [takesKeys]="true" (written)="edit({ what: 'name', name: $event.words }, $event)" />
       <p>Every change counts at once</p>
-      <label class="tick"><input #move type="checkbox" [checked]="flow().agentsMove" (change)="does({ what: 'agents-move', isOn: move.checked })">Agents may move their terminals</label>
+      <label class="tick"><input #move type="checkbox" [checked]="flow().agentsMove" (change)="turn(move, flow().agentsMove, { what: 'agents-move', isOn: move.checked })">Agents may move their terminals</label>
       <button type="button" class="main" (click)="isFirst($event) && done()">Done</button>
     </header>
     <div class="table" [class.stacked]="isStacked()" [style.--cols]="tracks()" [style.--stages]="flow().stages.length">
@@ -63,7 +62,7 @@ function freeName(names: readonly string[], all: readonly string[]): string {
           <div class="cards words">
             @if (asking() === stage.id) {
               <div class="rest" role="group" [attr.aria-label]="'Delete ' + stage.name + '?'">
-                <label>{{ standing(stage.id) === 1 ? '1 card stands' : standing(stage.id) + ' cards stand' }} at “{{ stage.name }}”. Where to?<select #to>@for (other of flow().stages; track other.id) { @if (other.id !== stage.id) { <option [value]="other.id" [selected]="other.id === flow().stages[$index === 0 ? 1 : place - 1]?.id">{{ other.name }}</option> } }</select></label>
+                <label>{{ standing(stage.id) }} {{ standing(stage.id) === 1 ? 'stands' : 'stand' }} at “{{ stage.name }}”. Where to?<select #to>@for (other of flow().stages; track other.id) { @if (other.id !== stage.id) { <option [value]="other.id" [selected]="other.id === flow().stages[$index === 0 ? 1 : place - 1]?.id">{{ other.name }}</option> } }</select></label>
                 <button type="button" class="main" (click)="isFirst($event) && drop(stage, to.value)">Delete the stage</button><button type="button" class="quiet" (click)="asking.set(null)">Keep it</button>
               </div>
             } @else {
@@ -71,17 +70,17 @@ function freeName(names: readonly string[], all: readonly string[]): string {
               <button type="button" class="quiet" [attr.aria-expanded]="opened() === stage.id" [attr.aria-label]="(opened() === stage.id ? 'Less about ' : 'More about ') + stage.name" (click)="opened.set(opened() === stage.id ? null : stage.id)">{{ opened() === stage.id ? 'Less' : 'More' }}</button>
               @if (opened() === stage.id) {
                 <div class="rest">
-                  <label class="tick"><input #optional type="checkbox" [checked]="stage.optional" (change)="sets(stage.id, { optional: optional.checked })">may be skipped</label>
-                  @if (!$last) { <label class="tick"><input #asks type="checkbox" [checked]="stage.askMe" (change)="sets(stage.id, { askMe: asks.checked })">ask me before the next</label> }
-                  @if (!$first) { <label>After it, back to<select #back (change)="sets(stage.id, { backTo: back.value === '' ? null : back.value })"><option value="">nowhere</option>@for (other of flow().stages.slice(0, place); track other.id) { <option [value]="other.id" [selected]="stage.backTo === other.id">{{ other.name }}</option> }</select></label> }
-                  <label>Mark who comes again<select #often (change)="sets(stage.id, { tooOften: often.value === '' ? null : +often.value })"><option value="">never</option>@for (times of timesFor(stage); track times) { <option [value]="times" [selected]="stage.tooOften === times">from the {{ nth(times) }} time</option> }</select></label>
+                  <label class="tick"><input #optional type="checkbox" [checked]="stage.optional" (change)="turn(optional, stage.optional, { what: 'stage', stage: stage.id, now: { optional: optional.checked } })">may be skipped</label>
+                  @if (!$last) { <label class="tick"><input #asks type="checkbox" [checked]="stage.askMe" (change)="turn(asks, stage.askMe, { what: 'stage', stage: stage.id, now: { askMe: asks.checked } })">ask me before the next</label> }
+                  @if (!$first) { <label>After it, back to<select #back (change)="turn(back, stage.backTo ?? '', { what: 'stage', stage: stage.id, now: { backTo: back.value === '' ? null : back.value } })"><option value="">nowhere</option>@for (other of flow().stages.slice(0, place); track other.id) { <option [value]="other.id" [selected]="stage.backTo === other.id">{{ other.name }}</option> }</select></label> }
+                  <label>Mark who comes again<select #often (change)="turn(often, '' + (stage.tooOften ?? ''), { what: 'stage', stage: stage.id, now: { tooOften: often.value === '' ? null : +often.value } })"><option value="">never</option>@for (times of timesFor(stage); track times) { <option [value]="times" [selected]="stage.tooOften === times">from the {{ nth(times) }} time</option> }</select></label>
                   @if (flow().stages.length > 1) { <button type="button" class="quiet" (click)="isFirst($event) && askToDrop(stage)">Delete this stage</button> }
                 </div>
               } @else if (told(stage) !== '') { <p class="told">{{ told(stage) }}</p> }
             }
           </div>
           @for (who of flow().people; track $index) {
-            <div class="cards with" [attr.data-name]="who"><input #part type="checkbox" [checked]="stage.with[who] !== undefined" [attr.aria-label]="who + ' takes part at ' + stage.name" [title]="who + ' takes part here'" (change)="does({ what: 'does', stage: stage.id, who, does: part.checked ? '' : null })"><g-field hint="what they do" [label]="'What ' + who + ' does at ' + stage.name" [value]="stage.with[who] ?? ''" [most]="most.line" (written)="edit({ what: 'does', stage: stage.id, who, does: $event.words }, $event)" /></div>
+            <div class="cards with" [attr.data-name]="who"><input #part type="checkbox" [checked]="stage.with[who] !== undefined" [attr.aria-label]="who + ' takes part at ' + stage.name" [title]="who + ' takes part here'" (change)="turn(part, stage.with[who] !== undefined, { what: 'does', stage: stage.id, who, does: part.checked ? '' : null })"><g-field hint="what they do" [label]="'What ' + who + ' does at ' + stage.name" [value]="stage.with[who] ?? ''" [most]="most.line" (written)="edit({ what: 'does', stage: stage.id, who, does: $event.words }, $event)" /></div>
           }
         </div>
       }
@@ -101,7 +100,7 @@ export class EditedLane {
   protected readonly flow = computed((): WorkflowView => this.lane().workflow ?? { name: this.lane().id, agentsMove: true, people: [], widths: {}, stages: [] });
   /** The stage whose rare settings are open. */
   protected readonly opened = signal<string | null>(null);
-  /** Cards stand at this one, and the person is asked where they go. */
+  /** Somebody stands at this one, and the person is asked where they go. */
   protected readonly asking = signal<string | null>(null);
   /** What has only just been added and waits for its name: "stage" or "with", and how it is called so far. */
   protected readonly fresh = signal<string | null>(null);
@@ -143,13 +142,16 @@ export class EditedLane {
     return await this._flows.change(this.lane(), change, words);
   }
 
-  protected sets(stage: string, now: StageNow): void {
-    void this.does({ what: 'stage', stage, now });
+  /** A tick or a choice. When it cannot be so it shows again what is there. */
+  protected async turn(one: HTMLInputElement | HTMLSelectElement, was: boolean | string, change: WorkflowChange): Promise<void> {
+    if (await this.does(change)) return;
+    if (typeof was === 'string') one.value = was;
+    else (one as HTMLInputElement).checked = was;
   }
 
   protected async done(): Promise<void> {
     // Whoever goes from a field right to this button sees first why that was not taken.
-    if (await this._asked === null) this._flows.changing.set(null);
+    if (await this._asked === null) this._board.changing.set(null);
   }
 
   protected async add(before: string | null): Promise<void> {
@@ -178,9 +180,8 @@ export class EditedLane {
     if (await this.does({ what: 'drop-stage', stage: id, to }, `\u201C${name}\u201D is gone from ${calledAs(this.lane())}`)) this.asking.set(null);
   }
 
-  /** So many cards stand there. */
   protected standing(stage: string): number {
-    return this._board.cards().filter((card) => isAt(card, this.lane().id, stage)).length;
+    return this._board.standingAt(this.lane().id, stage);
   }
 
   /** What is seldom set, in a few words. */

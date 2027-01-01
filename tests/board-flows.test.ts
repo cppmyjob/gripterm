@@ -124,7 +124,7 @@ describe('a text that was not written for it', () => {
     await page.locator('[aria-label="Leave out QA"]').click();
     await page.locator('g-new-workflow .step', { hasText: 'Plan review' }).hover();
     await page.locator('[aria-label="Leave out Plan review"]').click();
-    await expect.poll(async () => await text('g-new-workflow .found'), SOON).toBe('4 stages from the numbered headings. PM and Lead take part. 1 left out. Take all');
+    await expect.poll(async () => await text('g-new-workflow .found'), SOON).toBe('4 stages from the numbered headings. PM and Lead take part. 2 left out. Take all');
     await page.locator('#flow-name').fill('Our way');
     await put();
     expect([await page.locator('g-lane h3').allInnerTexts(), await stages('our-way'), await page.locator('g-lane[data-lane="our-way"] .heads .who').allInnerTexts()]).toStrictEqual([['Our way', 'My workflow'], ['Plan', 'Code', 'Code review', 'Release'], ['You', 'PM', 'Lead']]);
@@ -139,8 +139,9 @@ describe('a text that was not written for it', () => {
     await page.locator('g-new-workflow input[type=file]').setInputFiles(at('bad.json'));
     await expect.poll(async () => await text('g-new-workflow .found'), SOON).toBe('Line 4: A comma is missing before this, or a bracket is.');
     expect(await page.locator('g-new-workflow button.main').isDisabled()).toBe(true);
-    await page.locator('g-new-workflow textarea').click();
-    for (const press of ['Control+Home', 'ArrowDown', 'ArrowDown', 'End']) await page.keyboard.press(press);
+    await page.locator('g-new-workflow textarea').focus();
+    // Behind "Plan" in the third line.
+    await page.evaluate("((field) => { const at = field.value.indexOf('\"Plan\"') + 6; field.setSelectionRange(at, at); })(document.activeElement)");
     await page.keyboard.type(',');
     await expect.poll(drawn, SOON).toStrictEqual(['Plan', 'Code']);
     await page.locator('g-new-workflow input[type=file]').setInputFiles(at('good.md'));
@@ -177,7 +178,7 @@ describe('a workflow that is changed', () => {
 
     await page.locator('[aria-label="More about Build"]').click();
     await page.locator('g-edited-lane button', { hasText: 'Delete this stage' }).click();
-    expect(await text('g-edited-lane .rest label')).toContain('2 cards stand at \u201CBuild\u201D. Where to?');
+    expect(await text('g-edited-lane .rest label')).toContain('2 stand at \u201CBuild\u201D. Where to?');
     await page.locator('g-edited-lane .rest select').selectOption({ label: 'Design' });
     await page.locator('g-edited-lane button', { hasText: 'Delete the stage' }).click();
     await expect.poll(() => kept('my-workflow'), SOON).toStrictEqual(['Plan', 'Look at it', 'Design']);

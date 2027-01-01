@@ -13,7 +13,7 @@ export interface Written {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FocusFirst],
   template: `
-    <input #field autocomplete="off" spellcheck="false" [gFocusFirst]="takesKeys()" [value]="value()" [placeholder]="hint()" [maxLength]="most()" [attr.aria-label]="label()" [attr.aria-invalid]="why() === null ? null : true" (input)="why.set(null)" (change)="write(field)" (keydown.escape)="back(field)">
+    <input #field autocomplete="off" spellcheck="false" [gFocusFirst]="takesKeys()" [value]="value()" [placeholder]="hint()" [maxLength]="most()" [attr.aria-label]="label()" [attr.aria-invalid]="why() === null ? null : true" (input)="why.set(null)" (change)="write(field)" (keydown.enter)="again(field)" (keydown.escape)="back(field)">
     @if (why(); as words) { <p role="alert">{{ words }}</p> }
   `,
   styles: `
@@ -39,6 +39,11 @@ export class Field {
     field.value = words;
     this.why.set(null);
     if (words !== this.value()) this.written.emit({ words, says: (why) => { this.why.set(why); } });
+  }
+
+  /** What was refused may be possible now. The browser tells of the same words only once. */
+  protected again(field: HTMLInputElement): void {
+    if (this.why() !== null) this.write(field);
   }
 
   protected back(field: HTMLInputElement): void {

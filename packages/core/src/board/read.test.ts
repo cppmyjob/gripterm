@@ -76,6 +76,23 @@ describe('a text of any kind', () => {
     expect(reads(text)).toStrictEqual(read);
   });
 
+  it.each<[string, string, readonly unknown[]]>([
+    ['words for an agent stay sign by sign, and so does a name', '1. code_review \u00B7 say: /review_code in my_file.py with *.ts\n2. **Ship** it \u00B7 say: `/ship now`\n3. _Look_ \u00B7 say: **`', ['the numbered list', 'notes', '', ['code_review /review_code in my_file.py with *.ts 1', 'Ship it /ship now 2', 'Look **` 3']]],
+    ['a name in bold letters, with what is said about it behind', '- **Plan:** write it down\n- **Code** - with tests\n- **Ship** | now', ['the list', 'notes', '', ['Plan 1', 'Code 2', 'Ship 3']]],
+    ['a list whose numbers are all the same', '1. Plan\n1. Code\n1. Review', ['the numbered list', 'notes', '', ['Plan 1', 'Code 2', 'Review 3']]],
+    ['lines with numbers that say nothing', '3. Plan\n9) Code', ['the lines', 'notes', '', ['Plan 1', 'Code 2']]],
+    ['a heading that says more about its stage', '## 1. Plan \u00B7 say: /propose \u00B7 with: QA\n\n## 2. Code | with: PM\n\n## 3. A \u00B7 b', ['the numbered headings', 'notes', 'QA PM', ['Plan /propose QA 1', 'Code PM 3', 'A \u00B7 b 5']]],
+    ['somebody who is written in two ways', '## 1. Review \u00B7 with: qa, QA\n\nThen QA looks at it.\n\n## 2. Ship\n\nQA again.', ['the numbered headings', 'notes', 'QA', ['Review QA 1', 'Ship QA 5']]],
+    ['a picture or a link before the first heading', '[![Build](a.svg)](b)\n\n## 1. Plan\n\n## 2. Code', ['the numbered headings', 'notes', '', ['Plan 3', 'Code 5']]],
+    ['boxes to tick without a list', '[ ] Plan\n[x] Code', ['the lines', 'notes', '', ['[ ] Plan 1', '[x] Code 2']]],
+  ])('%s', (_what, text, read) => {
+    expect(reads(text)).toStrictEqual(read);
+  });
+
+  it('is called as its file, as far as that is a name', () => {
+    expect([reads('1. A\n2. B', 'x'.repeat(60))[1], reads('1. A\n2. B', 'my.way')[1]]).toStrictEqual([`${'x'.repeat(47)}\u2026`, 'my.way']);
+  });
+
   it('nobody finds stages in a sentence, in nothing, or in the chapters of a book', () => {
     const why = 'No stages found here. A stage is a line of its own, a part of a list, or a heading with a number.';
     const book = Array.from({ length: 13 }, (_, chapter) => `## Chapter\n\n${'A long sentence that tells how it went on, and goes on and on for a while without an end. '.repeat(chapter + 1)}`).join('\n\n');
@@ -87,8 +104,12 @@ describe('a text of any kind', () => {
     expect(reads(many).slice(4)).toStrictEqual(['not: Stage 25 25', 'not: Stage 26 26']);
     const read = readWorkflow(`1. Plan \u00B7 say: ${'x'.repeat(501)}\n2. Code`, 'notes');
     expect('left' in read && [read.left.map(({ why, line }) => [why, line]), read.workflow.stages.map(({ say }) => say)]).toStrictEqual([[['An agent is told at most 500 signs.', 1]], ['', '']]);
-    const crowd = readWorkflow(`1. Plan \u00B7 with: ${Array.from({ length: 14 }, (_, number) => `P${number}`).join(', ')}\n2. Code`, 'notes');
-    expect('workflow' in crowd && [crowd.workflow.people.length, Object.keys(crowd.workflow.stages[0]?.with ?? {}).length]).toStrictEqual([12, 12]);
+    const all = Array.from({ length: 13 }, (_, number) => `P${number}`);
+    const crowd = readWorkflow(`1. Plan \u00B7 with: ${all.join(', ')}\n2. Code \u00B7 with: p12, ${'z'.repeat(49)}, QA`, 'notes');
+    expect('workflow' in crowd && [crowd.workflow.people.length, crowd.workflow.stages.map((one) => Object.keys(one.with).length), crowd.left.map(({ words, why, line }) => [words.slice(0, 3), why, line])]).toStrictEqual([12, [12, 0], [['P12', 'At most 12 people take part.', 1], ['zzz', 'The name of somebody who takes part has at most 48 signs.', 2], ['QA', 'At most 12 people take part.', 2]]]);
+    // The same in the file of another board.
+    const other = readWorkflow(JSON.stringify({ people: ['PM'], steps: [{ name: 'Plan', with: all }] }), 'notes');
+    expect('workflow' in other && [other.workflow.people.length, other.left.map(({ words }) => words)]).toStrictEqual([12, ['P11', 'P12']]);
   });
 });
 
@@ -102,7 +123,7 @@ describe('JSON', () => {
   it.each<[string, string, readonly unknown[]]>([
     ['only names', '["Plan", "Code"]', ['JSON', 'notes', '', ['Plan 1', 'Code 1']]],
     ['of another board', '{"title":"x","columns":[\n{"id":"dev","title":"Dev"},\n\n{"id":"review","name":"Review","prompt":"Review the changes","back":"dev","skip":true}]}', ['JSON', 'notes', '', ['Dev 2', 'Review? Review the changes <dev 4']]],
-    ['people in words, and in a list', '{"people":["DevOps",""],"steps":[{"name":"Plan","with":"PM, DevOps"},{"name":"Release","with":{"DevOps":"applies the template","QA":""}},{"name":"End","with":["QA"]}]}', ['JSON', 'notes', 'DevOps PM QA', ['Plan PM+DevOps 1', 'Release DevOps=applies the template+QA 1', 'End QA 1']]],
+    ['people in words, and in a list', '{"people":["DevOps",""],"steps":[{"name":"Plan","with":"PM, DevOps"},{"name":"Release","with":{"DevOps":"applies the template","QA":""}},{"name":"End","with":["QA"]}]}', ['JSON', 'notes', 'DevOps PM QA', ['Plan DevOps+PM 1', 'Release DevOps=applies the template+QA 1', 'End QA 1']]],
     ['two with one name', '{"name":"Shop","stages":["Plan",\n{"name":"plan"},\n"Code"]}', ['JSON', 'Shop', '', ['Plan 1', 'Code 3'], 'not: plan 2']],
     ['that breaks off', '{\n  "name": "Shop",\n  "stages": [\n    "Plan"\n    "Code"\n  ]\n}', ['A comma is missing before this, or a bracket is.', 5]],
     ['without stages', '{"a":1}', ['This is JSON, but there is no list of stages in it.', null]],

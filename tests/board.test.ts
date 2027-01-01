@@ -39,10 +39,10 @@ afterAll(async () => {
 });
 
 const cells = async (): Promise<readonly string[]> => await board.cells();
-/** What the last other window has changed may still be on its way. */
+/** On a busy computer the page hears of a new size only a while later. */
 async function sizesAtRest(): Promise<number> {
   const before = await sizes();
-  await new Promise((resolve) => { setTimeout(resolve, 300); });
+  await new Promise((resolve) => { setTimeout(resolve, 1000); });
   return await sizes() === before ? before : await sizesAtRest();
 }
 const note = async (): Promise<string> => await window.page.locator('g-board .note span').innerText();
@@ -164,14 +164,15 @@ describe('the terminals of the cards', () => {
   });
 
   it('all that has given the terminal below no other size', async () => {
-    // Twice the window was another one for a while.
+    // The terminal that was closed and is back comes to the front with this, and has another room than the one before.
+    for (let time = 0; time < 2; time += 1) await window.page.keyboard.press('Alt+a');
     const once = await sizesAtRest();
     await window.page.keyboard.press('Alt+a');
     await window.page.keyboard.press('Alt+a');
     await board.carry(1, 'shop/test');
     await window.page.keyboard.press('Alt+z');
     await expect.poll(cells, SOON).toStrictEqual(['shop/plan: 6*', 'shop/code: 2 3', 'shop/review: 1', 'writing/draft: 5', '-: 4']);
-    expect(await sizes()).toBe(once);
+    expect(await sizesAtRest()).toBe(once);
   });
 });
 

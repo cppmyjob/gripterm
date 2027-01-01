@@ -1,6 +1,6 @@
 import { type Located, type Wrong, readJson } from './json';
 import { type Described, type Found, stagesInText, titleOf } from './read-text';
-import { LONGEST_LINE, LONGEST_NAME, MOST_PEOPLE, MOST_STAGES, type Workflow, isSameName, workflowIn } from './workflow';
+import { LONGEST_LINE, LONGEST_NAME, MOST_PEOPLE, MOST_STAGES, type Workflow, isSameName, oneLine, workflowIn } from './workflow';
 
 /** Something in the text that is not on the board, and why. */
 export interface Left {
@@ -35,7 +35,7 @@ function asWith(given: unknown): Readonly<Record<string, string>> {
 function stageOfAnother(given: unknown): unknown {
   if (!isRecord(given)) return given;
   const { id, tooOften, askMe } = given;
-  return { ...(typeof id === 'string' ? { id } : {}), name: asText(pick(given, 'name', 'title', 'id')), say: asText(pick(given, 'say', 'prompt', 'command')), optional: pick(given, 'optional', 'skip') === true, backTo: pick(given, 'backTo', 'back'), ...(tooOften === undefined ? {} : { tooOften }), ...(askMe === undefined ? {} : { askMe }), with: asWith(given.with) };
+  return { ...(typeof id === 'string' ? { id } : {}), name: asText(pick(given, 'name', 'title', 'id')), say: asText(pick(given, 'say', 'prompt', 'command')), optional: pick(given, 'optional', 'skip') === true, backTo: pick(given, 'backTo', 'back'), ...(tooOften === undefined ? {} : { tooOften }), ...(askMe === undefined ? {} : { askMe }) };
 }
 
 const nameOfStage = (given: unknown): string => (isRecord(given) ? asText(pick(given, 'name', 'title', 'id')) : asText(given));
@@ -54,8 +54,36 @@ function withoutTwins<One>(all: readonly One[], nameOf: (one: One) => string, li
   return { taken, left };
 }
 
-/** Those who are named by themselves come first, then the others as they turn up. */
-const everybody = (people: readonly string[], stages: readonly { readonly with: Readonly<Record<string, string>> }[]): readonly string[] => [...people, ...stages.flatMap((stage) => Object.keys(stage.with))].filter((who, place, all) => all.findIndex((other) => isSameName(other, who)) === place).slice(0, MOST_PEOPLE);
+/** Whoever takes part at a stage, and the line that says so. */
+interface With {
+  readonly with: Readonly<Record<string, string>>;
+  readonly line: number;
+}
+
+/** Why nobody can take part under this name; null when they can. */
+function whyNobody(who: string, known: readonly string[]): string | null {
+  const read = oneLine(who, 'The name of somebody who takes part', LONGEST_NAME);
+  if ('refused' in read) return read.refused;
+  return known.length === MOST_PEOPLE ? `At most ${MOST_PEOPLE} people take part.` : null;
+}
+
+/** Those who are named by themselves come first, then the others as they turn up, each once however it is written. Who is too much is left out everywhere. */
+function everybody(people: readonly string[], stages: readonly With[]): { readonly people: readonly string[]; readonly left: readonly Left[] } {
+  const known: string[] = [];
+  const left: Left[] = [];
+  for (const { who, line } of [{ with: Object.fromEntries(people.map((one) => [one, ''])), line: 1 }, ...stages].flatMap((stage) => Object.keys(stage.with).map((one) => ({ who: one, line: stage.line })))) {
+    if (known.some((one) => isSameName(one, who)) || left.some(({ words }) => isSameName(words, who))) continue;
+    const why = whyNobody(who, known);
+    if (why === null) known.push(who);
+    else left.push({ words: who, why, line });
+  }
+  return { people: known, left };
+}
+
+/** Each of them once, as they are called, with the first thing they do there. */
+function withThose(all: Readonly<Record<string, string>>, people: readonly string[]): Readonly<Record<string, string>> {
+  return Object.fromEntries(people.flatMap((who) => { const does = Object.entries(all).filter(([one]) => isSameName(one, who)).map(([, words]) => words); return does.length === 0 ? [] : [[who, does.find((words) => words !== '') ?? '']]; }));
+}
 
 /** Those who take part, as far as the text names them by themselves. */
 const namesIn = (people: unknown): readonly string[] => (Array.isArray(people) ? people.map((who) => asText(who).trim()).filter((who) => who !== '') : []);
@@ -73,9 +101,9 @@ const lineOf = ({ line }: { readonly line: number }): number => line;
 function asOurs({ value }: Located, list: readonly Located[]): { readonly text: string; readonly lines: readonly number[]; readonly left: readonly Left[] } {
   const all = isRecord(value) ? value : {};
   const { taken, left } = withoutTwins(list, (one) => nameOfStage(one.value), lineOf);
-  const stages = taken.map((one) => stageOfAnother(one.value));
-  const people = everybody(namesIn(all.people), stages.filter(isRecord).map((stage) => ({ with: asWith(stage.with) })));
-  return { text: JSON.stringify({ ...withoutNothing({ version: all.version, name: asText(all.name), agentsMove: all.agentsMove, widths: all.widths }), people, stages }), lines: taken.map(lineOf), left };
+  const stages = taken.map(({ value: one, line }) => ({ stage: stageOfAnother(one), with: isRecord(one) ? asWith(one.with) : {}, line }));
+  const { people, left: others } = everybody(namesIn(all.people), stages);
+  return { text: JSON.stringify({ ...withoutNothing({ version: all.version, name: asText(all.name), agentsMove: all.agentsMove, widths: all.widths }), people, stages: stages.map(({ stage, with: whom }) => (isRecord(stage) ? { ...stage, with: withThose(whom, people) } : stage)) }), lines: taken.map(lineOf), left: [...left, ...others] };
 }
 
 function fromJson(read: Located, text: string, called: string): ReadWorkflow | { readonly wrong: Wrong } {
@@ -96,13 +124,14 @@ function fromText(text: string, called: string): ReadWorkflow | { readonly wrong
   if (found === null) return { wrong: { why: 'No stages found here. A stage is a line of its own, a part of a list, or a heading with a number.', line: null } };
   const { taken, left } = withoutTwins<Described>(found.stages.map((one) => ({ ...one, name: shortened(one.name) })), ({ name }) => name, lineOf);
   const tooLong = taken.filter(({ say }) => say.length > LONGEST_LINE).map(({ say, line }) => ({ words: say, why: `An agent is told at most ${LONGEST_LINE} signs.`, line }));
-  const stages = taken.map(({ name, say, optional, with: whom }) => ({ name, say: say.length > LONGEST_LINE ? '' : say, optional, with: whom }));
-  const people = everybody([], stages);
-  const read = workflowIn(JSON.stringify({ name: shortened(titleOf(text)) || called, people, stages: stages.map((one) => ({ ...one, with: Object.fromEntries(Object.entries(one.with).filter(([who]) => people.some((other) => isSameName(other, who)))) })) }), called);
-  return 'wrong' in read ? { wrong: { ...read.wrong, line: null } } : { by: found.by, workflow: read.workflow, lines: taken.map(({ line }) => line), left: [...left, ...tooLong] };
+  const { people, left: others } = everybody([], taken);
+  const stages = taken.map(({ name, say, optional, with: whom }) => ({ name, say: say.length > LONGEST_LINE ? '' : say, optional, with: withThose(whom, people) }));
+  const read = workflowIn(JSON.stringify({ name: shortened(titleOf(text) || called), people, stages }), called);
+  return 'wrong' in read ? { wrong: { ...read.wrong, line: null } } : { by: found.by, workflow: read.workflow, lines: taken.map(({ line }) => line), left: [...left, ...tooLong, ...others] };
 }
 
-const LOOKS_LIKE_JSON = /^\s*[[{]/u;
+/** A picture, a link or a box to tick begins with a bracket too. */
+const LOOKS_LIKE_JSON = /^\s*(?:\{|\[\s*["{])/u;
 
 /** Reads a text of any kind as a workflow, or says why nobody can. It is called as its file when it says nothing of a name. */
 export function readWorkflow(given: string, called: string): ReadWorkflow | { readonly wrong: Wrong } {
