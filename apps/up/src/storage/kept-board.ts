@@ -30,16 +30,16 @@ const isTrail = record<Trail>({
   since: count, backAt: orMissing(count), waited, last: orMissing(record<NonNullable<Trail['last']>>({ stage: text, since: count, until: count, waited })),
   past: orMissing(listOf(record<Stays>({ stage: text, ms: count, times: count, waited }))),
 });
-const isStanding = record<Omit<Standing, 'offers'>>({
+const isStanding = record<Omit<Standing, 'offers' | 'own'>>({
   at: orNull(record<Spot>({ workflow: text, stage: text })), awaits: orMissing(listOf(record<Awaited>({ who: text, since: count, by: orMissing(word('agent')) }))), passedAt: orMissing(count), isLent: orMissing(isTrue), leads: orMissing(yesOrNo),
   wish: orMissing(record<Wish>({ stage: text, since: count, waitsFor: orMissing(text), isKnown: orMissing(isTrue) })), mayGo: orMissing(isTrue), trail: orMissing(isTrail),
 });
 const isCard = record<KeptCard>({ number: count, name: text, written: orMissing(orNull(isWritten)), agent: text, folder: text, conversation: orNull(text), works: orMissing(isWorks), note: orMissing(text), stands: isStanding, closedAt: count });
 
-/** All but what is only offered: that is gone with the window. */
+/** All but what is only offered, and but the line of one that stands there for another: that one cannot come back any more when the window is gone. */
 function standsAsKept(stands: Standing): Standing {
-  const { offers, ...kept } = stands;
-  return offers === undefined ? stands : kept;
+  const { offers, own, ...kept } = stands;
+  return offers === undefined && own === undefined ? stands : kept;
 }
 const cardAsKept = ({ address, name, written, agent, folder, conversation, works, note = null, stands, closedAt }: ClosedCard): KeptCard => ({ number: address.number, name, written, agent, folder, conversation: conversation?.id ?? null, works, ...(note === null ? {} : { note }), stands: standsAsKept(stands), closedAt });
 

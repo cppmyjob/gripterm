@@ -2,6 +2,7 @@ import type { Desk } from '../desk/desk';
 import { everybody } from '../desk/leaving';
 import type { Lane, Off, Standing, Went } from './board';
 import { asTheirs, behind, boardOf, isSameStanding, withBoard, withPlaceBefore, withTheirPlace } from './cards';
+import { hasLeft } from './trail';
 import { asBefore, hasHeard } from './wish';
 import { asFile, isSameName, plain } from './workflow';
 
@@ -50,7 +51,7 @@ export function withAllThere(desk: Desk, id: string, after: (stands: Standing) =
 /** They go back to where they were. Whoever has been moved since stays, and so does one whose agent has heard that it may be there. */
 export function withAllBack(desk: Desk, went: readonly Went[]): Desk {
   const now = standings(desk);
-  return went.reduce((all, { number, before, after }) => { const stands = now.get(number); return stands !== undefined && isSameStanding(stands, after) && !hasHeard(before, after, stands) ? withTheirPlace(all, number, asBefore(before, after, stands)) : all; }, desk);
+  return went.reduce((all, { number, before, after }) => { const stands = now.get(number); return stands !== undefined && isSameStanding(stands, after) && !hasLeft(after, stands) && !hasHeard(before, after, stands) ? withTheirPlace(all, number, asBefore(before, after, stands)) : all; }, desk);
 }
 
 /** The workflow is taken off the board. Its terminals are in no workflow then, as if somebody had carried them there, and what is left of closed ones goes with it. */

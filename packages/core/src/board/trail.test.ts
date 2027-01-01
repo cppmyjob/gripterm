@@ -80,6 +80,19 @@ describe('the time of a card', () => {
     expect(spent(goes(moved, [200, { kind: 'put-back', terminal: at(1) }]), 10)).toBe('plan 60, code 100, review 260');
   });
 
+  it('tells that somebody has moved the card since, also when it is where it was again. Then no older step is taken back', () => {
+    const says = (stage: string): Act => [40, { kind: 'at-stage', terminal: at(1), stage }, AGENT];
+    const undoes = ({ desk, now }: Day): string | null => { const outcome = obey(desk, { by: HERE, deed: UNDO }, { now: now + 1000, agents: ['first'] }); return outcome.kind === 'done' ? outcome.but ?? null : outcome.why; };
+    const before = day([0, puts('review')], [60, waits('PM')]);
+    const MOVED = '"task 1" has moved since, so it stays where it is.';
+    expect([undoes(before), undoes(goes(before, says('Fixes'), says('Review'))), undoes(goes(before, [20, { kind: 'at-stage', terminal: at(1), stage: 'Fixes' }, AGENT], [5, { kind: 'at-stage', terminal: at(1), stage: 'Review' }, AGENT]))]).toStrictEqual([null, MOVED, MOVED]);
+    // To name the stage where it stands is no move, and neither is a step that was taken back.
+    expect([undoes(goes(before, says('Review'))), undoes(goes(before, [40, puts('pr')], [40, UNDO]))]).toStrictEqual([null, null]);
+    // It is the same with the cards that a change of the workflow has moved.
+    const dropped = goes(before, [60, { kind: 'change-workflow', workflow: 'shop', change: { what: 'drop-stage', stage: 'review', to: 'fixes' } }]);
+    expect([spent(goes(dropped, [60, UNDO])), spent(goes(dropped, says('PR'), says('Fixes'), [60, UNDO]))]).toStrictEqual(['review 180 PM 120', 'review 120 PM 60, fixes 100 x2 PM 100, pr 40 PM 40']);
+  });
+
   it('goes on while its terminal is closed, and in the one that goes on with its work', () => {
     const closed = goes(day([0, puts('plan')], [60, puts('code')]), [40, { kind: 'close', terminal: at(1) }]);
     expect(spent(closed, 500)).toBe('plan 60, code 540');

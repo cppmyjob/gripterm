@@ -32,9 +32,9 @@ export class PretendConnection implements Connection {
   }
 
   /** Answers the last command. */
-  public answer(refused: string | null = null, opened: number | null = null): void {
+  public answer(refused: string | null = null, opened: number | null = null, isStep = true): void {
     const last = this.sent.findLast((letter) => letter.kind === 'command');
-    this.say({ kind: 'answer', id: last?.id ?? '', refused, opened: opened === null ? null : { machine: 'home', number: opened } });
+    this.say({ kind: 'answer', id: last?.id ?? '', refused, opened: opened === null ? null : { machine: 'home', number: opened }, ...(refused === null && isStep ? { isStep } : {}) });
   }
 
   /** The questions of this kind, without their numbers. */

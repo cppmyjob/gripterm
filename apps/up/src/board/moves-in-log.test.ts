@@ -34,5 +34,12 @@ it('who has come to which stage, and who has moved it, goes into the log: a term
   ]);
   const closed = does({ kind: 'close', terminal: at(1) });
   expect([closed[0], does(puts(1, 'plan')).filter((line) => line.startsWith('terminal 1'))]).toStrictEqual(['terminal 1: closed', ['terminal 1 "task 1": workflow 2, stage 1, by the person']]);
+  // Nobody moves one that is closed at the last stage and comes back, and whoever takes the place of a closed one is not put there by the person.
+  does(puts(2, 'review'));
+  expect([does({ kind: 'let-go', terminal: at(2) }), does({ kind: 'bring-back', terminal: at(2) })].map((all) => all.filter((line) => line.includes('stage')))).toStrictEqual([[], []]);
+  const below: Terminal = { ...terminal(5, null), group: 4, stands: undefined as never };
+  desk = { ...desk, terminals: [...desk.terminals, { ...terminal(4, 'code'), group: 4 }, below] };
+  lines(desk);
+  expect([does({ kind: 'let-go', terminal: at(4) }), does({ kind: 'bring-back', terminal: at(4) })].map((all) => all.filter((line) => line.startsWith('terminal 5')))).toStrictEqual([['terminal 5 "task 5": workflow 2, stage 2, in the place of a closed one'], []]);
   expect([...closed, ...lines(withLanes(desk, []))].filter((line) => /secret|Plan|Code|Review|Draft|PM|shop|blog/u.test(line))).toStrictEqual([]);
 });

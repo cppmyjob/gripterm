@@ -1,10 +1,13 @@
 import type { Command } from '../command/command';
 import type { Desk } from '../desk/desk';
+import { groupOf, isUnder } from '../desk/groups';
 import { bringBack } from '../desk/open';
 import { type Outcome, done } from '../desk/outcome';
-import type { Lane, Standing, Step } from './board';
-import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameSpot, isSameStanding, onBoard, withBoard, withLastWord, withPlaceBefore, withTheirPlace } from './cards';
+import type { Lane, Standing, Step, Went } from './board';
+import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameSpot, isSameStanding, leadersOf, onBoard, terminalWith, withBoard, withLeaders, withPlaceBefore, withTheirPlace } from './cards';
+import { backBelow } from './heirs';
 import { isSameLane, laneWith, titleOf, withAllBack, withLane, withOffAgain, withoutLane } from './lanes';
+import { hasLeft } from './trail';
 import { asBefore, hasHeard } from './wish';
 
 /** Nobody remembers more of what they have done. */
@@ -15,7 +18,41 @@ const withStep = (desk: Desk, step: Step): Desk => withBoard(desk, { steps: [...
 /** The person has put this card where `stands` says, or has taken it off there. The very same desk when nothing is different. */
 export function withCardStep(before: Desk, after: Desk, number: number, stands: Standing): Desk {
   const was = onBoard(before, number);
-  return was === null || before === after ? after : withStep(after, { kind: 'card', number, name: was.name, before: { stands: was.stands, closed: was.closed, below: behind(before, number) }, after: stands });
+  if (was === null || before === after) return after;
+  const left = new Set(leadersOf(after, number));
+  const led = leadersOf(before, number).filter((one) => !left.has(one));
+  return withStep(after, { kind: 'card', number, name: was.name, before: { stands: was.stands, closed: was.closed, below: behind(before, number), ...(led.length === 0 ? {} : { led }) }, after: stands });
+}
+
+/** The step that has only just been taken is known better now. The very same desk when there is none that `before` does not have. */
+function withBetter(before: Desk, after: Desk, better: (step: Step) => Step): Desk {
+  const { steps } = boardOf(after);
+  const last = steps.at(-1);
+  if (last === undefined || boardOf(before).steps.includes(last)) return after;
+  const known = better(last);
+  return known === last ? after : withBoard(after, { steps: [...steps.slice(0, -1), known] });
+}
+
+/** The person has said where one works that stands below another, and its card has gone there at once. Both come back together. */
+export function withFollowed(before: Desk, after: Desk): Desk {
+  return withBetter(before, after, (step) => {
+    const part = step.kind === 'card' ? terminalWith(after, step.number) : undefined;
+    const main = part === undefined ? undefined : groupOf(after.terminals, part)[0];
+    if (step.kind !== 'card' || main === undefined || main === part) return step;
+    const { address: { number }, stands } = main;
+    const was = terminalWith(before, number)?.stands;
+    return stands === undefined || was === undefined || isSameSpot(was, stands) ? step : { ...step, followed: { number, before: was, after: stands } };
+  });
+}
+
+/** How long it was where when the step was over. So it is seen whether somebody has moved it since, and has brought it back. */
+export function withTimes(before: Desk, after: Desk): Desk {
+  const now = (number: number, stands: Standing): Standing => { const { trail } = onBoard(after, number)?.stands ?? {}; return trail === undefined || stands.trail !== undefined ? stands : { ...stands, trail }; };
+  const went = (one: Went): Went => ({ ...one, after: now(one.number, one.after) });
+  return withBetter(before, after, (step) => {
+    if (step.kind === 'closing') return step;
+    return step.kind === 'card' ? { ...step, after: now(step.number, step.after), ...(step.followed === undefined ? {} : { followed: went(step.followed) }) } : { ...step, went: step.went.map(went) };
+  });
 }
 
 /** They have changed a workflow, have brought one more, or have taken one off. */
@@ -39,7 +76,7 @@ export function withClosings(before: Desk, after: Desk, { by, deed }: Command): 
 /** Why that cannot be taken back any more; null when it can. */
 function whyStays(desk: Desk, now: OnBoard | null, { name, before: { closed, stands }, after }: Extract<Step, { kind: 'card' }>): string | null {
   if (now === null) return closed === null ? `"${name}" is closed for good, so that stays as it is.` : null;
-  if (!isSameStanding(now.stands, after)) return `"${name}" has moved since, so it stays where it is.`;
+  if (!isSameStanding(now.stands, after) || hasLeft(after, now.stands)) return `"${name}" has moved since, so it stays where it is.`;
   if (hasHeard(stands, after, now.stands)) return `The agent of "${name}" knows already that it may go on, so that stays as it is.`;
   // It was in the list then, and closed there it would have left no card.
   return now.closed !== null && closed === null && isDoneAt(desk, stands) ? `"${name}" is closed, so its card stays where it is.` : null;
@@ -47,13 +84,17 @@ function whyStays(desk: Desk, now: OnBoard | null, { name, before: { closed, sta
 
 /** The card is where it was, and it is there again when it had gone. */
 function takeBack(desk: Desk, step: Extract<Step, { kind: 'card' }>): Outcome {
-  const { number, before: { closed, stands, below }, after } = step;
+  const { number, before: { closed, stands, below, led = [] }, after, followed } = step;
   const now = onBoard(desk, number);
   const why = whyStays(desk, now, step);
   if (why !== null) return { ...done(desk), but: why };
-  const said = now === null || isSameSpot(now.stands, stands) ? desk : withLastWord(desk, number);
-  const there = now === null && closed !== null ? withBoard(desk, { closed: [...boardOf(desk).closed, closed] }) : said;
-  return done(withPlaceBefore(withTheirPlace(there, number, now === null ? stands : asBefore(stands, after, now.stands)), number, below));
+  const there = now === null && closed !== null ? withBoard(desk, { closed: [...boardOf(desk).closed, closed] }) : desk;
+  const was = now === null ? stands : asBefore(stands, after, now.stands);
+  const live = terminalWith(desk, number);
+  // It had a card only as long as the one above it was gone.
+  const isLine = was.isLent === true && live !== undefined && isUnder(desk.terminals, live);
+  const back = withPlaceBefore(withTheirPlace(there, number, isLine ? backBelow(was) : was), number, below);
+  return done(withAllBack(withLeaders(back, led, true), followed === undefined ? [] : [followed]));
 }
 
 function openAgain(desk: Desk, { numbers, name }: Extract<Step, { kind: 'closing' }>): Outcome {

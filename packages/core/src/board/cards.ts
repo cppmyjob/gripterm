@@ -1,6 +1,6 @@
 import type { Desk } from '../desk/desk';
-import { groupOf, isUnder } from '../desk/groups';
-import { withChange } from '../desk/leaving';
+import { isUnder } from '../desk/groups';
+import { everybody, withChange } from '../desk/leaving';
 import type { Terminal } from '../terminal/terminal';
 import { type Board, type ClosedCard, NO_BOARD, type Spot, type Standing, findSpot } from './board';
 import { isSameName } from './workflow';
@@ -48,12 +48,24 @@ export function withTheirPlace(desk: Desk, number: number, stands: Standing): De
   return address === undefined || movedFrom === null ? after : withChange(after, address, { movedFrom: null });
 }
 
-/** Somebody has said where its card stands. None of those below it has said anything since, so it goes after none of them any more. */
-export function withLastWord(desk: Desk, number: number): Desk {
-  const main = terminalWith(desk, number);
-  const [first, ...below] = main === undefined ? [] : groupOf(desk.terminals, main);
-  return first === main ? below.reduce((now, { address, stands }) => (stands?.leads === true ? withChange(now, address, { stands: { ...stands, leads: false } }) : now), desk) : desk;
+/** All those who stand below this one, also when one of them or the card itself is leaving: it may come back. */
+function partsOf(desk: Desk, number: number): readonly Terminal[] {
+  const [all, listed] = [everybody(desk), terminalWith(desk, number)];
+  const main = listed ?? (closedWith(desk, number) === undefined ? undefined : all.find((one) => numberOf(one) === number));
+  const group = main?.group ?? null;
+  return main === undefined || group === null || (main === listed && isUnder(desk.terminals, main)) ? [] : all.filter((one) => one !== main && one.group === group);
 }
+/** The card of this one goes after those, as soon as it can. */
+export const leadersOf = (desk: Desk, number: number): readonly number[] => partsOf(desk, number).filter(({ stands }) => stands?.leads === true).map(numberOf);
+/** These have said where they work after somebody has put the card where it is, or not any more. */
+export function withLeaders(desk: Desk, numbers: readonly number[], leads: boolean): Desk {
+  return numbers.reduce((now, number) => {
+    const { address, stands } = everybody(now).find((one) => numberOf(one) === number) ?? {};
+    return address === undefined || stands?.leads === undefined || stands.leads === leads ? now : withChange(now, address, { stands: { ...stands, leads } });
+  }, desk);
+}
+/** Somebody has said where its card stands. None of those below it has said anything since, so it goes after none of them any more. */
+export const withLastWord = (desk: Desk, number: number): Desk => withLeaders(desk, leadersOf(desk, number), false);
 
 export const withoutClosed = (desk: Desk, number: number): Desk => withBoard(desk, { closed: boardOf(desk).closed.filter((one) => numberOf(one) !== number) });
 

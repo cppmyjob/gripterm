@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { type Address, type Deed, type Spot, inTheMiddle, isSameName } from '@gripterm/core';
 import type { LaneView, TerminalView } from '@gripterm/protocol';
-import { Desk } from '../desk/desk';
+import { type Answer, Desk } from '../desk/desk';
 import { Board } from './board';
 import { type Card, type Move, isAt, nameOf } from './cards';
 import { OTHER } from './columns';
@@ -156,20 +156,25 @@ export class Moves {
 
   /** `words` are asked for when it is done and the board has changed. Tells whether it is. */
   public async does(deed: Deed, words: () => string | null): Promise<boolean> {
-    const refused = await this.tries(deed);
+    const { refused, isStep = false } = await this._asks(deed);
     const said = refused ?? words();
-    this._note.set(said === null ? null : { words: said, canUndo: refused === null, at: Date.now() });
+    // When nothing has changed the last step is another one, and nobody means that.
+    this._note.set(said === null ? null : { words: said, canUndo: refused === null && isStep, at: Date.now() });
     return refused === null;
   }
 
   /** Tells why it cannot be done, for whoever says that where it belongs. */
   public async tries(deed: Deed): Promise<string | null> {
+    return (await this._asks(deed)).refused;
+  }
+
+  private async _asks(deed: Deed): Promise<Answer> {
     this._note.set(null);
     this._board.rests();
-    const { refused } = await this._desk.ask(deed);
+    const answer = await this._desk.ask(deed);
     // What has come of it stands there now, although the mouse is on its way again.
     this._board.rests();
-    return refused;
+    return answer;
   }
 
   /** The card is there at once. Tells whether it stays there. */

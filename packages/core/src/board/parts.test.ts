@@ -38,7 +38,7 @@ describe('at which stage one works that stands below another', () => {
   const opens = (words: string, over: Partial<Extract<Deed, { kind: 'open' }>> = {}, desk = deskOf([main('code', { state: { kind: 'working' } })])): string => where(does(desk, AGENT, { ...OPEN, words, ...over }), 10);
 
   it('its agent names, or the words tell that it begins with, when they begin with the command of one stage only', () => {
-    expect([opens('look at it', { at: spot('review') }), opens('/review SHOP-1'), opens('  /review'), opens('/code SHOP-1'), opens('/reviews'), opens('please /review'), opens('/review', { at: spot('fixes') }), opens('/review', { at: { workflow: 'blog', stage: 'draft' } })]).toStrictEqual(['review>', 'review>', 'review>', '-', '-', '-', 'fixes>', 'review>']);
+    expect([opens('look at it', { at: spot('review') }), opens('/review SHOP-1'), opens('  /review'), opens('/code SHOP-1'), opens('/reviews'), opens('please /review'), opens('/review', { at: spot('fixes') }), opens('/review', { at: { workflow: 'blog', stage: 'draft' } }), opens('/review', { at: null })]).toStrictEqual(['review>', 'review>', 'review>', '-', '-', '-', 'fixes>', 'review>', '-']);
   });
 
   it('nobody asks for where the person moves the cards, or where the work is in no workflow', () => {
@@ -101,6 +101,7 @@ describe('a card goes after the work', () => {
     ['the other one works in another workflow', {}, { stands: { at: { workflow: 'blog', stage: 'review' }, leads: true } }],
     ['a stage lies between where the person is asked first', {}, { stands: { at: spot('pr'), leads: true } }],
     ['the person moves the cards there', {}, {}, shop('"agentsMove":false,')],
+    ['the program of the other one is only started again, and it was done before', {}, { state: { kind: 'starting' } }],
   ])('and stays when %s', (_why, first, second, lane = shop()) => {
     expect(where(looks(deskOf([main('code', first), review(second)], [lane])))).toBe('code');
   });
@@ -113,15 +114,46 @@ describe('a card goes after the work', () => {
     const followed = looks(deskOf([main('code'), review()]));
     const back = does(followed, HERE, { kind: 'put-back', terminal: at(1) });
     expect([where(back), where(back, 2), where(looks(back))]).toStrictEqual(['code', 'review', 'code']);
-    // It is the same when the person carries it, takes a step back, or when its agent says where it is, also where it stands already.
+    // It is the same when the person carries it, or when its agent goes on with it. To name the stage where it stands already is no move.
     const [carried, undone] = [does(followed, HERE, puts(1, 'fixes')), does(does(deskOf([main('plan'), review({ state: { kind: 'idle' } })]), HERE, puts(1, 'code')), HERE, { kind: 'undo' })];
     const says = (stage: string): Desk => does(followed, AGENT, { kind: 'at-stage', terminal: at(1), stage });
-    expect([carried, says('Fixes'), says('Review')].map((desk) => [where(looks(desk)), where(desk, 2)])).toStrictEqual([['fixes', 'review'], ['fixes', 'review'], ['review', 'review']]);
-    expect([where(undone), where(undone, 2)]).toStrictEqual(['plan', 'review']);
+    expect([carried, says('Fixes'), says('Review')].map((desk) => [where(looks(desk)), where(desk, 2)])).toStrictEqual([['fixes', 'review'], ['fixes', 'review'], ['review', 'review>']]);
+    // A step that is taken back has never been.
+    expect([where(undone), where(undone, 2)]).toStrictEqual(['plan', 'review>']);
     // With new work that one leads again. Whom the person waits for is no word about that.
     const again = does(carried, AGENT, { kind: 'write', terminal: at(1), to: 2, text: 'Once more', at: spot('review') });
     const waits = does(deskOf([main('code', { state: { kind: 'working' } }), review()]), HERE, { kind: 'wait-for', terminal: at(1), who: 'PM', isOver: false });
     expect([where(again), where(waits, 2), where(hears(waits, 1, { kind: 'state', state: { kind: 'idle' } }))]).toStrictEqual(['review', 'review>', 'review']);
+  });
+
+  it('goes after the same ones again when the person has carried it by mistake, and takes that back', () => {
+    const works = deskOf([main('code', { state: { kind: 'working' } }), review(), opened(3, { at: spot('test'), leads: false })]);
+    const undone = does(does(works, HERE, puts(1, 'plan')), HERE, { kind: 'undo' });
+    expect([where(undone), where(undone, 2), where(undone, 3), where(hears(undone, 1, { kind: 'state', state: { kind: 'idle' } }))]).toStrictEqual(['code', 'review>', 'test', 'review']);
+  });
+
+  it('comes back together with the line it has gone after at once, unless its own agent has moved it since', () => {
+    const desk = deskOf([main('code'), opened(2, undefined)]);
+    const said = does(desk, HERE, puts(2, 'review'));
+    const back = does(said, HERE, { kind: 'undo' });
+    expect([where(said), where(said, 2), where(back), where(back, 2), find(back, at(1))?.movedFrom]).toStrictEqual(['review', 'review>', 'code', '-', null]);
+    const since = does(does(said, AGENT, { kind: 'at-stage', terminal: at(1), stage: 'Fixes' }), HERE, { kind: 'undo' });
+    expect([where(since), where(since, 2)]).toStrictEqual(['fixes', '-']);
+  });
+
+  it('goes after one again when the person says once more where that works. Its line stays where it is, so there is nothing to take back', () => {
+    const carried = does(looks(deskOf([main('code'), review()])), HERE, puts(1, 'fixes'));
+    const again = does(carried, HERE, puts(2, 'review'));
+    expect([where(carried, 2), where(again, 2), where(again), boardOf(again).steps.length]).toStrictEqual(['review', 'review>', 'review', 1]);
+  });
+
+  it('stays where the person has put it while its terminal was closed for a moment, or while one of the others was', () => {
+    const lets = (number: number): Deed => ({ kind: 'let-go', terminal: at(number) });
+    const brings = (number: number): Deed => ({ kind: 'bring-back', terminal: at(number) });
+    const all = (desk: Desk, ...deeds: readonly Deed[]): Desk => deeds.reduce((now, deed) => does(now, HERE, deed), desk);
+    const first = all(deskOf([main('code'), review()]), lets(1), puts(1, 'plan'), brings(1));
+    const second = all(deskOf([main('code'), review({ state: { kind: 'idle' } })]), lets(2), puts(1, 'plan'), brings(2));
+    expect([where(looks(first)), where(first, 2), where(second), where(second, 2)]).toStrictEqual(['plan', 'review', 'plan', 'review']);
   });
 
   it('is one piece of work with one card: a story of a review, the fixes and a test', () => {
@@ -150,7 +182,8 @@ describe('a card goes after the work', () => {
 
 describe('whoever is at work', () => {
   it.each<[string, Partial<Terminal>, boolean]>([
-    ['one that works', {}, true], ['one that asks for a yes', { state: { kind: 'waiting', about: null } }, true], ['one that only starts', { state: { kind: 'starting' } }, true], ['one nobody can read', { state: { kind: 'unclear' } }, true],
+    ['one that works', {}, true], ['one that asks for a yes', { state: { kind: 'waiting', about: null }, isDone: false }, true], ['one that starts with its first words', { state: { kind: 'starting' }, firstWords: 'x' }, true], ['one nobody can read', { state: { kind: 'unclear' }, isDone: false }, true],
+    ['one that was done and only starts again', { state: { kind: 'starting' } }, false], ['one whose program asks something then', { state: { kind: 'waiting', about: null } }, false], ['one that nobody can read then', { state: { kind: 'unclear' } }, false],
     ['one that has asked something', { state: { kind: 'idle' }, reason: { kind: 'asks', since: 1 } }, true], ['one that waits for a reply', { state: { kind: 'idle' }, wrote: 'asked' }, true], ['one with first words', { state: { kind: 'idle' }, firstWords: 'x' }, true],
     ['one that is to read something', { state: { kind: 'idle' }, mail: [{ from: 1, text: 'x' }] }, true], ['a command that runs before its answer', { state: { kind: 'background' } }, true],
     ['one that rests', { state: { kind: 'idle' } }, false], ['a command that runs after its answer', { state: { kind: 'background' }, expects: null }, false], ['one that has ended', { state: { kind: 'stopped', code: 0, why: null }, reason: { kind: 'asks', since: 1 } }, false], ['one that the person has stopped', { state: { kind: 'idle' }, isDone: false }, false],
@@ -172,10 +205,17 @@ describe('whoever is at work', () => {
 });
 
 it('whoever takes the place of a closed one stands where it works itself, and is a part of that work again when that is back', () => {
-  const desk = deskOf([main('code'), review({ state: { kind: 'idle' } }), opened(3, undefined, { state: { kind: 'idle' } })]);
+  const desk = deskOf([main('code'), review(), opened(3, undefined, { state: { kind: 'idle' } })]);
   const closed = does(desk, HERE, { kind: 'let-go', terminal: at(1) });
   const back = does(closed, HERE, { kind: 'bring-back', terminal: at(1) });
   expect([find(closed, at(2))?.stands, find(back, at(2))?.stands]).toStrictEqual([{ at: spot('review'), leads: true, isLent: true, trail: { since: 300 } }, { at: spot('review'), leads: true }]);
+  // Also one whose card stood somewhere else meanwhile.
+  const done = deskOf([main('pr'), review({ state: { kind: 'idle' } })]);
+  const away = does(done, HERE, { kind: 'let-go', terminal: at(1) });
+  expect([where(away, 2), where(does(away, HERE, { kind: 'bring-back', terminal: at(1) }), 2)]).toStrictEqual(['pr>', 'review>']);
+  // Its line was in the card when it was done, when nobody knew its stage, and when the card had gone to another workflow.
+  const heir = (first: Terminal, second: Terminal): Standing['at'] | undefined => find(does(deskOf([first, second]), HERE, { kind: 'let-go', terminal: at(1) }), at(2))?.stands?.at;
+  expect([heir(main('pr'), review({ state: { kind: 'idle' } })), heir(main('pr'), opened(2, undefined)), heir(main('code', { stands: { at: { workflow: 'blog', stage: 'facts' } } }), review()), heir(main('code', { stands: { at: null } }), review())]).toStrictEqual([spot('pr'), spot('pr'), { workflow: 'blog', stage: 'facts' }, null]);
   // The person has not said that it is a work of its own, so nothing is left of it.
   expect(boardOf(does(closed, HERE, { kind: 'close', terminal: at(2) })).closed.map(({ address }) => address.number)).toStrictEqual([1]);
 });

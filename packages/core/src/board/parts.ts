@@ -9,17 +9,19 @@ import { asTheirs, withStanding } from './cards';
 import { workOf } from './stages';
 import { type Workflow, asksOnTheWay, isSameName } from './workflow';
 
-const GOES_ON: ReadonlySet<TerminalState['kind']> = new Set(['starting', 'unclear', 'waiting', 'working']);
+/** Its turn goes on, or its program asks something. Nobody has anything to wait for of one that was done before its program was started again. */
+const GOES_ON: ReadonlySet<TerminalState['kind']> = new Set(['unclear', 'waiting']);
 /** Somebody has waited for its answer, and has it. What it has left running holds nobody any more. */
 const hasAnswered = ({ answers, expects = null }: Terminal): boolean => answers !== undefined && expects === null;
 /** It is about to begin a turn: with words that were sent to it, or with what it is to be told. */
 const isToBegin = ({ isCalled = false, firstWords = null, mail = [], owed = [], answered = null }: Terminal): boolean => isCalled || firstWords !== null || answered !== null || mail.some(isDue) || owed.length > 0;
 
+/** Its turn goes on, or a command runs of which it has not told yet. One that only starts has words to begin with, or nothing to do. */
+const goesOn = (terminal: Terminal): boolean => { const { state: { kind }, isDone = null } = terminal; return kind === 'working' || (GOES_ON.has(kind) && isDone !== true) || (kind === 'background' && !hasAnswered(terminal)); };
 /** This one has not come to an end yet with what it was opened for: it works, or waits for an answer, of the person or of the one who has opened it. */
 export function isAtWork(terminals: readonly Terminal[], terminal: Terminal): boolean {
-  const { state: { kind }, reason } = terminal;
-  if (kind === 'stopped') return false;
-  return GOES_ON.has(kind) || (kind === 'background' && !hasAnswered(terminal)) || reason?.kind === 'asks' || isToBegin(terminal) || waitsForAReply(terminals, terminal);
+  if (terminal.state.kind === 'stopped') return false;
+  return goesOn(terminal) || terminal.reason?.kind === 'asks' || isToBegin(terminal) || waitsForAReply(terminals, terminal);
 }
 
 const ownOf = ({ terminals }: Pick<Desk, 'terminals'>, main: Terminal): readonly Terminal[] => terminals.filter((one) => hasOpened(main, one) && isAtWork(terminals, one));

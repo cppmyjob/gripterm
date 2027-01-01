@@ -85,6 +85,9 @@ export function withTrails(before: Desk, after: Desk, now: number): Desk {
   }, after);
 }
 
+/** After it stood like this somebody has moved it, and it is where it was again. Nobody can say so of one without times. */
+export const hasLeft = ({ trail: then }: Standing, { trail: now }: Standing): boolean => then !== undefined && now !== undefined && (then.since !== now.since || then.backAt !== now.backAt);
+
 const allIn = ({ waited, last, past = [] }: Trail): readonly (readonly Waited[] | undefined)[] => [waited, last?.waited, ...past.map((one) => one.waited)];
 /** The person has waited for somebody of this name there. */
 export const isInTrail = (trail: Trail, who: string): boolean => allIn(trail).some((waited) => waited?.some((one) => isSameName(one.who, who)) === true);

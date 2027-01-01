@@ -35,12 +35,12 @@ function namedAgain({ offers, isLent }: Standing, after: Standing): Standing {
   return { ...after, ...(offers === undefined || after.awaits !== undefined ? {} : { offers }), ...(isLent === undefined ? {} : { isLent }) };
 }
 
-/** With that it has the last word about its card, and none of those it has opened leads that somewhere else. */
+/** When its card moves with that it has the last word about it, and none of those it has opened leads it somewhere else. To name the stage where it stands already is no move. */
 function goesThere(desk: Desk, { address, address: { number } }: Terminal, { lane, stands }: Work, { stage, who, now }: Named): Outcome {
-  const [before, at, said] = [withoutLeave(stands), { workflow: lane.id, stage: stage.id }, withLastWord(desk, number)];
+  const [before, at] = [withoutLeave(stands), { workflow: lane.id, stage: stage.id }];
   const after = namedByAgent(asTheirs(before, at), who, now);
-  if (!isSameSpot(stands, after)) return done(change(withStanding(said, number, after), address, { movedFrom: before, hasFollowed: false }));
-  return done(before === stands && isSameStanding(stands, after) ? said : withStanding(said, number, namedAgain(stands, after)));
+  if (!isSameSpot(stands, after)) return done(change(withStanding(withLastWord(desk, number), number, after), address, { movedFrom: before, hasFollowed: false }));
+  return done(before === stands && isSameStanding(stands, after) ? desk : withStanding(desk, number, namedAgain(stands, after)));
 }
 
 /** The agent in this terminal says at which stage it is from now on, and whom it waits for there. Past one that asks first it only asks. */

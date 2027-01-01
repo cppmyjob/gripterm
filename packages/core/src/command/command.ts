@@ -13,8 +13,8 @@ export type Author =
   | { readonly kind: 'agent'; readonly terminal: Address };
 
 export type Deed =
-  /** With an earlier conversation of this agent, and how the person has read it is called, or with a fresh one. `works` is the model somebody has chosen, `words` are what the agent begins with, it stands in the group of `under`, and its card at this stage. An agent that opens one says which `answers` it waits for, and whether it `closes` by itself when its work is done. */
-  | { readonly kind: 'open'; readonly name: string; readonly agent: string; readonly folder: string; readonly conversation?: { readonly id: string; readonly called: string } | undefined; readonly works?: Works | undefined; readonly words?: string | undefined; readonly under?: Address | undefined; readonly at?: Spot | undefined; readonly answers?: readonly string[] | undefined; readonly closes?: boolean | undefined }
+  /** With an earlier conversation of this agent, and how the person has read it is called, or with a fresh one. `works` is the model somebody has chosen, `words` are what the agent begins with, it stands in the group of `under`, and its card at this stage. For an agent null is a stage that nobody knows. It says which `answers` it waits for, and whether it `closes` by itself when its work is done. */
+  | { readonly kind: 'open'; readonly name: string; readonly agent: string; readonly folder: string; readonly conversation?: { readonly id: string; readonly called: string } | undefined; readonly works?: Works | undefined; readonly words?: string | undefined; readonly under?: Address | undefined; readonly at?: Spot | null | undefined; readonly answers?: readonly string[] | undefined; readonly closes?: boolean | undefined }
   /** Takes it off the list of folders that is offered for a new terminal. Nothing happens to the folder. */
   | { readonly kind: 'forget-folder'; readonly folder: string }
   /** Ends its program at once. */

@@ -55,10 +55,10 @@ function byWords({ stages }: Workflow, words: string): Stage | undefined {
   return all.length === 1 ? all[0] : undefined;
 }
 
-/** At which stage of its work the new one works that the agent here opens, or the one it gives new work to: as it has said, or as the first `words` for that one tell. Nothing when nobody knows. */
-export function partOf(desk: Desk, terminal: Terminal, at: Spot | undefined, words = ''): Pick<Terminal, 'stands'> {
+/** At which stage of its work the new one works that the agent here opens, or the one it gives new work to: as it has said, or as the first `words` for that one tell. Nothing when nobody knows; null is a name that no stage has, and then nobody guesses. */
+export function partOf(desk: Desk, terminal: Terminal, at: Spot | null | undefined, words = ''): Pick<Terminal, 'stands'> {
   const work = whyNoStage(desk, terminal) === null ? workOf(desk, terminal) : null;
-  if (work === null) return {};
+  if (work === null || at === null) return {};
   const { lane, workflow: { stages } } = work;
   const stage = at === undefined || !isSameName(at.workflow, lane.id) ? byWords(work.workflow, words) : stages.find(({ id }) => isSameName(id, at.stage));
   return stage === undefined ? {} : { stands: { at: { workflow: lane.id, stage: stage.id }, leads: true } };

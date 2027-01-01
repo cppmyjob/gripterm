@@ -200,12 +200,12 @@ describe('the cards of a workflow that is changed', () => {
     expect([isOpen(), document.activeElement?.closest<HTMLElement>('g-card')?.dataset.card]).toStrictEqual([false, '1']);
   });
 
-  it('one that stands there below another one counts too when its stage goes', async () => {
+  it('one that stands there below another one has no card, so its stage goes at once', async () => {
     await lay([terminal(1, { kind: 'idle' }, { group: 1 }), terminal(2, { kind: 'idle' }, { group: 1 })]);
     await layBoard([cardWith(1, 'team/code'), cardWith(2, 'team/pr')], [TEAM, BLOG]);
     await presses('g-edited-lane [aria-label="More about PR"]');
     await presses('g-edited-lane button', 'Delete this stage');
-    expect([program.deeds, row('pr').querySelector('.rest label')?.firstChild?.textContent]).toStrictEqual([[], '1 stands at \u201CPR\u201D. Where to?']);
+    expect(program.deeds).toStrictEqual([change({ what: 'drop-stage', stage: 'pr', to: null })]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type Lane, type News, type NotNow, type Terminal, type TerminalState, boardOf, find, findLeaving, inVain, keyOf, learn, obey, toClose, toCloseAtOnce, toRemember, withLanes, withNotesOf } from '@gripterm/core';
-import type { ScreenPart, Size, WordsView } from '@gripterm/protocol';
+import type { ProgramLetter, ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
 import { here } from '../system/here';
@@ -13,10 +13,7 @@ import { Teller } from './teller';
 import { Whereabouts } from './whereabouts';
 
 /** What a page is told about its command. */
-export interface Answer {
-  readonly refused: string | null;
-  readonly opened: Address | null;
-}
+export type Answer = Omit<Extract<ProgramLetter, { readonly kind: 'answer' }>, 'id' | 'kind'>;
 
 /** What a place tells about its terminal. */
 export type PlaceHears = Pick<ConstructorParameters<typeof Place>[0], 'asks' | 'learn'>;
@@ -41,6 +38,8 @@ interface World {
   readonly changed: (desk: Desk, words: readonly WordsView[]) => void;
 }
 
+/** The last step on the second desk is none of the first. */
+const hasNewStep = (before: Desk, after: Desk): boolean => { const last = boardOf(after).steps.at(-1); return last !== undefined && !boardOf(before).steps.includes(last); };
 /** Also one that is leaving: its program has to be there if it comes back. */
 const terminalOn = (desk: Desk, address: Address): Terminal | undefined => find(desk, address) ?? findLeaving(desk, address)?.terminal;
 
@@ -218,9 +217,10 @@ export class DeskKeeper {
     const outcome = this._obey(by, deed);
     const notKept = outcome.kind === 'refused' ? outcome.why : this._world.keepWorkflows(boardOf(this._desk).lanes, boardOf(outcome.desk).lanes);
     if (outcome.kind === 'refused' || notKept !== null) return { refused: notKept, opened: null };
+    const isStep = hasNewStep(this._desk, outcome.desk);
     this._become(outcome.desk);
     const [whyNot = null] = await Promise.all(outcome.effects.map(async (effect) => await this._do(effect)));
-    return { refused: outcome.but ?? whyNot, opened: outcome.opened };
+    return { refused: outcome.but ?? whyNot, opened: outcome.opened, ...(isStep ? { isStep } : {}) };
   }
 
   private _obey(by: Author, deed: Deed): ReturnType<typeof obey> {

@@ -142,6 +142,13 @@ describe('one more workflow', () => {
   });
 });
 
+it('a stage is taken away without a question when only those stand there who stand below another one: no card is left there', () => {
+  const below = { ...terminal(2, 'team/plan'), group: 1, stands: { at: { workflow: 'team', stage: 'plan' }, leads: true } };
+  const drop: Deed = { kind: 'change-workflow', workflow: 'team', change: { what: 'drop-stage', stage: 'plan', to: null } };
+  expect(lanes(done(withTerminals({ ...terminal(1, 'team/code'), group: 1 }, below), drop).desk)).toContain('team: Code PR');
+  expect(command(withTerminals(terminal(1, 'team/code'), terminal(2, 'team/plan')), drop)).toStrictEqual({ kind: 'refused', why: 'Terminals stand at this stage. Say first where they go.' });
+});
+
 describe('a workflow that is taken off the board', () => {
   const desk = does(withTerminals(terminal(1, 'team/code', 'PM'), terminal(2, 'team/plan'), terminal(3, 'blog/draft'), terminal(4, 'team/code')), { kind: 'move', terminal: at(3), before: at(1) }, { kind: 'place', terminal: at(4), at: { workflow: 'team', stage: 'code' }, before: at(1) }, { kind: 'close', terminal: at(4) });
 

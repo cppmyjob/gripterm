@@ -194,7 +194,8 @@ export type ProgramLetter =
   | BoardLetter
   /** How big things are in the window, now that somebody has come or has changed it. */
   | { readonly kind: 'settings'; readonly settings: Settings }
-  | { readonly kind: 'answer'; readonly id: string; readonly refused: string | null; readonly opened: Address | null }
+  /** `isStep` when that can be taken back now, as the last step of the person. */
+  | { readonly kind: 'answer'; readonly id: string; readonly refused: string | null; readonly opened: Address | null; readonly isStep?: true | undefined }
   | { readonly kind: 'browsed'; readonly id: string } & FolderChoice
   /** The answer to a question, or why there is none. */
   | { readonly kind: 'told'; readonly id: string; readonly refused: string | null; readonly told: Told | null }
@@ -268,7 +269,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   }),
   isBoardLetter,
   record<Extract<ProgramLetter, { kind: 'settings' }>>({ kind: word('settings'), settings: isSettings }),
-  record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address) }),
+  record<Extract<ProgramLetter, { kind: 'answer' }>>({ kind: word('answer'), id: text, refused: orNull(text), opened: orNull(address), isStep: orMissing((value): value is true => value === true) }),
   record<Extract<ProgramLetter, { kind: 'browsed' }>>({ kind: word('browsed'), id: text, folder: orNull(text), refused: orNull(text) }),
   record<Extract<ProgramLetter, { kind: 'told' }>>({ kind: word('told'), id: text, refused: orNull(text), told: orNull(isTold) }),
   errandsLetter,

@@ -109,6 +109,13 @@ it('what a person does with a card that its agent has moved, or would move, arri
   expect(readPageLetter(writeLetter({ kind: 'command', id: 'a1', deed: { kind: 'at-stage', terminal: HOME, stage: 'Code' } }))).toStrictEqual({ ok: false, why: 'unreadable' });
 });
 
+it('an answer says whether that was a step that can be taken back. A program from before says nothing of it', () => {
+  const ANSWER = { kind: 'answer', id: 'a1', refused: null, opened: null } as const;
+  const all = [ANSWER, { ...ANSWER, isStep: true as const }];
+  expect(all.map((letter) => readProgramLetter(writeLetter(letter)))).toStrictEqual(all.map((letter) => ({ ok: true, letter })));
+  expect(readProgramLetter(writeLetter({ ...ANSWER, isStep: 'yes' } as unknown as typeof ANSWER))).toStrictEqual({ ok: false, why: 'unreadable' });
+});
+
 it('what a person does on the board arrives as it was written', () => {
   const at = { workflow: 'shop', stage: 'plan' };
   const letters: readonly PageLetter[] = ([

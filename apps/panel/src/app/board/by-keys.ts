@@ -65,6 +65,8 @@ export class ByKeys {
     if (next === undefined) return;
     this._board.chosen.set(Number(next.dataset.card));
     this._board.wantsKeys.set(this._board.chosen());
+    // The mouse may lie on another one, and it is this one they want to know of.
+    this._board.kin.set(null);
   }
 
   /** One stage up or down in its lane, or one column to the side. It is seen there at once, and the program hears of it when Shift is let go. */

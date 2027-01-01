@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output } from '@angular/core';
 import { type Address, keyOf, needsThePerson } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
@@ -37,7 +37,7 @@ import { Board } from './board';
     :host(.alone.calls) button { border-color: #b65b50; }
     :host(.kin) button { border-color: var(--ink); background: var(--field); }
   `,
-  host: { '[class.alone]': 'of() !== null', '[class.calls]': 'of() !== null && calls()', '[class.kin]': 'of() !== null && board.kin() === main()', '(pointerenter)': 'board.kin.set(main())', '(pointerleave)': 'board.kin.set(null)' },
+  host: { '[class.alone]': 'of() !== null', '[class.calls]': 'of() !== null && calls()', '[class.kin]': 'of() !== null && board.kin() === main()', '(pointerenter)': 'of() !== null && board.kin.set(main())', '(pointerleave)': 'of() !== null && board.kin.set(null)' },
 })
 export class PartLine {
   public readonly terminal = input.required<TerminalView>();
@@ -56,4 +56,8 @@ export class PartLine {
   protected readonly words = computed(() => (this.calls() ? this._desk.words().get(keyOf(this.terminal().address)) ?? null : null));
 
   private readonly _desk = inject(Desk);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => { this.board.leaves(this.main()); });
+  }
 }

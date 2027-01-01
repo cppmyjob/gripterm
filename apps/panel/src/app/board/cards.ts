@@ -16,6 +16,13 @@ export interface Stand {
   readonly wish?: WishView;
   /** Its agent has put it there the last. Left out when that is not so. */
   readonly moved?: NonNullable<CardView['moved']>;
+  /** Those below it. They wait as the cards do while the mouse is on its way: a line that comes or goes makes all others move. Left out when there are none. */
+  readonly parts?: readonly Below[];
+}
+/** One that stands below another, and at which stage of which work it works; null when it has come to an end with that, or when nobody knows. */
+interface Below {
+  readonly number: number;
+  readonly at: Spot | null;
 }
 
 /** A terminal that stands in the list by itself, or first in its group; or what is left of one that was closed. */
@@ -49,28 +56,32 @@ export interface Move {
 
 const numberOf = ({ address }: { readonly address: Address }): number => address.number;
 
+/** Those below each card, by its number. */
+function partsIn(terminals: readonly TerminalView[], letter: BoardLetter | null): ReadonlyMap<number, readonly Below[]> {
+  const where = new Map((letter?.cards ?? []).map((card) => [numberOf(card), card.at]));
+  return new Map(mainsOf(terminals).map((main) => [numberOf(main), groupOf(terminals, main).slice(1).map((one) => ({ number: numberOf(one), at: one.isAtWork === true ? where.get(numberOf(one)) ?? null : null }))]));
+}
+
 /** Everybody who has a card, in the order of the board. Whoever the board has not heard of yet stands behind the others: nobody from the list may be missing here. */
 export function standsOf(terminals: readonly TerminalView[], letter: BoardLetter | null): readonly Stand[] {
-  const [mains, live] = [new Set(mainsOf(terminals).map(numberOf)), new Set(terminals.map(numberOf))];
+  const [mains, live, below] = [new Set(mainsOf(terminals).map(numberOf)), new Set(terminals.map(numberOf)), partsIn(terminals, letter)];
+  const parts = (number: number): Pick<Stand, 'parts'> => { const all = below.get(number) ?? []; return all.length === 0 ? {} : { parts: all }; };
   const told = (letter?.cards ?? []).filter((card) => mains.has(numberOf(card)) || (card.closed !== null && !live.has(numberOf(card))));
   const known = new Set(told.map(numberOf));
-  return [...told.map(({ address, at, isGone, awaits, offers, wish, moved }) => ({ number: address.number, at, isGone, awaits, ...(offers ? { offers } : {}), ...(wish === undefined ? {} : { wish }), ...(moved === undefined ? {} : { moved }) })), ...[...mains].filter((number) => !known.has(number)).map((number) => ({ number, at: null, isGone: false, awaits: [] }))];
+  return [...told.map(({ address, at, isGone, awaits, offers, wish, moved }) => ({ number: address.number, at, isGone, awaits, ...parts(address.number), ...(offers ? { offers } : {}), ...(wish === undefined ? {} : { wish }), ...(moved === undefined ? {} : { moved }) })), ...[...mains].filter((number) => !known.has(number)).map((number) => ({ number, at: null, isGone: false, awaits: [], ...parts(number) }))];
 }
 
-/** At which other stage of the same work this one works; null when it has come to an end with that, or when nobody knows. */
-function stageApart({ at }: Stand, own: Spot | null, { isAtWork = false }: TerminalView): string | null {
-  if (!isAtWork || own === null || own.workflow !== at?.workflow) return null;
-  return own.stage === at.stage ? null : own.stage;
-}
+/** At which other stage of the same work this one works. */
+const stageApart = ({ at }: Stand, own: Spot | null): string | null => (own === null || own.workflow !== at?.workflow || own.stage === at.stage ? null : own.stage);
 
-/** The same with what is known about each now. */
+/** The same with what is known about each now. Whoever has come below one meanwhile waits like a new card. */
 export function cardsOf(stands: readonly Stand[], terminals: readonly TerminalView[], letter: BoardLetter | null): readonly Card[] {
   const mains = mainsOf(terminals);
   const told = new Map((letter?.cards ?? []).map((card) => [numberOf(card), card]));
   return stands.flatMap((stand): readonly Card[] => {
     const terminal = mains.find((one) => numberOf(one) === stand.number);
     if (terminal !== undefined) {
-      const all = groupOf(terminals, terminal).slice(1).map((one) => ({ terminal: one, stage: stageApart(stand, told.get(numberOf(one))?.at ?? null, one) }));
+      const all = groupOf(terminals, terminal).slice(1).flatMap((one) => { const part = stand.parts?.find(({ number }) => number === numberOf(one)); return part === undefined ? [] : [{ terminal: one, stage: stageApart(stand, part.at) }]; });
       return [{ ...stand, address: terminal.address, terminal, closed: null, place: mains.indexOf(terminal) + 1, under: all.filter(({ stage }) => stage === null).map((one) => one.terminal), apart: all.flatMap(({ terminal: one, stage }) => (stage === null ? [] : [{ terminal: one, stage }])) }];
     }
     const card = told.get(stand.number);
@@ -93,7 +104,7 @@ export function withMove(stands: readonly Stand[], { number, at, before, who }: 
   const one = stands.find((stand) => stand.number === number);
   if (one === undefined) return stands;
   const awaits = typeof who === 'string' ? handedTo(one.awaits, who) : who === null ? [] : one.awaits;
-  const moved = { number, at, isGone: false, awaits, ...(at !== null && isAt(one, at.workflow, at.stage) ? onlyThere(one) : {}) };
+  const moved = { number, at, isGone: false, awaits, ...(one.parts === undefined ? {} : { parts: one.parts }), ...(at !== null && isAt(one, at.workflow, at.stage) ? onlyThere(one) : {}) };
   if (before === undefined || before === number) return stands.map((stand) => (stand === one ? moved : stand));
   const rest = stands.filter((stand) => stand !== one);
   const next = rest.findIndex((stand) => stand.number === before);

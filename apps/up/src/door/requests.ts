@@ -137,7 +137,7 @@ export class Requests implements Behind {
 
   public async write(by: Address, to: number | null, text: string, stage: string | null = null): Promise<Said> {
     const { at, unknown } = this._partFor(by, stage);
-    const { refused: why } = await this._world.command({ kind: 'agent', terminal: by }, { kind: 'write', terminal: by, to, text, at });
+    const { refused: why } = await this._world.command({ kind: 'agent', terminal: by }, { kind: 'write', terminal: by, to, text, at: at ?? undefined });
     return why === null ? well(this._written(by, to, unknown)) : refused(why);
   }
 
@@ -173,13 +173,13 @@ export class Requests implements Behind {
     return well(isThere(desk(), find(desk(), by)));
   }
 
-  /** Where one works that it opens or gives new work to. A wrong name holds nothing up: it is said which ones there are. */
-  private _partFor(by: Address, stage: string | null): { readonly at?: Spot; readonly unknown: string } {
+  /** Where one works that it opens or gives new work to. A wrong name holds nothing up: it is said which ones there are, and nobody guesses which was meant. */
+  private _partFor(by: Address, stage: string | null): { readonly at?: Spot | null; readonly unknown: string } {
     const desk = this._world.desk();
     const terminal = stage === null ? undefined : find(desk, by);
     const part = terminal === undefined || stage === null ? { why: null } : partNamed(desk, terminal, stage);
     if ('at' in part) return { at: part.at, unknown: '' };
-    return { unknown: part.why === null ? '' : ` At which stage it works is not noted: ${part.why}` };
+    return part.why === null ? { unknown: '' } : { at: null, unknown: ` At which stage it works is not noted: ${part.why}` };
   }
 
   /** What becomes of the words it has sent, and that it need not wait. */

@@ -42,6 +42,22 @@ it('when everything ends within that time the last thing written down is how it 
   expect([last(), count()]).toStrictEqual([[['task', 'working', NOW], ['task', 'idle', NOW]], before]);
 });
 
+it('the end of everything moves no card: whoever has gone after one of the others, because they end one after the other, is written down where they were', () => {
+  const spot = (stage: string): NonNullable<Terminal['stands']> => ({ at: { workflow: 'shop', stage } });
+  const written: Desk[] = [];
+  const settled = new Settled(deskOf({ stands: spot('review') }, WORKS), (desk) => { written.push(desk); });
+  const places = (): readonly (string | undefined)[] => [written.at(-1)?.terminals[0]?.stands?.at?.stage];
+  const followed: Partial<Terminal> = { stands: spot('test'), movedFrom: spot('review'), hasFollowed: true };
+  settled.write(deskOf(followed, over('stopped')));
+  const meanwhile = places();
+  seconds(10);
+  // That one has only ended by itself, so the other one has really moved.
+  expect([meanwhile, places()]).toStrictEqual([['review'], ['test']]);
+  // What the person does meanwhile counts at once.
+  settled.write(deskOf({ stands: spot('plan'), movedFrom: null, hasFollowed: false }, over('stopped')));
+  expect(places()).toStrictEqual(['plan']);
+});
+
 it('whoever is there for the first time is written down as they are, and whoever is gone is gone at once', () => {
   const { settled, last } = keeping(deskOf({}));
   settled.write(deskOf({}, over('stopped')));

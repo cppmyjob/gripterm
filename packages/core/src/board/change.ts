@@ -1,9 +1,10 @@
 import type { Author, Deed } from '../command/command';
 import type { Desk } from '../desk/desk';
+import { isUnder } from '../desk/groups';
 import { mayStart } from '../desk/open';
 import { type Outcome, done, refused } from '../desk/outcome';
 import type { Lane, Spot, Standing } from './board';
-import { asTheirs, boardOf, onBoard } from './cards';
+import { asTheirs, boardOf, onBoard, terminalWith } from './cards';
 import { type WorkflowChange, edited } from './edit';
 import { idFor, laneWith, withAllThere, withLane, withoutLane } from './lanes';
 import { withWorkflowStep } from './steps';
@@ -49,10 +50,10 @@ function after(stands: Standing, change: WorkflowChange, { called, now }: { read
   return change.what === 'drop-stage' && at !== null && change.to !== null && isSameName(at.stage, change.stage) ? atAnother(stands, { ...at, stage: change.to }, now) : stands;
 }
 
-/** Nobody on the board is left at a stage that is not there any more. */
+/** No card is left at a stage that is not there any more. Whoever stands below another one has none: its line goes into the card of that. */
 function leavesSomebody(desk: Desk, id: string, change: WorkflowChange): boolean {
   if (change.what !== 'drop-stage' || (change.to !== null && change.to !== change.stage)) return false;
-  return withAllThere(desk, id, (stands) => (isSameName(stands.at?.stage ?? '', change.stage) ? { at: null } : stands)).went.some(({ number }) => onBoard(desk, number) !== null);
+  return withAllThere(desk, id, (stands) => (isSameName(stands.at?.stage ?? '', change.stage) ? { at: null } : stands)).went.some(({ number }) => { const one = terminalWith(desk, number); return onBoard(desk, number) !== null && (one === undefined || !isUnder(desk.terminals, one)); });
 }
 
 /** Only a person at this computer changes what lies on its disk. */

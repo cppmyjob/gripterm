@@ -5,6 +5,8 @@ const LASTS_MS = 10_000;
 
 const isFresh = ({ state, since }: Terminal, now: number): boolean => (state.kind === 'stopped' || state.kind === 'unclear') && now - since < LASTS_MS;
 
+/** Where its card was before it went after one of those that have not ended yet: that is no move when all of them end. */
+const placeOf = ({ stands, movedFrom = null, hasFollowed = false }: Terminal): Partial<Terminal> => ({ movedFrom, hasFollowed, ...(stands === undefined ? {} : { stands }) });
 /** What its agent did, and why the person should come. The name and all that the person has written are something else. */
 const runOf = ({ state, since, reason = null, isInTurn = false, restedSince = null }: Terminal): Partial<Terminal> => ({ state, since, reason, isInTurn, restedSince });
 
@@ -27,12 +29,14 @@ export class Settled {
     this.end();
     const now = Date.now();
     const before = this._last;
+    const isEnding = desk.terminals.some((terminal) => isFresh(terminal, now));
     this._last = { ...desk, terminals: desk.terminals.map((terminal) => {
-      const was = isFresh(terminal, now) ? find(before, terminal.address) : undefined;
-      return was === undefined ? terminal : { ...terminal, ...runOf(was) };
+      const was = isEnding ? find(before, terminal.address) : undefined;
+      if (was === undefined) return terminal;
+      return { ...terminal, ...(isFresh(terminal, now) ? runOf(was) : {}), ...(terminal.hasFollowed === true ? placeOf(was) : {}) };
     }) };
     this._write(this._last);
-    if (desk.terminals.some((terminal) => isFresh(terminal, now))) this._later = setTimeout(() => { this.write(desk); }, LASTS_MS);
+    if (isEnding) this._later = setTimeout(() => { this.write(desk); }, LASTS_MS);
   }
 
   /** What has not lasted long enough by now is not written down any more. */

@@ -14,7 +14,7 @@ function working(stage: string | null, lanes: readonly Lane[] = [LANE()]): { rea
   const requests = new Requests({
     version: '1', agents: () => ['first-agent'], desk: () => desk, journal: () => undefined, learn: () => undefined, isInView: () => false, looksAt: async () => await Promise.resolve(true), withWhat: { find: async () => await Promise.resolve({ model: null, effort: null }) },
     command: async (by, deed) => {
-      const outcome = obey(desk, { by, deed }, { now: 1, agents: ['first-agent'] });
+      const outcome = obey(desk, { by, deed }, { now: 1, agents: ['first-agent'], guarded: { 'first-agent': new Set() } });
       if (outcome.kind === 'done') ({ desk } = outcome);
       return await Promise.resolve(outcome.kind === 'refused' ? { refused: outcome.why, opened: null } : { refused: outcome.but ?? null, opened: outcome.opened });
     },
@@ -43,6 +43,14 @@ describe('the stage of one that works for an agent', () => {
     await open;
     const writes = async (stage: string): Promise<readonly [string | undefined, boolean]> => { const { text } = await requests.write(at(1), 12, 'And now this', stage); return [at2(desk()), text.includes(UNKNOWN)]; };
     expect([await writes('Test'), await writes('Ship')]).toStrictEqual([['test', false], ['test', true]]);
+    // What it hears is true: after a wrong name nobody guesses by the first words either.
+    const guesses = async (stage: string | null): Promise<readonly [string | undefined, boolean]> => {
+      const wrong = working('plan', [laneOf('shop', '{"stages":["Plan","Code",{"name":"Test","say":"/test"},"PR"]}', undefined)]);
+      const said = wrong.requests.open(at(1), { ...WISH, words: '/test it', stage }, () => false);
+      await vi.advanceTimersByTimeAsync(30_000);
+      return [at2(wrong.desk()), (await said).text.includes(UNKNOWN)];
+    };
+    expect([await guesses(null), await guesses('Ship')]).toStrictEqual([['test', false], [undefined, true]]);
     vi.useRealTimers();
   });
 });

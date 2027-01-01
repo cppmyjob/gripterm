@@ -1,6 +1,6 @@
 import type { CardView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cardWith, layBoard, laneWith, stageWith } from '../testing/board';
+import { allStandAt, cardWith, layBoard, laneWith, stageWith } from '../testing/board';
 import { ALT, find, inFront, key, lay, openPage, page, root } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
 
@@ -48,6 +48,35 @@ describe('the stages show the way of one card', () => {
     expect(times()).toStrictEqual([]);
     await mouse(3, 'pointerleave');
     expect(times().length).toBe(3);
+  });
+
+  it('a line in a card is a part of that: the way stays while the mouse goes over it', async () => {
+    // The other one is the chosen one.
+    await key('Digit2', ALT);
+    await open();
+    expect(times()).toStrictEqual(['Code 20 s*']);
+    await mouse(1, 'pointerenter');
+    for (const what of ['pointerenter', 'pointerleave']) { find('g-board [data-card="1"] g-part').dispatchEvent(new PointerEvent(what)); await page.whenStable(); }
+    expect(times().length).toBe(3);
+  });
+
+  it('whoever comes back to the board sees that of the chosen one, wherever the mouse was when they have left it', async () => {
+    await open();
+    await mouse(2, 'pointerenter');
+    find('g-board [data-card="2"] .title').click();
+    await page.whenStable();
+    await key('Digit1', ALT);
+    await key('KeyA', ALT);
+    expect(times().length).toBe(3);
+  });
+
+  it('the arrows lead to the next one, and its way is shown although the mouse lies on another', async () => {
+    await open();
+    const asBefore = allStandAt((one) => ({ x: 10, y: one.dataset.card === '1' ? 200 : 50, width: 100, height: 40 }));
+    await mouse(1, 'pointerenter');
+    await key('ArrowUp');
+    expect(times()).toStrictEqual(['Code 20 s*']);
+    asBefore();
   });
 
   it('and where it stands the time goes on, also of the one it waits for just now', async () => {

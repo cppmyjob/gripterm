@@ -65,7 +65,7 @@ it('one that is let go ends in time, also while a workflow is on its way to the 
   expect([did, keeper.desk.leaving]).toStrictEqual([['run', 'close'], []]);
   expect((await keeper.command(HERE, { kind: 'bring-back', terminal })).refused).not.toBeNull();
   resolve(undefined);
-  expect([await off, did]).toStrictEqual([{ refused: null, opened: null }, ['run', 'close']]);
+  expect([await off, did]).toStrictEqual([{ refused: null, opened: null, isStep: true }, ['run', 'close']]);
 });
 
 it('one that is let go while its program is being looked for has it when it comes back', async () => {

@@ -6,7 +6,7 @@ import { NOT_HERE, type Outcome, done, refused } from '../desk/outcome';
 import { withPart } from '../desk/took-part';
 import type { Address } from '../terminal/address';
 import { type Found, type Spot, type Standing, findSpot } from './board';
-import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameSpot, isSameStanding, onBoard, terminalWith, withLastWord, withPlaceBefore, withStanding, withTheirPlace, withoutClosed } from './cards';
+import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameSpot, isSameStanding, onBoard, terminalWith, withLastWord, withLeaders, withPlaceBefore, withStanding, withTheirPlace, withoutClosed } from './cards';
 import { withCardStep } from './steps';
 import { asWho, handedTo, notWaitingFor, waitingFor } from './turn';
 import { asAllowed, isAskedFor } from './wish';
@@ -69,7 +69,9 @@ function placePart(desk: Desk, { terminal: { number }, at }: Placing): Outcome {
   const found = findSpot(boardOf(desk).lanes, at);
   if (at !== null && found === null) return refused('This stage is not there any more.');
   const stands = found === null ? { at: null } : { at: found.at, leads: true };
-  return done(isSameStanding(onBoard(desk, number)?.stands ?? { at: null }, stands) ? desk : withCardStep(desk, withStanding(desk, number, stands), number, stands));
+  // Said once more that gives it the last word again. Its line stays where it is, and so there is nothing to take back.
+  if (isSameStanding(onBoard(desk, number)?.stands ?? { at: null }, stands)) return done(withLeaders(desk, [number], true));
+  return done(withCardStep(desk, withStanding(desk, number, stands), number, stands));
 }
 
 /** The person puts a card at a stage, or in no workflow, before another one and with somebody else when they say so. */

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, output } from '@angular/core';
 import { type Address, inTheMiddle } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { AgentMark } from '../look/agent-mark';
@@ -172,6 +172,7 @@ export class CardView {
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => { this.board.leaves(this.card().number); });
     afterRenderEffect(() => {
       if (this.board.wantsKeys() !== this.card().number) return;
       this._host.querySelector<HTMLElement>('.title')?.focus({ preventScroll: true });

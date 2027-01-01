@@ -11,7 +11,7 @@ const ENTER = '\r';
 const SLIPS_FOR_MS = 700;
 
 /** `refused` is the reason, or null when it was done. */
-type Answer = Pick<Extract<ProgramLetter, { kind: 'answer' }>, 'opened' | 'refused'>;
+export type Answer = Pick<Extract<ProgramLetter, { kind: 'answer' }>, 'isStep' | 'opened' | 'refused'>;
 const NOBODY_THERE = 'Gripterm does not answer.';
 const NO_ANSWER: Answer = { refused: NOBODY_THERE, opened: null };
 const NO_CHOICE: FolderChoice = { refused: NOBODY_THERE, folder: null };

@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
-import type { BoardArrangement } from '@gripterm/core';
+import { type BoardArrangement, mainsOf } from '@gripterm/core';
 import type { BoardLetter, CardView, WorkflowView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
@@ -129,9 +129,10 @@ export class Board {
     return holderOf(card, { people: this.peopleAt(card) });
   }
 
-  /** So many stand at this stage, closed ones and those below others too. */
+  /** So many cards stand at this stage, closed ones too. Whoever stands below another one has none. */
   public standingAt(lane: string, stage: string): number {
-    return (this._letter()?.cards ?? []).filter((card) => isAt(card, lane, stage)).length;
+    const mains = new Set(mainsOf(this._desk.terminals()).map(({ address }) => address.number));
+    return (this._letter()?.cards ?? []).filter((card) => isAt(card, lane, stage) && (card.closed !== null || mains.has(card.address.number))).length;
   }
 
   /** The person is led to this card. Its lane may be folded, or may be changed just now. */
@@ -140,6 +141,11 @@ export class Board {
     this.changing.update((lane) => (lane === at?.workflow ? null : lane));
     this.chosen.set(number);
     this.wantsKeys.set(number);
+  }
+
+  /** What was under the mouse of this one is gone, and nothing says that the mouse has left it. */
+  public leaves(number: number): void {
+    this.kin.update((kin) => (kin === number ? null : kin));
   }
 
   /** The mouse is on its way. */

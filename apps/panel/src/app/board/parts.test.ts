@@ -61,6 +61,16 @@ describe('whoever works for a card at another stage', () => {
     expect([standing('code'), standing('review')]).toStrictEqual([['1'], ['task 2 for task 1']]);
   });
 
+  it('waits like the cards while the mouse is on its way: a line that comes or goes makes all others move', async () => {
+    await open([main(), part(2)], cardWith(1, 'team/code'), cardWith(2, 'team/review'));
+    find('g-board').dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+    await lay([main(), part(2, { state: { kind: 'idle' }, isAtWork: false }), part(3)]);
+    expect([standing('review'), inCard(1)]).toStrictEqual([['task 2 for task 1'], []]);
+    vi.advanceTimersByTime(3000);
+    await page.whenStable();
+    expect([standing('review'), inCard(1)]).toStrictEqual([[], ['task 2', 'task 3']]);
+  });
+
   it('calls the person there, with what it asks, and its card is warm too', async () => {
     await open([main(), part(2, ASKS), part(3, { ...ASKS, call: 2 })], cardWith(1, 'team/code'), cardWith(2, 'team/review'), cardWith(3));
     program.say({ kind: 'words', words: [{ terminal: at(2), words: 'Which account?' }, { terminal: at(3), words: 'And now?' }] });
@@ -119,6 +129,18 @@ describe('above the terminal of one that works for another', () => {
     await page.whenStable();
     await answers();
     expect([deeds(), note(), inTheTerminal()]).toStrictEqual([[{ kind: 'place', terminal: at(2), at: { workflow: 'team', stage: 'test' } }], 'task 2 works at \u201CTest\u201D Undo Alt+Z', true]);
+  });
+
+  it('a press on the stage where it stands already changes nothing, so there is nothing to take back: the last step is another one', async () => {
+    await lay([main(), part(2)]);
+    await layBoard([cardWith(1, 'team/code'), cardWith(2, 'team/review')], [TEAM, BLOG], true);
+    await second();
+    button('Review').click();
+    await page.whenStable();
+    program.answer(null, null, false);
+    await new Promise((resolve) => { setTimeout(resolve); });
+    await page.whenStable();
+    expect([deeds(), note()]).toStrictEqual([[{ kind: 'place', terminal: at(2), at: { workflow: 'team', stage: 'review' } }], 'task 2 works at \u201CReview\u201D']);
   });
 
   it('stands that of its card as long as nobody has said so, and the one in no workflow has none', async () => {
