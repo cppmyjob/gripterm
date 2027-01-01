@@ -3,7 +3,7 @@ import type { Desk } from '../desk/desk';
 import { mayStart } from '../desk/open';
 import { type Outcome, done, refused } from '../desk/outcome';
 import type { Lane, Standing } from './board';
-import { boardOf } from './cards';
+import { boardOf, onBoard } from './cards';
 import { type WorkflowChange, edited } from './edit';
 import { idFor, laneWith, withAllThere, withLane, withoutLane } from './lanes';
 import { withWorkflowStep } from './steps';
@@ -29,10 +29,10 @@ function after(stands: Standing, change: WorkflowChange): Standing {
   return { ...stands, awaits: awaits.map((one) => (isSameName(one.who, change.who) ? { ...one, who: change.name } : one)) };
 }
 
-/** Nobody is left at a stage that is not there any more. */
+/** Nobody on the board is left at a stage that is not there any more. */
 function leavesSomebody(desk: Desk, id: string, change: WorkflowChange): boolean {
   if (change.what !== 'drop-stage' || (change.to !== null && change.to !== change.stage)) return false;
-  return withAllThere(desk, id, (stands) => (isSameName(stands.at?.stage ?? '', change.stage) ? { at: null } : stands)).went.length > 0;
+  return withAllThere(desk, id, (stands) => (isSameName(stands.at?.stage ?? '', change.stage) ? { at: null } : stands)).went.some(({ number }) => onBoard(desk, number) !== null);
 }
 
 /** Only a person at this computer changes what lies on its disk. */

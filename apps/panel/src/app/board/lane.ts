@@ -8,16 +8,16 @@ import { CardView } from './card';
 import { type Card, isAt, nameOf } from './cards';
 import { OTHER, OTHER_NAME, columnFor, holderOf, inCounts, othersIn } from './columns';
 import { Carry } from './carry';
+import { EditedLane } from './edited-lane';
+import { Flows, calledAs } from './flows';
 import { Menu } from './menu';
 import { Moves } from './moves';
-import { columnsOf, leastWidth, pulled, tracksOf, usualAt } from './widths';
+import { backsOf, columnsOf, leastWidth, pulled, tracksOf, usualAt } from './widths';
 
 /** With every press of an arrow an edge goes so far. */
 const NUDGE = 16;
 /** What moves less than this was no pull. */
 const HOLDS = 3;
-/** Two lines from a stage back to an earlier one do not run into each other. */
-const LINES_APART = 4;
 
 /** An edge in the hand of the person: which one, where it was taken, and how wide all columns were then. */
 interface Pull {
@@ -36,13 +36,15 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
 @Component({
   selector: 'g-lane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardView],
+  imports: [CardView, EditedLane],
   template: `
+    @if (isChanged()) { <g-edited-lane [lane]="lane()" /> } @else {
     <header>
       <button type="button" class="fold" [attr.aria-expanded]="!isFolded()" [attr.aria-label]="(isFolded() ? 'Unfold ' : 'Fold ') + name()" (click)="board.fold(lane().id)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg></button>
       <h3>{{ name() }}</h3>
       <p>{{ counts() }}</p>
       @if (isFolded() && callers()[0]; as first) { <button type="button" class="waiting" (click)="isFirst($event) && enters.emit(first)">{{ callers().length }} {{ callers().length === 1 ? 'waits' : 'wait' }} for you</button> }
+      @if (canChange()) { <button type="button" class="quiet" [attr.aria-label]="'Edit ' + name()" title="Change its stages, the words for the agents and who takes part" (click)="isFirst($event) && flows.begin(lane())">Edit</button> }
       <button type="button" class="quiet dots" aria-haspopup="menu" [attr.aria-label]="'More for ' + name()" (click)="isFirst($event) && ask($event)">⋯</button>
     </header>
     @if (lane().wrong; as wrong) { <p class="wrong" role="alert"><strong>{{ lane().id }}.json cannot be read{{ wrong.line === null ? '' : ', line ' + wrong.line }}.</strong> {{ wrong.why }}{{ lane().workflow === null ? '' : ' The board shows it as it was before.' }}</p> }
@@ -77,8 +79,9 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
             }
           </div>
         }
-        @for (back of backs(); track back.from) { <i class="back" [style.grid-row]="back.to + ' / ' + back.from" [style.margin-left.px]="back.aside"></i> }
+        @for (back of backsOf(flow.stages); track back.from) { <i class="back" [style.grid-row]="back.to + ' / ' + back.from" [style.margin-left.px]="back.aside"></i> }
       </div>
+    }
     }
   `,
   styleUrl: './lane.css',
@@ -90,13 +93,18 @@ export class Lane {
 
   protected readonly board = inject(Board);
   protected readonly moves = inject(Moves);
+  protected readonly flows = inject(Flows);
   protected readonly isFirst = isFirst;
   protected readonly usualAt = usualAt;
+  protected readonly backsOf = backsOf;
   protected readonly nameOf = nameOf;
   protected readonly OTHER = OTHER;
   /** While somebody pulls at an edge. */
   protected readonly pull = signal<Pull | null>(null);
-  protected readonly name = computed(() => this.lane().workflow?.name ?? this.lane().id);
+  protected readonly name = computed(() => calledAs(this.lane()));
+  /** Nobody changes what nobody can read. */
+  protected readonly canChange = computed(() => this.lane().workflow !== null && this.lane().wrong === null);
+  protected readonly isChanged = computed(() => this.canChange() && this.flows.changing() === this.lane().id);
   protected readonly isFolded = computed(() => this.board.folded().has(this.lane().id));
   protected readonly cards = computed(() => this.board.cards().filter(({ at }) => at?.workflow === this.lane().id));
   /** Those who have a column beside that of the person. */
@@ -129,14 +137,6 @@ export class Lane {
     const { workflow, id } = this.lane();
     const said = (workflow?.stages ?? []).map((stage) => ({ name: stage.name, count: this.cards().filter((card) => isAt(card, id, stage.id)).length })).filter(({ count }) => count > 0);
     return said.map(({ name, count }) => `${name} ${count}`).join(' \u00B7 ') || 'No terminals here';
-  });
-  /** From each stage that goes back a line on the left up to the one it goes to. The rows of the stages begin with the second. */
-  protected readonly backs = computed(() => {
-    const stages = this.lane().workflow?.stages ?? [];
-    return stages.flatMap(({ backTo }, place) => {
-      const to = stages.findIndex(({ id }) => id === backTo);
-      return to === -1 || to >= place ? [] : [{ from: place + 2, to: to + 2 }];
-    }).map((back, count) => ({ ...back, aside: count % 2 === 0 ? 0 : LINES_APART }));
   });
 
   private readonly _carry = inject(Carry);
@@ -179,9 +179,13 @@ export class Lane {
     const [all, isKnown] = [this.board.lanes(), Object.keys(this.lane().workflow?.widths ?? {}).length > 0];
     const place = all.findIndex((one) => one.id === id);
     this._menu.ask(this.name(), [
+      { words: 'Show its file', more: `${id}.json`, act: () => { this.flows.shown.set(id); } },
+      null,
       { words: 'Move up', isOff: place === 0, act: () => { this.board.shift(id, -1); } },
       { words: 'Move down', isOff: place === all.length - 1, act: () => { this.board.shift(id, 1); } },
       { words: 'All columns as wide as usual', isOff: !isKnown, act: () => { void this.moves.pull(this.lane(), Object.fromEntries(Object.keys(this.lane().workflow?.widths ?? {}).map((column) => [column, null]))); } },
+      null,
+      { words: 'Take it off the board', more: 'its terminals stay', act: () => { void this.flows.takeOff(this.lane()); } },
     ], currentTarget as Element);
   }
 

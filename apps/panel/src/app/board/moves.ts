@@ -56,7 +56,7 @@ export class Moves {
 
   /** The person waits for this one there from now on, or not any more. */
   public async waitFor(card: Card, who: string, isOver: boolean): Promise<boolean> {
-    const isDone = await this._do({ kind: 'wait-for', terminal: card.address, who, isOver }, () => {
+    const isDone = await this.does({ kind: 'wait-for', terminal: card.address, who, isOver }, () => {
       if (this._board.find(card.number) === null) return `${nameOf(card)} is done, and leaves the board`;
       return `${nameOf(card)} ${isOver ? `does not wait for ${who} any more` : `waits for ${this._called(card, who)}`}`;
     });
@@ -101,7 +101,7 @@ export class Moves {
   }
 
   public async undo(): Promise<void> {
-    await this._do({ kind: 'undo' }, () => null);
+    await this.does({ kind: 'undo' }, () => null);
   }
 
   /** Nothing is lost with one that is free. Whatever the others are in the middle of is asked about first. */
@@ -114,19 +114,37 @@ export class Moves {
   /** It may have become free while they were asked. */
   public async end({ number, at }: Card, { name, state, address }: TerminalView): Promise<void> {
     this.asking.set(null);
-    await this._do({ kind: inTheMiddle(state) ? 'close' : 'let-go', terminal: address }, () => {
+    await this.does({ kind: inTheMiddle(state) ? 'close' : 'let-go', terminal: address }, () => {
       if (this._board.find(number) !== null) return `${name} is closed. Its card stays`;
       return this._isLast(at) ? `${name} is done, and leaves the board` : `${name} is closed`;
     });
   }
 
   public async takeOff(card: Card): Promise<void> {
-    await this._do({ kind: 'take-off', terminal: card.address }, () => `${nameOf(card)} is off the board`);
+    await this.does({ kind: 'take-off', terminal: card.address }, () => `${nameOf(card)} is off the board`);
   }
 
   /** Null is as wide as usual. */
   public async pull(lane: LaneView, widths: Readonly<Record<string, number | null>>): Promise<void> {
-    await this._do({ kind: 'change-workflow', workflow: lane.id, change: { what: 'widths', widths } }, () => null);
+    await this.does({ kind: 'change-workflow', workflow: lane.id, change: { what: 'widths', widths } }, () => null);
+  }
+
+  /** `words` are asked for when it is done and the board has changed. Tells whether it is. */
+  public async does(deed: Deed, words: () => string | null): Promise<boolean> {
+    const refused = await this.tries(deed);
+    const said = refused ?? words();
+    this._note.set(said === null ? null : { words: said, canUndo: refused === null, at: Date.now() });
+    return refused === null;
+  }
+
+  /** Tells why it cannot be done, for whoever says that where it belongs. */
+  public async tries(deed: Deed): Promise<string | null> {
+    this._note.set(null);
+    this._board.rests();
+    const { refused } = await this._desk.ask(deed);
+    // What has come of it stands there now, although the mouse is on its way again.
+    this._board.rests();
+    return refused;
   }
 
   /** The card is there at once. Tells whether it stays there. */
@@ -136,7 +154,7 @@ export class Moves {
     const move = { number, ...where };
     // A closed one goes into no workflow only by leaving the board, and the program says so.
     if (at !== null || card.closed === null) this._board.move.set(move);
-    const isDone = await this._do({ kind: 'place', terminal: card.address, at, ...(before === undefined ? {} : { before: before === null ? null : { machine, number: before } }), ...(who === undefined ? {} : { who }) }, () => {
+    const isDone = await this.does({ kind: 'place', terminal: card.address, at, ...(before === undefined ? {} : { before: before === null ? null : { machine, number: before } }), ...(who === undefined ? {} : { who }) }, () => {
       const said = this._whatHappens(card, where);
       return said === '' ? null : `${nameOf(card)} ${said}`;
     });
@@ -177,15 +195,4 @@ export class Moves {
     return at !== null && this._stages(at).at(-1)?.id === at.stage;
   }
 
-  /** `words` are asked for when it is done and the board has changed. Tells whether it is. */
-  private async _do(deed: Deed, words: () => string | null): Promise<boolean> {
-    this._note.set(null);
-    this._board.rests();
-    const { refused } = await this._desk.ask(deed);
-    // What has come of it stands there now, although the mouse is on its way again.
-    this._board.rests();
-    const said = refused ?? words();
-    this._note.set(said === null ? null : { words: said, canUndo: refused === null, at: Date.now() });
-    return refused === null;
-  }
 }

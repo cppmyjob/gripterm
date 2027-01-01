@@ -39,6 +39,12 @@ afterAll(async () => {
 });
 
 const cells = async (): Promise<readonly string[]> => await board.cells();
+/** What the last other window has changed may still be on its way. */
+async function sizesAtRest(): Promise<number> {
+  const before = await sizes();
+  await new Promise((resolve) => { setTimeout(resolve, 300); });
+  return await sizes() === before ? before : await sizesAtRest();
+}
 const note = async (): Promise<string> => await window.page.locator('g-board .note span').innerText();
 
 describe('cards on the board', () => {
@@ -159,7 +165,7 @@ describe('the terminals of the cards', () => {
 
   it('all that has given the terminal below no other size', async () => {
     // Twice the window was another one for a while.
-    const once = await sizes();
+    const once = await sizesAtRest();
     await window.page.keyboard.press('Alt+a');
     await window.page.keyboard.press('Alt+a');
     await board.carry(1, 'shop/test');

@@ -4,9 +4,10 @@ export { type Chosen, type Model, type ModelName, type Worked, type Works, asWor
 export { beginningOf, questionIn, whatRuns } from './agent/last-words';
 export { type Awaited, type Board, type ClosedCard, type Lane, NO_BOARD, type Spot, type Standing, findSpot, laneOf } from './board/board';
 export { boardOf, inOrder, withLanes } from './board/cards';
-export type { StageNow, WorkflowChange } from './board/edit';
+export { type StageNow, type WorkflowChange, edited } from './board/edit';
 export type { Wrong } from './board/json';
 export { inFolderOrder } from './board/lanes';
+export { type Left, type ReadWorkflow, readWorkflow } from './board/read';
 export { turnOf } from './board/turn';
 export { type Stage, type Workflow, asFile, isSameName } from './board/workflow';
 export type { Author, Command, Deed } from './command/command';

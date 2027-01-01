@@ -37,8 +37,9 @@ export interface Workflow {
 /** The only form of the file there is so far. */
 const VERSION = 1;
 /** More than that nobody sees at once. */
-const MOST_STAGES = 24;
-const MOST_PEOPLE = 12;
+export const MOST_STAGES = 24;
+export const MOST_PEOPLE = 12;
+const TOO_MANY = `At most ${MOST_PEOPLE} people take part.`;
 export const LONGEST_NAME = 48;
 /** What is sent to an agent from outside of its terminal is one line, and no longer than this. */
 export const LONGEST_LINE = 500;
@@ -175,7 +176,7 @@ function stagesIn(all: Located): readonly Stage[] {
 function peopleIn(all: Located): readonly string[] {
   field(all, 'people', { is: isList, as: 'a list in square brackets' }, []);
   const places = partsOf(all, 'people').map(([, place]) => place);
-  if (places.length > MOST_PEOPLE) throw unfit(`At most ${MOST_PEOPLE} people take part.`, places[MOST_PEOPLE] ?? all);
+  if (places.length > MOST_PEOPLE) throw unfit(TOO_MANY, places[MOST_PEOPLE] ?? all);
   const people = places.map((place) => nameIn(place, isText(place.value) ? place.value : '', SOMEBODY));
   eachIsOther(places, people, TWICE);
   return people;
@@ -189,14 +190,23 @@ function widthsIn(all: Located): Readonly<Record<string, number>> {
   }));
 }
 
+/** Whoever does something at a stage takes part, also when the list does not say so: nobody would see it otherwise. */
+function everybody(all: Located, people: readonly string[], stages: readonly Stage[]): readonly string[] {
+  const together = stages.flatMap((stage) => Object.keys(stage.with)).reduce((known, who) => (known.some((one) => isSameName(one, who)) ? known : [...known, who]), people);
+  if (together.length > MOST_PEOPLE) throw unfit(TOO_MANY, all.inside.get('stages') ?? all);
+  return together;
+}
+
 function checked(all: Located, called: string): Workflow {
   if (!isRecord(all.value)) throw unfit('A workflow has to be something in curly brackets, with a list called "stages" in it.', all);
   field(all, 'version', { is: (value): value is number => value === VERSION, as: `${VERSION}, or the file is from a newer Gripterm` }, VERSION);
-  const people = peopleIn(all);
+  const named = peopleIn(all);
+  const stages = stagesIn(all);
+  const people = everybody(all, named, stages);
   return {
     name: nameIn(all.inside.get('name') ?? all, field(all, 'name', A_TEXT, called.slice(0, LONGEST_NAME)), 'The name of the workflow'),
     agentsMove: field(all, 'agentsMove', YES_OR_NO, true),
-    people, widths: widthsIn(all), stages: asGiven(stagesIn(all), people),
+    people, widths: widthsIn(all), stages: asGiven(stages, people),
     more: unknownIn(all, 'version', 'name', 'agentsMove', 'people', 'widths', 'stages'),
   };
 }

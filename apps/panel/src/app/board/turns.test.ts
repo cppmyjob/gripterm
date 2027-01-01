@@ -81,7 +81,7 @@ describe('whose turn it is', () => {
     await open(away(1, 'team/plan', 'PM'), away(2, 'team/plan', 'QA', 'pm'), away(3, 'blog/draft', 'Ann'), cardWith(4));
     [...root().querySelectorAll<HTMLElement>('g-lane .fold')].at(-1)?.click();
     await page.whenStable();
-    expect([wordsIn(find('g-board .tools')), root().querySelector('.folded')?.textContent]).toStrictEqual(['Board 4 terminals, 2 workflows You wait for PM 2, QA, Ann', 'Draft 1. You wait for Ann']);
+    expect([wordsIn(find('g-board .tools')), root().querySelector('.folded')?.textContent]).toStrictEqual(['Board 4 terminals, 2 workflows You wait for PM 2, QA, Ann New workflow', 'Draft 1. You wait for Ann']);
     const been: (string | undefined)[] = [];
     for (let step = 0; step < 4; step += 1) { await press('You wait for'); been.push(document.activeElement?.closest<HTMLElement>('g-card')?.dataset.card); }
     expect(been).toStrictEqual(['2', '3', '1', '2']);

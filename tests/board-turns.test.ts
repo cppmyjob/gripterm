@@ -52,7 +52,7 @@ describe('whose turn it is', () => {
     await expect.poll(cells, SOON).toStrictEqual(['shop/plan/PM: 1', 'shop/code: 2*', 'shop/test: 3']);
     await expect.poll(note, SOON).toBe('one waits for PM');
     await expect.poll(waiting, SOON).toStrictEqual([]);
-    expect([await window.says('one'), await window.page.title(), await window.page.locator('g-board .tools button').innerText()]).toStrictEqual([{ word: 'waits for PM', words: expect.stringContaining('git init') as unknown }, 'Gripterm', 'You wait for PM']);
+    expect([await window.says('one'), await window.page.title(), await window.page.locator('g-board .tools .quiet').innerText()]).toStrictEqual([{ word: 'waits for PM', words: expect.stringContaining('git init') as unknown }, 'Gripterm', 'You wait for PM']);
     await board.carry(1, 'shop/plan');
     await expect.poll(waiting, SOON).toStrictEqual(['1 waits for you']);
     await window.page.keyboard.press('Alt+z');
@@ -100,7 +100,7 @@ describe('whose turn it is', () => {
     await page.keyboard.type('release 2');
     await page.keyboard.press('Enter');
     await expect.poll(cells, SOON).toStrictEqual(['shop/plan/PM: 1', 'shop/code: 2*', 'shop/test/*: 3']);
-    expect([await heads(), await page.locator('g-board .tools button').innerText()]).toStrictEqual([['You', 'PM', 'QA', 'Other'], 'You wait for release 2, PM']);
+    expect([await heads(), await page.locator('g-board .tools .quiet').innerText()]).toStrictEqual([['You', 'PM', 'QA', 'Other'], 'You wait for release 2, PM']);
     await board.carry(2, 'shop/code/*');
     await expect.poll(async () => await page.evaluate("document.activeElement.closest('g-naming') !== null"), SOON).toBe(true);
     await page.keyboard.press('Escape');

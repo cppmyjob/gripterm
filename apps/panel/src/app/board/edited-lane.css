@@ -1,0 +1,54 @@
+/* It stands in its lane, which has the ground and the space around it already. */
+:host { margin: 0; padding: 0; background: none; }
+header { flex-wrap: wrap; padding-left: 14px; }
+header p { flex: 1 1 170px; }
+header .main { margin-left: auto; }
+.called { flex: 0 1 260px; --of-field: 600 14px var(--text); }
+.tick { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+input[type=checkbox] { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--work); }
+
+.table { grid-template-rows: 38px repeat(var(--stages), auto); margin-top: 4px; }
+.heads { height: 38px; }
+.heads .who { display: flex; align-items: center; gap: 2px; overflow: visible; }
+:is(.heads, .box) g-field { --of-field: 600 13px var(--text); }
+.heads g-field { flex: 1; }
+.heads .quiet { flex: none; min-height: 24px; padding: 0 6px; font-size: 14px; }
+.join { min-height: 26px; padding: 0 6px; font-size: 12.5px; white-space: nowrap; }
+
+.stage { min-height: 34px; }
+.stage:not(.last)::after { display: none; }
+.box { position: relative; container-type: normal; align-items: center; gap: 4px; overflow: visible; padding: 3px 3px 3px 9px; }
+.box g-field { flex: 1; }
+.shift { flex: none; width: 22px; min-height: 24px; padding: 0; background: none; color: var(--idle); }
+.shift:hover:not(:disabled) { background: var(--pick); }
+.shift:disabled { color: #56707f; }
+.between { position: absolute; z-index: 2; top: calc(100% - 7px); left: 14px; width: 21px; min-height: 21px; padding: 0; border-radius: 50%; font-size: 14px; line-height: 1; opacity: .75; }
+.between:is(:hover, :focus-visible) { opacity: 1; }
+.plus { min-height: 26px; margin: 2px 0 0 14px; padding: 0 9px; border: 1px dashed #56707f; background: none; color: var(--dim); font-size: 12.5px; font-weight: 400; }
+.plus:hover { background: none; color: var(--ink); }
+
+.words { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 4px; }
+.saying { flex: 1 1 130px; --of-field: 12.5px var(--mono); }
+.words > button { min-height: 26px; padding: 0 8px; }
+.told { flex: 1 0 100%; margin: 0; padding-left: 8px; color: var(--dim); font-size: 12px; }
+.rest { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 4px 0 2px 2px; color: var(--idle); font-size: 13px; }
+.rest label:not(.tick) { display: flex; align-items: center; gap: 7px; }
+.rest button { min-height: 26px; }
+select { height: 26px; max-width: 190px; padding: 0 4px; border: 1px solid #56707f; border-radius: 6px; background: var(--field); color: var(--ink); font: 13px var(--text); }
+.with { display: flex; align-items: flex-start; gap: 5px; }
+.with input[type=checkbox] { margin-top: 5px; }
+.with g-field { flex: 1; }
+
+/* Too narrow for columns: each stage has its words and its people below it. */
+.table.stacked { grid-template-rows: auto repeat(var(--stages), auto); }
+.stacked .heads { position: static; display: flex; flex-wrap: wrap; grid-row: 1; height: auto; padding-bottom: 8px; }
+.stacked .heads .who { flex: 0 1 190px; }
+/* There a new one is added at the end, and goes up from there. */
+.stacked .between { display: none; }
+.stacked .heads :is(span, .own) { display: none; }
+.stacked .step { grid-template-columns: minmax(0, 1fr); padding-bottom: 8px; }
+.stacked .stage { grid-row: auto; margin-right: 0; }
+.stacked .cards { grid-column: 1; }
+.stacked .with { padding-block: 2px; }
+.stacked .with:not(:has(g-card, .stub)) { display: flex; }
+.stacked .with::before { flex: none; width: 74px; line-height: 26px; overflow: hidden; text-overflow: ellipsis; }

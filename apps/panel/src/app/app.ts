@@ -3,9 +3,11 @@ import { type Address, inTheMiddle, sameAddress } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Board } from './board/board';
 import { BoardView } from './board/board-view';
+import { Bringing } from './board/bringing';
 import { ByKeys } from './board/by-keys';
 import { CardMenu } from './board/card-menu';
 import { Carry } from './board/carry';
+import { Flows } from './board/flows';
 import { Menu } from './board/menu';
 import { Moves } from './board/moves';
 import { CONNECTION } from './connection/connection';
@@ -56,7 +58,7 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BoardView, CloseQuestion, FileMenuList, FilesPanel, Keys, LeavingOnes, NewTerminal, ScreenView, SettingsPanel, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
-  providers: [Attention, Board, ByKeys, CardMenu, Carry, Desk, Doing, Draft, Errands, FileMenu, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, UnsentOnes, WhichFile, WindowSign],
+  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, Desk, Doing, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sizes, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },

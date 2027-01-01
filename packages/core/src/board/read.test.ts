@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { asFile, workflowIn } from './workflow';
+import { readWorkflow } from './read';
+
+/** What is read, in one line for each stage: its name, ? when it may be left out, what is said, where it goes back to, who takes part, and its line. */
+function reads(text: string, called = 'notes'): readonly unknown[] {
+  const read = readWorkflow(text, called);
+  if ('wrong' in read) return [read.wrong.why, read.wrong.line];
+  const { by, workflow: { name, people, stages }, lines, left } = read;
+  return [by, name, people.join(' '), stages.map((one, place) => [
+    `${one.name}${one.optional ? '?' : ''}`, one.say, one.backTo === null ? '' : `<${one.backTo}`, Object.entries(one.with).map(([who, does]) => (does === '' ? who : `${who}=${does}`)).join('+'), `${lines[place]}`,
+  ].filter((part) => part !== '').join(' ')), ...left.map(({ words, line }) => `not: ${words} ${line}`)];
+}
+
+const ARTICLE = `---
+title: "How we work: from a ticket to a release"
+stage: 1
+---
+
+An agent makes a plan first. Here is who does what:
+
+1. This list is not it: it stands alone.
+
+## How I run it
+
+You say what you want.
+
+## 1. Plan
+
+The work begins with \`/propose\`. When something is not clear I ask the PM.
+
+## 2. Plan review
+
+For a small task you can skip this stage. If I ask, the lead reads the plan as well. The PM answers.
+
+\`\`\`
+## 3. Not a stage
+\`\`\`
+
+## 3. Code
+
+At 3 PM this can lead to trouble, so lead the way.
+
+### 1. A part of it
+
+Something small.
+
+## 4. PR
+
+A skill, \`/create-pr\`, does it. The lead merges, and then a human QA looks at it.
+
+## What is next
+
+1. More.
+2. Much more.
+`;
+
+describe('a text of any kind', () => {
+  it('an article: the headings with numbers, with the first command of each and those who take part', () => {
+    expect(reads(ARTICLE)).toStrictEqual(['the numbered headings', 'How we work', 'PM Lead QA', ['Plan /propose PM 14', 'Plan review? PM+Lead 18', 'Code 26', 'PR /create-pr Lead+QA 34']]);
+  });
+
+  it.each<[string, string, readonly unknown[]]>([
+    ['plain lines', 'Plan\nCode\n\nReview', ['the lines', 'notes', '', ['Plan 1', 'Code 2', 'Review 4']]],
+    ['arrows of any kind', 'We go\nPlan \u2192 Code -> Review => Ship > Rest and more words that make this a long line which nobody would take for the name of a stage', ['the arrows', 'notes', '', ['Plan 2', 'Code 2', 'Review 2', 'Ship 2', 'Rest and more words that make this a long line\u2026 2']]],
+    ['a list with numbers', '# Bug fix\n\n1. **Reproduce**: see it with your own eyes\n2. Find the cause\n3. Fix it - with a test\n4. Check (optional)', ['the numbered list', 'Bug fix', '', ['Reproduce 3', 'Find the cause 4', 'Fix it 5', 'Check? 6']]],
+    ['ticks with words for the agent', '- [x] Plan \u00B7 say: Write a plan into plans/ \u00B7 done: a new plan is there\n- [x] Build \u00B7 say: Carry out the plan\n- [ ] Ship', ['the list', 'notes', '', ['Plan Write a plan into plans/ 1', 'Build Carry out the plan 2', 'Ship 3']]],
+    ['any word before the number, in any language', '## \u042D\u0442\u0430\u043F 1. \u041F\u043B\u0430\u043D\n\n\u0422\u0435\u043A\u0441\u0442\n\n## \u042D\u0442\u0430\u043F 2. \u041A\u043E\u0434\n\n\u0417\u0430\u043F\u0443\u0441\u0442\u0438 `/apply`.\n\n## \u042D\u0442\u0430\u043F 3. \u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430', ['the numbered headings', 'notes', '', ['\u041F\u043B\u0430\u043D 1', '\u041A\u043E\u0434 /apply 5', '\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 9']]],
+    ['headings without numbers', '# Release\n\n## Freeze\n\nx\n\n## Test\n\nThe testers have it.\n\n## Publish\n\nz', ['the headings', 'Release', 'QA', ['Freeze 3', 'Test QA 7', 'Publish 11']]],
+    ['a fence is no list', '```\n1. a\n2. b\n```\n\nDraft\nPublish', ['the lines', 'notes', '', ['Draft 6', 'Publish 7']]],
+    ['people in a list', '1. Plan \u00B7 with: PM, DevOps\n2. Code \u00B7 say: /code\n3. Release \u00B7 with: DevOps', ['the numbered list', 'notes', 'PM DevOps', ['Plan PM+DevOps 1', 'Code /code 2', 'Release DevOps 3']]],
+    ['words that look like people', '## 1. Call\n\nAt 3 PM. This can lead to trouble, so lead the way.\n\n## 2. Send\n\nThe tester has it.', ['the numbered headings', 'notes', 'QA', ['Call 1', 'Send QA 5']]],
+    ['two with one name, and one without any', 'Plan\nplan\n\n**\nCode', ['the lines', 'notes', '', ['Plan 1', 'Code 5'], 'not: plan 2']],
+    ['numbers that do not go up are no stages', '1. One\n5. Five\n2. Two\n\n- a\n- b', ['the list', 'notes', '', ['a 5', 'b 6']]],
+  ])('%s', (_what, text, read) => {
+    expect(reads(text)).toStrictEqual(read);
+  });
+
+  it('nobody finds stages in a sentence, in nothing, or in the chapters of a book', () => {
+    const why = 'No stages found here. A stage is a line of its own, a part of a list, or a heading with a number.';
+    const book = Array.from({ length: 13 }, (_, chapter) => `## Chapter\n\n${'A long sentence that tells how it went on, and goes on and on for a while without an end. '.repeat(chapter + 1)}`).join('\n\n');
+    expect(['   ', 'This is a long text that speaks about nothing in particular and goes on and on for a while without any stage in it at all, really.', book].map((text) => reads(text))).toStrictEqual([[why, null], [why, null], [why, null]]);
+  });
+
+  it('what is too much is left out, and it is said what that is', () => {
+    const many = Array.from({ length: 26 }, (_, number) => `${number + 1}. Stage ${number + 1}`).join('\n');
+    expect(reads(many).slice(4)).toStrictEqual(['not: Stage 25 25', 'not: Stage 26 26']);
+    const read = readWorkflow(`1. Plan \u00B7 say: ${'x'.repeat(501)}\n2. Code`, 'notes');
+    expect('left' in read && [read.left.map(({ why, line }) => [why, line]), read.workflow.stages.map(({ say }) => say)]).toStrictEqual([[['An agent is told at most 500 signs.', 1]], ['', '']]);
+    const crowd = readWorkflow(`1. Plan \u00B7 with: ${Array.from({ length: 14 }, (_, number) => `P${number}`).join(', ')}\n2. Code`, 'notes');
+    expect('workflow' in crowd && [crowd.workflow.people.length, Object.keys(crowd.workflow.stages[0]?.with ?? {}).length]).toStrictEqual([12, 12]);
+  });
+});
+
+describe('JSON', () => {
+  it('as we write it is taken as it is, with everything in it', () => {
+    const own = workflowIn('{"name":"Shop","agentsMove":false,"people":["PM"],"widths":{"PM":150},"team":7,"stages":[{"id":"a","name":"Plan","say":"/propose","with":{"PM":"answers"},"colour":"red"},{"id":"b","name":"Fixes","optional":true,"backTo":"a","tooOften":3,"askMe":true}]}', 'x');
+    if ('wrong' in own) throw new Error(own.wrong.why);
+    expect(readWorkflow(`\uFEFF${asFile(own.workflow)}`, 'other')).toStrictEqual({ by: 'JSON', workflow: own.workflow, lines: [12, 21], left: [] });
+  });
+
+  it.each<[string, string, readonly unknown[]]>([
+    ['only names', '["Plan", "Code"]', ['JSON', 'notes', '', ['Plan 1', 'Code 1']]],
+    ['of another board', '{"title":"x","columns":[\n{"id":"dev","title":"Dev"},\n\n{"id":"review","name":"Review","prompt":"Review the changes","back":"dev","skip":true}]}', ['JSON', 'notes', '', ['Dev 2', 'Review? Review the changes <dev 4']]],
+    ['people in words, and in a list', '{"people":["DevOps",""],"steps":[{"name":"Plan","with":"PM, DevOps"},{"name":"Release","with":{"DevOps":"applies the template","QA":""}},{"name":"End","with":["QA"]}]}', ['JSON', 'notes', 'DevOps PM QA', ['Plan PM+DevOps 1', 'Release DevOps=applies the template+QA 1', 'End QA 1']]],
+    ['two with one name', '{"name":"Shop","stages":["Plan",\n{"name":"plan"},\n"Code"]}', ['JSON', 'Shop', '', ['Plan 1', 'Code 3'], 'not: plan 2']],
+    ['that breaks off', '{\n  "name": "Shop",\n  "stages": [\n    "Plan"\n    "Code"\n  ]\n}', ['A comma is missing before this, or a bracket is.', 5]],
+    ['without stages', '{"a":1}', ['This is JSON, but there is no list of stages in it.', null]],
+    ['with something that cannot be', '{\n  "stages": [\n    { "name": "Plan", "say": "a\\nb" }\n  ]\n}', ['What an agent is told has to be one line.', 3]],
+  ])('%s', (_what, text, read) => {
+    expect(reads(text)).toStrictEqual(read);
+  });
+});

@@ -87,6 +87,11 @@ export class Board {
     if (to >= 0 && to < order.length) this._arrange({ order: order.toSpliced(from, 1).toSpliced(to, 0, lane) });
   }
 
+  /** The lane stands above all others. */
+  public lead(lane: string): void {
+    this._arrange({ order: [lane, ...this.lanes().map(({ id }) => id).filter((id) => id !== lane)] });
+  }
+
   public find(number: number | null): Card | null {
     return this.cards().find((card) => card.number === number) ?? null;
   }

@@ -1,18 +1,23 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, output, signal } from '@angular/core';
 import type { Address } from '@gripterm/core';
 import { Desk } from '../desk/desk';
+import { bringsFiles } from '../files/carried';
 import { Keys } from '../look/this-system';
 import { Sizes } from '../settings/sizes';
 import { isFirst } from '../terminals/presses';
 import { Board } from './board';
+import { Bringing } from './bringing';
 import { ByKeys } from './by-keys';
 import { CardView } from './card';
 import { inCounts } from './columns';
 import { Carry } from './carry';
+import { Flows } from './flows';
 import { glides } from './glide';
 import { Lane } from './lane';
 import { Menu, MenuList } from './menu';
 import { Moves } from './moves';
+import { NewWorkflow } from './new-workflow';
+import { WorkflowFile } from './workflow-file';
 
 const many = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`;
 
@@ -20,10 +25,11 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
 @Component({
   selector: 'g-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardView, Keys, Lane, MenuList],
+  imports: [CardView, Keys, Lane, MenuList, NewWorkflow, WorkflowFile],
   template: `
     <div class="rolls" #rolls (scroll)="board.scrolledTo = rolls.scrollTop">
-      <div class="tools"><h2>Board</h2><p>{{ counts() }}</p>@if (awaited(); as whom) { <button type="button" class="quiet" title="From one to the next" (click)="isFirst($event) && toNextAwaited()">You wait for {{ whom }}</button> }</div>
+      <div class="tools"><h2>Board</h2><p>{{ counts() }}</p>@if (awaited(); as whom) { <button type="button" class="quiet" title="From one to the next" (click)="isFirst($event) && toNextAwaited()">You wait for {{ whom }}</button> }@if (!isBringing()) { <button type="button" class="main" title="Write its stages, paste a text that has them, or open a file" (click)="isFirst($event) && bringing.isWanted.set(true)">New workflow</button> }</div>
+      @if (isBringing()) { <g-new-workflow /> }
       @for (lane of board.lanes(); track lane.id) { <g-lane [lane]="lane" (enters)="enters.emit($event)" /> }
       <section class="loose" data-lane="" aria-label="In no workflow">
         <header><h3>In no workflow</h3><p>{{ hint() }}</p></header>
@@ -32,6 +38,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
         </ul>
       </section>
     </div>
+    @if (shown(); as lane) { <g-workflow-file [lane]="lane" /> }
     @if (carry.target()?.gap; as gap) { <i class="gap" [style.left.px]="gap.left / scale()" [style.top.px]="gap.top / scale()" [style.width.px]="gap.width / scale()" [style.height.px]="gap.height / scale()"></i> }
     @if (carry.ghost(); as ghost) { <g-card class="ghost" aria-hidden="true" [card]="ghost.card" [style.left.px]="ghost.left / scale()" [style.top.px]="ghost.top / scale()" [style.width.px]="ghost.width / scale()" /> }
     @if (moves.note(); as note) {
@@ -40,9 +47,13 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
     @if (menu.asked(); as asked) { <g-menu [asked]="asked" [scale]="scale()" /> }
   `,
   styles: `
-    :host { position: relative; display: block; min-width: 0; min-height: 0; background: var(--base); outline: 0; isolation: isolate; }
-    .rolls { height: 100%; overflow: hidden auto; padding: 0 16px 20px; scrollbar-width: thin; scrollbar-color: var(--pick) transparent; }
+    :host { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--base); outline: 0; isolation: isolate; }
+    :host(:has(g-workflow-file)) { grid-template-columns: minmax(0, 1fr) minmax(0, 380px); }
+    /* A file is let go here, and its stages come to the board. */
+    :host(.drops)::after { position: absolute; z-index: 3; inset: 0; box-shadow: inset 0 0 0 2px var(--ink); content: ''; pointer-events: none; }
+    .rolls { overflow: hidden auto; padding: 0 16px 20px; scrollbar-width: thin; scrollbar-color: var(--pick) transparent; }
     .tools { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+    .tools .main { margin-left: auto; }
     h2 { margin: 0; font: 600 16px/1.3 var(--text); }
     p { margin: 0; color: var(--dim); font-size: 13px; }
     .loose { padding: 6px 12px 8px 10px; border-radius: 10px; background: var(--side); }
@@ -61,7 +72,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
   `,
   host: {
     role: 'region', tabindex: '-1', 'aria-label': 'Board',
-    '(document:keydown)': 'pressed($event)', '(document:keyup.shift)': 'keys.letGo()', '(focusout)': 'gone($event)', '(pointermove)': 'board.moves()', '(pointerleave)': 'board.rests()',
+    '(document:keydown)': 'pressed($event)', '(document:keyup.shift)': 'keys.letGo()', '(focusout)': 'gone($event)', '[class.drops]': 'isOver()', '(dragover)': 'over($event)', '(dragleave)': 'isOver.set(false)', '(drop)': 'take($event)', '(pointermove)': 'board.moves()', '(pointerleave)': 'board.rests()',
   },
 })
 export class BoardView {
@@ -72,7 +83,14 @@ export class BoardView {
   protected readonly carry = inject(Carry);
   protected readonly menu = inject(Menu);
   protected readonly keys = inject(ByKeys);
+  protected readonly bringing = inject(Bringing);
   protected readonly isFirst = isFirst;
+  /** Without any workflow the board begins with that. */
+  protected readonly isBringing = computed(() => this.bringing.isWanted() || this.board.lanes().length === 0);
+  /** The workflow whose file is seen beside the board. */
+  protected readonly shown = computed(() => this.board.lanes().find(({ id }) => id === this._flows.shown()) ?? null);
+  /** Somebody drags a file over the board. */
+  protected readonly isOver = signal(false);
   protected readonly scale = inject(Sizes).scale;
   protected readonly loose = computed(() => this.board.cards().filter(({ at }) => at === null));
   protected readonly counts = computed(() => `${many(this._desk.terminals().length, 'terminal')}, ${many(this.board.lanes().length, 'workflow')}`);
@@ -84,6 +102,7 @@ export class BoardView {
   protected readonly awaited = computed(() => inCounts(this.board.cards()));
 
   private readonly _desk = inject(Desk);
+  private readonly _flows = inject(Flows);
 
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -115,6 +134,21 @@ export class BoardView {
   protected pressed(event: KeyboardEvent): void {
     const isHere = event.target === document.body || (event.target instanceof Node && this._host.contains(event.target));
     if (isHere && this.keys.pressed(event)) event.preventDefault();
+  }
+
+  /** Dropped on a terminal a file is its path. Here it is a workflow. */
+  protected over(event: DragEvent): void {
+    if (!bringsFiles(event)) return;
+    event.preventDefault();
+    this.isOver.set(true);
+  }
+  protected take(event: DragEvent): void {
+    this.isOver.set(false);
+    const [file] = event.dataTransfer?.files ?? [];
+    if (file === undefined) return;
+    event.preventDefault();
+    void this.bringing.open(file);
+    for (const rolls of this._host.querySelectorAll('.rolls')) rolls.scrollTop = 0;
   }
 
   /** From one card that waits for somebody to the next one, round and round. */

@@ -103,6 +103,14 @@ describe('a file nobody can take as it is says why, and in which line', () => {
     expect(workflowIn('{"stages":["Plan"]}', 'x'.repeat(60))).toMatchObject({ workflow: { name: 'x'.repeat(48) } });
   });
 
+  it('whoever does something at a stage takes part, also when nobody has written them into the list. There are at most 12 of them together', () => {
+    const stages = [{ name: 'Plan', with: { pm: 'answers', Ann: '' } }, { name: 'Code', with: { ann: 'helps' } }];
+    expect(read(file({ people: ['PM', 'QA'], stages }))).toMatchObject({ people: ['PM', 'QA', 'Ann'], stages: [{ with: { PM: 'answers', Ann: '' } }, { with: { Ann: 'helps' } }] });
+    const crowd = (count: number): readonly string[] => Array.from({ length: count }, (_, place) => `n${place}`);
+    expect([11, 12].map((count) => why(file({ people: crowd(count), stages })))).toStrictEqual([[1, 'At most 12 people take part.'], [1, 'At most 12 people take part.']]);
+    expect([9, 10].map((count) => why(file({ people: crowd(count), stages })))).toStrictEqual([null, null]);
+  });
+
   it('24 stages and 12 people are the most', () => {
     const many = (count: number): readonly string[] => Array.from({ length: count }, (_, place) => `n${place}`);
     expect([24, 25].map((count) => why(file({ stages: many(count) })))).toStrictEqual([null, [1, 'There are at most 24 stages.']]);

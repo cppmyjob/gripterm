@@ -56,7 +56,7 @@ describe('the board', () => {
     await key('KeyA', ALT);
     expect(cells(root())).toStrictEqual(['shop/code: 2 9*', 'blog/draft: 1', '-: 4']);
     expect([wordsIn(card(1)), wordsIn(card(2)), wordsIn(card(9)), wordsIn(card(4))]).toStrictEqual(['1 task 1 First Agent waits for you now Move', '2 task 2 First Agent free now Move First Agent tester free now', 'closed 9 First Agent closed 3 min ask Ann Go on Move', '3 task 4 First Agent free now Put on a stage']);
-    expect([wordsIn(find('g-board .tools')), wordsIn(find('g-lane header', 'Shop')), wordsIn(find('.loose header'))]).toStrictEqual(['Board 4 terminals, 2 workflows', 'Shop 1 terminal, 1 closed ⋯', 'In no workflow Drag one to a stage']);
+    expect([wordsIn(find('g-board .tools')), wordsIn(find('g-lane header', 'Shop')), wordsIn(find('.loose header'))]).toStrictEqual(['Board 4 terminals, 2 workflows New workflow', 'Shop 1 terminal, 1 closed Edit ⋯', 'In no workflow Drag one to a stage']);
     expect([...root().querySelectorAll('g-board .calls:not(g-state-of)')].map((one) => (one as HTMLElement).dataset.card)).toStrictEqual(['1']);
     // The one below it asks now, and its card calls.
     await lay([terminal(1), terminal(2, undefined, { group: 2 }), terminal(3, WAITS, { group: 2, name: 'tester' }), terminal(4)]);
@@ -76,7 +76,7 @@ describe('the board', () => {
     await lay([]);
     await press('Board');
     await layBoard([], []);
-    expect([wordsIn(find('g-board .rolls')), root().querySelector('g-board form')]).toStrictEqual(['Board 0 terminals, 0 workflows In no workflow There are no terminals.', null]);
+    expect([wordsIn(find('g-board .tools')), root().querySelector('g-new-workflow') !== null, wordsIn(find('g-board .loose')), root().querySelector('g-board form')]).toStrictEqual(['Board 0 terminals, 0 workflows', true, 'In no workflow There are no terminals.', null]);
     await lay([terminal(1)]);
     await layBoard([cardWith(1)], []);
     expect(find('g-board .move').textContent).toBe('Move');

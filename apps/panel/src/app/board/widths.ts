@@ -1,3 +1,4 @@
+import type { WorkflowView } from '@gripterm/protocol';
 import { OTHER, OTHER_NAME } from './columns';
 
 /** One column of a lane: the stages, the turn of the person, and that of each who takes part. */
@@ -29,6 +30,12 @@ export function tracksOf(columns: readonly Column[], widths: Readonly<Record<str
 /** A lane that has less room than this shows the cards of the others below the own ones. */
 export const leastWidth = (columns: readonly Column[]): number => PADDING + GUTTER + columns.reduce((sum, column) => sum + leastOf(column), 0);
 
+/** While it is changed: the stage with its name, the words for the agent, what each of the others does, and the button for one more of them. */
+const EDITED = { stage: 190, words: 210, each: 124, widest: 190, more: 78 };
+export const editedTracks = (people: number): string => `minmax(${EDITED.stage}px, 1fr) minmax(${EDITED.words}px, 1.5fr) ${`minmax(${EDITED.each}px, ${EDITED.widest}px) `.repeat(people)}${EDITED.more}px`;
+/** With less room than this what belongs to a stage stands below it. */
+export const leastEdited = (people: number): number => GUTTER + EDITED.stage + EDITED.words + people * EDITED.each + EDITED.more;
+
 /** The edge before the column at this place goes so far: one is wider, its neighbour narrower by as much, and neither narrower than somebody can read. `was` is how wide all of them are now. */
 export function pulled(columns: readonly Column[], place: number, by: number, was: readonly number[]): Readonly<Record<string, number>> {
   const [left, right] = [columns[place - 1], columns[place]];
@@ -36,6 +43,16 @@ export function pulled(columns: readonly Column[], place: number, by: number, wa
   const [before, after] = [was[place - 1] ?? 0, was[place] ?? 0];
   const far = Math.max(leastOf(left) - before, Math.min(by, after - leastOf(right)));
   return Object.fromEntries([[left, before + far], [right, after - far]].flatMap(([column, width]) => ((column as Column).kind === 'own' ? [] : [[(column as Column).name, Math.round(width as number)]])));
+}
+
+/** Two lines from a stage back to an earlier one do not run into each other. */
+const LINES_APART = 4;
+/** From each stage that goes back a line on the left up to the one it goes to. The rows of the stages begin with the second. */
+export function backsOf(stages: readonly Pick<WorkflowView['stages'][number], 'backTo' | 'id'>[]): readonly { readonly from: number; readonly to: number; readonly aside: number }[] {
+  return stages.flatMap(({ backTo }, place) => {
+    const to = stages.findIndex(({ id }) => id === backTo);
+    return to === -1 || to >= place ? [] : [{ from: place + 2, to: to + 2 }];
+  }).map((back, count) => ({ ...back, aside: count % 2 === 0 ? 0 : LINES_APART }));
 }
 
 /** Both columns at that edge are as wide as usual. */
