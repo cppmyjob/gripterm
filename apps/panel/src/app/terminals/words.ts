@@ -93,13 +93,14 @@ export function toHear(terminal: ToHear, passed: number): string | null {
 
 /** It was opened for some work, and that is done. */
 export const FINISHED = 'finished';
-type Said = Pick<TerminalView, 'forMs' | 'reason' | 'state'> & Partial<Pick<TerminalView, 'canGo' | 'turn'>>;
+type Said = Pick<TerminalView, 'forMs' | 'reason' | 'state'> & Partial<Pick<TerminalView, 'canGo' | 'turn' | 'waitsForIts'>>;
 
 export const namesOf = (awaits: readonly AwaitedView[]): string => NAMES.format(awaits.map(({ who }) => who));
 
 /** What the agent says of itself, in one word. Whether it works or a command it has left behind makes no difference to somebody who waits for the end. */
-function wordOf({ state, canGo = false }: Said, isAskedBelow: boolean): string {
+function wordOf({ state, canGo = false, waitsForIts = false }: Said, isAskedBelow: boolean): string {
   if (state.kind === 'background') return 'working';
+  if (waitsForIts) return 'waits for its agents';
   if (state.kind === 'idle' && canGo) return FINISHED;
   return wordsFor(state.kind === 'waiting' && isAskedBelow ? { ...state, about: null } : state);
 }

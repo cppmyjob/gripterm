@@ -26,8 +26,16 @@ export interface Card extends Stand {
   readonly closed: CardView['closed'];
   /** Its number in the list, by which the keys know it. */
   readonly place: number | null;
-  /** Those that stand below it in the list. */
+  /** Those that stand below it in the list, and have their line in the card. */
   readonly under: readonly TerminalView[];
+  /** And those who work at another stage than the card stands at: their line stands there. */
+  readonly apart: readonly Part[];
+}
+
+/** One that stands below another, and at which stage of that work it works. */
+export interface Part {
+  readonly terminal: TerminalView;
+  readonly stage: string;
 }
 
 /** Somebody puts a card somewhere: before the one with that number, at the end with null, or where it stands among the others when nothing is said. */
@@ -49,15 +57,24 @@ export function standsOf(terminals: readonly TerminalView[], letter: BoardLetter
   return [...told.map(({ address, at, isGone, awaits, offers, wish, moved }) => ({ number: address.number, at, isGone, awaits, ...(offers ? { offers } : {}), ...(wish === undefined ? {} : { wish }), ...(moved === undefined ? {} : { moved }) })), ...[...mains].filter((number) => !known.has(number)).map((number) => ({ number, at: null, isGone: false, awaits: [] }))];
 }
 
+/** At which other stage of the same work this one works; null when it has come to an end with that, or when nobody knows. */
+function stageApart({ at }: Stand, own: Spot | null, { isAtWork = false }: TerminalView): string | null {
+  if (!isAtWork || own === null || own.workflow !== at?.workflow) return null;
+  return own.stage === at.stage ? null : own.stage;
+}
+
 /** The same with what is known about each now. */
 export function cardsOf(stands: readonly Stand[], terminals: readonly TerminalView[], letter: BoardLetter | null): readonly Card[] {
   const mains = mainsOf(terminals);
   const told = new Map((letter?.cards ?? []).map((card) => [numberOf(card), card]));
   return stands.flatMap((stand): readonly Card[] => {
     const terminal = mains.find((one) => numberOf(one) === stand.number);
-    if (terminal !== undefined) return [{ ...stand, address: terminal.address, terminal, closed: null, place: mains.indexOf(terminal) + 1, under: groupOf(terminals, terminal).slice(1) }];
+    if (terminal !== undefined) {
+      const all = groupOf(terminals, terminal).slice(1).map((one) => ({ terminal: one, stage: stageApart(stand, told.get(numberOf(one))?.at ?? null, one) }));
+      return [{ ...stand, address: terminal.address, terminal, closed: null, place: mains.indexOf(terminal) + 1, under: all.filter(({ stage }) => stage === null).map((one) => one.terminal), apart: all.flatMap(({ terminal: one, stage }) => (stage === null ? [] : [{ terminal: one, stage }])) }];
+    }
     const card = told.get(stand.number);
-    return card === undefined || card.closed === null ? [] : [{ ...stand, address: card.address, terminal: null, closed: card.closed, place: null, under: [] }];
+    return card === undefined || card.closed === null ? [] : [{ ...stand, address: card.address, terminal: null, closed: card.closed, place: null, under: [], apart: [] }];
   });
 }
 
@@ -91,6 +108,8 @@ export function lanesIn(lanes: readonly LaneView[], order: readonly string[]): r
 
 /** The name of a card, whether its terminal is there or not. */
 export const nameOf = ({ terminal, closed }: Pick<Card, 'closed' | 'terminal'>): string => terminal?.name ?? closed?.name ?? '';
+/** Its terminal, and all those below it, wherever their lines stand. */
+export const allOf = ({ terminal, under, apart }: Pick<Card, 'apart' | 'terminal' | 'under'>): readonly TerminalView[] => [...(terminal === null ? [] : [terminal]), ...under, ...apart.map((one) => one.terminal)];
 /** It needs the person, or one of those below it does. */
-export const callsOf = ({ terminal, under }: Pick<Card, 'terminal' | 'under'>): boolean => [...(terminal === null ? [] : [terminal]), ...under].some((one) => needsThePerson(one));
+export const callsOf = (card: Pick<Card, 'apart' | 'terminal' | 'under'>): boolean => allOf(card).some((one) => needsThePerson(one));
 export const isAt = ({ at }: Pick<Stand, 'at'>, lane: string, stage: string): boolean => at?.workflow === lane && at.stage === stage;

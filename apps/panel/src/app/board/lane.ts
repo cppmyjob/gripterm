@@ -7,13 +7,14 @@ import { Draft } from '../terminals/draft';
 import { isFirst } from '../terminals/presses';
 import { Board } from './board';
 import { CardView } from './card';
-import { type Card, isAt, nameOf } from './cards';
+import { type Card, type Part, allOf, isAt, nameOf } from './cards';
 import { OTHER, OTHER_NAME, columnFor, holderOf, inCounts, othersIn } from './columns';
 import { Carry } from './carry';
 import { EditedLane } from './edited-lane';
 import { Flows, calledAs } from './flows';
 import { Menu } from './menu';
 import { Moves } from './moves';
+import { PartLine } from './part';
 import { backsOf, columnsOf, leastWidth, pulled, tracksOf, usualAt } from './widths';
 
 /** With every press of an arrow an edge goes so far. */
@@ -38,7 +39,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
 @Component({
   selector: 'g-lane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardView, EditedLane],
+  imports: [CardView, EditedLane, PartLine],
   template: `
     @if (isChanged()) { <g-edited-lane [lane]="lane()" /> } @else {
     <header>
@@ -71,6 +72,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
             </div>
             <ul class="cards own" data-cell="" [class.hot]="isHot(stage.id, null)" [attr.aria-label]="stage.name">
               @for (card of cardsAt(stage.id, null); track card.number) { <li><g-card [card]="card" (enters)="enters.emit($event)" /></li> }
+              @for (one of apartAt(stage.id); track one.terminal.address.number) { <li><g-part [terminal]="one.terminal" [main]="one.card.number" [of]="nameOf(one.card)" (enters)="enters.emit($event)" /></li> }
             </ul>
             @for (who of others(); track who) {
               <ul class="cards with" [attr.data-cell]="who" [attr.data-name]="called(who)" [class.hot]="isHot(stage.id, who)" [attr.aria-label]="stage.name + (who === OTHER ? ', waits for something else' : ', with ' + who)">
@@ -133,7 +135,7 @@ export class Lane {
     return `${many(this.cards().length - closed, 'terminal')}${closed === 0 ? '' : `, ${closed} closed`}`;
   });
   /** Those here who need the person, also below others. */
-  protected readonly callers = computed(() => this.cards().flatMap(({ terminal, under }) => [...(terminal === null ? [] : [terminal]), ...under]).filter((one) => needsThePerson(one)).map(({ address }) => address));
+  protected readonly callers = computed(() => this.cards().flatMap((card) => allOf(card)).filter((one) => needsThePerson(one)).map(({ address }) => address));
   /** Folded it still says where everybody is. */
   protected readonly inShort = computed(() => {
     const { workflow, id } = this.lane();
@@ -158,6 +160,11 @@ export class Lane {
 
   protected cardsAt(stage: string, who: string | null): readonly Card[] {
     return this.cards().filter((card) => isAt(card, this.lane().id, stage) && this.board.columnOf(card) === who);
+  }
+
+  /** Those who work at this stage for a card that stands at another one. It is with the person to come for them, whoever has the turn with the card. */
+  protected apartAt(stage: string): readonly (Part & { readonly card: Card })[] {
+    return this.cards().flatMap((card) => card.apart.filter((one) => one.stage === stage).map((one) => ({ ...one, card })));
   }
 
   /** Those who wait for this one too, but stand with another one. */

@@ -50,6 +50,11 @@ export class Moves {
     } else await this._put(card, where);
   }
 
+  /** One that stands below another works at this stage. Its line goes there, and the card stays. */
+  public async putPart({ address, name }: TerminalView, at: Spot): Promise<void> {
+    await this.does({ kind: 'place', terminal: address, at }, () => `${name} works at \u201C${this._board.stageOf({ at })?.name ?? at.stage}\u201D`);
+  }
+
   /** It is asked whom or what this one waits for. It stays where it is. */
   public askWhat(card: Card): void {
     this.forget();

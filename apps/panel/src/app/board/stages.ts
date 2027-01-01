@@ -5,7 +5,7 @@ import { isFirst } from '../terminals/presses';
 import { howLong } from '../terminals/words';
 import { Board } from './board';
 import { CardMenu } from './card-menu';
-import type { Card } from './cards';
+import { type Card, nameOf } from './cards';
 import { Menu } from './menu';
 import { Moves } from './moves';
 import { Naming } from './naming';
@@ -30,12 +30,12 @@ import { WishOf } from './wish';
           <span class="flow" [title]="flow.name">{{ flow.name }}</span>
           <ol>
             @for (stage of flow.stages; track stage.id; let place = $index) {
-              <li [class.far]="place < now() - 1 || place > now() + 1"><button type="button" [class.optional]="stage.optional" [attr.aria-current]="place === now() ? 'step' : null" [disabled]="isBelow()" [title]="hintFor(stage.name, place === now())" (click)="isFirst($event) && go(card, stage.id, $event)">{{ stage.name }}</button></li>
+              <li [class.far]="place < now() - 1 || place > now() + 1"><button type="button" [class.optional]="stage.optional" [attr.aria-current]="place === now() ? 'step' : null" [title]="hintFor(stage.name, place === now())" (click)="isFirst($event) && go(card, stage.id, $event)">{{ stage.name }}</button></li>
             }
           </ol>
         } @else {
           <span class="flow">{{ card.isGone ? 'Its stage is gone' : 'In no workflow' }}</span>
-          <button type="button" aria-haspopup="menu" [disabled]="isBelow()" [title]="isBelow() ? hintFor('', false) : 'To one of the workflows on the board'" (click)="isFirst($event) && ask(card, $event)">Put on a stage</button>
+          <button type="button" aria-haspopup="menu" [disabled]="isBelow()" [title]="isBelow() ? 'This one works for \u201C' + nameOf(card) + '\u201D, and that is in no workflow' : 'To one of the workflows on the board'" (click)="isFirst($event) && ask(card, $event)">Put on a stage</button>
         }
         @if (next(); as stage) { <button type="button" class="tell" [class.calls]="isReady()" [attr.aria-expanded]="unfolds() === 'wish'" title="Its agent asks to go on. Press it to say whether it may" (click)="isFirst($event) && turn(card, 'wish')">ready for {{ stage.name }}</button> }
         @if (isOffered()) { <button type="button" class="tell" [attr.aria-expanded]="unfolds() === 'offer'" title="The words of this stage for its agent" (click)="isFirst($event) && turn(card, 'offer')">Tell the agent?</button> }
@@ -54,12 +54,13 @@ import { WishOf } from './wish';
 export class Stages {
   protected readonly moves = inject(Moves);
   protected readonly isFirst = isFirst;
+  protected readonly nameOf = nameOf;
   /** The card of the terminal in front. For one that stands below another it is the card of that one: they are one piece of work. */
   protected readonly card = computed(() => this._board.find(this._desk.group()[0]?.address.number ?? null));
   protected readonly isBelow = computed(() => this._desk.group()[0] !== this._desk.chosen());
   protected readonly flow = computed(() => this._board.lanes().find(({ id }) => id === this.card()?.at?.workflow)?.workflow ?? null);
-  /** At which of the stages it is. */
-  protected readonly now = computed(() => this.flow()?.stages.findIndex(({ id }) => id === this.card()?.at?.stage) ?? -1);
+  /** At which of the stages it is. One that stands below another may work at a stage of its own; as long as nobody has said so it is where that one is. */
+  protected readonly now = computed(() => { const stage = this._own() ?? this.card()?.at?.stage; return this.flow()?.stages.findIndex(({ id }) => id === stage) ?? -1; });
   /** Those who take part, and whoever else is waited for. Null is nobody waits for them. */
   protected readonly awaited = computed(() => {
     const [awaits, people] = [this.card()?.awaits ?? [], this.flow()?.people ?? []];
@@ -86,8 +87,14 @@ export class Stages {
   private readonly _menu = inject(Menu);
   private readonly _offers = inject(Offers);
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** The stage where the terminal in front works itself for the one above it; null when nobody has said so, or when it has a card. */
+  private readonly _own = computed(() => {
+    const terminal = this._desk.chosen();
+    const at = terminal === null || !this.isBelow() ? null : this._board.partOf(terminal.address.number);
+    return at !== null && at.workflow === this.card()?.at?.workflow ? at.stage : null;
+  });
   /** Which card it is, where it stands and with whom. */
-  private readonly _stand = computed(() => { const card = this.card(); return [`${card?.number} ${card?.at?.workflow}/${card?.at?.stage}`, ...(card?.awaits ?? []).map(({ who }) => who)].join('\n'); });
+  private readonly _stand = computed(() => { const card = this.card(); return [`${card?.number} ${card?.at?.workflow}/${card?.at?.stage} ${this._own()}`, ...(card?.awaits ?? []).map(({ who }) => who)].join('\n'); });
   /** Where the person is: on the board, or in a terminal they have gone to. */
   private readonly _whereabouts = computed(() => `${this._board.isWanted()} ${this._desk.choices()}`);
 
@@ -120,12 +127,14 @@ export class Stages {
   }
 
   protected hintFor(stage: string, isHere: boolean): string {
-    if (this.isBelow()) return `This one works for \u201C${this._desk.group()[0]?.name}\u201D, and stands where that stands`;
+    if (this.isBelow()) return isHere ? `\u201C${this._desk.chosen()?.name}\u201D works at this stage` : 'Press it if it works at this one';
     return isHere ? 'It is here. Press it for all that can be done with its card' : `Press it to move the terminal to \u201C${stage}\u201D`;
   }
 
   /** To that stage, or to all that can be done with the card when it stands there already. */
   protected go(card: Card, stage: string, event: Event): void {
+    const terminal = this._desk.chosen();
+    if (this.isBelow() && terminal !== null && card.at !== null) { void this.moves.putPart(terminal, { workflow: card.at.workflow, stage }); return; }
     if (card.at === null || card.at.stage === stage) { this.ask(card, event); return; }
     this._board.wantsKeys.set(card.number);
     void this.moves.put(card, { at: { workflow: card.at.workflow, stage } });

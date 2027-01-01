@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
-import type { BoardArrangement } from '@gripterm/core';
+import type { BoardArrangement, Spot } from '@gripterm/core';
 import type { BoardLetter, WorkflowView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
@@ -34,6 +34,8 @@ export class Board {
   public readonly wantsKeys = signal<number | null>(null);
   /** The person has put a card somewhere, and the program has not heard of it yet. */
   public readonly move = signal<Move | null>(null);
+  /** The mouse is on a line that stands apart from its card, or on a card: the other one is shown with it. */
+  public readonly kin = signal<number | null>(null);
   /** They carry one now. */
   public readonly isCarrying = signal(false);
   /** So long ago the program has said all this. */
@@ -105,6 +107,11 @@ export class Board {
   /** Those who take part where this card stands. */
   public peopleAt({ at }: Pick<Card, 'at'>): readonly string[] {
     return this.lanes().find(({ id }) => id === at?.workflow)?.workflow?.people ?? [];
+  }
+
+  /** At which stage one works that stands below another; null when nobody has said so. */
+  public partOf(number: number): Spot | null {
+    return (this._letter()?.cards ?? []).find(({ address }) => address.number === number)?.at ?? null;
   }
 
   /** The stage where this card stands; null when it stands at none. */

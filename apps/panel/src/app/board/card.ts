@@ -15,6 +15,7 @@ import { Moves } from './moves';
 import { Naming } from './naming';
 import { Offer } from './offer';
 import { Offers } from './offers';
+import { PartLine } from './part';
 import { Sights } from './sights';
 import { WishOf } from './wish';
 
@@ -26,7 +27,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
 @Component({
   selector: 'g-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentMark, Awaited, FocusFirst, Naming, Offer, StateOf, WishOf],
+  imports: [AgentMark, Awaited, FocusFirst, Naming, Offer, PartLine, StateOf, WishOf],
   template: `
     <button type="button" class="title" [title]="hint()" [attr.aria-label]="label()">
       @if (card().place !== null) { <span class="no">{{ card().place }}</span> }
@@ -48,9 +49,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     @if ((isQuiet() ? note() : null) ?? words(); as asked) { <p class="words">{{ asked }}</p> }
     @if (card().under.length > 0) {
       <div class="under">
-        @for (one of card().under; track one.address.number) {
-          <button type="button" [title]="one.name + ' (t' + one.address.number + '). Press it to go into its terminal'" (click)="isFirst($event) && enters.emit(one.address)"><g-agent-mark [agent]="one.agent" /><b>{{ one.name }}</b><g-state-of [terminal]="one" [isAskedBelow]="true" /></button>
-        }
+        @for (one of card().under; track one.address.number) { <g-part [terminal]="one" [main]="card().number" [isShort]="isAway()" (enters)="enters.emit($event)" /> }
       </div>
     }
     @if (isAway()) {
@@ -62,7 +61,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     }
     @if (card().wish !== undefined) { <g-wish [card]="card()" /> }
     @if (waitsToGo(); as words) { <p class="moved">{{ words }}</p> }
-    @if (sights.isNew(card())) { <p class="moved">moved by its agent <button type="button" title="It goes back to where it was before that" (click)="isFirst($event) && moves.putBack(card())">Put back</button></p> }
+    @if (sights.isNew(card())) { <p class="moved">{{ card().moved === 'after-its-agents' ? 'went after its agents' : 'moved by its agent' }} <button type="button" title="It goes back to where it was before that" (click)="isFirst($event) && moves.putBack(card())">Put back</button></p> }
     @if (naming(); as asked) { <g-naming [asked]="asked" /> } @else if (offers.wordsFor(card()) !== null) { <g-offer [card]="card()" /> }
     @if (card().closed?.isLost) {
       <section role="group" aria-label="Its conversation is gone">
@@ -82,6 +81,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     :host { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 6px 9px 5px; border: 1px solid #2f4350; border-radius: 8px; background: var(--base); cursor: pointer; scroll-margin: 44px 0 14px; }
     :host(:hover) { border-color: #5a7585; }
     :host(.calls) { border-color: #b65b50; }
+    :host(.kin) { border-color: var(--ink); }
     :host(.on) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
     :host(:has(.title:focus-visible)) { outline: 2px solid var(--work); outline-offset: 2px; }
     :host(.lifted:not(.ghost)) { opacity: .35; }
@@ -112,9 +112,6 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     .words { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--dim); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
     /* Those that stand below it in the list: a line each. */
     .under { display: grid; margin: 3px -5px 0; padding-top: 3px; border-top: 1px solid #2a3c47; }
-    .under button { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 24px; padding: 2px 5px; background: none; font-weight: 400; text-align: left; }
-    .under button:hover { background: var(--field); }
-    .under b { flex: 1; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
     .moved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; margin: 0; color: var(--work); font-size: 12px; }
     .moved button { min-height: 22px; padding: 0 8px; font-size: 12px; }
     section { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px -4px; padding: 8px; border: 1px solid var(--bar); border-radius: 6px; background: var(--side); cursor: default; }
@@ -122,7 +119,8 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     section button { min-height: 26px; }
   `,
   host: {
-    '[attr.data-card]': 'card().number', '[class.on]': 'isChosen()', '[class.closed]': 'card().terminal === null', '[class.away]': 'isAway()', '[class.calls]': 'calls()', '[class.lifted]': 'isLifted()',
+    '[attr.data-card]': 'card().number', '[class.on]': 'isChosen()', '[class.closed]': 'card().terminal === null', '[class.away]': 'isAway()', '[class.calls]': 'calls()', '[class.lifted]': 'isLifted()', '[class.kin]': 'board.kin() === card().number && card().apart.length > 0',
+    '(pointerenter)': 'board.kin.set(card().number)', '(pointerleave)': 'board.kin.set(null)',
     '(pointerdown)': 'begins($event)', '(click)': 'press($event)', '(contextmenu)': 'ask($event)', '(focusin)': 'board.chosen.set(card().number)', '(keydown.escape)': 'keep()',
   },
 })

@@ -86,7 +86,7 @@ describe('the line above a terminal', () => {
     await key('Digit1', ALT);
     await key('Digit1', ALT);
     expect([inFront(), isAt(), strip()]).toStrictEqual(['task 2', 'Code', 'Team Plan Code Review PR Waits for PM QA \u2026']);
-    expect([...new Set(['Plan', 'Code', 'PR'].map((stage) => `${button(stage).disabled} ${button(stage).title}`))]).toStrictEqual(['true This one works for \u201Ctask 1\u201D, and stands where that stands']);
+    expect([...new Set(['Plan', 'Code', 'PR'].map((stage) => `${button(stage).disabled} ${button(stage).title}`))]).toStrictEqual(['false Press it if it works at this one', 'false \u201Ctask 2\u201D works at this stage']);
     await pressOn('QA');
     await answers();
     expect([deeds(), note(), inFront(), inTheTerminal()]).toStrictEqual([[{ kind: 'wait-for', terminal: at(1), who: 'QA', isOver: false }], 'task 1 waits for QA Undo Alt+Z', 'task 2', true]);

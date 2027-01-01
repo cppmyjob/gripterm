@@ -81,8 +81,12 @@ export class NewTerminal {
   protected readonly isBegun = this.draft.isBegun();
   /** The field where the keyboard is. The arrows go through its list. */
   protected readonly at = signal<'folder' | 'name' | 'words'>('name');
-  /** The one it can stand below, as long as that is there. */
-  protected readonly above = computed(() => { const under = this.draft.under(); return this.desk.terminals().find(({ address }) => under !== null && sameAddress(address, under)) ?? null; });
+  /** The one it can stand below, as long as that is there. At a stage it can only when that is one of the same work. */
+  protected readonly above = computed(() => {
+    const [under, at] = [this.draft.under(), this.draft.at()];
+    const first = this.desk.terminals().find(({ address }) => under !== null && sameAddress(address, under)) ?? null;
+    return at === null || first === null || this._board.find(first.address.number)?.at?.workflow === at.workflow ? first : null;
+  });
   protected readonly refused = signal<string | null>(null);
   /** Asked for, and not answered yet. A folder far away may take its time. */
   protected readonly pending = signal(false);

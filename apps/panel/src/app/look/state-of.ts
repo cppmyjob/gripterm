@@ -8,7 +8,7 @@ import { FINISHED, inOneRow, inWords } from '../terminals/words';
 @Component({
   selector: 'g-state-of',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: '<i aria-hidden="true"></i><span>{{ inOneRow(says().word) }}</span><time>{{ says().time }}</time>',
+  template: '<i aria-hidden="true"></i>@if (!isShort()) { <span>{{ inOneRow(says().word) }}</span><time>{{ says().time }}</time> }',
   styles: `
     :host { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--idle); font-size: 13px; white-space: nowrap; }
     span { overflow: hidden; text-overflow: ellipsis; }
@@ -28,12 +28,14 @@ import { FINISHED, inOneRow, inWords } from '../terminals/words';
     :host(.calls) { color: var(--wait); font-weight: 600; }
     :host(.calls) i { border: 2px solid var(--wait); background: var(--wait); }
   `,
-  host: { '[attr.data-state]': 'terminal().turn === null ? terminal().state.kind : "idle"', '[class.marked]': 'isMarked()', '[class.calls]': 'calls()', '[class.finished]': 'says().word === FINISHED' },
+  host: { '[attr.data-state]': 'terminal().turn === null ? terminal().state.kind : "idle"', '[class.marked]': 'isMarked()', '[class.calls]': 'calls()', '[class.finished]': 'says().word === FINISHED', '[attr.title]': 'isShort() ? says().word : null' },
 })
 export class StateOf {
   public readonly terminal = input.required<TerminalView>();
   /** What it asks stands below, so it is not said twice. */
   public readonly isAskedBelow = input(false);
+  /** Only the sign, where there is hardly any room. What it means the mouse tells. */
+  public readonly isShort = input(false);
 
   protected readonly FINISHED = FINISHED;
   protected readonly inOneRow = inOneRow;
