@@ -311,6 +311,12 @@ newer one on its first screen, and "Update now" is chosen already.
   (sources, `short_display_path`).
 - 0.129.0 does nothing at Ctrl with a letter while the keyboard of the person is set to a language
   without Latin letters. 0.180.0 does. The bytes that reach the console are the same.
+- **With a Russian keyboard 0.129.0 loses 15 of the 32 signs of the plain one**, written as they are:
+  `# $ & ' < > @ [ ] ^ { | } ~` and the backtick. Of 2160 pasted signs of code 1740 came, and nothing
+  said so. As events all of them come, and sooner: 2160 after 1.4 s and not 2.1, 19 440 after 11 s
+  and not 17. 0.180.0 and Claude Code lose none, and a paste takes them as long as before (2026-12-31).
+- After Enter there is no line for a moment, while it draws: for 13 ms in 1 of 7, in both versions, and
+  longer on a busy computer. Whoever looks just then takes that for words that have gone (2026-12-31).
 
 ### What it calls a conversation, 2026-12-29
 
