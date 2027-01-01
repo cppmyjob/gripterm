@@ -23,6 +23,19 @@ export interface Spot {
 export interface Awaited {
   readonly who: string;
   readonly since: number;
+  /** The agent there has named them, and the person has not. Such a one stands behind those of the person. */
+  readonly by?: 'agent';
+}
+
+/** Its agent would go on to this stage, and between lies one that nobody leaves without the person. */
+export interface Wish {
+  /** Of the same workflow. */
+  readonly stage: string;
+  readonly since: number;
+  /** Whom it would wait for there. */
+  readonly waitsFor?: string;
+  /** The person has said something to it since, so it does not call them any more. Whether it may go they have not said. */
+  readonly isKnown?: true;
 }
 
 /** Where a terminal stands on the board. */
@@ -37,6 +50,10 @@ export interface Standing {
   readonly isLent?: true;
   /** The person has put it at this stage, and its agent has not heard the words of it. They are offered, and go only when the person sends them. Nobody writes that down. */
   readonly offers?: true;
+  /** What its agent has asked the person. */
+  readonly wish?: Wish;
+  /** The person lets it go on to this stage, as it has asked to, and its agent has not heard so yet. */
+  readonly mayGo?: true;
 }
 
 /** What stays of a terminal that was closed before its work was done. */

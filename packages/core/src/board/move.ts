@@ -6,9 +6,9 @@ import { NOT_HERE, type Outcome, done, refused } from '../desk/outcome';
 import { withPart } from '../desk/took-part';
 import type { Address } from '../terminal/address';
 import { type Found, type Spot, type Standing, findSpot } from './board';
-import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameSpot, isSameStanding, onBoard, terminalWith, withPlaceBefore, withStanding, withoutClosed } from './cards';
+import { type OnBoard, asTheirs, boardOf, isDoneAt, isSameSpot, isSameStanding, onBoard, terminalWith, withPlaceBefore, withTheirPlace, withoutClosed } from './cards';
 import { withCardStep } from './steps';
-import { asWho, handedTo, notWaitingFor, waitingFor } from './turn';
+import { asWho, handedTo, namedByAgent, notWaitingFor, waitingFor } from './turn';
 
 /** The card of this terminal, when that is one of this machine. */
 const cardAt = (desk: Desk, { machine, number }: Address): OnBoard | null => (machine === desk.machine.id ? onBoard(desk, number) : null);
@@ -29,7 +29,7 @@ function withTheirs(desk: Desk, number: number): Desk {
 
 /** A closed one goes when its work is done there and nobody is waited for. */
 function moved(desk: Desk, number: number, { closed }: OnBoard, stands: Standing): Desk {
-  const there = withTheirs(withStanding(desk, number, stands), number);
+  const there = withTheirs(withTheirPlace(desk, number, stands), number);
   return closed !== null && isDoneAt(desk, stands) ? withoutClosed(there, number) : there;
 }
 
@@ -42,11 +42,16 @@ function amongOthers(desk: Desk, number: number, before: Address | null | undefi
 /** Whoever takes part where the card stands. */
 const peopleAt = (desk: Desk, at: Spot | null): readonly string[] => findSpot(boardOf(desk).lanes, at)?.workflow.people ?? [];
 
-/** With a stage come its words, when it is another one and nobody else has the turn there. Nothing but that offers them. */
+/** With a stage come its words, when it is another one and nobody else has the turn there. Nothing but that offers them. Whoever has asked to go there knows what to do. */
 function offering(before: Standing, stands: Standing, found: Found | null): Standing {
   const isOffered = isSameSpot(before, stands) ? before.offers === true : (found?.stage.say ?? '') !== '';
-  return isOffered && stands.awaits === undefined ? { ...stands, offers: true } : stands;
+  return isOffered && stands.awaits === undefined && stands.mayGo === undefined ? { ...stands, offers: true } : stands;
 }
+
+/** Its agent has asked to go just there. */
+const isAskedFor = ({ at, wish }: Standing, found: Found | null): boolean => at !== null && wish !== undefined && found !== null && isSameSpot({ at: { ...at, stage: wish.stage } }, found);
+/** So with that it may. Whom it would wait for there is waited for, unless the person wants to have the turn themselves. */
+const asAllowed = (stands: Standing, { wish }: Standing, who: string | null | undefined, now: number): Standing => ({ ...(who === null ? stands : namedByAgent(stands, wish?.waitsFor ?? null, now)), mayGo: true });
 
 type Placing = Omit<Extract<Deed, { kind: 'place' }>, 'kind'>;
 /** Where a card stands when it was put there, or why it cannot be. */
@@ -54,10 +59,11 @@ function standing(desk: Desk, card: OnBoard, { at: wanted, who }: Placing, now: 
   const found = findSpot(boardOf(desk).lanes, wanted);
   const why = whyNotThere(card, wanted, found);
   if (why !== null) return { refused: why };
+  const named = typeof who === 'string' ? asWho(who, found?.workflow.people ?? []) : { who: null };
+  if ('refused' in named) return named;
   const there = asTheirs(card.stands, found?.at ?? null);
-  if (typeof who !== 'string') return { stands: offering(card.stands, who === null ? handedTo(there, null, now) : there, found) };
-  const named = asWho(who, found?.workflow.people ?? []);
-  return 'refused' in named ? named : { stands: handedTo(there, named.who, now) };
+  const stands = who === undefined ? there : handedTo(there, named.who, now);
+  return { stands: isAskedFor(card.stands, found) ? asAllowed(stands, card.stands, who, now) : offering(card.stands, stands, found) };
 }
 
 /** The person puts a card at a stage, or in no workflow, before another one and with somebody else when they say so. */
@@ -82,6 +88,24 @@ export function waitFor(desk: Desk, { terminal, who, isOver }: Omit<Extract<Deed
   if ('refused' in named) return refused(named.refused);
   const stands = isOver ? notWaitingFor(card.stands, named.who) : waitingFor(card.stands, named.who, now);
   return done(isOver && isSameStanding(card.stands, stands) ? desk : withCardStep(desk, moved(desk, number, card, stands), number, stands));
+}
+
+/** The person lets the agent there go on to the stage it has asked for, or not yet. It may have thought better of it. */
+export function letOn(desk: Desk, { terminal, allowed }: Omit<Extract<Deed, { kind: 'let-on' }>, 'kind'>, now: number): Outcome {
+  const card = cardAt(desk, terminal);
+  if (card === null) return refused(NOT_HERE);
+  const { wish, ...stands } = card.stands;
+  if (wish === undefined || stands.at === null) return done(desk);
+  if (allowed) return place(desk, { terminal, at: { ...stands.at, stage: wish.stage } }, now);
+  return done(withCardStep(desk, moved(desk, terminal.number, card, stands), terminal.number, stands));
+}
+
+/** Its own agent has moved it, and the person wants it where it was. */
+export function putBack(desk: Desk, terminal: Address): Outcome {
+  const card = cardAt(desk, terminal);
+  if (card === null) return refused(NOT_HERE);
+  const from = terminalWith(desk, terminal.number)?.movedFrom ?? null;
+  return done(from === null ? desk : withCardStep(desk, moved(desk, terminal.number, card, from), terminal.number, from));
 }
 
 /** Only one that is closed: a terminal in the list is on the board too. Its conversation stays with its agent. */

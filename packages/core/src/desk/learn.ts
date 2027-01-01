@@ -1,6 +1,6 @@
 import type { AgentNews } from '../agent/agent';
 import type { Works } from '../agent/works';
-import { withLatest, withoutOffer } from '../board/cards';
+import { unasked, withLatest, withWordTo } from '../board/cards';
 import { withRevived } from '../board/go-on';
 import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
@@ -130,7 +130,7 @@ function learnConversation(desk: Desk, terminal: Terminal, { id, continues = fal
   const { address, conversation } = terminal;
   if (conversation?.id === id) return desk;
   const leaves = byThePerson && leavesFor(terminal, id);
-  return change(leaves ? withoutWaiting(desk, address.number) : desk, address, { ...(leavesFor(terminal, id) ? comingFrom(terminal) : {}), conversation: numbered(terminal, id, isOld), ...(leaves ? { ...withoutTurn(terminal), ...NOTHING_SAID, ...apart(terminal) } : {}), ...spokenIn(terminal, isOld), ...writtenFor(terminal, id, continues) });
+  return change(leaves ? withoutWaiting(desk, address.number) : desk, address, { ...(leavesFor(terminal, id) ? comingFrom(terminal) : {}), conversation: numbered(terminal, id, isOld), ...(leaves ? { ...withoutTurn(terminal), ...NOTHING_SAID, ...apart(terminal), ...unasked(terminal) } : {}), ...spokenIn(terminal, isOld), ...writtenFor(terminal, id, continues) });
 }
 
 function learnNames(desk: Desk, terminal: Terminal, news: NewsOfNames): Desk {
@@ -156,7 +156,7 @@ function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns, now: numb
   if (news.kind === 'looked' && terminal.state.kind === 'starting') return desk;
   const difference = { ...learnTurn(terminal, news), ...doneAfter(terminal, news), ...(news.kind === 'answered' ? withThePerson(terminal) : {}), ...(news.kind === 'turn-over' && news.how !== 'shortened' ? withUnread(terminal) : {}) };
   const after = Object.keys(difference).length === 0 ? desk : change(desk, terminal.address, difference);
-  return news.kind === 'answered' ? sendHeld(withoutOffer(after, terminal.address.number), terminal) : after;
+  return news.kind === 'answered' ? sendHeld(withWordTo(after, terminal.address.number), terminal) : after;
 }
 
 const isAboutTellings = (news: News): news is NewsOfTellings => news.kind === 'heard' || news.kind === 'no-turn' || news.kind === 'told';

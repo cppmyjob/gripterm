@@ -31,7 +31,7 @@ const awaited = ({ awaits = [] }: Partial<Standing> = {}): string => awaits.map(
 function says(desk: Desk, number = 1): string {
   const found = one(desk, number);
   if (found === undefined) return 'gone';
-  const [turn, reason] = [turnOf(desk.terminals, found), whyCome(desk.terminals, found)];
+  const [turn, reason] = [turnOf(desk, found), whyCome(desk, found)];
   const shown = { ...found, reason, turn };
   expect(callsSince(shown) !== null).toBe(needsThePerson(shown) || reasonShown(shown) !== null);
   if (turn !== null) return `waits for ${turn.map(({ who }) => who).join(' and ')}`;

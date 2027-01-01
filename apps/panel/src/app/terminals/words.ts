@@ -40,7 +40,7 @@ export function wordsFor(state: TerminalState): string {
   }
 }
 
-const WHY: Readonly<Record<ReasonView['kind'], string>> = { asks: 'asks you', 'writes-on': 'asks you', unseen: 'not seen yet', 'cut-off': 'was cut off at work', 'command-cut-off': 'its command was cut off' };
+const WHY: Readonly<Record<Exclude<ReasonView['kind'], 'ready'>, string>> = { asks: 'asks you', 'writes-on': 'asks you', unseen: 'not seen yet', 'cut-off': 'was cut off at work', 'command-cut-off': 'its command was cut off' };
 
 /** By the calendar: also what was asked shortly before midnight was asked yesterday. */
 function isYesterday(at: number, now: number): boolean {
@@ -59,7 +59,7 @@ export const inOneRow = (word: string): string => IN_ONE_ROW[word] ?? word;
 /** Of what it was started with. The person may have changed it there since, and nobody looks after that before the next start. */
 export const startedWith = ({ works }: Pick<TerminalView, 'works'>): string => (works === null ? '' : `Started with ${works}`);
 
-type ToHear = Pick<TerminalView, 'forMs' | 'hears' | 'mail' | 'owed' | 'state'>;
+type ToHear = Pick<TerminalView, 'forMs' | 'hears' | 'mail' | 'mayGo' | 'owed' | 'state'>;
 type WhenHeard = NonNullable<TerminalView['hears']> | 'after-its-start';
 const WHEN: Readonly<Record<WhenHeard, string>> = {
   'after-its-turn': 'Its agent hears of it when its turn is over',
@@ -80,20 +80,21 @@ function whenHeard({ hears, state, forMs }: ToHear, passed: number): WhenHeard {
 /** When this one hears of what others have to say to it. */
 export const whenItHears = (terminal: ToHear, passed: number): string => WHEN[whenHeard(terminal, passed)];
 
+const NAMES = new Intl.ListFormat('en');
 const many = (count: number, what: string): readonly string[] => (count === 0 ? [] : [`${count} ${what}${count === 1 ? '' : 's'}`]);
-/** What others have to say to this one, for the list; null when there is nothing. That one of them has stopped without an answer is a message too. */
+/** What others have to say to this one, for the list, and that the person lets it go on; null when there is nothing. That one of them has stopped without an answer is a message too. */
 export function toHear(terminal: ToHear, passed: number): string | null {
-  const { owed, mail, hears } = terminal;
-  const [all, answers] = [owed.length + mail.length, owed.filter(({ answer }) => answer !== null).length];
+  const { owed, mail, hears, mayGo = false } = terminal;
+  const [messages, answers] = [owed.length + mail.length, owed.filter(({ answer }) => answer !== null).length];
+  const all = messages + (mayGo ? 1 : 0);
   const [one, several] = UNTIL[whenHeard(terminal, passed)];
-  return hears === null ? null : `${[...many(answers, 'answer'), ...many(all - answers, 'message')].join(' and ')} ${all === 1 ? one : several}`;
+  return hears === null ? null : `${NAMES.format([...(mayGo ? ['\u201CAllow\u201D'] : []), ...many(answers, 'answer'), ...many(messages - answers, 'message')])} ${all === 1 ? one : several}`;
 }
 
 /** It was opened for some work, and that is done. */
 export const FINISHED = 'finished';
 type Said = Pick<TerminalView, 'forMs' | 'reason' | 'state'> & Partial<Pick<TerminalView, 'canGo' | 'turn'>>;
 
-const NAMES = new Intl.ListFormat('en');
 export const namesOf = (awaits: readonly AwaitedView[]): string => NAMES.format(awaits.map(({ who }) => who));
 
 /** What the agent says of itself, in one word. Whether it works or a command it has left behind makes no difference to somebody who waits for the end. */
@@ -103,14 +104,18 @@ function wordOf({ state, canGo = false }: Said, isAskedBelow: boolean): string {
   return wordsFor(state.kind === 'waiting' && isAskedBelow ? { ...state, about: null } : state);
 }
 
+/** Why the person should come there, in a few words. It has been so for `ms`. */
+function whyOf({ kind, isEarlier, stage }: ReasonView, ms: number, now: number): string {
+  if (kind === 'ready') return `ready for ${stage ?? 'the next stage'}`;
+  if (kind !== 'asks' || !isEarlier) return WHY[kind];
+  return isYesterday(now - ms, now) ? 'asked you yesterday' : 'asked you earlier';
+}
+
 /** What stands beside a name: whom the person waits for there, why they should come, or what the agent says of itself; and for how long that has been so. What it asks may stand below that, and then it is not said twice. */
 export function inWords(terminal: Said, { now, passed }: { readonly now: number; readonly passed: number }, isAskedBelow = false): { readonly word: string; readonly time: string } {
   const { turn = null } = terminal;
   if (turn !== null) return { word: `waits for ${namesOf(turn)}`, time: howLong(Math.max(...turn.map(({ forMs }) => forMs)) + passed) };
   const why = reasonShown(terminal);
   const ms = (why?.forMs ?? terminal.forMs) + passed;
-  const time = howLong(ms);
-  if (why === null) return { word: wordOf(terminal, isAskedBelow), time };
-  if (why.kind !== 'asks' || !why.isEarlier) return { word: WHY[why.kind], time };
-  return { word: isYesterday(now - ms, now) ? 'asked you yesterday' : 'asked you earlier', time };
+  return { word: why === null ? wordOf(terminal, isAskedBelow) : whyOf(why, ms, now), time: howLong(ms) };
 }

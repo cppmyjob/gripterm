@@ -94,3 +94,8 @@ describe('a question nobody will answer', () => {
     expect(program.deeds).toStrictEqual([]);
   });
 });
+
+it('whoever is ready for the next stage has no such button: to take the mark off would be no answer', async () => {
+  await lay([terminal(1, { kind: 'idle' }, { reason: { kind: 'ready', stage: 'PR', isEarlier: false, forMs: 0 }, call: 1 })]);
+  expect([find('g-terminal-list .state').textContent, root().querySelector('g-terminal-list .offer')]).toStrictEqual(['ready for PR', null]);
+});

@@ -8,6 +8,8 @@ const AT_REST: ReadonlySet<TerminalState['kind']> = new Set(['background', 'idle
 export interface Telling {
   readonly news: Owed | null;
   readonly mail: readonly Message[];
+  /** The person lets it go on to the stage it has asked for. That is told first, and by itself. */
+  readonly mayGo?: true;
 }
 
 /** Of the person: begun in its line, or given to it for its start. */
@@ -18,7 +20,8 @@ const isUntouched = ({ isDone = null, conversation }: Terminal): boolean => isDo
 const isAReply = ({ wrote, origin }: Terminal, { news, mail }: Telling): boolean => wrote === 'asked' && news === null && mail.every(({ from }) => origin?.by === 'agent' && from === origin.number);
 
 /** What there is to tell it, whatever it does now; null when there is nothing. */
-function dueOf({ owed = [], mail = [] }: Terminal): Telling | null {
+function dueOf({ owed = [], mail = [], stands }: Terminal): Telling | null {
+  if (stands?.mayGo === true) return { news: null, mail: [], mayGo: true };
   const [news = null] = owed;
   const what = { news, mail: mail.filter(isDue) };
   return news === null && what.mail.length === 0 ? null : what;
@@ -30,11 +33,14 @@ const hasEnded = (terminal: Terminal, { news }: Telling): boolean => terminal.is
 /**
  * What this one can be told now; null when there is nothing, or when it has to wait. An agent
  * takes what stands in its line for the words of the person. So nothing is put there while it
- * may have asked them something, or while their own words are there.
+ * may have asked them something, or while their own words are there. That it may go on is the
+ * answer to what it has asked, however its turn has ended.
  */
 export function toTell(terminal: Terminal): Telling | null {
   const what = dueOf(terminal);
-  if (what === null || !AT_REST.has(terminal.state.kind) || holdsWords(terminal) || !hasEnded(terminal, what)) return null;
+  if (what === null || !AT_REST.has(terminal.state.kind) || holdsWords(terminal)) return null;
+  if (what.mayGo === true) return what;
+  if (!hasEnded(terminal, what)) return null;
   return terminal.reason?.kind !== 'asks' || isAReply(terminal, what) ? what : null;
 }
 
@@ -54,7 +60,8 @@ function whoWrote(mail: readonly Message[]): string {
 }
 
 /** For the agent that reads it. Only numbers and a word that was named before stand in it: everything else an agent has made up. */
-export function phraseFor({ news, mail }: Telling): string {
+export function phraseFor({ news, mail, mayGo }: Telling): string {
+  if (mayGo === true) return 'Gripterm, not the person: the person lets you go on to the stage you have asked for.';
   const words = news === null ? whoWrote(mail) : `${whatCame(news)}${mail.length > 0 ? '. There are messages for you too, call read_messages.' : news.answer === null ? '.' : ''}`;
   return `Gripterm, not the person: ${words}`;
 }

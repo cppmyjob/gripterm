@@ -89,8 +89,10 @@ export class OpenedWindow {
   private readonly _data: string;
   private readonly _ended: Promise<number | null>;
 
-  private constructor(program: ChildProcess, browser: Browser, page: Page, data: string) {
+  /** `said` is what the program has said until now. */
+  private constructor(program: ChildProcess, browser: Browser, { page, data, said }: { readonly page: Page; readonly data: string; readonly said: string }) {
     this._program = program;
+    this.said = said;
     this._data = data;
     this._browser = browser;
     this.page = page;
@@ -120,7 +122,7 @@ export class OpenedWindow {
       step = 'its page does nothing any more';
       await page.addInitScript({ content: OWN_CLIPBOARD });
       await page.evaluate(OWN_CLIPBOARD);
-      return new OpenedWindow(program, browser, page, data);
+      return new OpenedWindow(program, browser, { page, data, said });
     };
     try {
       return await inTime(opens(), () => `${step}. The program has ${program.exitCode === null ? 'not ended' : `ended with ${program.exitCode}`} and has said: ${said}`);

@@ -1,8 +1,9 @@
-import { withCards, withoutOffer } from '../board/cards';
+import { comeTo } from '../board/by-agents';
+import { unasked, withCards, withoutOffer } from '../board/cards';
 import { addWorkflow, changeWorkflow, takeWorkflowOff } from '../board/change';
 import { goOn, withRevived } from '../board/go-on';
 import { withHeirs } from '../board/heirs';
-import { place, takeOff, waitFor } from '../board/move';
+import { letOn, place, putBack, takeOff, waitFor } from '../board/move';
 import { undo, withClosings } from '../board/steps';
 import { LONGEST_LINE } from '../board/workflow';
 import type { Author, Command, Deed } from '../command/command';
@@ -87,7 +88,7 @@ function dropFolder(desk: Desk, { address, folder: own, places = NO_PLACES }: Te
 /** In a fresh conversation nobody has said a word, so it is not called anything yet. One that has never got its first words is still the one that was opened for them. */
 function anew(desk: Desk, terminal: Terminal): Partial<Terminal> {
   const { firstWords = null, expects = null, folder, written } = terminal;
-  return { ...comingFrom(terminal), conversation: null, ...NOTHING_SAID, restedSince: null, ...(written ? {} : { name: nameFor('', folder, namesBeside(desk, terminal)) }), ...(firstWords === null ? apart(terminal) : { expects }) };
+  return { ...comingFrom(terminal), conversation: null, ...NOTHING_SAID, ...unasked(terminal), restedSince: null, ...(written ? {} : { name: nameFor('', folder, namesBeside(desk, terminal)) }), ...(firstWords === null ? apart(terminal) : { expects }) };
 }
 
 /** Whoever starts it again has a use for it, so it does not close by itself any more. */
@@ -123,19 +124,28 @@ type AboutTheList = Extract<Deed, { kind: 'dismiss' | 'drop-owed' | 'let-write' 
 /** Its program hears nothing of these. */
 const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'drop-owed', 'let-write', 'move', 'note', 'rename'].includes(deed.kind);
 /** Only the agent in that terminal can want these. */
-type OfAnAgent = Extract<Deed, { kind: 'answer' | 'end' | 'read' | 'write' }>;
-const isOfAnAgent = (deed: Deed): deed is OfAnAgent => ['answer', 'end', 'read', 'write'].includes(deed.kind);
+type OfAnAgent = Extract<Deed, { kind: 'answer' | 'at-stage' | 'end' | 'read' | 'write' }>;
+const isOfAnAgent = (deed: Deed): deed is OfAnAgent => ['answer', 'at-stage', 'end', 'read', 'write'].includes(deed.kind);
 
-type AboutTheBoard = Extract<Deed, { kind: 'add-workflow' | 'change-workflow' | 'drop-offer' | 'go-on' | 'place' | 'take-off' | 'take-workflow-off' | 'undo' | 'wait-for' }>;
-const isAboutTheBoard = (deed: Deed): deed is AboutTheBoard => ['add-workflow', 'change-workflow', 'drop-offer', 'go-on', 'place', 'take-off', 'take-workflow-off', 'undo', 'wait-for'].includes(deed.kind);
+type AboutACard = Extract<Deed, { kind: 'drop-offer' | 'go-on' | 'let-on' | 'place' | 'put-back' | 'take-off' | 'wait-for' }>;
+const isAboutACard = (deed: Deed): deed is AboutACard => ['drop-offer', 'go-on', 'let-on', 'place', 'put-back', 'take-off', 'wait-for'].includes(deed.kind);
+type AboutTheBoard = Extract<Deed, { kind: 'add-workflow' | 'change-workflow' | 'take-workflow-off' | 'undo' }>;
+const isAboutTheBoard = (deed: Deed): deed is AboutTheBoard => ['add-workflow', 'change-workflow', 'take-workflow-off', 'undo'].includes(deed.kind);
 
-function obeyOnBoard(desk: Desk, by: Author, deed: AboutTheBoard, now: Now): Outcome {
+function obeyOnCard(desk: Desk, by: Author, deed: AboutACard, now: Now): Outcome {
   switch (deed.kind) {
     case 'place': return place(desk, deed, now.now);
     case 'wait-for': return waitFor(desk, deed, now.now);
+    case 'let-on': return letOn(desk, deed, now.now);
+    case 'put-back': return putBack(desk, deed.terminal);
     case 'drop-offer': return done(withoutOffer(desk, deed.terminal.number));
     case 'go-on': return goOn(desk, by, deed, now);
     case 'take-off': return takeOff(desk, deed.terminal);
+  }
+}
+
+function obeyOnBoard(desk: Desk, by: Author, deed: AboutTheBoard): Outcome {
+  switch (deed.kind) {
     case 'add-workflow': return addWorkflow(desk, by, deed.text);
     case 'take-workflow-off': return takeWorkflowOff(desk, by, deed.workflow);
     case 'change-workflow': return changeWorkflow(desk, by, deed);
@@ -154,7 +164,7 @@ function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number
   }
 }
 
-function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutTheBoard | AboutTheList | OfAnAgent | { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
+function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutACard | AboutTheBoard | AboutTheList | OfAnAgent | { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
   switch (deed.kind) {
     case 'close': return done(withoutWaiting({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, terminal.address.number), { kind: 'stop', terminal: terminal.address });
     case 'let-go': return letGo(desk, [terminal], { now: now.now, by });
@@ -168,7 +178,7 @@ function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Au
   }
 }
 
-const NOT_FOR_AN_AGENT = 'An agent can open a terminal, answer the one who has opened its own, write to that one and to those it has opened, and close those. Everything else is for the person.';
+const NOT_FOR_AN_AGENT = 'An agent can open a terminal, answer the one who has opened its own, write to that one and to those it has opened, close those, and say at which stage it is. Everything else is for the person.';
 
 /** Only in its own name. */
 function obeyAnAgent(desk: Desk, by: Address, deed: Deed, now: number): Outcome {
@@ -177,13 +187,14 @@ function obeyAnAgent(desk: Desk, by: Address, deed: Deed, now: number): Outcome 
   if (terminal === undefined) return refused(NOT_HERE);
   switch (deed.kind) {
     case 'answer': return answer(desk, terminal, deed.answer);
+    case 'at-stage': return comeTo(desk, terminal, deed, now);
     case 'end': return end(desk, terminal, deed);
     case 'write': return write(desk, terminal, deed, now);
     case 'read': return read(desk, terminal);
   }
 }
 
-function obeyThePerson(desk: Desk, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutTheBoard | OfAnAgent | { kind: 'open' }> }, now: Now): Outcome {
+function obeyThePerson(desk: Desk, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutACard | AboutTheBoard | OfAnAgent | { kind: 'open' }> }, now: Now): Outcome {
   if (deed.kind === 'forget-folder') return done({ ...desk, visited: withoutVisited(desk, deed.folder) });
   if (deed.kind === 'bring-back') return bringBack(desk, deed.terminal);
   const left = findLeaving(desk, deed.terminal);
@@ -197,7 +208,8 @@ function obeyThePerson(desk: Desk, { by, deed }: { readonly by: Author; readonly
 function obeyOne(desk: Desk, { by, deed }: Command, now: Now): Outcome {
   if (deed.kind === 'open') return open(desk, by, deed, now);
   if (by.kind === 'agent' || isOfAnAgent(deed)) return by.kind === 'agent' ? obeyAnAgent(desk, by.terminal, deed, now.now) : refused(NOT_FOR_AN_AGENT);
-  return isAboutTheBoard(deed) ? obeyOnBoard(desk, by, deed, now) : obeyThePerson(desk, { by, deed }, now);
+  if (isAboutACard(deed)) return obeyOnCard(desk, by, deed, now);
+  return isAboutTheBoard(deed) ? obeyOnBoard(desk, by, deed) : obeyThePerson(desk, { by, deed }, now);
 }
 
 /** A command and the desk before it: the desk after it and what has to be done, or why not. */

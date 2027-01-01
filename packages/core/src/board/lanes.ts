@@ -1,7 +1,7 @@
 import type { Desk } from '../desk/desk';
 import { everybody } from '../desk/leaving';
 import type { Lane, Off, Standing, Went } from './board';
-import { asTheirs, behind, boardOf, isSameStanding, withBoard, withPlaceBefore, withStanding } from './cards';
+import { asTheirs, behind, boardOf, isSameStanding, withBoard, withPlaceBefore, withTheirPlace } from './cards';
 import { asFile, isSameName, plain } from './workflow';
 
 export const laneWith = (desk: Desk, id: string): Lane | undefined => boardOf(desk).lanes.find((one) => one.id === id);
@@ -43,13 +43,13 @@ const isThere = (id: string) => ({ at }: Standing): boolean => at !== null && is
 /** All cards of this workflow go to where `after` says. Whoever stands there as before has not gone. */
 export function withAllThere(desk: Desk, id: string, after: (stands: Standing) => Standing): { readonly desk: Desk; readonly went: readonly Went[] } {
   const went = [...standings(desk)].filter(([, stands]) => isThere(id)(stands)).map(([number, stands]): Went => ({ number, before: stands, after: after(stands) })).filter((one) => one.before !== one.after);
-  return { desk: went.reduce((all, one) => withStanding(all, one.number, one.after), desk), went };
+  return { desk: went.reduce((all, one) => withTheirPlace(all, one.number, one.after), desk), went };
 }
 
 /** They go back to where they were. Whoever has been moved since stays. */
 export function withAllBack(desk: Desk, went: readonly Went[]): Desk {
   const now = standings(desk);
-  return went.reduce((all, { number, before, after }) => { const stands = now.get(number); return stands !== undefined && isSameStanding(stands, after) ? withStanding(all, number, before) : all; }, desk);
+  return went.reduce((all, { number, before, after }) => { const stands = now.get(number); return stands !== undefined && isSameStanding(stands, after) ? withTheirPlace(all, number, before) : all; }, desk);
 }
 
 /** The workflow is taken off the board. Its terminals are in no workflow then, as if somebody had carried them there, and what is left of closed ones goes with it. */

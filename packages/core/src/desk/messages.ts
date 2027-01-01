@@ -1,4 +1,6 @@
 import { questionIn } from '../agent/last-words';
+import { findSpot } from '../board/board';
+import { boardOf } from '../board/cards';
 import { asWords } from '../command/first-words';
 import type { Reason } from '../terminal/reason';
 import type { Message, Terminal } from '../terminal/terminal';
@@ -66,10 +68,18 @@ export function write(desk: Desk, terminal: Terminal, { to, text }: { readonly t
 /** The agent in this terminal has read all that was written to it. */
 export const read = (desk: Desk, { address, mail = [] }: Terminal): Outcome => done(mail.length === 0 ? desk : change(desk, address, { mail: [] }));
 
+/** Its agent asks to go on, and that is the last they have heard of it. Nobody can want to go to a stage that is gone. */
+function asksToGoOn(desk: Pick<Desk, 'board'>, { stands }: Terminal): Reason | null {
+  const { at = null, wish } = stands ?? {};
+  if (at === null || wish === undefined || wish.isKnown === true) return null;
+  const found = findSpot(boardOf(desk).lanes, { ...at, stage: wish.stage });
+  return found === null ? null : { kind: 'ready', since: wish.since, stage: found.stage.name };
+}
+
 /** Why the person should come there: also when the program itself has something to ask them. */
-export function whyCome(terminals: readonly Terminal[], terminal: Terminal): Reason | null {
-  const asks = asksToWrite(terminals, terminal);
-  return asks === null ? terminal.reason ?? null : { kind: 'writes-on', since: asks.since };
+export function whyCome(desk: Pick<Desk, 'board' | 'terminals'>, terminal: Terminal): Reason | null {
+  const asks = asksToWrite(desk.terminals, terminal);
+  return asks === null ? asksToGoOn(desk, terminal) ?? terminal.reason ?? null : { kind: 'writes-on', since: asks.since };
 }
 
 /** The person has said something to the agent here, so what has waited for them goes out. Whoever has gone on to something else meanwhile gets nothing of it. */

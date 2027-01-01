@@ -1,8 +1,8 @@
-import { type Address, type Awaited, type Board, type ClosedCard, type Desk, NO_BOARD, type Spot, type Standing, type Terminal, type Written, boardOf } from '@gripterm/core';
+import { type Address, type Awaited, type Board, type ClosedCard, type Desk, NO_BOARD, type Spot, type Standing, type Terminal, type Wish, type Written, boardOf } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
 import { type KeptWorks, isWorks, isWritten, worksAgain } from './kept-parts';
 
-const { record, text, count, listOf, orNull, orMissing } = shape;
+const { record, text, count, word, listOf, orNull, orMissing } = shape;
 
 interface KeptCard {
   readonly number: number;
@@ -24,11 +24,18 @@ interface KeptBoard {
   readonly order?: readonly number[];
 }
 
-const isStanding = record<Omit<Standing, 'offers'>>({ at: orNull(record<Spot>({ workflow: text, stage: text })), awaits: orMissing(listOf(record<Awaited>({ who: text, since: count }))), passedAt: orMissing(count), isLent: orMissing((value): value is true => value === true) });
+const isTrue = (value: unknown): value is true => value === true;
+const isStanding = record<Omit<Standing, 'offers'>>({
+  at: orNull(record<Spot>({ workflow: text, stage: text })), awaits: orMissing(listOf(record<Awaited>({ who: text, since: count, by: orMissing(word('agent')) }))), passedAt: orMissing(count), isLent: orMissing(isTrue),
+  wish: orMissing(record<Wish>({ stage: text, since: count, waitsFor: orMissing(text), isKnown: orMissing(isTrue) })), mayGo: orMissing(isTrue),
+});
 const isCard = record<KeptCard>({ number: count, name: text, written: orMissing(orNull(isWritten)), agent: text, folder: text, conversation: orNull(text), works: orMissing(isWorks), note: orMissing(text), stands: isStanding, closedAt: count });
 
 /** All but what is only offered: that is gone with the window. */
-const standsAsKept = ({ at, awaits, passedAt, isLent }: Standing): Standing => ({ at, ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }), ...(isLent === undefined ? {} : { isLent }) });
+function standsAsKept(stands: Standing): Standing {
+  const { offers, ...kept } = stands;
+  return offers === undefined ? stands : kept;
+}
 const cardAsKept = ({ address, name, written, agent, folder, conversation, works, note = null, stands, closedAt }: ClosedCard): KeptCard => ({ number: address.number, name, written, agent, folder, conversation: conversation?.id ?? null, works, ...(note === null ? {} : { note }), stands: standsAsKept(stands), closedAt });
 
 export function boardAsKept(desk: Desk): KeptBoard {

@@ -33,18 +33,19 @@ export class LastWords {
   }
 
   /** Those that go with what the list says of its terminals now. */
-  public on({ terminals }: Desk): readonly WordsView[] {
-    return terminals.flatMap((terminal) => {
-      const words = this._of(terminal, terminals);
+  public on(desk: Desk): readonly WordsView[] {
+    return desk.terminals.flatMap((terminal) => {
+      const words = this._of(desk, terminal);
       return words === undefined ? [] : [{ terminal: terminal.address, words }];
     });
   }
 
-  private _of(terminal: Terminal, terminals: readonly Terminal[]): string | undefined {
+  private _of(desk: Desk, terminal: Terminal): string | undefined {
+    const { terminals } = desk;
     const key = keyOf(terminal.address);
     if (terminal.state.kind === 'waiting') return this._asked.get(key);
     const asks = asksToWrite(terminals, terminal);
-    if (asks !== null && reasonShown({ state: terminal.state, reason: whyCome(terminals, terminal) })?.kind === 'writes-on') return `May it go on writing to "${nameOf(terminals, asks.to)}"?`;
+    if (asks !== null && reasonShown({ state: terminal.state, reason: whyCome(desk, terminal) })?.kind === 'writes-on') return `May it go on writing to "${nameOf(terminals, asks.to)}"?`;
     const last = this._last.get(key);
     return last !== undefined && last.since === reasonShown(terminal)?.since ? last.words : undefined;
   }

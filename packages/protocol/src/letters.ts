@@ -95,6 +95,8 @@ export interface TerminalView {
   readonly mail: readonly WrittenView[];
   /** When it is told all this: when its turn is over, or only after the next word of the person to it. Null when there is nothing. */
   readonly hears: 'after-its-turn' | 'after-your-word' | null;
+  /** The person lets it go on to the stage it has asked for, and it has not heard so yet. Left out when there is nothing of that. */
+  readonly mayGo?: boolean | undefined;
   /** Its agent would go on writing `to` the terminal with that number, and the person has to say whether it may; null when it does not ask. They know it by its name. */
   readonly asks: { readonly to: number; readonly name: string; readonly words: string } | null;
 }
@@ -105,7 +107,7 @@ export interface WrittenView {
   readonly words: string;
 }
 
-export interface ReasonView extends Pick<Reason, 'isUrgent' | 'kind'> {
+export interface ReasonView extends Pick<Reason, 'isUrgent' | 'kind' | 'stage'> {
   /** It was so before the program was started. */
   readonly isEarlier: boolean;
   readonly forMs: number;
@@ -245,7 +247,7 @@ const part: Check<ScreenPart> = oneOf<ScreenPart>(
   record<Extract<ScreenPart, { kind: 'size' }>>({ kind: word('size'), size }),
 );
 
-const reason: Check<ReasonView> = record<ReasonView>({ kind: word('asks', 'command-cut-off', 'cut-off', 'unseen', 'writes-on'), isUrgent: orMissing(yesOrNo), isEarlier: yesOrNo, forMs: count });
+const reason: Check<ReasonView> = record<ReasonView>({ kind: word('asks', 'command-cut-off', 'cut-off', 'ready', 'unseen', 'writes-on'), stage: orMissing(text), isUrgent: orMissing(yesOrNo), isEarlier: yesOrNo, forMs: count });
 
 const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<DeskLetter>({
@@ -256,7 +258,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), turn: orNull(listOf(isAwaited)), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), turn: orNull(listOf(isAwaited)), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), mayGo: orMissing(yesOrNo), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count), by: orMissing(text), isOver: orMissing(yesOrNo), byItself: orMissing(yesOrNo) })),
   }),
@@ -295,7 +297,7 @@ function read<Letter extends object>(written: string, check: Check<Letter>): Rea
 export const readPageLetter = (written: string): Reading<PageLetter> => read(written, pageLetter);
 export const readProgramLetter = (written: string): Reading<ProgramLetter> => read(written, programLetter);
 
-const reasonView = ({ kind, since, isEarlier = false, isUrgent }: Reason, now: number): ReasonView => ({ kind, ...(isUrgent === undefined ? {} : { isUrgent }), isEarlier, forMs: Math.max(0, now - since) });
+const reasonView = ({ kind, since, isEarlier = false, isUrgent, stage }: Reason, now: number): ReasonView => ({ kind, ...(stage === undefined ? {} : { stage }), ...(isUrgent === undefined ? {} : { isUrgent }), isEarlier, forMs: Math.max(0, now - since) });
 
 /** Enough to see what it is about. */
 const MOST_OF_A_MESSAGE = 300;
@@ -309,15 +311,16 @@ function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<Termi
 }
 
 /** What its agent is still to hear of others, and what it would say to them. */
-function wordsBetween(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'asks' | 'hears' | 'mail' | 'owed'> {
-  const { owed = [], mail = [] } = terminal;
+function wordsBetween(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'asks' | 'hears' | 'mail' | 'mayGo' | 'owed'> {
+  const { owed = [], mail = [], stands } = terminal;
   const asks = asksToWrite(terminals, terminal);
-  return { owed, mail: mail.filter((one) => one.isTold !== true).map(({ from, text: words }) => ({ from, words: beginning(words) })), hears: hearsWhen(terminal), asks: asks === null ? null : { to: asks.to, name: nameOf(terminals, asks.to), words: beginning(asks.text) } };
+  return { owed, mail: mail.filter((one) => one.isTold !== true).map(({ from, text: words }) => ({ from, words: beginning(words) })), hears: hearsWhen(terminal), ...(stands?.mayGo === true ? { mayGo: true } : {}), asks: asks === null ? null : { to: asks.to, name: nameOf(terminals, asks.to), words: beginning(asks.text) } };
 }
 
-function terminalView(terminals: readonly Terminal[], terminal: Terminal, now: number): TerminalView {
+function terminalView(desk: Desk, terminal: Terminal, now: number): TerminalView {
+  const { terminals } = desk;
   const { address: where, name, agent, works: chosen, folder, state: what, since, begun = false, firstWords = null, note = null } = terminal;
-  const [why, turn] = [whyCome(terminals, terminal), turnOf(terminals, terminal)];
+  const [why, turn] = [whyCome(desk, terminal), turnOf(desk, terminal)];
   return { address: where, name, agent, works: chosen === undefined ? null : worksInWords(chosen), folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), turn: turn === null ? null : turn.map((one) => awaitedView(one, now)), call: callsSince({ ...terminal, reason: why, turn }), note, ...placeIn(terminals, terminal), ...wordsBetween(terminals, terminal) };
 }
 
@@ -329,6 +332,6 @@ export function deskLetter(desk: Desk, { now, ...around }: Pick<DeskLetter, 'age
     ...around,
     visited: visitedOn(desk).map(({ folder, at }) => ({ folder, agoMs: at === null ? null : Math.max(0, now - at) })),
     leaving: (desk.leaving ?? []).map(({ terminal, since, together, isOver, byItself }) => ({ address: terminal.address, name: terminal.name, leftMs: Math.max(0, since + LEAVES_AFTER_MS - now), ...(terminal.closedBy === undefined ? {} : { by: terminal.closedBy }), ...(isOver === undefined ? {} : { isOver }), ...(byItself === undefined ? {} : { byItself }), ...(together === undefined ? {} : { together }) })),
-    terminals: desk.terminals.map((terminal) => terminalView(desk.terminals, terminal, now)),
+    terminals: desk.terminals.map((terminal) => terminalView(desk, terminal, now)),
   };
 }

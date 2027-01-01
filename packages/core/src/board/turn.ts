@@ -1,3 +1,5 @@
+import { asWords } from '../command/first-words';
+import type { Desk } from '../desk/desk';
 import { groupOf } from '../desk/groups';
 import { whyCome } from '../desk/messages';
 import { type Reason, reasonShown } from '../terminal/reason';
@@ -14,13 +16,23 @@ export function asWho(text: string, people: readonly string[]): { readonly who: 
 }
 
 const isFor = (who: string) => (one: Awaited): boolean => isSameName(one.who, who);
-/** With nobody to wait for nothing is passed on either. */
-const waiting = ({ at }: Standing, awaits: readonly Awaited[], passedAt: number): Standing => (awaits.length === 0 ? { at } : { at, awaits, passedAt });
+/** The person has named this one, and not the agent there. */
+const isOfThePerson = ({ by }: Awaited): boolean => by === undefined;
+/** What was said is passed on only to somebody the person has named. What its agent has asked for or may do is as it was. */
+function waiting({ at, wish, mayGo }: Standing, awaits: readonly Awaited[], passedAt: number): Standing {
+  return { at, ...(awaits.length === 0 ? {} : { awaits }), ...(awaits.some(isOfThePerson) ? { passedAt } : {}), ...(wish === undefined ? {} : { wish }), ...(mayGo === undefined ? {} : { mayGo }) };
+}
+/** From now on it is the person who waits for this one. Somebody may have been waited for already. */
+function theirs(awaits: readonly Awaited[], who: string, now: number): Awaited {
+  const there = awaits.find(isFor(who));
+  return { who: there?.who ?? who, since: there?.since ?? now };
+}
 
 /** The person waits for this one too from now on. All that was said there until now waits for them, also when that is not the first time. */
 export function waitingFor(stands: Standing, who: string, now: number): Standing {
   const { awaits = [] } = stands;
-  return waiting(stands, awaits.some(isFor(who)) ? awaits : [...awaits, { who, since: now }], now);
+  if (awaits.some((one) => isOfThePerson(one) && isFor(who)(one))) return waiting(stands, awaits, now);
+  return waiting(stands, [...awaits.filter(isOfThePerson), theirs(awaits, who, now), ...awaits.filter((one) => !isOfThePerson(one) && !isFor(who)(one))], now);
 }
 
 /** Nobody waits for this one any more. */
@@ -34,15 +46,31 @@ export function handedTo(stands: Standing, who: string | null, now: number): Sta
   const { awaits = [] } = stands;
   if (who === null) return waiting(stands, [], now);
   const [first, ...others] = awaits;
-  if (first !== undefined && isFor(who)(first)) return stands;
-  return waiting(stands, [awaits.find(isFor(who)) ?? { who, since: now }, ...others.filter((one) => !isFor(who)(one))], now);
+  if (first !== undefined && isOfThePerson(first) && isFor(who)(first)) return stands;
+  return waiting(stands, [theirs(awaits, who, now), ...others.filter((one) => !isFor(who)(one))], now);
+}
+
+const seen = (text: string): string => { const read = asWords(text); return 'words' in read ? read.words : ''; };
+/** An agent that names these means the person. */
+const THE_PERSON = /^(?:the )?(?:human|me|person|user|you)$/iu;
+/** Whom an agent has named: bare words, cut where a name ends. Null when it means the person, or nobody. */
+export function namedIn(text: string, people: readonly string[]): string | null {
+  const words = seen(seen(text).replaceAll(/\s+/gu, ' ').slice(0, LONGEST_NAME));
+  return words === '' || THE_PERSON.test(words) ? null : people.find((one) => isSameName(one, words)) ?? words;
+}
+/** Its agent says whom it waits for now, and null is nobody. Those the person waits for stay, and stand before that one. */
+export function namedByAgent(stands: Standing, who: string | null, now: number): Standing {
+  const { awaits = [], passedAt = 0 } = stands;
+  const before = awaits.filter(isOfThePerson);
+  if (who === null || before.some(isFor(who))) return waiting(stands, before, passedAt);
+  return waiting(stands, [...before, awaits.find(isFor(who)) ?? { who, since: now, by: 'agent' }], passedAt);
 }
 
 /** Nobody has put it anywhere, and nobody is waited for there. */
 export const standsNowhere = ({ stands }: Pick<Terminal, 'stands'>): boolean => stands === undefined || (stands.at === null && stands.awaits === undefined);
 
 /** What an agent asks or says may wait for somebody else. What Gripterm asks itself may not, and neither may work that was cut off. */
-const PASSES: ReadonlySet<Reason['kind'] | undefined> = new Set(['asks', 'unseen']);
+const PASSES: ReadonlySet<Reason['kind'] | undefined> = new Set(['asks', 'ready', 'unseen']);
 
 /** Since when that stands there what the person would have to come for; null when nothing does that somebody else could have. */
 function saidSince({ state, since, asked }: Terminal, why: Reason | null): number | null {
@@ -63,11 +91,11 @@ function isPassedOn({ passedAt = -Infinity }: Standing, terminal: Terminal, reas
  * turned to them, and when nobody is waited for. Whoever stands below another one waits for the same
  * ones, but only with what they have said.
  */
-export function turnOf(terminals: readonly Terminal[], terminal: Terminal): readonly Awaited[] | null {
-  const [first] = groupOf(terminals, terminal);
+export function turnOf(desk: Pick<Desk, 'board' | 'terminals'>, terminal: Terminal): readonly Awaited[] | null {
+  const [first] = groupOf(desk.terminals, terminal);
   const stands = first?.stands;
   if (stands?.awaits === undefined) return null;
-  const why = whyCome(terminals, terminal);
+  const why = whyCome(desk, terminal);
   const isTheirs = why?.kind !== 'writes-on' && (isPassedOn(stands, terminal, why) || (first === terminal && isFree(terminal, why)));
   return isTheirs ? stands.awaits : null;
 }

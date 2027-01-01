@@ -3,7 +3,7 @@ import type { Desk } from '../desk/desk';
 import { bringBack } from '../desk/open';
 import { type Outcome, done } from '../desk/outcome';
 import type { Lane, Standing, Step } from './board';
-import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameStanding, onBoard, withBoard, withPlaceBefore, withStanding } from './cards';
+import { type OnBoard, behind, boardOf, closedWith, isDoneAt, isSameStanding, onBoard, withBoard, withPlaceBefore, withTheirPlace } from './cards';
 import { isSameLane, laneWith, titleOf, withAllBack, withLane, withOffAgain, withoutLane } from './lanes';
 
 /** Nobody remembers more of what they have done. */
@@ -39,6 +39,7 @@ export function withClosings(before: Desk, after: Desk, { by, deed }: Command): 
 function whyStays(desk: Desk, now: OnBoard | null, { name, before: { closed, stands }, after }: Extract<Step, { kind: 'card' }>): string | null {
   if (now === null) return closed === null ? `"${name}" is closed for good, so that stays as it is.` : null;
   if (!isSameStanding(now.stands, after)) return `"${name}" has moved since, so it stays where it is.`;
+  if (after.mayGo === true && now.stands.mayGo !== true) return `The agent of "${name}" knows already that it may go on, so that stays as it is.`;
   // It was in the list then, and closed there it would have left no card.
   return now.closed !== null && closed === null && isDoneAt(desk, stands) ? `"${name}" is closed, so its card stays where it is.` : null;
 }
@@ -50,7 +51,7 @@ function takeBack(desk: Desk, step: Extract<Step, { kind: 'card' }>): Outcome {
   const why = whyStays(desk, now, step);
   if (why !== null) return { ...done(desk), but: why };
   const there = now === null && closed !== null ? withBoard(desk, { closed: [...boardOf(desk).closed, closed] }) : desk;
-  return done(withPlaceBefore(withStanding(there, number, stands), number, below));
+  return done(withPlaceBefore(withTheirPlace(there, number, stands), number, below));
 }
 
 function openAgain(desk: Desk, { numbers, name }: Extract<Step, { kind: 'closing' }>): Outcome {

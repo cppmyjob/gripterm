@@ -1,4 +1,4 @@
-import { type Address, type Author, type Deed, type Desk, type News, type NotNow, type Terminal, type TerminalState, type Works, closingOf, find, hearsWhen, openerOf, whatItDoes, worksInWords } from '@gripterm/core';
+import { type Address, type Author, type Deed, type Desk, NOT_YET, type News, type NotNow, type Terminal, type TerminalState, type Works, boardOf, closingOf, find, findSpot, hearsWhen, openerOf, stagesFor, whatItDoes, whyNoStage, worksInWords } from '@gripterm/core';
 import type { Answer } from '../desk/desk-keeper';
 import { notWhole } from '../programs/prepare';
 import type { Behind, Said, Wish } from './agents-door';
@@ -71,6 +71,12 @@ function whenHeard(terminal: Terminal | undefined): string {
 const REST = 'When there is nothing else to do, end your turn.';
 const NOT_TWICE = ' Do not ask the same with your last words: they would call the person.';
 
+/** Where its card has come to, as the person calls that. */
+function isThere(desk: Desk, terminal: Terminal | undefined): string {
+  const { at = null, awaits = [] } = terminal?.stands ?? {};
+  return `This terminal is at "${findSpot(boardOf(desk).lanes, at)?.stage.name ?? ''}" now. The person sees it on the board.${awaits.some(({ by }) => by === 'agent') ? NOT_TWICE : ''}`;
+}
+
 const well = (text: string): Said => ({ text, isError: false });
 const refused = (text: string): Said => ({ text, isError: true });
 
@@ -92,9 +98,11 @@ export class Requests implements Behind {
   }
 
   public stand(terminal: Address): Standing {
-    const { terminals } = this._world.desk();
-    const there = find(this._world.desk(), terminal);
-    return { answers: there?.answers ?? null, expects: there?.expects ?? null, closes: there !== undefined && closingOf(terminals, there) !== null, isOpened: there !== undefined && openerOf(terminals, there) !== undefined };
+    const desk = this._world.desk();
+    const { terminals } = desk;
+    const there = find(desk, terminal);
+    const work = there === undefined ? null : stagesFor(desk, there);
+    return { ...(work === null ? {} : { work }), answers: there?.answers ?? null, expects: there?.expects ?? null, closes: there !== undefined && closingOf(terminals, there) !== null, isOpened: there !== undefined && openerOf(terminals, there) !== undefined };
   }
 
   /** The desk is another one now. */
@@ -156,6 +164,17 @@ export class Requests implements Behind {
     const after = at();
     const unread = when === 'now' && (before.mail ?? []).some(({ from }) => from === by.number) ? ' It has not read what you have written last.' : '';
     return well(`${after === undefined ? this._gone(number) : this._stays(after, when)}${unread}`);
+  }
+
+  /** That it has no say in that, or is to wait, is nothing it has done wrong. */
+  public async moveTo(by: Address, stage: string, waitsFor: string | undefined): Promise<Said> {
+    const { command, desk } = this._world;
+    const before = find(desk(), by);
+    const whyNot = before === undefined ? null : whyNoStage(desk(), before);
+    if (whyNot !== null) return well(whyNot);
+    const { refused: why } = await command({ kind: 'agent', terminal: by }, { kind: 'at-stage', terminal: by, stage, waitsFor });
+    if (why !== null) return why === NOT_YET ? well(why) : refused(why);
+    return well(isThere(desk(), find(desk(), by)));
   }
 
   /** The model it works with, or why there is to be no such terminal. The folder comes first: nobody starts a program for a list when nothing comes of it. */

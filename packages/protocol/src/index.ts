@@ -1,6 +1,6 @@
 /** The same small checks for a file on the disk. */
 export * as shape from './shape';
-export { type AwaitedView, type BoardLetter, type CardView, type LaneView, type WorkflowView, boardLetter } from './board';
+export { type AwaitedView, type BoardLetter, type CardView, type LaneView, type WishView, type WorkflowView, boardLetter } from './board';
 export type { Errand } from './errands';
 export type { Commit, Commits, History, ServerBranch } from './history';
 export { type ChangedFile, type CommittedFile, type Draft, type EarlierView, type Entry, type Listed, type Mark, type Named, type Picture, type Question, type RecentFile, type Subject, type TextFile, type Told, type WorkFolder, isDraft } from './questions';

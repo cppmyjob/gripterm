@@ -26,6 +26,7 @@ beforeEach(async () => {
     answer: async (by: Address, word: string) => { asked.push([by.number, word]); if (word === 'broken') throw new Error('nobody thought of this'); return await Promise.resolve({ text: 'Nobody waits for that.', isError: true }); },
     write: async (by: Address, to: number | null, text: string) => { asked.push([by.number, to, text]); return await Promise.resolve({ text: 'It gets it.', isError: false }); },
     close: async (by: Address, number: number, when: 'done' | 'now') => { asked.push([by.number, number, when]); return await Promise.resolve({ text: 'It is closed.', isError: false }); },
+    moveTo: async (by: Address, stage: string, waitsFor: string | undefined) => { asked.push([by.number, stage, waitsFor]); return await Promise.resolve({ text: 'It is there.', isError: false }); },
     read: async (by: Address) => { asked.push([by.number, 'reads']); return await Promise.resolve({ text: 'It is slow.', isError: false }); },
   });
   link = new LocalLink(PAGE, PAGE_KEY, () => undefined, (come, response) => { door.hear(come, response).catch((error: unknown) => { fallen.push(error); }); });
@@ -148,6 +149,12 @@ describe('what an agent hears there', () => {
   it('a terminal is closed when its work is done, or at once when the agent says so', async () => {
     for (const args of [{ terminal: 't12' }, { terminal: '12', how: 'when_done' }, { terminal: 'T12', how: 'now' }]) expect(await call('close_terminal', args)).toMatchObject({ result: { isError: false, content: [{ text: 'It is closed.' }] } });
     expect(asked).toStrictEqual([[1, 12, 'done'], [1, 12, 'done'], [1, 12, 'now']]);
+  });
+
+  it('a card goes to the stage that is named, and waits there for somebody when that is said', async () => {
+    for (const args of [{ stage: 'Code' }, { stage: 'Test', waits_for: 'QA' }]) expect(await call('move_to_stage', args)).toMatchObject({ result: { isError: false, content: [{ text: 'It is there.' }] } });
+    for (const args of [{}, { stage: 7 }, { stage: 'Code', waits_for: ['QA'] }]) expect(await call('move_to_stage', args)).toMatchObject({ result: { isError: true, content: [{ text: 'Name the stage. waits_for is a text too.' }] } });
+    expect(asked).toStrictEqual([[1, 'Code', undefined], [1, 'Test', 'QA']]);
   });
 
   it('is what a call has to look like when it is another one', async () => {

@@ -1,3 +1,4 @@
+import { withoutWish } from '../board/cards';
 import { oneOfThem } from '../command/expected';
 import { type Address, sameAddress } from '../terminal/address';
 import type { Owed, Terminal } from '../terminal/terminal';
@@ -34,8 +35,9 @@ export function withoutOwed(desk: Desk, { address, owed }: Terminal, from: numbe
 }
 
 /** Its agent has heard `what` it was to be told. When Gripterm has sent that to it a turn begins. A question that stood there is answered by it: nothing else is sent to one that asks. */
-export function withTold(desk: Desk, { address, mail = [], owed = [], reason, isInTurn = false }: Terminal, { what, isSent = false }: { readonly what: Telling; readonly isSent?: boolean }): Desk {
+export function withTold(desk: Desk, { address, mail = [], owed = [], stands, reason, isInTurn = false }: Terminal, { what, isSent = false }: { readonly what: Telling; readonly isSent?: boolean }): Desk {
   return change(desk, address, {
+    ...(what.mayGo === true && stands !== undefined ? { stands: withoutWish(stands) } : {}),
     owed: owed.filter((one) => one !== what.news),
     mail: mail.map((one) => (what.mail.includes(one) ? { ...one, isTold: true, told: (one.told ?? 0) + 1 } : one)),
     ...(isSent ? { isDone: false, isCalled: !isInTurn, ...(reason?.kind === 'asks' ? { reason: null } : {}) } : {}),

@@ -57,6 +57,8 @@ export interface Behind {
   readonly read: (by: Address) => Promise<Said>;
   /** The terminal with this number, which it has opened: when the work there is done, or at once. */
   readonly close: (by: Address, number: number, when: 'done' | 'now') => Promise<Said>;
+  /** Its card goes to the stage with this name, and there it waits for somebody, when that is said. */
+  readonly moveTo: (by: Address, stage: string, waitsFor: string | undefined) => Promise<Said>;
 }
 
 interface Letter {
@@ -80,6 +82,7 @@ const isAbout = record<Readonly<Record<string, unknown>>>({});
 const asksToAnswer = record<{ readonly word: string }>({ word: text });
 const asksToWrite = record<{ readonly text: string; readonly to?: string | undefined }>({ text, to: orMissing(text) });
 const asksToClose = record<{ readonly terminal: string; readonly how?: 'now' | 'when_done' | undefined }>({ terminal: text, how: orMissing(word('now', 'when_done')) });
+const asksToMove = record<{ readonly stage: string; readonly waits_for?: string | undefined }>({ stage: text, waits_for: orMissing(text) });
 /** As a terminal is called in what an agent reads. */
 const A_TERMINAL = /^\s*t?(\d{1,9})\s*$/iu;
 
@@ -189,6 +192,7 @@ export class AgentsDoor {
       case 'send_message': return await this._toWrite(by, given);
       case 'read_messages': return await this._behind.read(by);
       case 'close_terminal': return await this._toClose(by, given);
+      case 'move_to_stage': return await this._toMove(by, given);
       default: return null;
     }
   }
@@ -207,6 +211,10 @@ export class AgentsDoor {
   private async _toClose(by: Address, given: unknown): Promise<Said> {
     const number = asksToClose(given) ? numberIn(given.terminal) : undefined;
     return asksToClose(given) && typeof number === 'number' ? await this._behind.close(by, number, given.how === 'now' ? 'now' : 'done') : wrong('Name the terminal by its number, for example t12. how is when_done or now.');
+  }
+
+  private async _toMove(by: Address, given: unknown): Promise<Said> {
+    return asksToMove(given) ? await this._behind.moveTo(by, given.stage, given.waits_for) : wrong('Name the stage. waits_for is a text too.');
   }
 
   private async _toAnswer(by: Address, given: unknown): Promise<Said> {

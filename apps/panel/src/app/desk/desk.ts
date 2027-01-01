@@ -43,7 +43,7 @@ export class Desk {
   public readonly finished = computed(() => this.group().filter(({ canGo }) => canGo));
 
   /** The person can say of the terminal in front that nobody has to come for what the window has concluded. What they have only not seen goes by itself. */
-  public readonly canDismiss = computed(() => { const terminal = this.chosen(); const why = terminal === null ? null : reasonShown(terminal); return why !== null && why.kind !== 'unseen' && why.kind !== 'writes-on'; });
+  public readonly canDismiss = computed(() => { const terminal = this.chosen(); const why = terminal === null ? null : reasonShown(terminal); return why !== null && !['ready', 'unseen', 'writes-on'].includes(why.kind); });
   /** By the clock of this page, once a second: what time it is, and how long ago the program has said all this. */
   public readonly clock = computed(() => ({ now: this._now(), passed: Math.max(0, this._now() - this._heardAt()) }));
 

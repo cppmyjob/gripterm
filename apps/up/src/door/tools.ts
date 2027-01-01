@@ -20,6 +20,13 @@ export interface Standing {
   readonly expects: readonly string[] | null;
   /** It closes by itself when its work is done. */
   readonly closes: boolean;
+  /** The stages of its workflow and those who take part there, by their names. They are empty when it is in none so far. Left out when it has no say in where its card stands. */
+  readonly work?: Work | undefined;
+}
+
+interface Work {
+  readonly stages: readonly string[];
+  readonly people: readonly string[];
 }
 
 interface For {
@@ -29,7 +36,8 @@ interface For {
 }
 
 /** The first line an agent reads about Gripterm. What is expected of it comes first. */
-export function instructionsFor({ isOpened, expects, closes }: Standing): string {
+export function instructionsFor({ isOpened, expects, closes, work }: Standing): string {
+  if (!isOpened && work !== undefined) return 'You run in Gripterm. When the person wants a terminal opened or work handed on, call open_terminal; close_terminal closes one you have opened. The person follows this work by its stages: call move_to_stage before you begin the next one.';
   if (!isOpened) return 'You run in Gripterm. When the person wants a terminal opened, or work handed to another agent, call open_terminal. close_terminal closes one that you have opened.';
   if (expects === null) return `Another agent has opened this terminal. send_message tells it something, and asks it when you need another terminal: only that one opens any.${closes ? ' It closes by itself when your work is done.' : ''}`;
   const long = `Whoever opened this terminal waits for one word: when this work is done, call answer with ${expects.join(' or ')}.${closes ? ' It closes by itself then.' : ''} send_message tells more, and asks for another terminal when you need one.`;
@@ -108,5 +116,22 @@ const answer = (words: readonly string[], closes: boolean): Tool => ({
   annotations: { ...HARMLESS, idempotentHint: true },
 });
 
+/** The names come last: the program of an agent may cut what is too long. */
+const moveToStage = ({ stages, people }: Work): Tool => ({
+  name: 'move_to_stage',
+  title: 'Say at which stage this work is',
+  description: `Says at which stage the work of this terminal is, for the person who follows it on a board. Call it yourself, not from a subagent, before you begin a stage, also when you go back to an earlier one. It moves no other terminal and sets nobody to work. Where the person wants to look first you hear that you may not go on yet: then end your turn, and Gripterm tells you when you may. ${stages.length === 0 ? 'When the person has put this terminal into no workflow you hear that, and just go on.' : `These are the stages, in their order: ${stages.join(', ')}.`}${people.length === 0 ? '' : ` Beside the person take part: ${people.join(', ')}.`}`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      stage: { type: 'string', description: 'The name of the stage you begin now' },
+      waits_for: { type: 'string', description: 'Whom this work waits for now, when that is neither you nor the person: one of those who take part, or something else, for example a release' },
+    },
+    required: ['stage'],
+    additionalProperties: false,
+  },
+  annotations: { ...HARMLESS, idempotentHint: true },
+});
+
 /** An agent looks for them only once, so the one to answer is there also when nobody waits just now. */
-export const toolsFor = ({ agents, standing: { answers, closes, isOpened } }: For): readonly Tool[] => [...(isOpened ? [] : [openTerminal(agents)]), sendMessage, readMessages, ...(isOpened ? [] : [closeTerminal]), ...(answers === null ? [] : [answer(answers, closes)])];
+export const toolsFor = ({ agents, standing: { answers, closes, isOpened, work } }: For): readonly Tool[] => [...(isOpened ? [] : [openTerminal(agents)]), sendMessage, readMessages, ...(isOpened ? [] : [closeTerminal]), ...(work === undefined ? [] : [moveToStage(work)]), ...(answers === null ? [] : [answer(answers, closes)])];

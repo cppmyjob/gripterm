@@ -1,0 +1,44 @@
+import { type Address, type Desk, type Lane, type Terminal, laneOf, obey, withLanes } from '@gripterm/core';
+import { describe, expect, it } from 'vitest';
+import type { Said } from './agents-door';
+import { Requests } from './requests';
+
+const at = (number: number): Address => ({ machine: 'home', number });
+const LANE = (more = ''): Lane => laneOf('shop', `{${more}"people":["PM"],"stages":["Plan","Code",{"name":"Test","askMe":true},"PR"]}`, undefined);
+const terminalAt = (stage: string | null): Terminal => ({ address: at(1), name: 'SHOP-101', agent: 'first-agent', folder: '/shop', state: { kind: 'working' }, since: 1, conversation: null, stands: { at: stage === null ? null : { workflow: 'shop', stage } } });
+
+/** An agent at this stage that says where it is. */
+function working(stage: string | null, lanes: readonly Lane[] = [LANE()]): { readonly moves: (to: string, waitsFor?: string) => Promise<Said>; readonly requests: Requests; readonly desk: () => Desk } {
+  let desk = withLanes({ machine: { id: 'home', name: 'Home' }, nextNumber: 12, terminals: [terminalAt(stage)] }, lanes);
+  const requests = new Requests({
+    version: '1', agents: () => ['first-agent'], desk: () => desk, journal: () => undefined, learn: () => undefined, isInView: () => false, looksAt: async () => await Promise.resolve(true), withWhat: { find: async () => await Promise.resolve({ model: null, effort: null }) },
+    command: async (by, deed) => {
+      const outcome = obey(desk, { by, deed }, { now: 1, agents: [] });
+      if (outcome.kind === 'done') ({ desk } = outcome);
+      return await Promise.resolve(outcome.kind === 'refused' ? { refused: outcome.why, opened: null } : { refused: outcome.but ?? null, opened: null });
+    },
+  });
+  return { moves: async (to, waitsFor) => await requests.moveTo(at(1), to, waitsFor), requests, desk: () => desk };
+}
+
+describe('the stage of the work of an agent', () => {
+  it('is told to the person, and the agent hears that they see it', async () => {
+    const { moves, desk } = working('plan');
+    expect(await moves('code')).toStrictEqual({ text: 'This terminal is at "Code" now. The person sees it on the board.', isError: false });
+    expect(await moves('Code', 'PM')).toStrictEqual({ text: 'This terminal is at "Code" now. The person sees it on the board. Do not ask the same with your last words: they would call the person.', isError: false });
+    expect(desk().terminals[0]?.stands).toMatchObject({ at: { workflow: 'shop', stage: 'code' }, awaits: [{ who: 'PM', by: 'agent' }] });
+  });
+
+  it('that there is no such one is a mistake. That it has to wait, or has no say in it, is none', async () => {
+    expect(await working('plan').moves('Ship')).toStrictEqual({ text: 'There is no stage "Ship" here. These are the stages: Plan, Code, Test, PR. Name one of them.', isError: true });
+    expect(await working('test').moves('PR')).toStrictEqual({ text: 'Not yet: the person wants to look first. End your turn now. Gripterm tells you when you may go on. After more work here ask again.', isError: false });
+    expect(await working(null).moves('PR')).toStrictEqual({ text: 'The person has not put this terminal into a workflow. Go on with your work, and do not call this again before your next stage.', isError: false });
+    expect(await working('plan', [LANE('"agentsMove":false,')]).moves('Code')).toMatchObject({ isError: false, text: expect.stringContaining('The person moves the terminals of this workflow.') as unknown });
+  });
+
+  it('is asked for as soon as there is a workflow where agents may move. A terminal that is gone has none', () => {
+    const { requests } = working('plan');
+    expect(requests.stand(at(1))).toMatchObject({ work: { stages: ['Plan', 'Code', 'Test', 'PR'], people: ['PM'] } });
+    expect(['work' in working('plan', [LANE('"agentsMove":false,')]).requests.stand(at(1)), 'work' in requests.stand(at(7)), 'work' in working('plan', []).requests.stand(at(1))]).toStrictEqual([false, false, false]);
+  });
+});

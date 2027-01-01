@@ -8,7 +8,7 @@ describe('the door of Gripterm', () => {
     const [server = '', ...others] = args;
     expect(server).toMatch(/^--mcp-config=\{/u);
     expect(JSON.parse(server.slice('--mcp-config='.length))).toStrictEqual({ mcpServers: { gripterm: { type: 'http', url: 'http://127.0.0.1:7/agents', headers: { Authorization: 'Bearer ${THE_KEY}' }, alwaysLoad: true, discoveryCache: false } } });
-    expect(others).toStrictEqual(['--allowedTools=mcp__gripterm__answer,mcp__gripterm__send_message,mcp__gripterm__read_messages,mcp__gripterm__close_terminal']);
+    expect(others).toStrictEqual(['--allowedTools=mcp__gripterm__answer,mcp__gripterm__send_message,mcp__gripterm__read_messages,mcp__gripterm__close_terminal,mcp__gripterm__move_to_stage']);
   });
 
   it('may be forbidden by an administrator, and the program says so before it ends, in two ways', () => {

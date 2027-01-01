@@ -55,6 +55,8 @@ export interface Terminal {
   readonly name: string;
   /** Where it stands on the board. Left out by one that nobody has put anywhere. */
   readonly stands?: Standing;
+  /** Where its card stood before its own agent has moved it. Null, or left out, when nobody has, or the person has done something with it since. It is written down nowhere. */
+  readonly movedFrom?: Standing | null;
   /** Nobody has said a word there since it was opened, in no conversation. Left out when somebody has, and by every program before 0.1.10. */
   readonly isSilent?: boolean;
   /** Null, or left out, when nobody has written a name. Then the terminal is called as its agent calls the conversation. */

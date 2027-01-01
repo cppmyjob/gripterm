@@ -65,6 +65,24 @@ it('whoever has the turn instead of the person is said with the terminal, and th
   expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
 });
 
+it('what its agent asks for is said of a card, where it has moved that itself, and that it may go on', () => {
+  const at = { workflow: 'shop', stage: 'plan' };
+  const [asks, knows, gone] = ['CODE', 'code', 'test'].map((stage) => ({ at, wish: { stage, since: 3000, ...(stage === 'code' ? { isKnown: true as const, waitsFor: 'PM' } : {}) } }));
+  const desk = deskOf([terminal(1, undefined, { stands: asks ?? { at }, movedFrom: { at } }), terminal(2, undefined, { stands: knows ?? { at } }), terminal(3, undefined, { stands: gone ?? { at } }), terminal(4, undefined, { stands: { at, mayGo: true } })]);
+  const [board, list] = [boardLetter(desk, 5000), deskLetter(desk, { now: 5000, version: { number: '0', commit: 'x' }, system: 'windows', windowsBuild: null, folder: '/', agents: [] })];
+  // Nobody can ask to go to a stage that is not there.
+  expect(board.cards.map(({ wish, moved }) => [wish, moved])).toStrictEqual([[{ stage: 'code', forMs: 2000, isKnown: false }, 'by-its-agent'], [{ stage: 'code', forMs: 2000, isKnown: true }, undefined], [undefined, undefined], [undefined, undefined]]);
+  expect(list.terminals.map(({ reason, call, mayGo, hears }) => [reason, call, mayGo, hears])).toStrictEqual([[{ kind: 'ready', stage: 'Code', isEarlier: false, forMs: 2000 }, 3000, undefined, null], [null, null, undefined, null], [null, null, undefined, null], [null, null, true, 'after-its-turn']]);
+  expect([board, list].map((letter) => readProgramLetter(writeLetter(letter)))).toStrictEqual([board, list].map((letter) => ({ ok: true, letter })));
+});
+
+it('what a person does with a card that its agent has moved, or would move, arrives as it was written', () => {
+  const letters: readonly PageLetter[] = ([{ kind: 'let-on', terminal: HOME, allowed: false }, { kind: 'put-back', terminal: HOME }] as const).map((deed) => ({ kind: 'command', id: 'a1', deed }));
+  expect(letters.map((one) => readPageLetter(writeLetter(one)))).toStrictEqual(letters.map((letter) => ({ ok: true, letter })));
+  // An agent says by its own door where it is, and never by this one.
+  expect(readPageLetter(writeLetter({ kind: 'command', id: 'a1', deed: { kind: 'at-stage', terminal: HOME, stage: 'Code' } }))).toStrictEqual({ ok: false, why: 'unreadable' });
+});
+
 it('what a person does on the board arrives as it was written', () => {
   const at = { workflow: 'shop', stage: 'plan' };
   const letters: readonly PageLetter[] = ([

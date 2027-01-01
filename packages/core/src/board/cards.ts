@@ -5,7 +5,7 @@ import type { Terminal } from '../terminal/terminal';
 import { type Board, type ClosedCard, NO_BOARD, type Spot, type Standing, findSpot } from './board';
 import { isSameName } from './workflow';
 
-export const boardOf = ({ board = NO_BOARD }: Desk): Board => board;
+export const boardOf = ({ board = NO_BOARD }: Pick<Desk, 'board'>): Board => board;
 export const withBoard = (desk: Desk, difference: Partial<Board>): Desk => ({ ...desk, board: { ...boardOf(desk), ...difference } });
 
 /** The files say this now. */
@@ -41,21 +41,49 @@ export function withStanding(desk: Desk, number: number, stands: Standing): Desk
   return closedWith(desk, number) === undefined ? known : withBoard(known, { closed: boardOf(desk).closed.map((one) => (numberOf(one) === number ? { ...one, stands } : one)) });
 }
 
+/** The person has put it there, or takes back what they have done. Where its own agent had moved it from is no matter any more. */
+export function withTheirPlace(desk: Desk, number: number, stands: Standing): Desk {
+  const after = withStanding(desk, number, stands);
+  const { address, movedFrom = null } = terminalWith(after, number) ?? {};
+  return address === undefined || movedFrom === null ? after : withChange(after, address, { movedFrom: null });
+}
+
 export const withoutClosed = (desk: Desk, number: number): Desk => withBoard(desk, { closed: boardOf(desk).closed.filter((one) => numberOf(one) !== number) });
 
-/** Somebody has put it there themselves. */
-export const asTheirs = ({ awaits, passedAt }: Standing, at: Spot | null): Standing => ({ at, ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }) });
+/** The same place, whatever else is known about it. */
+export function isSameSpot({ at: one }: Pick<Standing, 'at'>, { at: other }: Pick<Standing, 'at'>): boolean {
+  const isSame = (what: keyof Spot): boolean => isSameName(one?.[what] ?? '', other?.[what] ?? '');
+  return isSame('workflow') && isSame('stage');
+}
 
-/** Its agent has heard something from the person, or they do not want to tell it anything. The very same desk when nothing was offered. */
+/** Somebody has put it there themselves. What its agent has asked for or may do it has said of the stage before. */
+export function asTheirs(stands: Standing, at: Spot | null): Standing {
+  const { awaits, passedAt, wish, mayGo } = stands;
+  const isThere = isSameSpot(stands, { at });
+  return { at, ...(awaits === undefined ? {} : { awaits }), ...(passedAt === undefined ? {} : { passedAt }), ...(isThere && wish !== undefined ? { wish } : {}), ...(isThere && mayGo !== undefined ? { mayGo } : {}) };
+}
+
+/** What its agent has asked for, and what it may do, is a matter of the conversation and of the terminal where that was said. */
+export function withoutWish(stands: Standing): Standing {
+  const { wish, mayGo, ...rest } = stands;
+  return wish === undefined && mayGo === undefined ? stands : rest;
+}
+/** What changes at a terminal that goes on with another conversation. */
+export const unasked = ({ stands }: Pick<Terminal, 'stands'>): Partial<Terminal> => (stands?.wish === undefined && stands?.mayGo === undefined ? {} : { stands: withoutWish(stands) });
+
+/** Nobody wants to tell its agent the words of the stage. The very same desk when nothing was offered. */
 export function withoutOffer(desk: Desk, number: number): Desk {
   const { offers, ...stands } = onBoard(desk, number)?.stands ?? NOWHERE;
   return offers === undefined ? desk : withStanding(desk, number, stands);
 }
 
-/** The same place, whatever else is known about it. */
-export function isSameSpot({ at: one }: Standing, { at: other }: Standing): boolean {
-  const isSame = (what: keyof Spot): boolean => isSameName(one?.[what] ?? '', other?.[what] ?? '');
-  return isSame('workflow') && isSame('stage');
+/** The person has said something to its agent: what was offered for that is said in another way, what it has asked for they know, and they have seen where it has gone. */
+export function withWordTo(desk: Desk, number: number): Desk {
+  const { stands = NOWHERE, movedFrom = null, address } = terminalWith(desk, number) ?? { address: { machine: '', number } };
+  const { offers, wish, ...rest } = stands;
+  const seen = movedFrom === null ? desk : withChange(desk, address, { movedFrom: null });
+  if (offers === undefined && (wish === undefined || wish.isKnown === true)) return seen;
+  return withStanding(seen, number, { ...rest, ...(wish === undefined ? {} : { wish: { ...wish, isKnown: true } }) });
 }
 
 /** And the same ones are waited for there, whatever was said since. */
@@ -97,7 +125,7 @@ function leavesCard(desk: Desk, terminal: Terminal): boolean {
   return !isDoneAt(desk, stands) && !isSilent && stands.isLent === undefined && !isUnder(desk.terminals, terminal);
 }
 
-const asClosed = ({ address, name, written, agent, folder, conversation, works, note, stands = NOWHERE }: Terminal, closedAt: number): ClosedCard => ({ address, name, written, agent, folder, conversation, works, note, stands, closedAt });
+const asClosed = ({ address, name, written, agent, folder, conversation, works, note, stands = NOWHERE }: Terminal, closedAt: number): ClosedCard => ({ address, name, written, agent, folder, conversation, works, note, stands: withoutWish(stands), closedAt });
 
 /** One that is leaving goes on for a moment, and its card is to know what becomes known in that: the rest of the number of its conversation, or its name. */
 export function withLatest(desk: Desk, terminal: Terminal): Desk {

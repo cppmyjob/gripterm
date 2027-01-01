@@ -24,6 +24,8 @@ export const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'place' }>>({ kind: word('place'), terminal: address, at: orNull(isSpot), before: orMissing(orNull(address)), who: orMissing(orNull(text)) }),
   record<Extract<Deed, { kind: 'wait-for' }>>({ kind: word('wait-for'), terminal: address, who: text, isOver: yesOrNo }),
   record<Extract<Deed, { kind: 'drop-offer' }>>({ kind: word('drop-offer'), terminal: address }),
+  record<Extract<Deed, { kind: 'let-on' }>>({ kind: word('let-on'), terminal: address, allowed: yesOrNo }),
+  record<Extract<Deed, { kind: 'put-back' }>>({ kind: word('put-back'), terminal: address }),
   record<Extract<Deed, { kind: 'go-on' }>>({ kind: word('go-on'), terminal: address, fresh: yesOrNo }),
   record<Extract<Deed, { kind: 'take-off' }>>({ kind: word('take-off'), terminal: address }),
   record<Extract<Deed, { kind: 'undo' }>>({ kind: word('undo') }),

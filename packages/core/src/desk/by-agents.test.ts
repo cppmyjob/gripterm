@@ -117,6 +117,6 @@ describe('everything else an agent may want', () => {
     { kind: 'type', terminal: at(2), text: 'y' }, { kind: 'put', terminal: at(2), text: 'go on', send: true }, { kind: 'close', terminal: at(2) }, { kind: 'let-go', terminal: at(1) }, { kind: 'rename', terminal: at(1), name: 'x' },
     { kind: 'restart', terminal: at(2), fresh: false }, { kind: 'forget-folder', folder: '/' }, { kind: 'bring-back', terminal: at(2) }, { kind: 'close-finished', terminal: at(1) }, { kind: 'dismiss', terminal: at(1) }, { kind: 'close-wanted', terminal: at(1) },
   ])('is refused, also in its own terminal: $kind', (deed) => {
-    expect(why(command(desk(terminal(1), terminal(2)), deed))).toBe('An agent can open a terminal, answer the one who has opened its own, write to that one and to those it has opened, and close those. Everything else is for the person.');
+    expect(why(command(desk(terminal(1), terminal(2)), deed))).toBe('An agent can open a terminal, answer the one who has opened its own, write to that one and to those it has opened, close those, and say at which stage it is. Everything else is for the person.');
   });
 });

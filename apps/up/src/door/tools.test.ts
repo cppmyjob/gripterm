@@ -21,6 +21,31 @@ describe('what an agent is told at its start', () => {
   });
 });
 
+describe('an agent whose work the person follows by its stages', () => {
+  const WORK = { stages: ['Plan', 'Code', 'Code review'], people: ['PM', 'QA'] };
+  const described = (work: Standing['work']): string => toolsFor({ agents: [], standing: { ...ALONE, work } }).find(({ name }) => name === 'move_to_stage')?.description ?? '';
+
+  it('reads so in the first line, which every model sees whole', () => {
+    const line = instructionsFor({ ...ALONE, work: { stages: [], people: [] } });
+    expect([line.length <= 247, line.endsWith('The person follows this work by its stages: call move_to_stage before you begin the next one.'), line.includes('open_terminal') && line.includes('close_terminal')]).toStrictEqual([true, true, true]);
+  });
+
+  it('has a harmless tool to say where it is, and hears from it which stages there are and who takes part', () => {
+    expect(names({ ...ALONE, work: WORK })).toStrictEqual(['open_terminal', 'send_message', 'read_messages', 'close_terminal', 'move_to_stage']);
+    const tool = toolsFor({ agents: [], standing: { ...ALONE, work: WORK } }).at(-1);
+    expect([tool?.annotations, tool?.inputSchema.required, Object.keys(tool?.inputSchema.properties ?? {})]).toStrictEqual([{ readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, ['stage'], ['stage', 'waits_for']]);
+    expect(described(WORK)).toMatch(/These are the stages, in their order: Plan, Code, Code review\. Beside the person take part: PM, QA\.$/u);
+    expect(described({ ...WORK, people: [] })).toMatch(/Code review\.$/u);
+    expect(described({ stages: [], people: [] })).toMatch(/has put this terminal into no workflow you hear that, and just go on\.$/u);
+  });
+
+  it('what matters comes before the names: the program of an agent shows its model no more than two thousand signs', () => {
+    const many = { stages: Array.from({ length: 24 }, (_, place) => `${place} `.padEnd(48, 'x')), people: Array.from({ length: 12 }, (_, place) => `${place} `.padEnd(48, 'y')) };
+    const before = described(many).indexOf('0 x');
+    expect([before > 0, before < 600]).toStrictEqual([true, true]);
+  });
+});
+
 it('the tool that opens a terminal says that a model can be named, and which ones there are says only a refusal: the program of an agent reads this once, at its start', () => {
   const [open] = toolsFor({ agents: ['first-agent'], standing: ALONE });
   expect(Object.keys(open?.inputSchema.properties ?? {})).toStrictEqual(['agent', 'folder', 'name', 'first_words', 'model', 'reasoning_effort', 'wait_for', 'when_done']);

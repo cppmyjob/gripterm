@@ -141,10 +141,10 @@ export class Teller {
     return said === null || said.kind === 'scrolled';
   }
 
-  /** Also where it stands already: the terminal was closed and has come back. How the last turn has ended is known, wherever the screen is scrolled to. */
+  /** Also where it stands already: the terminal was closed and has come back. How the last turn has ended is known, wherever the screen is scrolled to. That it may go on the person has just said themselves. */
   private async _hasRoom(address: Address, { said, text }: Saying): Promise<boolean> {
     const line = await this._lineOf(address);
-    return !this._world.stage(address).isInUse && (line === '' || shows(line, text)) && (said.kind === 'words-taken' || !await this._isRead(address));
+    return !this._world.stage(address).isInUse && (line === '' || shows(line, text)) && (said.kind === 'words-taken' || said.what.mayGo === true || !await this._isRead(address));
   }
 
   /** Puts it there once, and presses Enter when it is seen. */

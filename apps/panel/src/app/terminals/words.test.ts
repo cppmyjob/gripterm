@@ -1,7 +1,7 @@
 import type { TerminalState } from '@gripterm/core';
 import type { ReasonView } from '@gripterm/protocol';
 import { describe, expect, it } from 'vitest';
-import { howLong, inWords, when, wordsFor } from './words';
+import { howLong, inWords, toHear, when, wordsFor } from './words';
 
 describe('how long', () => {
   it.each([
@@ -63,5 +63,19 @@ describe('what stands beside a name', () => {
   it('what it waits for is not said twice when that stands below', () => {
     const waits = { state: { kind: 'waiting', about: 'permission prompt' }, reason: null, forMs: 0 } as const;
     expect([false, true].map((isAskedBelow) => inWords(waits, { now: NOW, passed: 0 }, isAskedBelow).word)).toStrictEqual(['waits for you: permission prompt', 'waits for you']);
+  });
+});
+
+describe('an agent that asks to go on', () => {
+  it('is ready for the next stage, by the name of that', () => {
+    const ready = { kind: 'ready', isEarlier: false, forMs: 0 } as const;
+    expect([{ ...ready, stage: 'PR' }, ready].map((reason) => inWords({ state: { kind: 'idle' }, reason, forMs: 0 }, { now: 0, passed: 0 }).word)).toStrictEqual(['ready for PR', 'ready for the next stage']);
+  });
+
+  it('hears later that it may, and the list says so together with what others have to say to it', () => {
+    const waits = { state: { kind: 'idle' }, forMs: 0, hears: 'after-its-turn', mayGo: true, mail: [], owed: [] } as const;
+    expect([toHear(waits, 0), toHear({ ...waits, hears: 'after-your-word' }, 9000), toHear({ ...waits, state: { kind: 'stopped', code: 0, why: null }, mail: [{ from: 2, words: 'x' }], owed: [{ from: 3, answer: 'passed' }] }, 0), toHear({ ...waits, mayGo: false, hears: null }, 0)]).toStrictEqual([
+      '\u201CAllow\u201D on its way', '\u201CAllow\u201D waits for your next word', '\u201CAllow\u201D, 1 answer, and 1 message wait until it goes on', null,
+    ]);
   });
 });
