@@ -57,6 +57,19 @@ describe('words that are to be sent', () => {
     expect([await put('yes'), did]).toStrictEqual(['Your words are not seen in the line of the agent, so they were not sent. Have a look at its terminal.', ['paste yes']]);
   });
 
+  it('have left as soon as the line is seen empty. An agent that draws may show older words there a moment later, and nothing is pressed for them', async () => {
+    const did: string[] = [];
+    let [now, looks] = ['', 0];
+    const takes = {
+      look: async (): Promise<string> => { looks += did.includes('enter') ? 1 : 0; return await Promise.resolve(looks > 1 ? 'order it' : now); },
+      paste: (text: string): void => { did.push('paste'); now = text; }, enter: (): void => { did.push('enter'); now = ''; },
+      unknown: { isKept: async (): Promise<boolean> => await Promise.resolve(false), asText: (): void => { did.push('as text'); }, isText: async (): Promise<boolean> => await Promise.resolve(false) },
+    };
+    const answer = new Lines().put('one', takes, 'order it', true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([await answer, did]).toStrictEqual([null, ['paste', 'enter']]);
+  });
+
   it('that are still there after Enter have not left, and the person hears it. A line that goes away has taken them', async () => {
     expect(await line('', { enter: () => 'yes' }).put('yes')).toBe('Your words stand in the line of the agent and have not left it. Have a look at its terminal.');
     expect(await line('', { enter: () => null }).put('/model')).toBeNull();

@@ -49,13 +49,16 @@ async function drawn({ look }: Line): Promise<string | null> {
   return now;
 }
 
-async function comesTo(line: Line, is: (line: string | null) => Promise<boolean> | boolean): Promise<boolean> {
+/** What the first look finds out that finds anything; null when none of them does in all that time. */
+async function seenIn<Found>(line: Line, finds: (now: string | null) => Promise<Found | null>): Promise<Found | null> {
   for (const began = Date.now(); Date.now() - began < WITHIN_MS;) {
-    if (await is(await drawn(line))) return true;
+    const found = await finds(await drawn(line));
+    if (found !== null) return found;
     await pause(EVERY_MS);
   }
-  return false;
+  return null;
 }
+const comesTo = async (line: Line, is: (now: string | null) => Promise<boolean> | boolean): Promise<boolean> => await seenIn(line, async (now) => (await is(now) ? true : null)) === true;
 
 /** What is typed faster than that is taken for one piece, and Enter in it begins a new line. */
 const BEFORE_ENTER_MS = 250;
@@ -63,11 +66,16 @@ const BEFORE_ENTER_MS = 250;
 /** Nothing stands there any more, or a question has taken its place. */
 const isGone = (now: string | null): boolean => now === null || now === '';
 
+/** What has become of a text after Enter; null when it stands there still. One look decides: the next one may fall into a moment when an agent draws, and then older words are taken for its line. */
+const after = async (line: Line, text: string): Promise<'gone' | 'kept' | null> => await seenIn(line, async (now) => {
+  if (isGone(now)) return 'gone';
+  return await line.unknown?.isKept(text) === true ? 'kept' : null;
+});
+
 /** A command that the agent does not know goes to it once more, as a plain text. */
 async function leaves(line: Line, text: string): Promise<boolean> {
-  const { unknown } = line;
-  if (!await comesTo(line, async (now) => isGone(now) || await unknown?.isKept(text) === true)) return false;
-  if (unknown === undefined || isGone(await drawn(line))) return true;
+  const [{ unknown }, became] = [line, await after(line, text)];
+  if (became !== 'kept' || unknown === undefined) return became === 'gone';
   const isText = async (now: string | null): Promise<boolean> => shows(now, text) && await unknown.isText();
   unknown.asText();
   if (!await comesTo(line, isText)) return false;
