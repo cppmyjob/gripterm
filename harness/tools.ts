@@ -54,14 +54,22 @@ async function listed(...runs: readonly Run[]): Promise<readonly string[]> {
 
 const tool = (script: string, ...args: readonly string[]): Run => ({ folder: '.', args: [`node_modules/${script}`, ...args] });
 
-/** One run over all parts, and it skips a part nothing has changed in. The page has templates, and only Angular reads those. */
+/**
+ * One run over all parts, and each of them anew: the compiler would skip a part whose own files are
+ * as before, and does not see that another part it uses is another one now. The page has templates,
+ * and only Angular reads those.
+ */
 export async function types(): Promise<readonly string[]> {
   const projects = [...Object.values(PARTS).map((part) => part.folder).filter((folder) => folder !== PAGE), '.'].filter((folder) => existsSync(path.join(ROOT, folder, 'tsconfig.json')));
-  return await listed(tool('typescript/bin/tsc', '-b', ...projects), tool('@angular/compiler-cli/bundles/src/bin/ngc.js', '-p', PAGE, '--noEmit'));
+  return await listed(tool('typescript/bin/tsc', '-b', '--force', ...projects), tool('@angular/compiler-cli/bundles/src/bin/ngc.js', '-p', PAGE, '--noEmit'));
 }
 
+/** It keeps the types of all parts in mind, and that is more than Node gives a program on a computer with less than 16 GB, a Mac at GitHub for example. */
+const ROOM_FOR_ALL_TYPES = '--max-old-space-size=4096';
+
 export async function lint(): Promise<readonly string[]> {
-  return await listed(tool('eslint/bin/eslint.js', '.', '--max-warnings', '0', '--cache', '--cache-location', '.harness/eslint'));
+  const { folder, args } = tool('eslint/bin/eslint.js', '.', '--max-warnings', '0', '--cache', '--cache-location', '.harness/eslint');
+  return await listed({ folder, args: [ROOM_FOR_ALL_TYPES, ...args] });
 }
 
 export async function tests(): Promise<readonly string[]> {
