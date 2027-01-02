@@ -210,6 +210,14 @@ describe('the desk in a letter', () => {
     expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
   });
 
+  it('says what its agent is still to hear from the person, and what has to come before that', () => {
+    const one = { address: HOME, name: 'x', agent: 'a', folder: '/', state: { kind: 'idle' }, since: 1, conversation: null } as const;
+    const [text, of] = ['/review SHOP-1', 'stage' as const];
+    const letter = deskLetter({ machine: { id: 'home', name: 'Home' }, nextNumber: 9, terminals: [{ toSend: { text, of } }, { toSend: { text, of, end: 'asked' as const } }, { toSend: { text, of, end: 'asked' as const, isLeaving: true as const } }, { toSend: { text, of: 'file' as const, refused: 'No line.' } }, { toSend: null }].map((more, place) => ({ ...one, address: { ...HOME, number: place + 1 }, ...more })) }, { now: 1, folder: '/', agents: [], system: 'windows', version: VERSION, windowsBuild: null });
+    expect(letter.terminals.map(({ toSend }) => toSend)).toStrictEqual([{ words: text, of, waitsFor: null }, { words: text, of, waitsFor: 'asked' }, { words: text, of, waitsFor: null }, { words: text, of: 'file', waitsFor: 'not-taken', refused: 'No line.' }, undefined]);
+    expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
+  });
+
   it('says who stands together, which agent has opened a terminal by the name its own had then, and who can go because the work is done', () => {
     const [one] = desk.terminals;
     if (one === undefined) throw new Error('nobody is there');

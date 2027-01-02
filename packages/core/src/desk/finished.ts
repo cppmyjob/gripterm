@@ -4,6 +4,8 @@ import type { Terminal } from '../terminal/terminal';
 import type { Desk } from './desk';
 import { groupOf } from './groups';
 import { asksToWrite, isDue, isWrittenTo, openerOf, waitsForAReply } from './links';
+import { hasWordsFor } from './to-send';
+import { isLeftToAgents } from './took-part';
 import type { NewsOfTurns } from './turns';
 
 /** The end of a turn that was read. Of one without words it is certain that there are none. */
@@ -18,8 +20,8 @@ export function doneAfter({ isDone = null, wasDone = null, isRefused = false }: 
 }
 
 const GOES_ON: ReadonlySet<TerminalState['kind']> = new Set(['background', 'unclear']);
-/** The person has something for it: begun in its line, given to it for its start, or said to it a moment ago. */
-const hasWords = ({ begun = false, firstWords = null, answered = null }: Terminal): boolean => begun || firstWords !== null || answered !== null;
+/** The person has something for it: also begun in its line. */
+const hasWords = (terminal: Terminal): boolean => terminal.begun === true || hasWordsFor(terminal);
 /** What it is still to be told of: what came of others, or that somebody has written. */
 const hasNews = ({ owed = [], mail = [] }: Terminal): boolean => owed.length > 0 || mail.some(isDue);
 /** Nothing of it goes on, and nothing waits to be given to it. */
@@ -76,7 +78,7 @@ export const toClose = ({ terminals }: Desk): readonly Address[] => terminals.fi
 
 /** When this one closes by itself: `later`, with the end of its work, or `now`, as soon as the person leaves it alone. `wanted` when it does so in the middle of its work, because an agent wants that. Null when only they close it. */
 export function closingOf(terminals: readonly Terminal[], terminal: Terminal): 'later' | 'now' | 'wanted' | null {
-  if (terminal.closes === 'now') return terminal.hadPerson === false ? 'wanted' : null;
+  if (terminal.closes === 'now') return isLeftToAgents(terminal) ? 'wanted' : null;
   if (!mayClose(terminals, terminal) || (terminal.note ?? null) !== null) return null;
   return canClose(terminals, terminal) ? 'now' : 'later';
 }

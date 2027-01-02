@@ -16,6 +16,25 @@ describe('a turn without words', () => {
     expect(told).toStrictEqual(['nothing at 0', 'silent at 0']);
   });
 
+  it('is not certain below something else of its program. That is told too, once, and no more when the person has stopped it where they could see it', async () => {
+    const { is, shows, told, turns } = watched();
+    is('working', 'idle');
+    await seconds(2);
+    shows(null);
+    await seconds(2.9);
+    expect(told).toStrictEqual(['nothing at 0']);
+    await seconds(9);
+    expect(told).toStrictEqual(['nothing at 0', 'nothing at 0, covered']);
+    is('working');
+    turns.typed(ESC);
+    shows({ kind: 'scrolled' });
+    is('idle');
+    await seconds(9);
+    shows(null);
+    await seconds(9);
+    expect(told.slice(2)).toStrictEqual(['stopped at 13.9']);
+  });
+
   it('stays certain when the person scrolls up and down again', async () => {
     const { is, shows, told } = watched();
     is('working', 'idle');
@@ -29,12 +48,12 @@ describe('a turn without words', () => {
     is('working', 'idle');
     shows(null);
     await seconds(9);
-    expect(told).toStrictEqual(['nothing at 0']);
+    expect(told).toStrictEqual(['nothing at 0', 'nothing at 0, covered']);
     shows(NOTHING);
     await seconds(1);
     shows(answer('It is done.'));
     await seconds(1);
-    expect(told).toStrictEqual(['nothing at 0', 'silent at 0', 'words at 0: It is done.']);
+    expect(told.slice(2)).toStrictEqual(['silent at 0', 'words at 0: It is done.']);
   });
 
   it('is certain too when it has begun by itself and the answer before still stands there', async () => {

@@ -95,7 +95,7 @@ describe('the messages of the person', () => {
 
   it('are counted from the moment they have come to the terminal in front', async () => {
     program.say(deskWith([terminal(1), terminal(2)]));
-    expect([await says(enter), await says({ ...enter, text: 'x' }), await says({ kind: 'put', terminal: at(1), text: 'Go on', send: true }), await says({ kind: 'put', terminal: at(1), text: 'plan.md', send: false })]).toStrictEqual([1, 1, 2, 2]);
+    expect([await says(enter), await says({ ...enter, text: 'x' }), await says({ kind: 'put', terminal: at(1), text: 'Go on', send: true }), await says({ kind: 'put', terminal: at(1), text: 'plan.md', send: false }), await says({ kind: 'send-words-now', terminal: at(1) })]).toStrictEqual([1, 1, 2, 2, 3]);
     desk.choose(at(2));
     expect(desk.sent).toBe(0);
   });

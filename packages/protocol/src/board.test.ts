@@ -129,6 +129,7 @@ it('what a person does on the board arrives as it was written', () => {
     { kind: 'place', terminal: HOME, at }, { kind: 'place', terminal: HOME, at: null, before: null }, { kind: 'place', terminal: HOME, at, before: { machine: 'home', number: 2 } }, { kind: 'take-off', terminal: HOME }, { kind: 'undo' },
     { kind: 'place', terminal: HOME, at, who: null }, { kind: 'place', terminal: HOME, at, who: 'PM' }, { kind: 'wait-for', terminal: HOME, who: 'release 2', isOver: true }, { kind: 'go-on', terminal: HOME, fresh: true },
     { kind: 'drop-offer', terminal: HOME }, { kind: 'open', name: '', agent: 'first', folder: '/work', at },
+    { kind: 'put', terminal: HOME, text: '/plan', send: true, waits: 'stage' }, { kind: 'send-words-now', terminal: HOME }, { kind: 'take-words-back', terminal: HOME },
     { kind: 'change-workflow', workflow: 'shop', change: { what: 'widths', widths: { PM: 150, stages: null } } },
     { kind: 'add-workflow', text: '{}' }, { kind: 'take-workflow-off', workflow: 'shop' }, ...([
       { what: 'name', name: 'Shop' }, { what: 'agents-move', isOn: false }, { what: 'add-person', who: 'QA' }, { what: 'rename-person', who: 'PM', name: 'Ann' }, { what: 'drop-person', who: 'PM' }, { what: 'does', stage: 'plan', who: 'PM', does: null },

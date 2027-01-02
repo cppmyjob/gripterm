@@ -8,13 +8,11 @@ import { withFollowing } from '../board/parts';
 import { undo, withClosings } from '../board/steps';
 import { withTrails } from '../board/trail';
 import { withWent, withoutWishes } from '../board/went';
-import { LONGEST_LINE } from '../board/workflow';
 import type { Author, Command, Deed } from '../command/command';
 import { wayTo } from '../files/paths';
 import { type Address, sameAddress } from '../terminal/address';
 import { NO_PLACES, withAdded, withDropped, withSeen } from '../terminal/places';
 import { reasonShown } from '../terminal/reason';
-import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import { type Desk, change, find } from './desk';
 import { closeWanted, end } from './ending';
@@ -30,6 +28,7 @@ import { asNote, nameFor } from './names';
 import { NOT_FROM_THERE, bringBack, mayStart, open } from './open';
 import { NOT_HERE, type Now, type Outcome, done, refused } from './outcome';
 import { comingFrom } from './started-with';
+import { NOTHING_RUNS, isAboutWords, obeyWords, withoutWords } from './to-send';
 import { withPart } from './took-part';
 import { withoutTurn } from './turns';
 import { withoutVisited } from './visited';
@@ -38,14 +37,6 @@ export type { Effect, Outcome } from './outcome';
 
 /** Each of them is looked at whenever the agent has done something. */
 const MOST_ADDED = 20;
-const NOTHING_RUNS = 'Nothing is running here. Start it again first.';
-/** Whatever is put into the line of one that asks may be taken for the answer. */
-const TAKES_NOTHING: Readonly<Partial<Record<TerminalState['kind'], string>>> = {
-  stopped: NOTHING_RUNS,
-  starting: 'The agent is only starting. Wait a moment.',
-  waiting: 'The agent asks something. Answer it in its terminal first.',
-  unclear: 'Nobody can say what the agent is doing now. Have a look at its terminal.',
-};
 const namesBeside = (desk: Desk, terminal: Terminal): readonly string[] => desk.terminals.filter((other) => other !== terminal).map(({ name }) => name);
 
 /** Also the name it has already is a word of the person now: whoever has made it up may not take it away any more. */
@@ -91,7 +82,7 @@ function dropFolder(desk: Desk, { address, folder: own, places = NO_PLACES }: Te
 /** In a fresh conversation nobody has said a word, so it is not called anything yet. One that has never got its first words is still the one that was opened for them. */
 function anew(desk: Desk, terminal: Terminal): Partial<Terminal> {
   const { firstWords = null, expects = null, folder, written } = terminal;
-  return { ...comingFrom(terminal), conversation: null, ...NOTHING_SAID, restedSince: null, ...(written ? {} : { name: nameFor('', folder, namesBeside(desk, terminal)) }), ...(firstWords === null ? apart(terminal) : { expects }) };
+  return { ...comingFrom(terminal), conversation: null, ...NOTHING_SAID, restedSince: null, ...(written ? {} : { name: nameFor('', folder, namesBeside(desk, terminal)) }), ...(firstWords === null ? apart(terminal) : { expects }), ...withoutWords(terminal) };
 }
 
 /** Whoever starts it again has a use for it, so it does not close by itself any more. */
@@ -112,15 +103,6 @@ function dismiss(desk: Desk, terminal: Terminal): Outcome {
 function type(desk: Desk, terminal: Terminal, text: string): Outcome {
   if (terminal.state.kind === 'stopped') return refused(NOTHING_RUNS);
   return done(desk, { kind: 'type', terminal: terminal.address, text });
-}
-
-function put(desk: Desk, { address, state }: Terminal, { text, send }: { readonly text: string; readonly send: boolean }): Outcome {
-  const why = TAKES_NOTHING[state.kind] ?? (send && state.kind === 'working' ? 'The agent is still working. Send it when its turn is over.' : null);
-  if (why !== null) return refused(why);
-  // A sign that is a key would do something there.
-  if (/^\s*$|\p{Cc}/u.test(text)) return refused('Only a line of text can be put there.');
-  if (send && text.length > LONGEST_LINE) return refused(`At most ${LONGEST_LINE} signs can be sent from here. Write longer ones in the terminal.`);
-  return done(desk, { kind: 'put', terminal: address, text, send });
 }
 
 type AboutTheList = Extract<Deed, { kind: 'dismiss' | 'drop-owed' | 'let-write' | 'move' | 'note' | 'rename' }>;
@@ -168,6 +150,7 @@ function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number
 }
 
 function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutACard | AboutTheBoard | AboutTheList | OfAnAgent | { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
+  if (isAboutWords(deed)) return obeyWords(desk, terminal, deed);
   switch (deed.kind) {
     case 'close': return done(withoutWaiting({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, terminal.address.number), { kind: 'stop', terminal: terminal.address });
     case 'let-go': return letGo(desk, [terminal], { now: now.now, by });
@@ -177,7 +160,6 @@ function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Au
     case 'drop-folder': return dropFolder(desk, terminal, deed.folder);
     case 'restart': return restart(desk, by, terminal, { fresh: deed.fresh, byItself: deed.byItself, now: now.now });
     case 'type': return type(desk, terminal, deed.text);
-    case 'put': return put(desk, terminal, deed);
   }
 }
 

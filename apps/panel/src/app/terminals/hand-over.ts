@@ -18,7 +18,7 @@ const ONLY_PICTURES = 'Only a picture can be dropped here: the browser does not 
 const TOO_LARGE = 'Only a picture of up to 10 MB can be dropped here.';
 
 /** Takes words, and tells why not. */
-type Taker = (words: readonly string[]) => Promise<string | null> | null;
+type Taker = (words: readonly string[]) => Promise<string | null> | string | null;
 
 /** Why these are not taken; null when they are. */
 function whyNot(files: readonly File[]): string | null {
@@ -91,7 +91,7 @@ export class HandOver {
     if (terminal === undefined || this._doing.creating()) return (words) => { for (const one of words) this._draft.take({ path: '', words: one }); return null; };
     if (!this._sheets.wide()) return async (words) => await this._put(terminal, words);
     const beside = this._sheets.front()?.path ?? null;
-    return (words) => { this._replies.add(words.join(' '), { terminal, beside }); return null; };
+    return (words) => this._replies.add(words.join(' '), { terminal, beside });
   }
 
   /** One after the other: an agent takes a path for a picture only when it comes alone. */

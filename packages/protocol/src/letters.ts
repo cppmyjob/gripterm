@@ -1,7 +1,7 @@
-import { type Address, type Arrangement, type BoardArrangement, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, LONGEST_LINE, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type Way, asksToWrite, callsSince, closingOf, commandOf, finishedIn, hasNotHeard, hearsWhen, isAtWork, isUnder, nameOf, turnOf, visitedOn, waitsForIts, whyCome, worksInWords } from '@gripterm/core';
+import { type Address, type Arrangement, type BoardArrangement, type ComesFirst, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, LONGEST_LINE, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type ToSend, type Way, asksToWrite, callsSince, closingOf, comesFirst, commandOf, finishedIn, hasNotHeard, hearsWhen, isAtWork, isUnder, nameOf, turnOf, visitedOn, waitsForIts, whyCome, worksInWords } from '@gripterm/core';
 import { address } from './address';
 import { type AwaitedView, type BoardLetter, awaitedView, isAwaited, isBoardLetter } from './board';
-import { deed } from './deeds';
+import { deed, whatTheyAre } from './deeds';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
 import { type Check, between, count, listOf, oneOf, orMissing, orNull, record, text, whole, word, yesOrNo } from './shape';
@@ -91,6 +91,8 @@ export interface TerminalView {
   readonly waitsForIts?: boolean | undefined;
   /** False when its agent may move its card on the board and has not heard so: it asks once more when it is started again. Left out when that is not so. */
   readonly knowsBoard?: boolean | undefined;
+  /** What the person has sent to its agent and that could not hear yet; and what has to come first, null when they go just now. Left out when there is nothing of that. */
+  readonly toSend?: ToSendView | undefined;
   /** Its agent knows no such command, and has thrown away what was sent with it. `words` are all of that; null when they are more than one line from here. `at` is another number each time: a time by the clock of that machine, so it says nothing more. Left out when there is nothing of that. */
   readonly unknown?: { readonly command: string; readonly words: string | null; readonly at: number } | undefined;
   /** Its work is done, and it goes when those who have finished in its group are closed. */
@@ -107,6 +109,14 @@ export interface TerminalView {
   readonly mayGo?: boolean | undefined;
   /** Its agent would go on writing `to` the terminal with that number, and the person has to say whether it may; null when it does not ask. They know it by its name. */
   readonly asks: { readonly to: number; readonly name: string; readonly words: string } | null;
+}
+
+/** Words that wait for their agent. Why its line has not taken them is `refused`. */
+export interface ToSendView {
+  readonly words: string;
+  readonly of: ToSend['of'];
+  readonly waitsFor: ComesFirst | null;
+  readonly refused?: string | undefined;
 }
 
 /** How a message begins, and the number of the terminal it is from. */
@@ -258,6 +268,9 @@ const part: Check<ScreenPart> = oneOf<ScreenPart>(
 
 const reason: Check<ReasonView> = record<ReasonView>({ kind: word('asks', 'command-cut-off', 'cut-off', 'ready', 'unseen', 'writes-on'), stage: orMissing(text), isUrgent: orMissing(yesOrNo), isEarlier: yesOrNo, forMs: count });
 
+const waitsFor: Check<ComesFirst> = word('asked', 'its-start', 'its-turn', 'not-taken', 'out-of-sight', 'refused', 'stopped', 'your-answer', 'your-line');
+const toSend: Check<ToSendView> = record<ToSendView>({ words: text, of: whatTheyAre, waitsFor: orNull(waitsFor), refused: orMissing(text) });
+
 const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<DeskLetter>({
     kind: word('desk'),
@@ -267,7 +280,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), turn: orNull(listOf(isAwaited)), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), isAtWork: orMissing(yesOrNo), waitsForIts: orMissing(yesOrNo), knowsBoard: orMissing(yesOrNo), unknown: orMissing(record<NonNullable<TerminalView['unknown']>>({ command: text, words: orNull(text), at: count })), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), mayGo: orMissing(yesOrNo), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), turn: orNull(listOf(isAwaited)), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), isAtWork: orMissing(yesOrNo), waitsForIts: orMissing(yesOrNo), knowsBoard: orMissing(yesOrNo), toSend: orMissing(toSend), unknown: orMissing(record<NonNullable<TerminalView['unknown']>>({ command: text, words: orNull(text), at: count })), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), mayGo: orMissing(yesOrNo), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count), by: orMissing(text), isOver: orMissing(yesOrNo), byItself: orMissing(yesOrNo) })),
   }),
@@ -315,6 +328,13 @@ const beginning = (words: string): string => (words.length > MOST_OF_A_MESSAGE ?
 const isALine = (words: string): boolean => words.length <= LONGEST_LINE && !words.includes('\n');
 /** What its agent does not know and would have to. */
 const unheardBy = (desk: Desk, terminal: Terminal): Pick<TerminalView, 'knowsBoard' | 'unknown'> => { const { unknown = null } = terminal; return { ...(hasNotHeard(desk, terminal) ? { knowsBoard: false } : {}), ...(unknown === null ? {} : { unknown: { command: commandOf(unknown.words), words: isALine(unknown.words) ? unknown.words : null, at: unknown.at } }) }; };
+/** What the person has said to it from somewhere else. */
+function sentTo(terminal: Terminal): Pick<TerminalView, 'toSend'> {
+  const { toSend: sent = null } = terminal;
+  if (sent === null) return {};
+  const { text: words, of, isLeaving = false, refused } = sent;
+  return { toSend: { words, of, waitsFor: isLeaving ? null : comesFirst(terminal), ...(refused === undefined ? {} : { refused }) } };
+}
 /** What others have to do with its work: it may be a part of theirs, or wait for them. Only what is so is said. */
 const workIn = (desk: Desk, terminal: Terminal): Pick<TerminalView, 'isAtWork' | 'waitsForIts'> => ({ ...(isUnder(desk.terminals, terminal) && isAtWork(desk.terminals, terminal) ? { isAtWork: true } : {}), ...(waitsForIts(desk, terminal) ? { waitsForIts: true } : {}) });
 
@@ -336,7 +356,7 @@ function terminalView(desk: Desk, terminal: Terminal, now: number): TerminalView
   const { terminals } = desk;
   const { address: where, name, agent, works: chosen, folder, state: what, since, begun = false, firstWords = null, note = null } = terminal;
   const [why, turn] = [whyCome(desk, terminal), turnOf(desk, terminal)];
-  return { address: where, name, agent, works: chosen === undefined ? null : worksInWords(chosen), folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), turn: turn === null ? null : turn.map((one) => awaitedView(one, now)), call: callsSince({ ...terminal, reason: why, turn }), note, ...unheardBy(desk, terminal), ...workIn(desk, terminal), ...placeIn(terminals, terminal), ...wordsBetween(terminals, terminal) };
+  return { address: where, name, agent, works: chosen === undefined ? null : worksInWords(chosen), folder, state: what, forMs: Math.max(0, now - since), begun: begun || firstWords !== null, reason: why === null ? null : reasonView(why, now), turn: turn === null ? null : turn.map((one) => awaitedView(one, now)), call: callsSince({ ...terminal, reason: why, turn }), note, ...sentTo(terminal), ...unheardBy(desk, terminal), ...workIn(desk, terminal), ...placeIn(terminals, terminal), ...wordsBetween(terminals, terminal) };
 }
 
 /** The desk as a page may see it. The conversation stays at home: nobody else can use its number. Whoever wants to know about folders asks. */

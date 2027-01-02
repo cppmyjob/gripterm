@@ -21,6 +21,8 @@ export type NewsOfTurns =
   | { readonly kind: 'turn-over'; readonly how: 'nothing' | 'question' | 'shortened' | 'silent' | 'stopped' | 'words'; readonly at: number;
     /** The screen is scrolled up, so nobody can see its end, and neither can we. */
     readonly isHidden?: true;
+    /** Something of its own program has lain over it all the time since. */
+    readonly isCovered?: true;
     /** The service of the agent has refused, and there is nothing else to come. */
     readonly isRefused?: true;
   }

@@ -17,6 +17,7 @@ export { type Stage, type Workflow, LONGEST_LINE, asFile, isSameName } from './b
 export type { Author, Command, Deed } from './command/command';
 export { type Desk, type Machine, find, holderOf, sameConversation } from './desk/desk';
 export { type News, learn } from './desk/learn';
+export { type ComesFirst, comesFirst } from './desk/to-send';
 export { type NewsOfTurns, reasonForTomorrow } from './desk/turns';
 export { toCloseAtOnce } from './desk/ending';
 export { closingOf, finishedIn, toClose } from './desk/finished';
@@ -41,4 +42,4 @@ export { type Address, keyOf, sameAddress } from './terminal/address';
 export { NO_PLACES, type Places } from './terminal/places';
 export { type Reason, callsSince, needsThePerson, reasonShown } from './terminal/reason';
 export { type TerminalState, inTheMiddle } from './terminal/state';
-export type { Conversation, Held, Origin, Owed, Terminal, Written } from './terminal/terminal';
+export type { Conversation, Held, Origin, Owed, Terminal, ToSend, Written } from './terminal/terminal';

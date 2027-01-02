@@ -1,52 +1,14 @@
-import type { Address, Agent, Desk, News, Terminal } from '@gripterm/core';
-import { learn, phraseFor } from '@gripterm/core';
+import { type Terminal, phraseFor } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SILENT } from '../testing/silent';
-import { Teller } from './teller';
+import { FAILED, PHRASE, toldAgent } from '../testing/told-agent';
 
-const HOME: Address = { machine: 'home', number: 1 };
-const FAILED = { from: 12, answer: 'failed' };
 const [ALONE, STOPPED] = [{ mail: [] }, { news: { from: 12, answer: null }, mail: [] }];
-const PHRASE = phraseFor({ ...ALONE, news: FAILED });
-const SHOP: Terminal = { address: HOME, name: 'shop', agent: 'first-agent', folder: '/work', state: { kind: 'idle' }, since: 1, conversation: null, isDone: true, owed: [FAILED] };
+/** With the clock in the hand of the test. */
+const world = (...how: Parameters<typeof toldAgent>): ReturnType<typeof toldAgent> & { readonly wait: (ms?: number) => Promise<void> } => ({ ...toldAgent(...how), wait: async (ms = 1000) => { await vi.advanceTimersByTimeAsync(ms); } });
+type World = ReturnType<typeof world>;
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
-
-interface World {
-  readonly screen: { line: string | null; isEndSeen: boolean; isInUse: boolean; inViewMs: number | null; quietMs: number; shows: (pasted: string) => string };
-  readonly did: string[];
-  readonly teller: Teller;
-  readonly hear: (news: News) => void;
-  readonly wait: (ms?: number) => Promise<void>;
-  readonly owed: () => readonly unknown[];
-  readonly words: () => string | null | undefined;
-  readonly become: (more: Partial<Terminal>) => void;
-  readonly desk: () => Desk;
-}
-
-/** One terminal whose line is drawn by the test. `takes` tells what stands in it after Enter. */
-function world(over: Partial<Terminal> = {}, { agent = {}, takes = (): string | null => '' }: { readonly agent?: Partial<Agent>; readonly takes?: (line: string) => string | null } = {}): World {
-  let desk: Desk = { machine: { id: 'home', name: 'Home' }, nextNumber: 20, terminals: [{ ...SHOP, ...over }] };
-  const screen: World['screen'] = { line: '', isEndSeen: true, isInUse: false, inViewMs: null, quietMs: Infinity, shows: (pasted) => pasted };
-  const did: string[] = [];
-  const teller = new Teller({
-    desk: () => desk,
-    agent: () => ({ kind: 'first-agent', title: 'First Agent', command: 'first', launch: async () => await Promise.reject(new Error('no')), ...SILENT, line: () => screen.line, said: () => (screen.isEndSeen ? { kind: 'nothing' } : null), ...agent }),
-    stage: () => ({
-      get isInUse() { return screen.isInUse; },
-      get quietMs() { return screen.quietMs; },
-      look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }),
-      paste: (text, by) => { did.push(`${by}: ${text}`); screen.line = screen.shows(text); },
-      type: (text, by) => { did.push(`${by}: ${JSON.stringify(text)}`); screen.line = takes(screen.line ?? ''); },
-    }),
-    inViewMs: () => screen.inViewMs,
-    learn: (address, news) => { hear(news, address); },
-  });
-  function hear(news: News, address = HOME): void { desk = learn(desk, address, news, 5); teller.look(); }
-  const wait = async (ms = 1000): Promise<void> => { await vi.advanceTimersByTimeAsync(ms); };
-  return { screen, did, teller, hear, wait, desk: () => desk, owed: () => desk.terminals[0]?.owed ?? [], words: () => desk.terminals[0]?.firstWords, become: (more: Partial<Terminal>) => { desk = { ...desk, terminals: desk.terminals.map((one) => ({ ...one, ...more })) }; teller.look(); } };
-}
 
 describe('whoever has opened a terminal is told what came of it', () => {
   it('in its own line, as Gripterm and not as the person. It is sent, and then it is told', async () => {

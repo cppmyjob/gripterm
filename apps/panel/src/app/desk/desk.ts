@@ -160,7 +160,7 @@ export class Desk {
 
   /** Enter at a question only chooses an answer. */
   private _isMessage(deed: Deed): boolean {
-    return deed.kind === 'put' ? deed.send : deed.kind === 'type' && deed.text === ENTER && this.chosen()?.state.kind !== 'waiting';
+    return deed.kind === 'put' ? deed.send : deed.kind === 'send-words-now' || (deed.kind === 'type' && deed.text === ENTER && this.chosen()?.state.kind !== 'waiting');
   }
 
   private _hear(letter: ProgramLetter): void {

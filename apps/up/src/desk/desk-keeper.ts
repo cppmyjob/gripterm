@@ -82,7 +82,7 @@ export class DeskKeeper {
     this._desk = desk;
     this._world = world;
     const around = { agent: (kind: string): Agent | undefined => this._agent(kind), stage: (address: Address): Stage => this._placeOf(address), learn: (address: Address, news: News): void => { this.learn(address, news); } };
-    this._teller = new Teller({ ...around, desk: () => this._desk, inViewMs: (address) => this._person.inViewMs(address) });
+    this._teller = new Teller({ ...around, desk: () => this._desk, inViewMs: (address) => this._person.inViewMs(address), send: async (address, text) => await this._send(address, text) });
     this._starting = new Starting({ ...around, find: (address) => this._find(address), prepare: world.prepare });
   }
 
@@ -256,7 +256,7 @@ export class DeskKeeper {
 
   /** The terminal may be gone by now. */
   private async _doWith(effect: Extract<Effect, { kind: 'put' | 'start' }>, terminal?: Terminal): Promise<string | null> {
-    if (terminal && effect.kind === 'put') return await this._put(terminal, effect);
+    if (terminal && effect.kind === 'put') return await (effect.send ? this._send(terminal.address, effect.text) : this._put(terminal.address, effect.text, false));
     if (terminal && effect.kind === 'start') void this._starting.start(terminal);
     return null;
   }
@@ -292,8 +292,16 @@ export class DeskKeeper {
   }
 
   /** The state on the desk may be older than the screen, so the agent looks at that first. */
-  private async _put(terminal: Terminal, { text, send }: Extract<Effect, { kind: 'put' }>): Promise<string | null> {
-    return await this._lines.put(keyOf(terminal.address), lineOf(this._placeOf(terminal.address), this._agent(terminal.agent)), text, send);
+  private async _put(address: Address, text: string, send: boolean): Promise<string | null> {
+    return await this._lines.put(keyOf(address), lineOf(this._placeOf(address), this._agent(this._find(address)?.agent ?? '')), text, send);
+  }
+
+  /** What waits there may be these words. Nobody sends them once more while they are on their way, and what has come of them is known. */
+  private async _send(address: Address, text: string): Promise<string | null> {
+    this.learn(address, { kind: 'words-leave', text });
+    const refused = await this._put(address, text, true);
+    this.learn(address, refused === null ? { kind: 'words-sent', text } : { kind: 'words-stay', text, why: refused });
+    return refused;
   }
 
   /** Nobody is told of an end that the person has before them, not even for a moment. */

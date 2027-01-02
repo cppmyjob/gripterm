@@ -51,6 +51,19 @@ export interface Held {
   readonly at?: Spot | undefined;
 }
 
+/** What the person has sent to the agent here from somewhere else in the window, and it could not hear yet. */
+export interface ToSend {
+  readonly text: string;
+  /** What they are: the words of a stage, what is still to be done there, or something written below a file. */
+  readonly of: 'file' | 'not-yet' | 'stage';
+  /** How the turn has ended that they have waited for, when they do not go by themselves then. `unread` as long as nobody knows. */
+  readonly end?: 'asked' | 'out-of-sight' | 'refused' | 'stopped' | 'unread' | undefined;
+  /** They go into the line of the agent just now. */
+  readonly isLeaving?: true;
+  /** Why that has not taken them. */
+  readonly refused?: string;
+}
+
 export interface Terminal {
   readonly address: Address;
   /** What stands in the list, and nobody else has it there. */
@@ -116,6 +129,8 @@ export interface Terminal {
   readonly reason?: Reason | null;
   /** Its agent can say at which stage it is, or hears by itself as soon as it can. False when it has asked too early what it can do, and asks once more only at its next start. Null, or left out, as long as it has not asked. It is written down nowhere. */
   readonly knowsStages?: boolean | null;
+  /** These words go to its agent as soon as that can hear them. Null, or left out, when there are none. Like all that was not sent it is written down nowhere. */
+  readonly toSend?: ToSend | null;
   /** These words were sent to its agent, whose program knows no such command and has thrown them away. Null, or left out, when there are none, or the person has said something there since. It is written down nowhere. */
   readonly unknown?: { readonly words: string; readonly at: number } | null;
   /** The person has said something in the turn that is under way, and this is what stood there before. */

@@ -2,6 +2,7 @@ import { type Desk, change } from '../desk/desk';
 import { mainsOf } from '../desk/groups';
 import { asksToWrite, hasOpened, isDue, waitsForAReply } from '../desk/links';
 import { whyCome } from '../desk/messages';
+import { hasWordsFor } from '../desk/to-send';
 import type { TerminalState } from '../terminal/state';
 import type { Terminal } from '../terminal/terminal';
 import type { Spot } from './board';
@@ -14,7 +15,7 @@ const GOES_ON: ReadonlySet<TerminalState['kind']> = new Set(['unclear', 'waiting
 /** Somebody has waited for its answer, and has it. What it has left running holds nobody any more. */
 const hasAnswered = ({ answers, expects = null }: Terminal): boolean => answers !== undefined && expects === null;
 /** It is about to begin a turn: with words that were sent to it, or with what it is to be told. */
-const isToBegin = ({ isCalled = false, firstWords = null, mail = [], owed = [], answered = null }: Terminal): boolean => isCalled || firstWords !== null || answered !== null || mail.some(isDue) || owed.length > 0;
+const isToBegin = (terminal: Terminal): boolean => { const { isCalled = false, mail = [], owed = [] } = terminal; return isCalled || hasWordsFor(terminal) || mail.some(isDue) || owed.length > 0; };
 
 /** Its turn goes on, or a command runs of which it has not told yet. One that only starts has words to begin with, or nothing to do. */
 const goesOn = (terminal: Terminal): boolean => { const { state: { kind }, isDone = null } = terminal; return kind === 'working' || (GOES_ON.has(kind) && isDone !== true) || (kind === 'background' && !hasAnswered(terminal)); };

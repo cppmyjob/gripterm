@@ -2,6 +2,7 @@ import type { Works } from '../agent/works';
 import type { Spot } from '../board/board';
 import type { WorkflowChange } from '../board/edit';
 import type { Address } from '../terminal/address';
+import type { ToSend } from '../terminal/terminal';
 
 /**
  * Who wants it. Every command has an author from the first day: later a rule and
@@ -77,8 +78,10 @@ export type Deed =
   /** What the person has done on the board the last is taken back. */
   | { readonly kind: 'undo' }
   | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }
-  /** Puts these words into the line where one writes to the agent, and sends them if that is wanted. */
-  | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean };
+  /** Puts these words into the line where one writes to the agent, and sends them if that is wanted. Those that are sent may wait until the agent can hear them, when it is said what they are. */
+  | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean; readonly waits?: ToSend['of'] | undefined }
+  /** The words that wait there go now, or are not to be sent any more. */
+  | { readonly kind: 'send-words-now' | 'take-words-back'; readonly terminal: Address };
 
 export interface Command {
   readonly by: Author;

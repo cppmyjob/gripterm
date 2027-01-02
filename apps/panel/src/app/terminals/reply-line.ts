@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, output } from '@angular/core';
 import { needsThePerson } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
@@ -6,6 +6,7 @@ import { bringsFiles, carried, carries } from '../files/carried';
 import { Attention } from '../look/attention';
 import { HandOver } from './hand-over';
 import { Replies } from './replies';
+import { wantsAWord, whyItWaits } from './waits';
 import { inWords } from './words';
 import { Keys } from '../look/this-system';
 
@@ -19,12 +20,13 @@ const MOST_SIGNS = 500;
   template: `
     @if (desk.chosen(); as terminal) {
       <p [class.calls]="needsThePerson(terminal)"><strong>{{ terminal.name }}</strong> {{ says(terminal) }}</p>
-      <form (submit)="$event.preventDefault(); replies.send()">
-        <input name="reply" #field autocomplete="off" [maxLength]="most" placeholder="Write to the agent when its turn is over" aria-label="Write to the agent" [readOnly]="replies.reply().leaves" [value]="replies.reply().words" (input)="replies.write(field.value)">
-        <button type="submit" [disabled]="replies.reply().leaves">Send <kbd>Enter</kbd></button>
+      <form (submit)="$event.preventDefault(); submits()">
+        <input name="reply" #field autocomplete="off" [maxLength]="most" placeholder="Write to the agent" aria-label="Write to the agent" [readOnly]="replies.reply().leaves || waits() !== null" [value]="replies.waiting()?.words ?? replies.reply().words" (input)="replies.write(field.value)">
+        @if (!replies.waiting() || wantsIt()) { <button type="submit" [disabled]="replies.reply().leaves">{{ replies.waiting() ? 'Send now' : 'Send' }} <kbd>Enter</kbd></button> }
+        @if (replies.waiting()) { <button type="button" class="quiet" [disabled]="replies.reply().leaves" (click)="takeBack(field)">Take it back</button> }
       </form>
       <button type="button" class="quiet" (click)="back.emit()">Show the terminal <kbd>{{ 'Alt+K' | keys }}</kbd></button>
-      @if (replies.reply().refused; as why) { <p role="alert">{{ why }}</p> }
+      @if (replies.refused(); as why) { <p role="alert">{{ why }}</p> } @else if (waits(); as why) { <p role="status">{{ why }}</p> }
     }
   `,
   styles: `
@@ -32,7 +34,7 @@ const MOST_SIGNS = 500;
     p { flex: none; max-width: 40%; margin: 0; overflow: hidden; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
     strong { margin-right: 6px; color: var(--ink); }
     .calls { color: var(--wait); }
-    [role=alert] { flex: 1 0 100%; max-width: none; color: var(--ink); white-space: normal; user-select: text; }
+    [role=alert], [role=status] { flex: 1 0 100%; max-width: none; color: var(--ink); white-space: normal; user-select: text; }
     form { display: flex; flex: 1; gap: 8px; min-width: 240px; }
     input { flex: 1; min-width: 80px; }
     button { flex: none; }
@@ -47,6 +49,10 @@ export class ReplyLine {
   protected readonly replies = inject(Replies);
   protected readonly most = MOST_SIGNS;
   protected readonly needsThePerson = needsThePerson;
+  /** What stands beside words that wait for the agent; null when there are none. */
+  protected readonly waits = computed(() => { const waiting = this.replies.waiting(); return waiting === null ? null : whyItWaits(waiting); });
+  /** They go only when the person says so once more. */
+  protected readonly wantsIt = computed(() => { const waiting = this.replies.waiting(); return waiting !== null && wantsAWord(waiting); });
 
   private readonly _attention = inject(Attention);
   private readonly _handOver = inject(HandOver);
@@ -57,6 +63,18 @@ export class ReplyLine {
       this.desk.choices();
       if (!this._attention.amongFiles()) this._place.querySelector('input')?.focus();
     });
+  }
+
+  /** With Enter too. What waits goes only when it has to be said. */
+  protected submits(): void {
+    if (this.replies.waiting() === null) void this.replies.send();
+    else if (this.wantsIt()) void this.replies.sendNow();
+  }
+
+  /** The person goes on with the words. */
+  protected takeBack(field: HTMLInputElement): void {
+    void this.replies.takeBack();
+    field.focus();
   }
 
   protected says(terminal: TerminalView): string {

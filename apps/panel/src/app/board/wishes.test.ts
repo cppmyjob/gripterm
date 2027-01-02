@@ -57,7 +57,7 @@ describe('a card whose agent asks to go on', () => {
     await page.whenStable();
     find('g-board g-offer form').dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
     await answers('Something is begun in the line of the agent already.');
-    expect([deeds(), field()?.value]).toStrictEqual([[{ kind: 'put', terminal: at(1), text: 'Try an empty cart too', send: true }], 'Try an empty cart too']);
+    expect([deeds(), field()?.value]).toStrictEqual([[{ kind: 'put', terminal: at(1), text: 'Try an empty cart too', send: true, waits: 'not-yet' }], 'Try an empty cart too']);
     find('g-board g-offer form').dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
     await answers();
     expect(field()).toBeNull();

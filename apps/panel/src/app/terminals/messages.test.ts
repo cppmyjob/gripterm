@@ -72,6 +72,13 @@ describe('what another agent has written', () => {
   });
 });
 
+it('what the person has sent to an agent that could not hear it yet stands in the list below its name, and says what has to come first. It is lost with the window', async () => {
+  const says = async (waitsFor: NonNullable<TerminalView['toSend']>['waitsFor'], words = '/plan the coupons', over: Partial<TerminalView> = {}): Promise<readonly (string | null)[]> => { await lay([{ ...FREE, toSend: { words, of: 'stage', waitsFor }, ...over }, OTHER]); return [...root().querySelectorAll('g-terminal-list .hears')].map((one) => one.textContent); };
+  expect([await says('its-turn'), await says('your-line'), await says('asked'), await says(null)].flat()).toStrictEqual(['\u201C/plan the coupons\u201D goes when its turn is over', '\u201C/plan the coupons\u201D goes after your words in its line', '\u201C/plan the coupons\u201D waits for you: it has asked something', '\u201C/plan the coupons\u201D is on its way']);
+  expect(await says('its-start', `Look at ${'all '.repeat(20)}`, { mail: MAIL, hears: 'after-its-turn' })).toStrictEqual(['\u201CLook at all all all all all all all all\u2026\u201D goes when it is started again', '2 messages on their way']);
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+});
+
 describe('an agent that would go on writing without the person', () => {
   const ASKS: TerminalView = marked(1, 'writes-on', { group: 1, asks: { to: 12, name: 'the test', words: 'Once more' } });
 

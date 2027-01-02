@@ -20,6 +20,7 @@ const AT_REST: readonly (readonly [(terminals: readonly Terminal[], one: Termina
   [(_all, { isDone }) => isDone !== true, 'has not begun or was stopped'],
   [(_all, { note = null }) => note !== null, 'has a note of the person'],
   [(_all, { begun = false }) => begun, 'has something begun in its line'],
+  [(_all, { toSend = null }) => toSend !== null, 'has words of the person to hear'],
   [(all, one) => asksToWrite(all, one) !== null, 'waits until the person lets it write on'],
   [(_all, { mail = [], owed = [] }) => mail.some(isDue) || owed.length > 0, 'is about to read what others have written to it'],
   [(all, one) => waitsForAReply(all, one), 'waits for a reply of the one who has opened it'],

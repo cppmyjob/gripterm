@@ -6,12 +6,16 @@ import { Desk } from '../desk/desk';
 import { IntoSight } from './into-sight';
 import { isFirst } from './presses';
 import { FINISHED, inOneRow, inWords, startedWith, toHear, whenItHears } from './words';
+import { WHERE_IT_WAITS, waitingInTheList } from './waits';
 import { Keys, keysOf } from '../look/this-system';
 
 /** What the browser is told that somebody drags. Nobody but this list knows it, so no field takes it for a text. */
 const A_TERMINAL = 'application/x-gripterm-terminal';
 /** A mouse that has not moved for so long rests. */
 const RESTS_AFTER_MS = 2000;
+
+/** What is on its way to an agent, line by line, by its terminal. */
+type News = ReadonlyMap<string, readonly { readonly words: string; readonly title: string }[]>;
 
 /** What can be done with something in the list, as buttons below the row it is about. */
 interface Offers {
@@ -53,7 +57,7 @@ interface Offers {
             </span>
             <span class="time">{{ says.time }}</span>
             @if (words) { <span class="words">{{ words }}</span> }
-            @if (news().get(keyOf(terminal.address)); as news) { <span class="hears" [title]="whenItHears(terminal, desk.clock().passed)">{{ news }}</span> }
+            @for (line of news().get(keyOf(terminal.address)); track $index) { <span class="hears" [title]="line.title">{{ line.words }}</span> }
           </button>
           @if (offers().leave; as leave) {
             @if (leave.key === keyOf(terminal.address)) {
@@ -155,7 +159,6 @@ export class TerminalList {
   protected readonly needsThePerson = needsThePerson;
   protected readonly inWords = inWords;
   protected readonly inOneRow = inOneRow;
-  protected readonly whenItHears = whenItHears;
   protected readonly startedWith = startedWith;
   protected readonly keysOf = keysOf;
   protected readonly FINISHED = FINISHED;
@@ -169,8 +172,8 @@ export class TerminalList {
     source: () => ({ words: this.desk.words(), waits: this._isMoving() }),
     computation: ({ words, waits }, before) => (waits && before !== undefined ? before.value : words),
   });
-  /** What other agents have to say to theirs. */
-  protected readonly news = linkedSignal<{ readonly now: ReadonlyMap<string, string>; readonly waits: boolean }, ReadonlyMap<string, string>>({
+  /** What the person has sent to their agent and that could not hear yet, and what other agents have to say to it. */
+  protected readonly news = linkedSignal<{ readonly now: News; readonly waits: boolean }, News>({
     source: () => ({ now: this._news(), waits: this._isMoving() }),
     computation: ({ now, waits }, before) => (waits && before !== undefined ? before.value : now),
   });
@@ -195,9 +198,10 @@ export class TerminalList {
     if (one === undefined) return [];
     return isUnder(listed, one) ? [one] : groupOf(listed, one);
   });
-  private readonly _news = computed<ReadonlyMap<string, string>>(() => new Map(this.desk.terminals().flatMap((one) => {
-    const news = toHear(one, this.desk.clock().passed);
-    return news === null ? [] : [[keyOf(one.address), news]];
+  private readonly _news = computed<News>(() => new Map(this.desk.terminals().map((one) => {
+    const [{ passed }, { toSend }] = [this.desk.clock(), one];
+    const others = toHear(one, passed);
+    return [keyOf(one.address), [...(toSend === undefined ? [] : [{ words: waitingInTheList(toSend), title: WHERE_IT_WAITS }]), ...(others === null ? [] : [{ words: others, title: whenItHears(one, passed) }])]];
   })));
   private readonly _offers = computed<Offers>(() => {
     const [chosen, last, finished] = [this.desk.chosen(), this.desk.group().at(-1), this.desk.finished()];

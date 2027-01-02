@@ -267,7 +267,7 @@ describe('a turn the person has stopped', () => {
     shows(null);
     await seconds(60);
     for (const seen of [NOTHING, NOTHING]) { shows(seen); await seconds(1); }
-    expect(told).toStrictEqual(['nothing at 0', 'stopped at 0']);
+    expect(told).toStrictEqual(['nothing at 0', 'nothing at 0, covered', 'stopped at 0']);
   });
 
   it('is none when Esc has only closed a window of its program, and its service refuses much later', async () => {

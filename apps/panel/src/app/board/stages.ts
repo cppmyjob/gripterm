@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import { isSameName, reasonShown } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { isFirst } from '../terminals/presses';
+import { wantsAWord, whyItWaits } from '../terminals/waits';
 import { howLong } from '../terminals/words';
 import { Board } from './board';
 import { CardMenu } from './card-menu';
@@ -41,7 +42,7 @@ const NAMES = new Intl.ListFormat('en');
           <button type="button" aria-haspopup="menu" [disabled]="isBelow()" [title]="isBelow() ? 'This one works for \u201C' + nameOf(card) + '\u201D, and that is in no workflow' : 'To one of the workflows on the board'" (click)="isFirst($event) && ask(card, $event)">Put on a stage</button>
         }
         @if (next(); as stage) { <button type="button" class="tell" [class.calls]="isReady()" [attr.aria-expanded]="unfolds() === 'wish'" title="Its agent asks to go on. Press it to say whether it may" (click)="isFirst($event) && turn(card, 'wish')">ready for {{ stage.name }}</button> }
-        @if (isOffered()) { <button type="button" class="tell" [attr.aria-expanded]="unfolds() === 'offer'" title="The words of this stage for its agent" (click)="isFirst($event) && turn(card, 'offer')">Tell the agent?</button> }
+        @if (isOffered()) { <button type="button" class="tell" [attr.aria-expanded]="unfolds() === 'offer'" [title]="tells().why" (click)="isFirst($event) && turn(card, 'offer')">{{ tells().words }}</button> }
         <div role="group" aria-label="Whom it waits for">
           <span>Waits for</span>
           <p [class.full]="unseen().length > 0">@for (one of awaited(); track one.who) { <button type="button" class="person" [class.unseen]="unseen().includes(one.who)" [attr.data-who]="one.who" [attr.aria-pressed]="one.time !== null" [title]="one.time === null ? 'Press it when the next turn is that of ' + one.who : 'Press it when that has come. Then it is with you again'" (click)="isFirst($event) && moves.waitFor(card, one.who, one.time !== null)">{{ one.who }}@if (one.time !== null) { <time>{{ one.time }}</time> }</button> }</p>
@@ -76,6 +77,12 @@ export class Stages {
   protected readonly unseen = signal<readonly string[]>([]);
   /** The words of its stage are offered. They are said only when somebody presses. */
   protected readonly isOffered = computed(() => { const card = this.card(); return card !== null && !this.isBelow() && this._offers.wordsFor(card) !== null; });
+  /** Or the person has sent words already, and they wait until its agent can hear them. */
+  protected readonly tells = computed(() => {
+    const waiting = this.card()?.terminal?.toSend;
+    if (waiting === undefined) return { words: 'Tell the agent?', why: 'The words of this stage for its agent' };
+    return { words: wantsAWord(waiting) ? 'Send your words now?' : 'Your words wait', why: whyItWaits(waiting) };
+  });
   /** The stage its agent asks to go on to. Whoever stands below another one asks for nothing: its work is part of the work there. */
   protected readonly next = computed(() => { const card = this.card(); return card === null || this.isBelow() ? null : this._board.nextOf(card); });
   /** And that calls the person. It does not while it works on, and not when somebody else has the turn there. */
@@ -119,6 +126,9 @@ export class Stages {
       this._stand();
       this.unfolds.set(null);
     });
+    // What the person has sent waits without them, and lies over the terminal no more.
+    const waits = computed(() => this.card()?.terminal?.toSend !== undefined);
+    effect(() => { if (waits()) this.unfolds.set(null); });
     // Of many stages those are seen that it is about.
     afterRenderEffect(() => {
       this._stand();

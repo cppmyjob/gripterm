@@ -16,7 +16,7 @@ export function watched(sends: readonly string[] = [ENTER]): { readonly turns: T
   const screen: { said: Said | null; line: string | null } = { said: NOTHING, line: '' };
   const told: string[] = [];
   const asked: (string | null)[] = [];
-  const inShort = (news: News): string => (news.kind === 'turn-over' ? `${news.how} at ${(news.at - START) / SECOND}` : news.kind);
+  const inShort = (news: News): string => (news.kind === 'turn-over' ? `${news.how} at ${(news.at - START) / SECOND}${news.isCovered === true ? ', covered' : ''}` : news.kind);
   const turns = new Turns({
     agent: { said: () => screen.said, line: () => screen.line, sends },
     look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }),

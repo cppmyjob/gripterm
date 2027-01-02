@@ -96,6 +96,7 @@ export class App {
   /** How large everything is but the terminals. */
   protected readonly rest = this.sizes.scale;
 
+  private readonly _offers = inject(Offers);
   private readonly _draft = inject(Draft);
   private readonly _handOver = inject(HandOver);
   private readonly _moves = inject(Moves);
@@ -340,7 +341,7 @@ export class App {
   }
 
   private _isLost(): boolean {
-    const isBusy = this.desk.terminals().some((one) => one.begun || one.hears !== null || one.asks !== null || inTheMiddle(one.state));
-    return this.connection.open() && (isBusy || this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._draft.isBegun());
+    const isBusy = this.desk.terminals().some((one) => one.begun || one.toSend !== undefined || one.hears !== null || one.asks !== null || inTheMiddle(one.state));
+    return this.connection.open() && (isBusy || this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._offers.isBegun() || this._draft.isBegun());
   }
 }

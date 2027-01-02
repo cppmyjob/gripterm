@@ -187,9 +187,27 @@ describe('the words of a stage above its terminal', () => {
     expect([field(), inTheTerminal()]).toStrictEqual([null, true]);
     await pressOn('Tell the agent?');
     await writes('/plan');
-    expect([deeds(), inTheTerminal()]).toStrictEqual([[{ kind: 'put', terminal: at(1), text: '/plan', send: true }], true]);
+    expect([deeds(), inTheTerminal()]).toStrictEqual([[{ kind: 'put', terminal: at(1), text: '/plan', send: true, waits: 'stage' }], true]);
     await layBoard([cardWith(1, 'team/plan')], [TEAM, BLOG]);
     expect([strip()?.includes('Tell the agent?'), field()]).toStrictEqual([false, null]);
+  });
+
+  it('wait there when the agent could not hear them yet. They lie over the terminal only when the person wants to see them, and then they can be taken back and changed', async () => {
+    await open(cardWith(1, 'team/plan', { offers: true }));
+    await pressOn('Tell the agent?');
+    await writes('/plan it');
+    const waiting = (waitsFor: 'asked' | 'its-turn'): TerminalView => terminal(1, { kind: 'working' }, { toSend: { words: '/plan it', of: 'stage', waitsFor } });
+    await lay([waiting('its-turn')]);
+    await answers();
+    expect([field(), button('Your words wait').title]).toStrictEqual([null, 'It hears this when its turn is over.']);
+    await pressOn('Your words wait');
+    expect([field()?.value, field()?.readOnly]).toStrictEqual(['/plan it', true]);
+    await lay([waiting('asked')]);
+    expect([field()?.value, button('Send your words now?').title]).toStrictEqual(['/plan it', 'It has asked something. Send this now?']);
+    find('g-stages section button', 'Take it back').click();
+    await lay([terminal(1)]);
+    await answers();
+    expect([field()?.value, field()?.readOnly, hasTheField()]).toStrictEqual(['/plan it', false, true]);
   });
 
   it('are still there when they have not come to the agent, and it is said why', async () => {

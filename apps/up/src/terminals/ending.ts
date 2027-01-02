@@ -36,7 +36,7 @@ export class Ending {
   /** Until then its last words are looked for. Whoever has scrolled up may come down much later. */
   private _dueUntil = 0;
   /** What was told so far, while there are none. */
-  private _told: 'nothing' | 'scrolled' | 'silent' | 'stopped' | null = null;
+  private _told: 'covered' | 'nothing' | 'scrolled' | 'silent' | 'stopped' | null = null;
   private _lastAnswer: Answer | null = null;
   /** It stays on the screen, and is not the end of a later turn. */
   private _lastRefusal: Refused | null = null;
@@ -82,7 +82,7 @@ export class Ending {
       case 'refused': this._judgeRefusal(said); break;
       case 'nothing': this._judgeNothing(); break;
       case 'scrolled': this._judgeUnread('scrolled'); break;
-      case undefined: this._judgeUnread('nothing'); break;
+      case undefined: this._judgeUnread(this._isCertain() ? 'covered' : 'nothing'); break;
     }
   }
 
@@ -124,12 +124,12 @@ export class Ending {
     this._tell({ kind: 'turn-over', how, at }, null);
   }
 
-  /** There may be words that nobody can read now: something else lies over them, or somebody has scrolled up. Whoever has stopped it there knows how it has ended. */
-  private _judgeUnread(why: 'nothing' | 'scrolled'): void {
-    if (this._told !== null) return;
+  /** There may be words that nobody can read now: something else lies over them, or somebody has scrolled up. Whoever has stopped it there knows how it has ended. What lies there for a moment only is the drawing itself. */
+  private _judgeUnread(why: 'covered' | 'nothing' | 'scrolled'): void {
+    if (this._told !== null && (this._told !== 'nothing' || why !== 'covered')) return;
     const { at, isStopped } = this._turn;
     this._told = isStopped && why === 'scrolled' ? 'stopped' : why;
-    this._tell({ kind: 'turn-over', how: this._told === 'stopped' ? 'stopped' : 'nothing', at, ...(this._told === 'scrolled' ? { isHidden: true } : {}) }, null);
+    this._tell({ kind: 'turn-over', how: this._told === 'stopped' ? 'stopped' : 'nothing', at, ...(this._told === 'scrolled' ? { isHidden: true } : {}), ...(this._told === 'covered' ? { isCovered: true } : {}) }, null);
   }
 
   private _isCertain(): boolean {

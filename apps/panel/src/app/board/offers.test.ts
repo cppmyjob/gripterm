@@ -28,7 +28,7 @@ const send = (number: number): HTMLButtonElement => find(`[data-lane] [data-card
 const writes = async (number: number, words: string): Promise<void> => { field(number).value = words; field(number).dispatchEvent(new Event('input', { bubbles: true })); await page.whenStable(); };
 const submits = async (number: number): Promise<void> => { offer(number)?.querySelector('form')?.dispatchEvent(new SubmitEvent('submit', { cancelable: true })); await page.whenStable(); };
 const answers = async (refused: string | null = null): Promise<void> => { program.answer(refused); await new Promise((resolve) => { setTimeout(resolve); }); await page.whenStable(); };
-const put = (number: number, text: string): object => ({ kind: 'put', terminal: at(number), text, send: true });
+const put = (number: number, text: string, waits = 'stage'): object => ({ kind: 'put', terminal: at(number), text, send: true, waits });
 const says = (number: number): string | null => offer(number)?.querySelector('[role=status]')?.textContent ?? null;
 
 describe('the words of a stage', () => {
@@ -44,15 +44,11 @@ describe('the words of a stage', () => {
     expect([offer(1), program.deeds.length, root().querySelector('g-board') !== null]).toStrictEqual([null, 1, true]);
   });
 
-  it('wait as long as the agent hears nothing, and say why', async () => {
-    const all = (['working', 'waiting', 'starting', 'unclear', 'stopped', 'background'] as const).map((kind, place) => terminal(place + 1, (kind === 'waiting' ? { kind, about: null } : kind === 'stopped' ? { kind, code: 0, why: null } : { kind })));
-    await open(all, ...all.map(({ address }) => offered(address.number, 'plan')));
-    expect(all.map(({ address: { number } }) => [send(number).disabled, says(number)])).toStrictEqual([
-      [true, 'Its turn goes on. Send this when it is over.'], [true, 'It asks something first.'], [true, 'It is only starting.'], [true, 'Nobody can say what it does now. Have a look at its terminal.'], [true, 'Nothing runs there. Start it again first.'], [false, null],
-    ]);
+  it('are not sent as long as there are none', async () => {
+    await open([terminal(1)], offered(1, 'plan'));
+    await writes(1, '  ');
     await submits(1);
-    await writes(6, '  ');
-    expect([send(6).disabled, program.deeds]).toStrictEqual([true, []]);
+    expect([send(1).disabled, program.deeds]).toStrictEqual([true, []]);
   });
 
   it('are still there when they have not come to the agent, and it is said why. They can be sent again', async () => {
@@ -133,5 +129,82 @@ describe('the words of a stage', () => {
     find('g-menu button', 'Review').click();
     await page.whenStable();
     expect([offer(1), offer(2) === null]).toStrictEqual([null, false]);
+  });
+});
+
+describe('words that wait for an agent', () => {
+  type ToSend = NonNullable<TerminalView['toSend']>;
+  const waiting = (waitsFor: ToSend['waitsFor'], over: Partial<ToSend> = {}): TerminalView => terminal(1, { kind: 'working' }, { toSend: { words: '/plan the coupons', of: 'stage', waitsFor, ...over } });
+  const buttons = (): readonly string[] => [...offer(1)?.querySelectorAll('button') ?? []].map((one) => one.textContent.trim());
+
+  it('can be sent while it works. They stand in the card until it can hear them, and Enter there sends nothing more', async () => {
+    await open([terminal(1, { kind: 'working' })], offered(1, 'plan'));
+    expect([send(1).disabled, says(1)]).toStrictEqual([false, null]);
+    await writes(1, '/plan the coupons');
+    await submits(1);
+    await lay([waiting('its-turn')]);
+    await answers();
+    await submits(1);
+    expect([program.deeds, field(1).value, field(1).readOnly, buttons(), says(1)]).toStrictEqual([[put(1, '/plan the coupons')], '/plan the coupons', true, ['Take it back'], 'It hears this when its turn is over.']);
+  });
+
+  it.each<[NonNullable<ToSend['waitsFor']>, string, boolean]>([
+    ['its-turn', 'It hears this when its turn is over.', false], ['your-answer', 'It asks something first.', false], ['your-line', 'Your own words stand in its line. This goes after them.', false], ['its-start', 'Nothing runs there. This goes when it is started again.', false],
+    ['asked', 'It has asked something. Send this now?', true], ['stopped', 'It was stopped. Send this now?', true], ['refused', 'Its service has refused. Send this now?', true], ['out-of-sight', 'Its last words are out of sight. Send this now?', true], ['not-taken', 'No line. Send this now?', true],
+  ])('say what has to come first, and ask when nobody knows whether they are still meant: %s', async (waitsFor, words, asks) => {
+    await open([waiting(waitsFor, waitsFor === 'not-taken' ? { refused: 'No line.' } : {})], cardWith(1, 'team/plan'));
+    expect([says(1), buttons()]).toStrictEqual([words, [...(asks ? ['Send now'] : []), 'Take it back']]);
+  });
+
+  it('go when the person says so. On their way nobody can take them back, and when they are not taken it is said why', async () => {
+    await open([waiting('asked')], offered(1, 'plan'));
+    await submits(1);
+    await submits(1);
+    expect([program.deeds, [...offer(1)?.querySelectorAll('button') ?? []].map(({ disabled }) => disabled)]).toStrictEqual([[{ kind: 'send-words-now', terminal: at(1) }], [true, true]]);
+    await answers('The agent asks something. Answer it in its terminal first.');
+    expect(says(1)).toBe('The agent asks something. Answer it in its terminal first.');
+    // It has been answered, and then they go by themselves.
+    await lay([waiting('its-turn')]);
+    expect(says(1)).toBe('It hears this when its turn is over.');
+    await lay([waiting(null)]);
+    expect([says(1), buttons()]).toStrictEqual(['It is on its way.', ['Take it back']]);
+    // It has six seconds to begin with them, from the moment they have gone.
+    await vi.advanceTimersByTimeAsync(20_000);
+    await lay([terminal(1)]);
+    expect(says(1)).toBeNull();
+    await vi.advanceTimersByTimeAsync(7000);
+    await page.whenStable();
+    expect(says(1)).toBe('Its agent has not begun to work on that. Have a look at its terminal.');
+  });
+
+  it('can be taken back, and are in the card to be changed and sent again, whatever its stage offers', async () => {
+    await open([waiting('its-turn', { of: 'not-yet', words: 'The tests are missing' })], offered(1, 'plan'));
+    await press('Take it back');
+    await answers('These words are on their way to the agent already.');
+    expect([says(1), field(1).readOnly]).toStrictEqual(['These words are on their way to the agent already.', true]);
+    await press('Take it back');
+    await lay([terminal(1)]);
+    await answers();
+    expect([program.deeds.at(-1), wordsIn(offer(1) ?? root()), field(1).value, document.activeElement === field(1)]).toStrictEqual([{ kind: 'take-words-back', terminal: at(1) }, 'What is still to be done? Send Not now', 'The tests are missing', true]);
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+    await writes(1, 'All tests are missing');
+    await submits(1);
+    await answers();
+    expect([program.deeds.at(-1), field(1).value]).toStrictEqual([put(1, 'All tests are missing', 'not-yet'), 'All tests are missing']);
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  });
+
+  it('taken back they stay when its agent takes the card to another stage, and go with "Not now". Those of a stage go when the person puts the card at another one', async () => {
+    const takesBack = async (): Promise<void> => { await lay([waiting('its-turn')]); await press('Take it back'); await lay([terminal(1)]); await answers(); };
+    await open([terminal(1)], cardWith(1, 'team/plan'));
+    await takesBack();
+    await layBoard([cardWith(1, 'team/review', { offers: true, moved: 'by-its-agent' })], [TEAM]);
+    expect(field(1).value).toBe('/plan the coupons');
+    program.forget();
+    await press('Not now');
+    expect([field(1).value, program.deeds]).toStrictEqual(['/review-code', [{ kind: 'drop-offer', terminal: at(1) }]]);
+    await takesBack();
+    await layBoard([cardWith(1, 'team/code')], [TEAM]);
+    expect(offer(1)).toBeNull();
   });
 });

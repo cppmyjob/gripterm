@@ -1,3 +1,4 @@
+import type { TerminalView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { at, recent, textFile } from '../testing/files';
 import { appears, click, isText, opened, shown, tell, text, withFiles } from '../testing/files-page';
@@ -126,7 +127,7 @@ describe('words for the agent', () => {
     await say('  go on ');
     find('g-reply form').dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
     await page.whenStable();
-    expect([program.deeds, field().readOnly]).toStrictEqual([[{ kind: 'put', terminal: HERE, text: 'go on', send: true }], true]);
+    expect([program.deeds, field().readOnly]).toStrictEqual([[{ kind: 'put', terminal: HERE, text: 'go on', send: true, waits: 'file' }], true]);
     await answered();
     expect([field().value, field().readOnly]).toStrictEqual(['', false]);
     await send();
@@ -157,6 +158,43 @@ describe('words for the agent', () => {
     expect(root().querySelector('g-reply [role=alert]')).toBeNull();
     await write('reply', '');
     expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  });
+});
+
+describe('words that wait for the agent', () => {
+  const waiting = (waitsFor: 'asked' | 'its-turn' | null, words = 'go on'): TerminalView => terminal(1, { kind: 'working' }, { toSend: { words, of: 'file', waitsFor } });
+  const line = (): readonly unknown[] => [field().value, field().readOnly, [...root().querySelectorAll('g-reply form button')].map((one) => one.textContent.trim()), root().querySelector('g-reply [role=status]')?.textContent ?? null];
+
+  it('stand in the line, and what has to come first below it. The window does not close over them, and a path has to wait', async () => {
+    await wide();
+    await write('reply', 'go on');
+    await send();
+    await lay([waiting('its-turn'), terminal(2)]);
+    await answered();
+    expect(line()).toStrictEqual(['go on', true, ['Take it back'], 'It hears this when its turn is over.']);
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+    await key('KeyI', ALT);
+    expect([text('.notice'), field().value]).toStrictEqual(['Your last words still wait. Take them back first.', 'go on']);
+    await send();
+    expect(program.deeds).toHaveLength(1);
+    await lay([terminal(1), terminal(2)]);
+    expect(line()).toStrictEqual(['', false, ['Send Enter'], null]);
+  });
+
+  it('go when the person says so, and can be taken back and changed', async () => {
+    await wide();
+    await lay([waiting('asked'), terminal(2)]);
+    expect(line()).toStrictEqual(['go on', true, ['Send now Enter', 'Take it back'], 'It has asked something. Send this now?']);
+    await send();
+    await answered();
+    expect([program.deeds, field().value]).toStrictEqual([[{ kind: 'send-words-now', terminal: HERE }], 'go on']);
+    await send();
+    await answered('These words are on their way to the agent already.');
+    expect(text('g-reply [role=alert]')).toBe('These words are on their way to the agent already.');
+    await click('g-reply button', 'Take it back');
+    await lay([terminal(1), terminal(2)]);
+    await answered();
+    expect([program.deeds.at(-1), line(), document.activeElement === field()]).toStrictEqual([{ kind: 'take-words-back', terminal: HERE }, ['go on', false, ['Send Enter'], null], true]);
   });
 });
 

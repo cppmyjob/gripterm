@@ -1,32 +1,29 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import type { TerminalState } from '@gripterm/core';
 import { FocusFirst } from '../look/focus-first';
 import { isFirst } from '../terminals/presses';
+import { type Waiting, wantsAWord, whyItWaits } from '../terminals/waits';
 import { Board } from './board';
 import type { Card } from './cards';
 import { Offers } from './offers';
 
 /** As the core has it. */
 const MOST_SIGNS = 500;
-/** What an agent is doing that hears nothing now. */
-const FIRST: Readonly<Partial<Record<TerminalState['kind'], string>>> = {
-  working: 'Its turn goes on. Send this when it is over.',
-  waiting: 'It asks something first.',
-  starting: 'It is only starting.',
-  unclear: 'Nobody can say what it does now. Have a look at its terminal.',
-  stopped: 'Nothing runs there. Start it again first.',
-};
 
-/** The card has come to a stage that has words for the agent. They are offered here, and go only when somebody presses. */
+/** Words for the agent of the card: the stage where it has come offers them, or the person has sent them and they wait, or have been taken back. They go only when somebody presses. */
 @Component({
   selector: 'g-offer',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FocusFirst],
   template: `
-    <form (submit)="$event.preventDefault(); canSend() && send()" (keydown.escape)="giveBack()">
-      <label [attr.for]="'tell-' + card().number">{{ offers.isHeld(card()) ? 'What is still to be done?' : 'Tell the agent?' }}</label>
-      <input #field [gFocusFirst]="offers.isHeld(card())" [id]="'tell-' + card().number" autocomplete="off" spellcheck="false" [maxLength]="most" [value]="words()" (input)="offers.write(card(), field.value)">
-      <button type="submit" class="main" [disabled]="!canSend()">{{ offers.isUnderWay(card()) ? 'Sending…' : 'Send' }}</button><button type="button" class="quiet" (click)="isFirst($event) && drop()">Not now</button>
+    <form (submit)="$event.preventDefault(); submits()" (keydown.escape)="giveBack()">
+      <label [attr.for]="'tell-' + card().number">{{ label() }}</label>
+      <input #field [gFocusFirst]="offers.isHeld(card())" [id]="'tell-' + card().number" autocomplete="off" spellcheck="false" [maxLength]="most" [readOnly]="waiting() !== null" [value]="words()" (input)="offers.write(card(), field.value)">
+      @if (waiting(); as waiting) {
+        @if (wantsAWord(waiting)) { <button type="submit" class="main" [disabled]="offers.isUnderWay(card())">Send now</button> }
+        <button type="button" class="quiet" [disabled]="offers.isUnderWay(card())" (click)="isFirst($event) && takeBack(waiting, field)">Take it back</button>
+      } @else {
+        <button type="submit" class="main" [disabled]="!canSend()">{{ offers.isUnderWay(card()) ? 'Sending…' : 'Send' }}</button><button type="button" class="quiet" (click)="isFirst($event) && drop()">Not now</button>
+      }
       @if (says(); as words) { <p role="status">{{ words }}</p> }
     </form>
   `,
@@ -44,18 +41,30 @@ export class Offer {
 
   protected readonly offers = inject(Offers);
   protected readonly isFirst = isFirst;
+  protected readonly wantsAWord = wantsAWord;
   protected readonly most = MOST_SIGNS;
+  /** What its agent is still to hear from the person; null when nothing of that waits. */
+  protected readonly waiting = computed(() => this.card().terminal?.toSend ?? null);
+  protected readonly label = computed(() => (this.waiting() !== null ? 'Your words for its agent' : this.offers.isNotYet(this.card()) ? 'What is still to be done?' : 'Tell the agent?'));
   protected readonly words = computed(() => this.offers.wordsFor(this.card()) ?? '');
-  protected readonly canSend = computed(() => this._first() === null && this.words().trim() !== '' && !this.offers.isUnderWay(this.card()));
-  protected readonly says = computed(() => this.offers.whyStill(this.card()) ?? this._first());
+  protected readonly canSend = computed(() => this.words().trim() !== '' && !this.offers.isUnderWay(this.card()));
+  protected readonly says = computed(() => { const waiting = this.waiting(); return this.offers.whyStill(this.card()) ?? (waiting === null ? null : whyItWaits(waiting)); });
 
   private readonly _board = inject(Board);
-  /** Why its agent hears nothing now; null when it does. */
-  private readonly _first = computed(() => FIRST[this.card().terminal?.state.kind ?? 'stopped'] ?? null);
 
-  protected send(): void {
-    void this.offers.send(this.card());
+  /** With Enter in the field too. What waits goes only when it has to be said. */
+  protected submits(): void {
+    const waiting = this.waiting();
+    const can = waiting === null ? this.canSend() : wantsAWord(waiting) && !this.offers.isUnderWay(this.card());
+    if (!can) return;
+    void (waiting === null ? this.offers.send(this.card()) : this.offers.sendNow(this.card()));
     this.giveBack();
+  }
+
+  /** The person goes on with the words. */
+  protected takeBack(waiting: Waiting, field: HTMLInputElement): void {
+    void this.offers.takeBack(this.card(), waiting);
+    field.focus();
   }
 
   protected drop(): void {

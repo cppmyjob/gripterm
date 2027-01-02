@@ -3,6 +3,7 @@ import type { Desk } from '../desk/desk';
 import { groupOf, isUnder } from '../desk/groups';
 import { withChange } from '../desk/leaving';
 import { NOT_HERE, type Outcome, done, refused } from '../desk/outcome';
+import { withoutWords } from '../desk/to-send';
 import { withPart } from '../desk/took-part';
 import type { Address } from '../terminal/address';
 import { type Found, type Spot, type Standing, findSpot } from './board';
@@ -72,6 +73,12 @@ function placePart(desk: Desk, { terminal: { number }, at }: Placing): Outcome {
   return done(isKnown ? desk : withCardStep(desk, withStanding(desk, number, stands), number, stands));
 }
 
+/** The person has put it at another stage, so its agent is not to hear the words of the one before. */
+function withoutItsWords(desk: Desk, number: number, { stands }: OnBoard, now: Standing): Desk {
+  const terminal = isSameSpot(stands, now) ? undefined : terminalWith(desk, number);
+  return terminal?.toSend?.of === 'stage' ? withChange(desk, terminal.address, withoutWords(terminal)) : desk;
+}
+
 /** The person puts a card at a stage, or in no workflow, before another one and with somebody else when they say so. */
 export function place(desk: Desk, deed: Placing, now: number): Outcome {
   const { terminal, terminal: { number }, before } = deed;
@@ -82,7 +89,7 @@ export function place(desk: Desk, deed: Placing, now: number): Outcome {
   const there = standing(desk, card, deed, now);
   if ('refused' in there) return refused(there.refused);
   const { stands } = there;
-  const after = isSameStanding(card.stands, stands) && card.stands.isLent === undefined ? desk : moved(desk, number, card, stands);
+  const after = isSameStanding(card.stands, stands) && card.stands.isLent === undefined ? desk : withoutItsWords(moved(desk, number, card, stands), number, card, stands);
   return done(withCardStep(desk, amongOthers(after, number, before), number, stands));
 }
 
