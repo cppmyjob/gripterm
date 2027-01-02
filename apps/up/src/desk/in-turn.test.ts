@@ -1,3 +1,4 @@
+import type { Deed } from '@gripterm/core';
 import { expect, it } from 'vitest';
 import { InTurn } from './in-turn';
 
@@ -14,6 +15,19 @@ it('what the person says to an agent that asks to go on is a step too, and so is
   bin.resolve('gone');
   await Promise.all([first, ...all]);
   expect(did).toStrictEqual(['let on', 'put back']);
+});
+
+it.each<Deed>([{ kind: 'put-down', name: 'x', agent: 'first', folder: '/' }, { kind: 'by-command', terminal: AT, command: '/plan', isFirst: false }])('nothing that makes a step comes between another one and the bin: $kind', async (deed) => {
+  const did: string[] = [];
+  const inTurn = new InTurn();
+  const bin = Promise.withResolvers<string>();
+  const first = inTurn.after({ kind: 'undo' }, async () => await bin.promise);
+  const next = inTurn.after(deed, async () => { did.push(deed.kind); await Promise.resolve(); });
+  await new Promise((resolve) => { setTimeout(resolve, 0); });
+  expect(did).toStrictEqual([]);
+  bin.resolve('gone');
+  await Promise.all([first, next]);
+  expect(did).toStrictEqual([deed.kind]);
 });
 
 it('a step waits until the one before it is done, whatever comes of that. What is no step waits for nobody', async () => {

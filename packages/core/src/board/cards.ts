@@ -2,7 +2,8 @@ import type { Desk } from '../desk/desk';
 import { isUnder } from '../desk/groups';
 import { everybody, findLeaving, withChange } from '../desk/leaving';
 import type { Terminal } from '../terminal/terminal';
-import { type Board, type ClosedCard, NO_BOARD, type Spot, type Standing } from './board';
+import { type Board, type ClosedCard, NO_BOARD, type Spot, type Standing, findSpot } from './board';
+import { saidOf } from './words';
 import { isSameName } from './workflow';
 
 export const boardOf = ({ board = NO_BOARD }: Pick<Desk, 'board'>): Board => board;
@@ -152,14 +153,23 @@ function leavesCard(desk: Desk, terminal: Terminal): boolean {
   return stands?.isLent === undefined && !isUnder(desk.terminals, terminal) && (wasTask || (!standsNowhere(terminal) && !isSilent));
 }
 
-const asClosed = ({ address, name, written, agent, folder, conversation, works, note, stands = NOWHERE }: Terminal, closedAt: number): ClosedCard => ({ address, name, written, agent, folder, conversation, works, note, stands: withoutWish(stands), closedAt });
+/** Its agent has not taken what it was to begin with, and nobody else has that. So it lies there for later again. What its stage has for it is said anew then, and nobody has worked on it. */
+function asTask(desk: Desk, { wasTask, firstWords = null, name, stands = NOWHERE }: Terminal): Partial<ClosedCard> {
+  if (wasTask !== true || firstWords === null) return {};
+  const say = findSpot(boardOf(desk).lanes, stands.at)?.stage.say ?? '';
+  return { conversation: null, stands: asTheirs(stands, stands.at), later: firstWords === saidOf(say, name) ? {} : { words: firstWords } };
+}
+function asClosed(desk: Desk, terminal: Terminal, closedAt: number): ClosedCard {
+  const { address, name, written, agent, folder, conversation, works, note, stands = NOWHERE } = terminal;
+  return { address, name, written, agent, folder, conversation, works, note, stands: withoutWish(stands), closedAt, ...asTask(desk, terminal) };
+}
 
 /** One that is leaving goes on for a moment, and its card is to know what becomes known in that: the rest of the number of its conversation, or its name. */
 export function withLatest(desk: Desk, terminal: Terminal): Desk {
   const card = closedWith(desk, numberOf(terminal));
   if (card === undefined) return desk;
   const { closedAt, stands, lastAt } = card;
-  return withBoard(desk, { closed: boardOf(desk).closed.map((one) => (one === card ? { ...asClosed(terminal, closedAt), stands, ...(lastAt === undefined ? {} : { lastAt }) } : one)) });
+  return withBoard(desk, { closed: boardOf(desk).closed.map((one) => (one === card ? { ...asClosed(desk, terminal, closedAt), stands, ...(lastAt === undefined ? {} : { lastAt }) } : one)) });
 }
 
 /** Whatever the person does with the card of a closed one, this is the time it was done. */
@@ -173,6 +183,6 @@ export function withTouched(before: Desk, after: Desk, now: number): Desk {
 export function withCards(before: Desk, after: Desk, now: number): Desk {
   const isIn = (terminals: readonly Terminal[], one: Terminal): boolean => terminals.some((other) => numberOf(other) === numberOf(one));
   const gone = before.terminals.filter((one) => !isIn(after.terminals, one) && leavesCard(before, one));
-  const left = gone.length === 0 ? after : withBoard(after, { closed: [...boardOf(after).closed, ...gone.map((one) => asClosed(one, now))] });
+  const left = gone.length === 0 ? after : withBoard(after, { closed: [...boardOf(after).closed, ...gone.map((one) => asClosed(before, one, now))] });
   return after.terminals.filter((one) => !isIn(before.terminals, one) && closedWith(left, numberOf(one)) !== undefined).reduce((desk, one) => withoutClosed(desk, numberOf(one)), left);
 }

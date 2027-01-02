@@ -74,6 +74,8 @@ export interface ToSend {
   readonly remarks?: SentRemarks | undefined;
   /** How the turn has ended that they have waited for, when they do not go by themselves then. `unread` as long as nobody knows. */
   readonly end?: 'asked' | 'out-of-sight' | 'refused' | 'stopped' | 'unread' | undefined;
+  /** When the turn has ended, as soon as somebody has said how. */
+  readonly endedAt?: number | undefined;
   /** They go into the line of the agent just now. */
   readonly isLeaving?: true;
   /** Why that has not taken them. */

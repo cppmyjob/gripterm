@@ -8,7 +8,7 @@ import type { Address } from '../terminal/address';
 import type { Terminal } from '../terminal/terminal';
 import type { Spot } from './board';
 import { asTheirs, boardOf, isSameSpot, onBoard, terminalWith, withoutOffer, withoutWish } from './cards';
-import { moved, placePart } from './move';
+import { moved, placePart, withoutItsWords } from './move';
 import { commandOf, isSameCommand } from './stages';
 import { asTold, withCardStep } from './steps';
 import { isSameName } from './workflow';
@@ -34,12 +34,12 @@ function withoutTheSame(desk: Desk, terminal: Terminal, command: string): Desk {
   return toSend && toSend.isLeaving !== true && isSameCommand(commandOf(toSend.text), command) ? withChange(desk, address, withoutWords(terminal)) : desk;
 }
 
-/** The card goes there as if they had carried it. What its stage has for the agent is said with that, and whatever that has asked for before they have answered so. */
+/** The card goes there as if they had carried it, and what the stage before has for the agent goes no more. What this one has is said with that, and whatever the agent has asked for before they have answered so. */
 function withCardAt(desk: Desk, { number }: Address, at: Spot): Desk {
   const card = onBoard(desk, number);
   if (card === null || isSameSpot(card.stands, { at })) return withoutOffer(desk, number);
   const stands = withoutWish(asTheirs(card.stands, at));
-  return withCardStep(desk, moved(desk, number, card, stands), number, stands);
+  return withCardStep(desk, withoutItsWords(moved(desk, number, card, stands), number, card, stands), number, stands);
 }
 
 /** One that stands below another is a part of the work there, and has only a line of its own. */

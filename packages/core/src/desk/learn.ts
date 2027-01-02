@@ -19,7 +19,7 @@ import { sendHeld } from './messages';
 import { withHeard, withStop, withTold, withoutWaiting } from './owed';
 import { chosenAt, comingFrom } from './started-with';
 import type { Telling } from './telling';
-import { type NewsOfWords, learnWords, whenGone, whenOver, withoutWords } from './to-send';
+import { type NewsOfWords, learnWords, whenAtRest, whenBegun, whenGone, whenOver, withoutWords } from './to-send';
 import { withPartOf } from './took-part';
 import { type NewsOfTurns, learnTurn, withoutTurn } from './turns';
 
@@ -83,8 +83,8 @@ const worked = ({ conversation, isNoteAhead = false }: Terminal): Partial<Termin
 /** What a turn is made of: it begins with work and ends with the next rest. */
 function turnWith(terminal: Terminal, { kind }: TerminalState): Partial<Terminal> {
   const { isInTurn = false, isDone = null, isCalled = false } = terminal;
-  if (kind === 'working') return { isInTurn: true, ...worked(terminal), ...(isInTurn ? {} : { isDone: false, wasDone: isDone }), ...(isCalled ? { isCalled: false } : {}) };
-  return isInTurn && (kind === 'idle' || kind === 'background') ? { isInTurn: false, ...heardAll(terminal) } : {};
+  if (kind === 'working') return { isInTurn: true, ...worked(terminal), ...(isInTurn ? {} : { isDone: false, wasDone: isDone, ...whenBegun(terminal) }), ...(isCalled ? { isCalled: false } : {}) };
+  return isInTurn && (kind === 'idle' || kind === 'background') ? { isInTurn: false, ...heardAll(terminal), ...whenAtRest(terminal) } : {};
 }
 /** Its turn is over, and with it what it was told in it. */
 const heardAll = ({ brought = null }: Terminal): Partial<Terminal> => (brought === null ? {} : { brought: null });
@@ -189,8 +189,14 @@ function learnTellings(desk: Desk, terminal: Terminal, news: NewsOfTellings, now
     case 'heard': return withHeard(desk, terminal, news.from);
     case 'brought': return withBrought(desk, terminal, { ...news, now });
     case 'not-brought': return terminal.isByHand === true ? desk : change(desk, terminal.address, { isByHand: true });
-    case 'no-turn': return terminal.isCalled === true ? change(desk, terminal.address, { isCalled: false, isDone: true, ...withUnread(terminal), ...heardAll(terminal) }) : desk;
+    case 'no-turn': return withoutATurn(desk, terminal);
   }
+}
+/** Nothing has come of what was sent to it. Nor of the first words of the person: they may do something and begin no turn. */
+function withoutATurn(desk: Desk, terminal: Terminal): Desk {
+  const { address, isCalled = false, isInTurn = false, answered = null } = terminal;
+  if (isCalled) return change(desk, address, { isCalled: false, isDone: true, ...withUnread(terminal), ...heardAll(terminal) });
+  return answered === null || isInTurn ? desk : change(desk, address, { answered: null });
 }
 
 const isAboutWhatItKnows = (news: News): news is NewsOfWhatItKnows => news.kind === 'knows-stages' || news.kind === 'reached' || news.kind === 'unknown-command';

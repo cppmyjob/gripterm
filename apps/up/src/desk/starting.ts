@@ -5,6 +5,8 @@ import { StartQueue } from './start-queue';
 
 /** Before it is there an agent may ask something, whether it may work in this folder for example. What nobody can read is no proof either. */
 const NOT_THERE_YET: ReadonlySet<TerminalState['kind']> = new Set(['starting', 'unclear', 'waiting']);
+/** With its first words an agent has begun a turn by then, or they were none that begin one. */
+const BEGINS_WITHIN_MS = 10_000;
 
 interface World {
   readonly find: (terminal: Address) => Terminal | undefined;
@@ -123,6 +125,8 @@ export class Starting {
   /** The agent is there: it has what it was started with, and nobody has forbidden it anything. */
   private _arrives(address: Address): void {
     this._hasDoor.delete(keyOf(address));
-    if (this._given.delete(keyOf(address))) this._world.learn(address, { kind: 'words-taken' });
+    if (!this._given.delete(keyOf(address))) return;
+    this._world.learn(address, { kind: 'words-taken' });
+    setTimeout(() => { this._world.learn(address, { kind: 'no-turn' }); }, BEGINS_WITHIN_MS).unref();
   }
 }

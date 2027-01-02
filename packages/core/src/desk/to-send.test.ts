@@ -36,7 +36,7 @@ const WORKS: News = { kind: 'state', state: { kind: 'working' } };
 const RESTS: News = { kind: 'state', state: { kind: 'idle' } };
 const over = (how: Extract<NewsOfTurns, { kind: 'turn-over' }>['how'], more: object = {}): News => ({ kind: 'turn-over', how, at: 420, ...more });
 /** They were sent while it worked. */
-const SENT = does(deskOf(terminal({ state: { kind: 'working' } })), SEND);
+const SENT = does(deskOf(terminal({ state: { kind: 'working' }, isInTurn: true })), SEND);
 
 describe('words of the person for an agent', () => {
   it.each<[string, Partial<Terminal>, ComesFirst | null]>([
@@ -56,6 +56,24 @@ describe('words of the person for an agent', () => {
     ['with a question, and so the next one that the answer has begun', [over('question'), RESTS, { kind: 'answered' }, WORKS, over('words', { at: 430 })], 'now'], ['and then with another question', [over('question'), RESTS, { kind: 'answered' }, WORKS, over('question', { at: 430 })], 'asked'],
   ])('that wait go when its turn is over, but not by themselves into something the person has to see first: it is over %s', (_name, news, first) => {
     expect(waits(hears(SENT, ...news, RESTS))).toBe(`/code SHOP-1: ${first}`);
+  });
+
+  it.each<[string, readonly News[], ComesFirst | 'now']>([
+    ['it has asked them something', [over('question')], 'asked'], ['they have stopped it', [over('stopped')], 'stopped'], ['its service has refused', [over('silent', { isRefused: true })], 'refused'], ['nobody could see how its turn has ended', [over('nothing', { isHidden: true })], 'out-of-sight'],
+  ])('that wait for the person go on waiting when the agent works once more by itself: %s', (_what, news, first) => {
+    const later = (how: 'nothing' | 'question' | 'words'): News => over(how, { at: 430 });
+    // What is drawn a moment later belongs to the same end.
+    const again = hears(SENT, ...news, RESTS, WORKS, later('nothing'), RESTS, later('words'));
+    expect(waits(again)).toBe(`/code SHOP-1: ${first}`);
+    expect(waits(hears(again, { kind: 'answered' }, WORKS, over('words', { at: 440 }), RESTS))).toBe('/code SHOP-1: now');
+    expect(waits(hears(again, { kind: 'answered' }, WORKS, over('nothing', { at: 440 }), RESTS, over('question', { at: 440 })))).toBe('/code SHOP-1: asked');
+  });
+
+  it('do not go as long as nobody has said how its turn has ended: it may go on by itself before that, or have been told No', () => {
+    expect([waits(hears(SENT, RESTS)), waits(hears(SENT, RESTS, WORKS)), waits(hears(SENT, { kind: 'state', state: { kind: 'waiting', about: null } }, RESTS))]).toStrictEqual(Array.from({ length: 3 }, () => '/code SHOP-1: its-turn'));
+    expect([waits(hears(SENT, RESTS, over('words'))), waits(hears(SENT, RESTS, over('question')))]).toStrictEqual(['/code SHOP-1: now', '/code SHOP-1: asked']);
+    // One that has ended well is over: of the next one nobody knows that.
+    expect(waits(hears(SENT, over('words'), RESTS, WORKS, RESTS))).toBe('/code SHOP-1: its-turn');
   });
 
   it('wait behind what the person has begun in its line: when that is taken away they can go, and when it is sent they wait for that turn too', () => {
@@ -86,10 +104,17 @@ describe('words of the person for an agent', () => {
     const [text, rests] = ['/code SHOP-1', hears(SENT, over('words'), RESTS)];
     expect(waits(hears(rests, { kind: 'words-leave', text }, { kind: 'words-sent', text }))).toBeNull();
     const stays = hears(rests, { kind: 'words-leave', text }, { kind: 'words-stay', text, why: 'No line.' });
-    expect([waits(stays), one(stays).toSend, waits(hears(stays, WORKS, over('words', { at: 430 }), RESTS))]).toStrictEqual(['/code SHOP-1: not-taken', { text, of: 'stage', refused: 'No line.' }, '/code SHOP-1: not-taken']);
-    expect(one(hears(stays, { kind: 'words-leave', text })).toSend).toStrictEqual({ text, of: 'stage', isLeaving: true });
+    expect([waits(stays), one(stays).toSend, waits(hears(stays, WORKS, over('words', { at: 430 }), RESTS))]).toStrictEqual(['/code SHOP-1: not-taken', { text, of: 'stage', endedAt: 420, refused: 'No line.' }, '/code SHOP-1: not-taken']);
+    expect(one(hears(stays, { kind: 'words-leave', text })).toSend).toStrictEqual({ text, of: 'stage', endedAt: 420, isLeaving: true });
     // Others were sent at once.
     expect(hears(rests, { kind: 'words-sent', text: 'And tests' })).toBe(rests);
+  });
+
+  it('are not on their way any more when its program ends with them: the person says whether they go once more', () => {
+    const ended = hears(SENT, over('words'), RESTS, { kind: 'words-leave', text: '/code SHOP-1' }, { kind: 'ended', code: 1, why: null });
+    const again = hears(does(ended, { kind: 'restart', terminal: at(1), fresh: false }), RESTS);
+    expect([waits(ended), waits(again), one(again).toSend?.refused]).toStrictEqual(['/code SHOP-1: its-start', '/code SHOP-1: not-taken', 'Its program has ended while they were on their way.']);
+    expect([answer(command(again, { kind: 'send-words-now', terminal: at(1) })), answer(command(again, { kind: 'take-words-back', terminal: at(1) }))]).toStrictEqual([['/code SHOP-1: not-taken', ['put /code SHOP-1']], [null, []]]);
   });
 });
 
@@ -105,7 +130,7 @@ describe('a message about places in a file', () => {
     expect(one(waiting).toSend).toStrictEqual({ text: NOTES.text, of: 'remarks', remarks: ABOUT });
     const leaves: News = { kind: 'words-leave', text: NOTES.text };
     const [asked, stays] = [hears(waiting, over('question'), RESTS), hears(waiting, over('words'), RESTS, leaves, { kind: 'words-stay', text: NOTES.text, why: 'Its line is full.' })];
-    expect([put(command(asked, { kind: 'send-words-now', terminal: at(1) })), one(stays).toSend]).toStrictEqual([sent, { text: NOTES.text, of: 'remarks', remarks: ABOUT, refused: 'Its line is full.' }]);
+    expect([put(command(asked, { kind: 'send-words-now', terminal: at(1) })), one(stays).toSend]).toStrictEqual([sent, { text: NOTES.text, of: 'remarks', remarks: ABOUT, endedAt: 420, refused: 'Its line is full.' }]);
   });
 
   it('has up to 8000 signs, and it is said how many are too many. A sign that is a key goes into no line', () => {
@@ -153,5 +178,14 @@ describe('words that wait for an agent', () => {
     expect([waits(first), waits(hears(first, thrown))]).toStrictEqual(['/code SHOP-1: its-turn', '/code SHOP-1: now']);
     // It may say so before it is there.
     expect(answer(command(hears(starts, thrown, taken), SEND))).toStrictEqual([null, ['put /code SHOP-1']]);
+  });
+
+  it('first words that do something and begin no turn hold nobody up', () => {
+    const [starts, none]: readonly [Desk, News] = [deskOf(terminal({ firstWords: '/add-dir ../shop' })), { kind: 'no-turn' }];
+    const first = does(hears(starts, { kind: 'words-taken' }), SEND);
+    expect([waits(first), waits(hears(first, none))]).toStrictEqual(['/code SHOP-1: its-turn', '/code SHOP-1: now']);
+    // A turn that they have begun is none of these, however long it takes.
+    const works = hears(first, WORKS);
+    expect([hears(works, none) === works, waits(hears(works, over('question'), RESTS, none))]).toStrictEqual([true, '/code SHOP-1: asked']);
   });
 });

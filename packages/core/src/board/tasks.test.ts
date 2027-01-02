@@ -108,4 +108,19 @@ describe('the beginning of it', () => {
     // One that was no such piece of work leaves none there.
     expect(boardOf(does(DESK, OPEN, { kind: 'close', terminal: at(10) })).closed).toStrictEqual([]);
   });
+
+  it('lies there for later again when its terminal is closed before the agent has taken its words. Nothing of them is lost, and it can begin once more', () => {
+    const [words, close]: readonly [string, Deed] = ['Write the coupon field.\nThe price comes from the server.', { kind: 'close', terminal: at(11) }];
+    const asks = learn(does(DESK, { ...PUT, words }, START), at(11), { kind: 'state', state: { kind: 'waiting', about: null } }, 6000);
+    const again = does(asks, close);
+    expect(card(again, 11)).toMatchObject({ later: { words }, conversation: null, stands: { at: spot('plan') } });
+    expect([card(again, 11)?.stands.trail, does(again, { ...START, terminal: at(11) }).terminals.at(-1)?.firstWords]).toStrictEqual([undefined, words]);
+    // Also when there was no program for it. What its stage has for it is said anew then, as it is written there by that time.
+    const ended = learn(does(DESK, PUT, START), at(11), { kind: 'ended', code: null, why: 'There is no folder "/shop".' }, 6000);
+    expect(card(does(ended, close), 11)?.later).toStrictEqual({});
+    // Once it has them they are in its conversation.
+    expect(card(does(learn(asks, at(11), { kind: 'words-taken' }, 6000), close), 11)?.later).toBeUndefined();
+    // One that was no such piece of work leaves no card, whatever it was to begin with.
+    expect(boardOf(does(DESK, { ...OPEN, words: 'look' }, { kind: 'close', terminal: at(10) })).closed).toStrictEqual([]);
+  });
 });

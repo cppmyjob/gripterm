@@ -69,6 +69,16 @@ describe('words for an agent that is at work', () => {
     expect(there(world)).toStrictEqual([['', '/code'], null, null]);
   });
 
+  it.each<[string, 'waiting' | 'working', string]>([['works on', 'working', 'its-turn'], ['asks with answers to choose from', 'waiting', 'your-answer']])('do not go into the next turn when it %s by itself before anybody has read how this one has ended', async (_when, kind, first) => {
+    const world = await atWork();
+    world.agent(1).shows(answer('Shall I move it?'));
+    world.agent(1).is('idle');
+    await vi.advanceTimersByTimeAsync(50);
+    world.agent(1).is(kind);
+    await seconds(3);
+    expect(there(world)).toStrictEqual([[], '/code', first]);
+  });
+
   it('wait for the last words to come back into sight', async () => {
     const world = await atWork();
     await ends(world, null);

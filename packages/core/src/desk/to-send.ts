@@ -101,10 +101,11 @@ export type NewsOfWords =
   | { readonly kind: 'words-sent'; readonly text: string }
   /** They have not, and this is why. */
   | { readonly kind: 'words-stay'; readonly text: string; readonly why: string };
+/** What is known of them but how far they are. */
+const asWaiting = ({ text, of, remarks, end, endedAt }: ToSend): ToSend => ({ text, of, ...(remarks === undefined ? {} : { remarks }), ...(end === undefined ? {} : { end }), ...(endedAt === undefined ? {} : { endedAt }) });
 export function learnWords(desk: Desk, { address, toSend }: Terminal, news: NewsOfWords): Desk {
   if (toSend?.text !== news.text) return desk;
-  const { text, of, remarks, end } = toSend;
-  const waiting: ToSend = { text, of, ...(remarks === undefined ? {} : { remarks }), ...(end === undefined ? {} : { end }) };
+  const waiting = asWaiting(toSend);
   switch (news.kind) {
     case 'words-leave': return change(desk, address, { toSend: { ...waiting, isLeaving: true } });
     case 'words-sent': return change(desk, address, { toSend: null });
@@ -119,11 +120,29 @@ function endOf({ how, isHidden, isCovered, isRefused }: Over): ToSend['end'] {
   if (isRefused === true) return 'refused';
   return isHidden === true || isCovered === true ? 'out-of-sight' : BY_HOW[how];
 }
-const withEnd = ({ end: before, ...rest }: ToSend, end: ToSend['end']): Partial<Terminal> => (end === before ? {} : { toSend: { ...rest, ...(end === undefined ? {} : { end }) } });
-/** The turn is over whose end they have waited for. */
-export const whenOver = ({ toSend }: Terminal, news: NewsOfTurns): Partial<Terminal> => (toSend && news.kind === 'turn-over' && news.how !== 'shortened' ? withEnd(toSend, endOf(news)) : {});
-/** Its program has ended. What was asked there is asked still, and how the last turn has ended nobody reads any more. */
-export const whenGone = ({ toSend }: Terminal): Partial<Terminal> => (toSend?.end === 'unread' ? withEnd(toSend, 'out-of-sight') : {});
+const withEnd = ({ text, of, remarks, isLeaving, refused: why }: ToSend, end: ToSend['end'], endedAt: number): Partial<Terminal> => ({
+  toSend: { ...asWaiting({ text, of, remarks, end, endedAt }), ...(isLeaving === undefined ? {} : { isLeaving }), ...(why === undefined ? {} : { refused: why }) },
+});
+/** The person has said something since the turn that has kept them back, or it is that turn itself of which more is known now. An agent may begin another one by itself, and then what it has asked them is asked still. */
+function isNews({ answered = null, ended = null, toSend }: Terminal, at: number): boolean {
+  const { end, endedAt } = toSend ?? {};
+  return end === undefined || end === 'unread' || endedAt === at || (ended?.at === at ? ended.answered : answered) !== null;
+}
+/** The turn is over whose end they have waited for. When the conversation was only made shorter there was none, and it is as it was before. */
+export function whenOver(terminal: Terminal, news: NewsOfTurns): Partial<Terminal> {
+  const { toSend } = terminal;
+  return toSend && news.kind === 'turn-over' && isNews(terminal, news.at) ? withEnd(toSend, news.how === 'shortened' ? toSend.end : endOf(news), news.at) : {};
+}
+/** Another turn has begun, and nobody can say how that will end. */
+export const whenBegun = ({ toSend }: Terminal): Partial<Terminal> => (toSend?.endedAt !== undefined && toSend.end === undefined ? { toSend: { ...toSend, endedAt: undefined } } : {});
+/** It rests, and nobody has said yet how its turn has ended. Mostly that comes before. But it may begin something else before its end was read, or the person has just said No to what it wanted to do. */
+export const whenAtRest = ({ toSend }: Terminal): Partial<Terminal> => (toSend && toSend.end === undefined && toSend.endedAt === undefined ? { toSend: { ...toSend, end: 'unread' } } : {});
+/** Its program has ended. What was asked there is asked still, how the last turn has ended nobody reads any more, and whether they have come through nobody knows. */
+export function whenGone({ toSend }: Terminal): Partial<Terminal> {
+  if (!toSend) return {};
+  if (toSend.isLeaving === true) return { toSend: { ...asWaiting(toSend), refused: 'Its program has ended while they were on their way.' } };
+  return toSend.end === 'unread' ? withEnd(toSend, 'out-of-sight', toSend.endedAt ?? 0) : {};
+}
 
 /** The person has words for it that it has not worked on yet: it is to begin with them, or they wait, or have just gone. */
 export const hasWordsFor = ({ firstWords = null, answered = null, toSend = null }: Terminal): boolean => [firstWords, answered, toSend].some((one) => one !== null);

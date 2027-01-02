@@ -74,7 +74,7 @@ export function placePart(desk: Desk, { terminal: { number }, at }: Pick<Placing
 }
 
 /** The person has put it at another stage, so its agent is not to hear the words of the one before. */
-function withoutItsWords(desk: Desk, number: number, { stands }: OnBoard, now: Standing): Desk {
+export function withoutItsWords(desk: Desk, number: number, { stands }: OnBoard, now: Standing): Desk {
   const terminal = isSameSpot(stands, now) ? undefined : terminalWith(desk, number);
   return terminal?.toSend?.of === 'stage' ? withChange(desk, terminal.address, withoutWords(terminal)) : desk;
 }

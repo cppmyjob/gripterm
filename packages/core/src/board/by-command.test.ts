@@ -61,9 +61,13 @@ describe('a command that the person gives an agent', () => {
   });
 
   it('is not said twice: words that wait there with the same one are not sent any more, whether the card goes or not', () => {
-    const waiting = (text: string): Desk => deskOf(terminal(1, { at: spot('plan') }, { toSend: { text, of: 'stage' } }));
+    const waiting = (text: string, of: 'file' | 'stage' = 'stage'): Desk => deskOf(terminal(1, { at: spot('plan') }, { toSend: { text, of } }));
     const left = (desk: Desk): string | null => find(desk, at(1))?.toSend?.text ?? null;
-    expect([left(gives(waiting('/review-code SHOP-1'), '/review-code')), left(gives(waiting('/test it'), '/test')), left(gives(waiting('/plan'), '/review-code'))]).toStrictEqual([null, null, '/plan']);
+    expect([left(gives(waiting('/review-code SHOP-1'), '/review-code')), left(gives(waiting('/test it'), '/test'))]).toStrictEqual([null, null]);
+    // Those of the stage it leaves would bring the card back.
+    expect(left(gives(waiting('/plan'), '/review-code'))).toBeNull();
+    // It stays where it is, and words of their own are for the agent wherever that stands.
+    expect([left(gives(waiting('/plan'), '/clear')), left(gives(waiting('And the tests', 'file'), '/review-code'))]).toStrictEqual(['/plan', 'And the tests']);
   });
 });
 
