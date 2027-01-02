@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Address } from '@gripterm/core';
+import type { Address, Settings } from '@gripterm/core';
 import type { BoardLetter } from '@gripterm/protocol';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { here } from './system/here';
-import { type TestPage, begin, finish, home, openPage, said, start, stops, windows, withOneTerminal } from './testing/started';
+import { BIG, type TestPage, begin, finish, home, openPage, said, start, stops, windows, withOneTerminal } from './testing/started';
 
 const SOON = { timeout: 40_000 };
 beforeEach(begin);
@@ -48,6 +48,31 @@ it('a workflow somebody writes by hand comes to the board while the program runs
   expect((await page.ask({ kind: 'undo' })).refused).toBe('The file of "shop" was changed since, so that stays as it is.');
   expect((await page.ask({ kind: 'undo' })).refused).toBeNull();
   await expect.poll(() => [cards(page), board(page)?.canUndo], SOON).toStrictEqual(['1 -', false]);
+});
+
+it('with whom and with which model the person has begun at a stage is known there from the first word on, and how wide the list is. Both are so the next time too', async () => {
+  const settings = (page: TestPage): Settings | undefined => page.heard.findLast((letter) => letter.kind === 'settings')?.settings;
+  const begins = (page: TestPage): unknown => settings(page)?.begins;
+  const at = { workflow: 'shop', stage: 'code' };
+  write('{"stages":["Plan","Code"]}');
+  const first = start();
+  const { page } = await withOneTerminal();
+  await expect.poll(() => lane(page), SOON).toHaveLength(1);
+  const { id, full, title } = BIG;
+  const { opened } = await page.ask({ kind: 'open', name: 'new', agent: 'stand-in', folder: home, at, works: { model: { id, full, title }, effort: 'high' } });
+  await expect.poll(() => states(page), SOON).toStrictEqual(['idle', 'idle']);
+  expect(begins(page)).toBeUndefined();
+  if (opened !== null) await page.ask({ kind: 'type', terminal: opened, text: 'x' });
+  const KNOWN = [{ ...at, agent: 'stand-in', model: 'big', effort: 'high' }];
+  await expect.poll(() => begins(page), SOON).toStrictEqual(KNOWN);
+  page.write({ kind: 'arrange-list', list: { width: 400 } });
+  await expect.poll(() => settings(page)?.list, SOON).toStrictEqual({ width: 400 });
+  windows[0]?.end(0);
+  await first;
+  void start();
+  await vi.waitUntil(() => windows.length === 2, SOON);
+  const again = await openPage();
+  await expect.poll(() => [begins(again), settings(again)?.list], SOON).toStrictEqual([KNOWN, { width: 400 }]);
 });
 
 it('the next time everybody stands where they stood, also the card of a closed terminal, and a place nobody can read costs the list nothing', async () => {

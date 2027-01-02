@@ -1,5 +1,5 @@
 import { comeTo } from '../board/by-agents';
-import { withCards, withoutOffer } from '../board/cards';
+import { withCards, withTouched, withoutOffer } from '../board/cards';
 import { addWorkflow, changeWorkflow, takeWorkflowOff } from '../board/change';
 import { goOn, withItsCard, withRevived } from '../board/go-on';
 import { withHeirs } from '../board/heirs';
@@ -202,6 +202,6 @@ export function obey(desk: Desk, command: Command, now: Now): Outcome {
   const outcome = obeyOne(desk, command, now);
   if (outcome.kind === 'refused') return outcome;
   const there = withCards(desk, withHeirs(desk, withoutOldQuestions(withGone(desk, outcome.desk))), now.now);
-  const after = withTrails(desk, withFollowing(withRevived(desk, there)), now.now);
+  const after = withTouched(desk, withTrails(desk, withFollowing(withRevived(desk, there)), now.now), now.now);
   return { ...outcome, desk: withWent(desk, withClosings(desk, after, command)) };
 }

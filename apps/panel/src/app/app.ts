@@ -67,7 +67,7 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
   providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sights, Sizes, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
-  host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
+  host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--list.px]': 'sizes.list().width', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
 })
 export class App {
   protected readonly desk = inject(Desk);

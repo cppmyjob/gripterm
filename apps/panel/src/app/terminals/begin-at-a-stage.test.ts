@@ -1,6 +1,7 @@
+import { USUAL_SETTINGS } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cardWith, layBoard, laneWith, stageWith } from '../testing/board';
-import { wordsIn } from '../testing/files-page';
+import { tell, wordsIn } from '../testing/files-page';
 import { ALT, find, key, lay, openPage, page, press, program, root, write } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
 
@@ -34,6 +35,36 @@ describe('a new terminal from the board', () => {
     // The next one begins nowhere.
     await key('KeyN', ALT);
     expect([stage(), words().value]).toStrictEqual([null, '']);
+  });
+
+  it('the words of a stage have the name in them while it is written, until the person changes them', async () => {
+    await layBoard([cardWith(1, 'team/code')], [laneWith('Team', [stageWith('Plan', { say: '/plan {name}' }), 'Code'])]);
+    await plus('Plan');
+    expect(words().value).toBe('/plan');
+    await write('name', 'SHOP-101 coupons');
+    expect(words().value).toBe('/plan SHOP-101 coupons');
+    // They are no message that somebody has begun.
+    await press('Cancel');
+    expect(root().querySelector('.unsent')).toBeNull();
+    await plus('Plan');
+    await writes('/plan the coupons');
+    await write('name', 'SHOP-102');
+    expect(words().value).toBe('/plan the coupons');
+  });
+
+  it('offers the agent, the model and the effort that the person has begun with there before. One that is not on this computer any more is not offered', async () => {
+    const begins = [{ workflow: 'team', stage: 'plan', agent: 'second', model: 'big', effort: 'high' }, { workflow: 'team', stage: 'code', agent: 'gone' }];
+    program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, begins } });
+    await page.whenStable();
+    const offered = (): readonly unknown[] => [find('g-new-terminal input[name=agent]:checked').parentElement?.textContent.trim(), ...['model', 'effort'].map((name) => (find(`g-new-terminal select[name=${name}]`) as HTMLSelectElement).value)];
+    await plus('Plan');
+    await tell('models', { models: [{ id: 'big', full: 'maker-big-5', title: 'Big', efforts: ['low', 'high'] }] });
+    expect(offered()).toStrictEqual(['Second Agent', 'big', 'high']);
+    await start();
+    expect(program.deeds).toMatchObject([{ agent: 'second', works: { model: { id: 'big', full: 'maker-big-5', title: 'Big' }, effort: 'high' } }]);
+    await press('Cancel');
+    await plus('Code');
+    expect(offered()).toStrictEqual(['First Agent', '', '']);
   });
 
   it('the words of a stage are no begun message: with Cancel they are gone, and so is the stage', async () => {

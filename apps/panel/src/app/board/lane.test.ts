@@ -1,5 +1,6 @@
+import type { CardView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BLOG, SHOP, cardWith, cells, layBoard, laneWith, stageWith } from '../testing/board';
+import { BLOG, SHOP, cardWith, cells, closedCard, layBoard, laneWith, stageWith } from '../testing/board';
 import { resizeWindow } from '../testing/browser-parts';
 import { wordsIn } from '../testing/files-page';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root } from '../testing/open-page';
@@ -38,6 +39,29 @@ describe('a lane', () => {
     await open({ ...TEAM, wrong }, { id: 'new', workflow: null, wrong: { ...wrong, line: null } });
     expect([...root().querySelectorAll('.wrong')].map(wordsIn)).toStrictEqual(['A comma is missing. The board shows it as it was before. team.json cannot be read, line 4.', 'A comma is missing. new.json cannot be read.']);
     expect([[...root().querySelectorAll('g-lane h3')].map((one) => one.textContent), root().querySelectorAll('.table').length, cells(root())[0]]).toStrictEqual([['Team', 'new'], 1, 'team/plan: 1 2']);
+  });
+
+  it('of the closed cards at a stage only three are seen, those the person had to do with the last. One line brings the others. Where somebody is waited for it is seen, and so is the chosen one', async () => {
+    const MINUTE = 60_000;
+    const closed = (number: number, minutes: number, lastMs?: number): CardView => closedCard(number, 'team/plan', { forMs: minutes * MINUTE, ...(lastMs === undefined ? {} : { lastMs }) });
+    const waits = { ...closed(16, 90), awaits: [{ who: 'PM', forMs: 1 }] };
+    const all = [cardWith(1, 'team/plan'), closed(11, 5), closed(12, 1), closed(13, 4), closed(14, 2), closed(15, 3), waits];
+    const seen = (): readonly unknown[] => [cells(root()).filter((cell) => cell.startsWith('team/plan')), root().querySelector('.old')?.textContent.trim() ?? null];
+    const presses = async (): Promise<void> => { find('.old button').click(); await page.whenStable(); };
+    await open(TEAM);
+    await layBoard(all, [TEAM]);
+    expect(seen()).toStrictEqual([['team/plan: 1 12* 14* 15*', 'team/plan: 16*'], '2 more closed']);
+    await presses();
+    expect(seen()).toStrictEqual([['team/plan: 1 11* 12* 13* 14* 15*', 'team/plan: 16*'], 'Only the last closed ones']);
+    find('[data-card="13"] .title').focus();
+    await presses();
+    expect(seen()).toStrictEqual([['team/plan: 1 12* 13* 14* 15*', 'team/plan: 16*'], '1 more closed']);
+    // It was put there a moment ago.
+    find('[data-card="1"] .title').focus();
+    await layBoard(all.map((card) => (card.address.number === 11 ? closed(11, 5, 10) : card)), [TEAM]);
+    expect(seen()).toStrictEqual([['team/plan: 1 11* 12* 14*', 'team/plan: 16*'], '2 more closed']);
+    await layBoard(all.slice(0, 4), [TEAM]);
+    expect(seen()).toStrictEqual([['team/plan: 1 11* 12* 13*'], null]);
   });
 
   it('is folded to one line that says where everybody is and who waits, and leads there', async () => {

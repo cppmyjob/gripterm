@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, DOCUMENT, ElementRef, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, inject, input, output, signal } from '@angular/core';
 import { FILES_WIDTH } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import { GitView } from '../git/git-view';
 import { Attention } from '../look/attention';
+import { Edge } from '../look/edge';
 import { Sizes } from '../settings/sizes';
 import { letterOf } from '../terminals/keys';
 import { ReplyLine } from '../terminals/reply-line';
@@ -15,17 +16,15 @@ import { Keys, isMain } from '../look/this-system';
 
 type Tab = 'all' | 'git' | 'recent';
 const TABS: readonly { readonly name: Tab; readonly words: string }[] = [{ name: 'recent', words: 'Recent' }, { name: 'all', words: 'All files' }, { name: 'git', words: 'Git' }];
-const STEP = 40;
 const WAYS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 
 /** The files of the terminal in front: where its agent works, a list, and under it the file that is open. That one can have the whole width, over the terminal: then there is a line to write to the agent, and the list is seen when somebody wants it. */
 @Component({
   selector: 'g-files',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AllFiles, FileView, GitView, Keys, RecentFiles, ReplyLine, WorksIn],
+  imports: [AllFiles, Edge, FileView, GitView, Keys, RecentFiles, ReplyLine, WorksIn],
   template: `
-    <div class="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="How wide the files are" [attr.aria-valuenow]="sizes.files().width" [attr.aria-valuemin]="limits.least" [attr.aria-valuemax]="limits.most"
-      (pointerdown)="drag($event)" (keydown.arrowLeft)="widen(step)" (keydown.arrowRight)="widen(-step)"></div>
+    <g-edge class="grip" label="How wide the files are" [width]="sizes.files().width" [limits]="limits" (pulled)="sizes.pull($event)" (letGo)="sizes.arrange({})" />
     @if (desk.chosen() !== null) {
       <g-works-in />
       <nav>
@@ -49,8 +48,6 @@ const WAYS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
   styles: `
     :host { position: relative; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; border-left: 1px solid var(--field); background: var(--base); }
     :host(.reads) { grid-template-rows: auto auto fit-content(38%) minmax(0, 1fr); }
-    .grip { position: absolute; z-index: 2; top: 0; bottom: 0; left: -3px; width: 7px; cursor: col-resize; touch-action: none; }
-    .grip:hover, .grip:focus-visible { background: var(--bar); outline: 0; }
     nav { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 4px; border-bottom: 1px solid var(--field); }
     [role=tablist] { display: flex; flex: 1; gap: 2px; }
     [role=tab] { border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; background: none; color: var(--dim); }
@@ -80,38 +77,15 @@ export class FilesPanel {
   protected readonly tab = signal<Tab>('recent');
   /** Beside a file that has the whole width. */
   protected readonly listed = signal(false);
-  protected readonly step = STEP;
   protected readonly limits = FILES_WIDTH;
   protected readonly sizes = inject(Sizes);
 
   private readonly _attention = inject(Attention);
   private readonly _document = inject(DOCUMENT);
-  private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected turn(tab: Tab): void {
     this.tab.set(tab);
     this.listed.set(true);
-  }
-
-  protected widen(by: number): void {
-    this.sizes.pull(this.sizes.files().width + by);
-    this.sizes.arrange({});
-  }
-
-  protected drag(event: PointerEvent): void {
-    event.preventDefault();
-    const from = event.clientX;
-    const wide = this.sizes.files().width;
-    // The whole window may be drawn larger or smaller, and the mouse does not know of that.
-    const scale = this._place.getBoundingClientRect().width / this._place.offsetWidth || 1;
-    const letGo = new AbortController();
-    this._document.addEventListener('pointermove', ({ clientX }: PointerEvent) => { this.sizes.pull(wide + (from - clientX) / scale); }, { signal: letGo.signal });
-    for (const end of ['pointerup', 'pointercancel'] as const) {
-      this._document.addEventListener(end, () => {
-        letGo.abort();
-        this.sizes.arrange({});
-      }, { signal: letGo.signal });
-    }
   }
 
   protected pressed(event: KeyboardEvent): void {

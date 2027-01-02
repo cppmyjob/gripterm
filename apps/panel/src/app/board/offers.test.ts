@@ -44,6 +44,13 @@ describe('the words of a stage', () => {
     expect([offer(1), program.deeds.length, root().querySelector('g-board') !== null]).toStrictEqual([null, 1, true]);
   });
 
+  it('have the name of the card in them, where they have a place for it', async () => {
+    await open([terminal(1, { kind: 'idle' }, { name: 'SHOP-101' })]);
+    await layBoard([offered(1, 'plan')], [laneWith('Team', [stageWith('Plan', { say: '/plan {name} first' })])]);
+    await submits(1);
+    expect(program.deeds).toStrictEqual([put(1, '/plan SHOP-101 first')]);
+  });
+
   it('are not sent as long as there are none', async () => {
     await open([terminal(1)], offered(1, 'plan'));
     await writes(1, '  ');

@@ -1,9 +1,9 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { Deed } from '@gripterm/core';
+import { type Deed, saidOf } from '@gripterm/core';
 import { Desk } from '../desk/desk';
 import type { Waiting } from '../terminals/waits';
 import { Board } from './board';
-import type { Card } from './cards';
+import { type Card, nameOf } from './cards';
 
 /** The slowest agent has shown after 1.2 s that it works on what was sent. */
 const TAKEN_UP_WITHIN_MS = 6000;
@@ -172,7 +172,7 @@ export class Offers {
   private _offeredIn(card: Card): string | null {
     const { terminal, offers = false } = card;
     if (terminal === null) return null;
-    const say = this._board.stageOf(card)?.say ?? '';
+    const say = saidOf(this._board.stageOf(card)?.say ?? '', nameOf(card));
     if (terminal.unknown !== undefined) return terminal.unknown.words ?? say;
     return offers && say !== '' ? say : null;
   }

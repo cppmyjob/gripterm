@@ -109,6 +109,15 @@ describe('a terminal that is closed', () => {
     expect(boardOf(learn(does(deskOf(terminal(1)), letsGo(1)), at(1), { kind: 'conversation', id: 'c1-whole' }, 6000)).closed).toStrictEqual([]);
   });
 
+  it('its card knows when the person has put it somewhere since, or has begun or ceased to wait there. That it has another name says nothing of that', () => {
+    const waits: Deed = { kind: 'wait-for', terminal: at(1), who: 'PM', isOver: false };
+    const after = (...deeds: readonly Deed[]): Desk => does(deskOf(terminal(1, 'plan')), letsGo(1), ...deeds);
+    const last = (desk: Desk): unknown => boardOf(desk).closed[0]?.lastAt;
+    expect([after(), after(puts(1, 'plan')), after(puts(1, 'code')), after(waits), after(waits, { ...waits, isOver: true })].map(last)).toStrictEqual([undefined, undefined, 5000, 5000, 5000]);
+    const called: News = { kind: 'name', name: 'the prices', saidAt: 5500 };
+    expect([after(), after(puts(1, 'code'))].map((desk) => last(learn(desk, at(1), called, 6000)))).toStrictEqual([undefined, 5000]);
+  });
+
   it('comes back for ten seconds, and stands where its card was put meanwhile', () => {
     const back = done(does(deskOf(terminal(1, 'plan')), letsGo(1), puts(1, 'code')), { kind: 'bring-back', terminal: at(1) });
     expect([cards(back.desk), boardOf(back.desk).closed, back.opened]).toStrictEqual(['1 code', [], at(1)]);

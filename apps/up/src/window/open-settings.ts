@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, type BoardArrangement, type DIALS, type Settings, USUAL_SETTINGS, type Way, sameAddress, turned } from '@gripterm/core';
+import { type Address, type Arrangement, type Begun, type BoardArrangement, type DIALS, type ListArrangement, type Settings, USUAL_SETTINGS, type Way, sameAddress, turned, withBegun } from '@gripterm/core';
 import type { ProgramLetter } from '@gripterm/protocol';
 import { Memo } from '../storage/memo';
 import { SettingsFile } from '../storage/settings-file';
@@ -17,7 +17,7 @@ function chosenBefore(file: SettingsFile, complain: (words: string) => void): Se
   }
 }
 
-interface OpenSettings {
+export interface OpenSettings {
   readonly letter: () => ProgramLetter;
   readonly inFront: () => Address | undefined;
   readonly bringToFront: (terminal: Address) => void;
@@ -25,8 +25,11 @@ interface OpenSettings {
   readonly end: () => void;
   readonly turn: (setting: keyof typeof DIALS, way: Way) => void;
   readonly arrange: (files: Arrangement) => void;
+  readonly arrangeList: (list: ListArrangement) => void;
   readonly arrangeBoard: (board: BoardArrangement) => void;
   readonly openMarkdown: (how: Settings['markdown']) => void;
+  /** The person has begun something new at a stage. */
+  readonly begin: (begun: Begun) => void;
 }
 
 /** How big things are in the window, where they are and how they open. It holds for every page, and it is there the next time. */
@@ -54,7 +57,9 @@ export function openSettings(data: string, { complain, tell }: Pick<Told, 'compl
     end: () => { memo.end(); },
     turn: (setting, way) => { become(turned(settings, setting, way)); },
     arrange: (files) => { become({ ...settings, files }); },
+    arrangeList: (list) => { become({ ...settings, list }); },
     arrangeBoard: (board) => { become({ ...settings, board }); },
     openMarkdown: (markdown) => { become({ ...settings, markdown }); },
+    begin: (begun) => { become(withBegun(settings, begun)); },
   };
 }

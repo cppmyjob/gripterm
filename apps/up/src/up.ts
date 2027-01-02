@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { type Address, type Agent, withLanes } from '@gripterm/core';
+import { type Address, type Agent, newlyBegun, withLanes } from '@gripterm/core';
 import { type AgentView, type BoardLetter, type DeskLetter, type Version, type WordsView, boardLetter, deskLetter } from '@gripterm/protocol';
 import { boardChanges } from './board/board-changes';
 import { WorkflowFiles } from './board/workflow-files';
@@ -50,7 +50,7 @@ import { Place } from './terminals/place';
 import type { Told } from './told';
 import { inWords } from './version';
 import { forgetTheAccount } from './window/browser';
-import { openSettings } from './window/open-settings';
+import { type OpenSettings, openSettings } from './window/open-settings';
 import { type AppWindow, WindowKeeper } from './window/window-keeper';
 
 const KEY_BYTES = 32;
@@ -159,7 +159,7 @@ function filesAround({ keeper, conversations, drafts, models, flows, data }: { r
 }
 
 /** The desk as it was left, and everything it needs to start its terminals. `doorAt` tells where their agents find its door. */
-async function openDesk(options: UpOptions, data: string, { journal, complain, tell }: Told, doorAt: () => string): Promise<OpenDesk> {
+async function openDesk(options: UpOptions, data: string, { journal, complain, tell }: Told, { begin, doorAt }: Pick<OpenSettings, 'begin'> & { readonly doorAt: () => string }): Promise<OpenDesk> {
   const { env: given, agents, version, windowsBuild, folder, machineName, keeperFile } = options;
   const env = ownEnvironment(given);
   const models: Models = new Models({ agents, around: { env, find: lookIn(env) }, folder: data });
@@ -178,6 +178,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const conversations = new Conversations(data, complain);
   const linesFor = changes(desk);
   const isOther = boardChanges();
+  let was = desk;
   const tellWords = whenOthers<readonly WordsView[]>((words) => { tell({ kind: 'words', words }); });
   const letter = (): DeskLetter => deskLetter(keeper.desk, { now: Date.now(), version, system: here.name, windowsBuild, folder, agents: views });
   const board = (): BoardLetter => boardLetter(keeper.desk, Date.now());
@@ -197,6 +198,8 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     throwAway: async (before, after) => await files.takeAway(before, after, async (gone) => await here.recycle(gone, env)),
     changed: (now, words) => {
       for (const line of linesFor(now)) journal.write(line);
+      for (const begun of newlyBegun(was, now)) begin(begun);
+      was = now;
       works.changed(now);
       if (isOther(now)) tell(board());
       tell(letter());
@@ -234,7 +237,7 @@ export async function up(options: UpOptions): Promise<number> {
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
   const settings = openSettings(data, told);
-  const { keeper, letter, board, running, workflows, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, () => link.agents);
+  const { keeper, letter, board, running, workflows, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, { begin: settings.begin, doorAt: () => link.agents });
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);

@@ -192,6 +192,23 @@ describe('the words of a stage above its terminal', () => {
     expect([strip()?.includes('Tell the agent?'), field()]).toStrictEqual([false, null]);
   });
 
+  it('unfold by themselves when the person has moved it there, and the keyboard stays with the agent. Nothing unfolds when its agent has moved it, or when they are somewhere else by then', async () => {
+    await open(cardWith(1, 'team/code'));
+    await pressOn('Review');
+    await answers();
+    await layBoard([cardWith(1, 'team/review', { offers: true })], [TEAM, BLOG]);
+    expect([field()?.value, hasTheField(), inTheTerminal()]).toStrictEqual(['/review-code', false, true]);
+    await pressOn('Tell the agent?');
+    expect(field()).toBeNull();
+    await layBoard([cardWith(1, 'team/plan', { offers: true, moved: 'by-its-agent' })], [TEAM, BLOG]);
+    expect(field()).toBeNull();
+    await pressOn('Review');
+    await key('KeyA', ALT);
+    await key('KeyA', ALT);
+    await layBoard([cardWith(1, 'team/review', { offers: true })], [TEAM, BLOG]);
+    expect(field()).toBeNull();
+  });
+
   it('wait there when the agent could not hear them yet. They lie over the terminal only when the person wants to see them, and then they can be taken back and changed', async () => {
     await open(cardWith(1, 'team/plan', { offers: true }));
     await pressOn('Tell the agent?');

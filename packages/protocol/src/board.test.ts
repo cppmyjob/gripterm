@@ -33,6 +33,12 @@ describe('the letter about the board', () => {
     expect(readProgramLetter(writeLetter(said))).toStrictEqual({ ok: true, letter: said });
   });
 
+  it('says how long ago the person had to do with the card of a closed one, when that was after it was closed', () => {
+    const both = boardLetter(deskOf([], { closed: [{ ...closed, lastAt: 4700 }, { ...closed, address: { machine: 'home', number: 5 } }] }), 5000);
+    expect(both.cards.map((card) => card.closed?.lastMs)).toStrictEqual([300, undefined]);
+    expect(readProgramLetter(writeLetter(both))).toStrictEqual({ ok: true, letter: both });
+  });
+
   it('says nothing of folders and conversations: it may go to another computer', () => {
     expect(JSON.stringify(letter)).not.toMatch(/secret|"c[12]"/u);
   });
@@ -50,6 +56,12 @@ describe('the letter about the board', () => {
   ])('is not taken with %s', (_what, over) => {
     expect(readProgramLetter(writeLetter({ ...letter, ...over }))).toStrictEqual({ ok: false, why: 'unreadable' });
   });
+});
+
+it('with whom the person works at a stage comes to the page with the settings', () => {
+  const settings = { ...USUAL_SETTINGS, begins: [{ workflow: 'shop', stage: 'plan', agent: 'second', model: 'big', effort: 'high' }, { workflow: 'shop', stage: 'code', agent: 'first' }] };
+  const taken = (begins: unknown): boolean => readProgramLetter(JSON.stringify({ v: 1, kind: 'settings', settings: { ...settings, begins } })).ok;
+  expect([readProgramLetter(writeLetter({ kind: 'settings', settings })), taken('plan'), taken([{ stage: 'plan', agent: 'first' }])]).toStrictEqual([{ ok: true, letter: { kind: 'settings', settings } }, false, false]);
 });
 
 it('how the board looks in a window arrives as it was written, from the page and back to it', () => {

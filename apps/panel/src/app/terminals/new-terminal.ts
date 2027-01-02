@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, output, signal } from '@angular/core';
-import { type Address, type Spot, type Works, sameAddress, samePath } from '@gripterm/core';
+import { type Address, type Begun, type Spot, type Works, begunAt, sameAddress, samePath } from '@gripterm/core';
 import type { EarlierView, VisitedView } from '@gripterm/protocol';
 import { Board } from '../board/board';
 import { Desk } from '../desk/desk';
@@ -7,6 +7,7 @@ import { Sheets } from '../files/sheets';
 import { Attention } from '../look/attention';
 import { Doing } from '../look/doing';
 import { FocusFirst } from '../look/focus-first';
+import { Sizes } from '../settings/sizes';
 import { Conversations } from './conversations';
 import { Draft } from './draft';
 import { ModelChoice } from './model-choice';
@@ -126,6 +127,7 @@ export class NewTerminal {
   private readonly _board = inject(Board);
   private readonly _models = inject(Models);
   private readonly _sheets = inject(Sheets);
+  private readonly _sizes = inject(Sizes);
   private readonly _attention = inject(Attention);
   private readonly _doing = inject(Doing);
   private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -134,7 +136,7 @@ export class NewTerminal {
   constructor() {
     // Taken once: the agent in front may move to another folder, and the person is writing here.
     const inFront = this.desk.chosen();
-    this.draft.open({ agent: inFront?.agent ?? null, folder: inFront?.folder ?? this.desk.letter()?.folder ?? '', under: this.desk.group()[0]?.address ?? null });
+    this.draft.open({ agent: inFront?.agent ?? null, folder: inFront?.folder ?? this.desk.letter()?.folder ?? '', under: this.desk.group()[0]?.address ?? null, begun: this._begunBefore() });
     // The keyboard comes here when the person leaves the files beside this form, or the board that has lain over it.
     afterRenderEffect(() => {
       if (!this._attention.amongFiles() && !this._doing.onBoard() && !this._place.contains(this._place.ownerDocument.activeElement)) this._place.querySelector<HTMLElement>(this.isBegun ? 'textarea' : 'input[name=name]')?.focus();
@@ -177,7 +179,7 @@ export class NewTerminal {
   }
 
   protected call(name: string): void {
-    this.draft.name.set(name);
+    this.draft.call(name);
     this.draft.conversation.set(null);
   }
 
@@ -228,6 +230,13 @@ export class NewTerminal {
     if (refused !== null) return;
     if (opened !== null) this._isThere(opened);
     this.done.emit();
+  }
+
+  /** With whom the person has begun at this stage the last time, as long as that agent is on this computer. */
+  private _begunBefore(): Begun | undefined {
+    const at = this.draft.at();
+    const begun = at === null ? undefined : begunAt(this._sizes.now() ?? {}, at);
+    return this.agents().some(({ kind, found }) => found && kind === begun?.agent) ? begun : undefined;
   }
 
   /** It comes to the front, and its card has the keyboard when they are back on the board. */

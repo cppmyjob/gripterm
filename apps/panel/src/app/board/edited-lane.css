@@ -34,6 +34,7 @@ input[type=checkbox] { flex: none; width: 15px; height: 15px; margin: 0; accent-
 .words > button { min-height: 26px; padding: 0 8px; }
 .told { flex: 1 0 100%; margin: 0; padding-left: 8px; color: var(--dim); font-size: 12px; }
 .rest { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 4px 0 2px 2px; color: var(--idle); font-size: 13px; }
+.aside { flex: 1 0 100%; margin: 0; color: var(--dim); font-size: 12px; }
 .rest label:not(.tick) { display: flex; align-items: center; gap: 7px; }
 .rest button { min-height: 26px; }
 select { height: 26px; max-width: 190px; padding: 0 4px; border: 1px solid var(--edge); border-radius: 6px; background: var(--field); color: var(--ink); font: 13px var(--text); }

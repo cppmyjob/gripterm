@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, type ElementRef, computed, inject, linkedSignal, output, signal, viewChildren } from '@angular/core';
-import { type Address, groupOf, isUnder, keyOf, movedTo, needsThePerson, reasonShown, sameAddress } from '@gripterm/core';
+import { type Address, LIST_WIDTH, groupOf, isUnder, keyOf, movedTo, needsThePerson, reasonShown, sameAddress } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Board } from '../board/board';
 import { Desk } from '../desk/desk';
+import { Edge } from '../look/edge';
+import { Sizes } from '../settings/sizes';
 import { IntoSight } from './into-sight';
 import { isFirst } from './presses';
 import { FINISHED, inOneRow, inWords, startedWith, toHear, whenItHears } from './words';
@@ -29,8 +31,9 @@ interface Offers {
 @Component({
   selector: 'g-terminal-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IntoSight, Keys],
+  imports: [Edge, IntoSight, Keys],
   template: `
+    <g-edge label="How wide the list is" [width]="sizes.list().width" [limits]="limits" [isRight]="true" (pulled)="sizes.pullList($event)" (letGo)="sizes.arrangeList({})" />
     <h2 id="terminals">Terminals</h2>
     <ol aria-labelledby="terminals">
       @for (terminal of listed(); track keyOf(terminal.address); let place = $index) {
@@ -75,7 +78,7 @@ interface Offers {
     <button type="button" class="new" (click)="isFirst($event) && startNew.emit()">New terminal <kbd>{{ 'Alt+N' | keys }}</kbd></button>
   `,
   styles: `
-    :host { display: flex; flex-direction: column; min-height: 0; background: var(--side); }
+    :host { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--side); }
     h2 { margin: 0; padding: 14px 16px 8px; color: var(--dim); font: 600 13px/1.3 var(--text); }
     ol { flex: 0 1 auto; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--pick) transparent; }
     li { position: relative; }
@@ -153,6 +156,8 @@ export class TerminalList {
   public readonly gathered = output<Address>();
 
   protected readonly desk = inject(Desk);
+  protected readonly sizes = inject(Sizes);
+  protected readonly limits = LIST_WIDTH;
   protected readonly isFirst = isFirst;
   protected readonly keyOf = keyOf;
   protected readonly reasonShown = reasonShown;

@@ -75,6 +75,7 @@ function freeName(names: readonly string[], all: readonly string[]): string {
               <button type="button" class="quiet" [attr.aria-expanded]="opened() === stage.id" [attr.aria-label]="(opened() === stage.id ? 'Less about ' : 'More about ') + stage.name" (click)="opened.set(opened() === stage.id ? null : stage.id)">{{ opened() === stage.id ? 'Less' : 'More' }}</button>
               @if (opened() === stage.id) {
                 <div class="rest">
+                  <p class="aside">{{ '{name}' }} in the words becomes the name of the card</p>
                   <label class="tick"><input #optional type="checkbox" [checked]="stage.optional" (change)="turn(optional, stage.optional, { what: 'stage', stage: stage.id, now: { optional: optional.checked } })">may be skipped</label>
                   @if (!$last) { <label class="tick"><input #asks type="checkbox" [checked]="stage.askMe" (change)="turn(asks, stage.askMe, { what: 'stage', stage: stage.id, now: { askMe: asks.checked } })">ask me before the next</label> }
                   @if (!$first) { <label>After it, back to<select #back (change)="turn(back, stage.backTo ?? '', { what: 'stage', stage: stage.id, now: { backTo: back.value === '' ? null : back.value } })"><option value="">nowhere</option>@for (other of flow().stages.slice(0, place); track other.id) { <option [value]="other.id" [selected]="stage.backTo === other.id">{{ other.name }}</option> }</select></label> }

@@ -56,6 +56,14 @@ describe('the panel', () => {
     expect(program.sent.slice(-2)).toStrictEqual([440, 400].map((width) => ({ kind: 'arrange', files: { open: true, width } })));
   });
 
+  it('is as wide as usual again with two clicks on its edge', async () => {
+    await withFiles();
+    await shown(true, 900);
+    find('.grip').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await page.whenStable();
+    expect([program.sent.at(-1), root().style.getPropertyValue('--files')]).toStrictEqual([{ kind: 'arrange', files: { open: true, width: 620 } }, '620px']);
+  });
+
   it('F6 goes round: the terminal, the list, the file', async () => {
     await withFiles(recent('a.ts'));
     await key('F6');

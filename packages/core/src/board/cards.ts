@@ -158,8 +158,15 @@ const asClosed = ({ address, name, written, agent, folder, conversation, works, 
 export function withLatest(desk: Desk, terminal: Terminal): Desk {
   const card = closedWith(desk, numberOf(terminal));
   if (card === undefined) return desk;
-  const { closedAt, stands } = card;
-  return withBoard(desk, { closed: boardOf(desk).closed.map((one) => (one === card ? { ...asClosed(terminal, closedAt), stands } : one)) });
+  const { closedAt, stands, lastAt } = card;
+  return withBoard(desk, { closed: boardOf(desk).closed.map((one) => (one === card ? { ...asClosed(terminal, closedAt), stands, ...(lastAt === undefined ? {} : { lastAt }) } : one)) });
+}
+
+/** Whatever the person does with the card of a closed one, this is the time it was done. */
+export function withTouched(before: Desk, after: Desk, now: number): Desk {
+  const isTouched = (card: ClosedCard): boolean => { const was = closedWith(before, numberOf(card)); return was !== undefined && was !== card && !isSameStanding(was.stands, card.stands); };
+  const { closed } = boardOf(after);
+  return closed.some(isTouched) ? withBoard(after, { closed: closed.map((card) => (isTouched(card) ? { ...card, lastAt: now } : card)) }) : after;
 }
 
 /** Those whose terminals have gone from the list leave a card, and whoever is back in it needs none. */

@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { type Address, type Model, type Spot, type Works, effortsWith } from '@gripterm/core';
+import { type Address, type Begun, type Model, type Spot, type Works, effortsWith, saidOf } from '@gripterm/core';
 import type { EarlierView } from '@gripterm/protocol';
 
 /** The stage of a workflow where a new terminal is to stand, and the words that has for an agent. */
@@ -39,19 +39,30 @@ export class Draft {
   public readonly files = signal<readonly Handed[]>([]);
   /** Another one, and the form does not know of it yet. */
   public readonly handed = signal<Handed | null>(null);
-  public readonly isBegun = computed(() => { const words = this.words().trim(); return words !== '' && words !== this.at()?.say && words !== this.files().map((file) => file.words).join(' '); });
+  public readonly isBegun = computed(() => { const words = this.words().trim(); return words !== '' && words !== this._ready() && words !== this.files().map((file) => file.words).join(' '); });
+  /** What its stage has for the agent, with what it is to be called so far. */
+  private readonly _ready = computed(() => saidOf(this.at()?.say ?? '', this.name()));
   /** Pictures that were let go here, until their copies are made. */
   private _coming: Promise<unknown> = Promise.resolve();
 
-  /** The form is there. Whoever has begun nothing mostly wants the same agent as the one in front, in the same folder. */
-  public open({ agent, folder, under }: { readonly agent: string | null; readonly folder: string; readonly under: Address | null }): void {
+  /** The form is there. Whoever has begun nothing mostly wants the same agent as the one in front, in the same folder; or the one they have `begun` with at this stage before. */
+  public open({ agent, folder, under, begun }: { readonly agent: string | null; readonly folder: string; readonly under: Address | null; readonly begun?: Begun | undefined }): void {
     if (this.isBegun()) return;
-    this.chooseAgent(agent);
+    this.chooseAgent(begun?.agent ?? agent);
+    this.model.set(begun?.model ?? '');
+    this.effort.set(begun?.effort ?? '');
     this.folder.set(folder);
     this.name.set('');
     this.under.set(under);
     this.isUnder.set(false);
     this._empty();
+  }
+
+  /** It is to be called so. The words of its stage have that name in them as long as they are just those. */
+  public call(name: string): void {
+    const isReady = this.words().trim() === this._ready();
+    this.name.set(name);
+    if (isReady) this.words.set(this._ready());
   }
 
   /** It is to stand there, and its agent begins with the words of that stage, unless the person has written some of their own. */
@@ -109,7 +120,7 @@ export class Draft {
 
   /** Only what its stage has for it. */
   private _empty(): void {
-    this.words.set(this.at()?.say ?? '');
+    this.words.set(this._ready());
     this.files.set([]);
   }
 }

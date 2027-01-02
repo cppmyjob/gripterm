@@ -102,6 +102,8 @@ export interface ClosedCard {
   readonly note?: string | null | undefined;
   readonly stands: Standing;
   readonly closedAt: number;
+  /** When the person has put it somewhere since, or has begun or ceased to wait for somebody there. Left out when they have not. */
+  readonly lastAt?: number | undefined;
   /** Its agent does not have the conversation any more. That is known only since the person has wanted to go on with it, and is written down nowhere. */
   readonly isLost?: true;
 }

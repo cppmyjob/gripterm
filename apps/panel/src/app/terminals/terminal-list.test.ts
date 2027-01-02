@@ -1,3 +1,4 @@
+import { USUAL_SETTINGS } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rowsIn } from '../testing/look';
 import { find, inFront, lay, openPage, page, press, program, root } from '../testing/open-page';
@@ -87,4 +88,27 @@ it('the list goes to the terminal that has come to the front, wherever the mouse
   await lay([terminal(1), terminal(2), terminal(3)]);
   await press('task 3');
   expect([inFront(), shown.at(-1)]).toStrictEqual(['task 3', 'task 3']);
+});
+
+it('is as wide as somebody pulls it, within its limits, and as wide as usual with two clicks. The program hears of it when they let go', async () => {
+  await lay([terminal(1)]);
+  const wide = (): string => root().style.getPropertyValue('--list');
+  const edge = (): HTMLElement => find('g-terminal-list [role=separator]');
+  const pull = async (kind: string, clientX: number): Promise<void> => { document.dispatchEvent(new MouseEvent(kind, { clientX })); await page.whenStable(); };
+  const told = (): unknown => program.sent.findLast(({ kind }) => kind === 'arrange-list');
+  expect([wide(), edge().ariaValueNow ?? edge().getAttribute('aria-valuenow')]).toStrictEqual(['312px', '312']);
+  edge().dispatchEvent(new MouseEvent('pointerdown', { clientX: 312, bubbles: true, cancelable: true }));
+  await pull('pointermove', 400);
+  expect([wide(), told()]).toStrictEqual(['400px', undefined]);
+  await pull('pointermove', 5000);
+  await pull('pointerup', 5000);
+  expect([wide(), told()]).toStrictEqual(['640px', { kind: 'arrange-list', list: { width: 640 } }]);
+  program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, list: { width: 640 } } });
+  await page.whenStable();
+  edge().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  await page.whenStable();
+  expect([wide(), told()]).toStrictEqual(['600px', { kind: 'arrange-list', list: { width: 600 } }]);
+  edge().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  await page.whenStable();
+  expect([wide(), told()]).toStrictEqual(['312px', { kind: 'arrange-list', list: { width: 312 } }]);
 });

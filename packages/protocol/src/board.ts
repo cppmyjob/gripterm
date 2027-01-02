@@ -44,6 +44,8 @@ interface ClosedView {
   readonly agent: string;
   readonly note: string | null;
   readonly forMs: number;
+  /** So long ago the person has put it somewhere, or has begun or ceased to wait for somebody there. Left out when they have not since it was closed. */
+  readonly lastMs?: number | undefined;
   /** Its agent does not have the conversation any more. */
   readonly isLost: boolean;
 }
@@ -107,7 +109,7 @@ const workflow = record<WorkflowView>({ name: text, agentsMove: yesOrNo, people:
 export const isBoardLetter: Check<BoardLetter> = record<BoardLetter>({
   kind: word('board'),
   lanes: listOf(record<LaneView>({ id: text, workflow: orNull(workflow), wrong: orNull(record<Wrong>({ why: text, line: orNull(whole) })) })),
-  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, wish: orMissing(record<WishView>({ stage: text, forMs: count, isKnown: yesOrNo })), moved: orMissing(word('after-its-agents', 'by-its-agent')), isSaid: orMissing(yesOrNo), spent: orMissing(listOf(record<SpentView>({ stage: text, ms: count, times: count, waited: listOf(record<Waited>({ who: text, ms: count })) }))), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, isLost: yesOrNo })) })),
+  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, wish: orMissing(record<WishView>({ stage: text, forMs: count, isKnown: yesOrNo })), moved: orMissing(word('after-its-agents', 'by-its-agent')), isSaid: orMissing(yesOrNo), spent: orMissing(listOf(record<SpentView>({ stage: text, ms: count, times: count, waited: listOf(record<Waited>({ who: text, ms: count })) }))), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, lastMs: orMissing(count), isLost: yesOrNo })) })),
   canUndo: yesOrNo,
 });
 
@@ -135,7 +137,7 @@ const canGoBack = (lanes: readonly Lane[], from: Standing | null): boolean => fr
 export function boardLetter(desk: Desk, now: number): BoardLetter {
   const { lanes, closed, steps } = boardOf(desk);
   const all = new Map<number, Wanted>([
-    ...closed.map(({ address: { machine, number }, name, agent, note = null, closedAt, stands, isLost = false }) => [number, { address: { machine, number }, stands, closed: { name, agent, note, forMs: Math.max(0, now - closedAt), isLost } }] as const),
+    ...closed.map(({ address: { machine, number }, name, agent, note = null, closedAt, lastAt, stands, isLost = false }) => [number, { address: { machine, number }, stands, closed: { name, agent, note, forMs: Math.max(0, now - closedAt), ...(lastAt === undefined ? {} : { lastMs: Math.max(0, now - lastAt) }), isLost } }] as const),
     ...desk.terminals.map(({ address: where, stands = { at: null }, movedFrom = null, hasFollowed = false }) => [where.number, { address: where, stands, ...(canGoBack(lanes, movedFrom) ? { moved: hasFollowed ? 'after-its-agents' as const : 'by-its-agent' as const } : {}), closed: null }] as const),
   ]);
   const cards = inOrder(desk).flatMap((number) => { const card = all.get(number); return card === undefined ? [] : [cardView(lanes, card, now)]; });

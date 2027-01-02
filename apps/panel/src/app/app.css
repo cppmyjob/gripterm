@@ -1,4 +1,4 @@
-:host { display: grid; grid-template: "top top top" 40px "gone gone gone" auto "list terminal files" minmax(0, 1fr) "keys keys keys" 30px / 312px minmax(420px, 1fr) minmax(0, var(--files)); height: calc(100vh / var(--rest)); zoom: var(--rest); overflow: clip; }
+:host { display: grid; grid-template: "top top top" 40px "gone gone gone" auto "list terminal files" minmax(0, 1fr) "keys keys keys" 30px / minmax(220px, var(--list)) minmax(420px, 1fr) minmax(0, var(--files)); height: calc(100vh / var(--rest)); zoom: var(--rest); overflow: clip; }
 /* A terminal has a size of its own: the mouse has to meet the sign it points at. And the settings stay under the mouse while they are changed. */
 g-screen-view, g-settings { zoom: calc(1 / var(--rest)); }
 

@@ -15,6 +15,7 @@ interface KeptCard {
   readonly note?: string | undefined;
   readonly stands: Standing;
   readonly closedAt: number;
+  readonly lastAt?: number | undefined;
 }
 
 /** What the list of terminals says beside them. Left out when there is nothing, and by every program before 0.1.10. */
@@ -34,7 +35,7 @@ const isStanding = record<Omit<Standing, 'offers' | 'own'>>({
   at: orNull(record<Spot>({ workflow: text, stage: text })), awaits: orMissing(listOf(record<Awaited>({ who: text, since: count, by: orMissing(word('agent')) }))), passedAt: orMissing(count), isLent: orMissing(isTrue), leads: orMissing(yesOrNo), isSaid: orMissing(isTrue),
   wish: orMissing(record<Wish>({ stage: text, since: count, waitsFor: orMissing(text), isKnown: orMissing(isTrue) })), mayGo: orMissing(isTrue), trail: orMissing(isTrail),
 });
-const isCard = record<KeptCard>({ number: count, name: text, written: orMissing(orNull(isWritten)), agent: text, folder: text, conversation: orNull(text), works: orMissing(isWorks), note: orMissing(text), stands: isStanding, closedAt: count });
+const isCard = record<KeptCard>({ number: count, name: text, written: orMissing(orNull(isWritten)), agent: text, folder: text, conversation: orNull(text), works: orMissing(isWorks), note: orMissing(text), stands: isStanding, closedAt: count, lastAt: orMissing(count) });
 
 /** All but what is only offered, and but the line of one that has the card of another: that one cannot come back any more when the window is gone. */
 function standsAsKept(stands: Standing): Standing {
@@ -42,7 +43,7 @@ function standsAsKept(stands: Standing): Standing {
   if (offers === undefined && own === undefined) return stands;
   return own === undefined && leads !== undefined ? { ...kept, leads, ...(isSaid === undefined ? {} : { isSaid }) } : kept;
 }
-const cardAsKept = ({ address, name, written, agent, folder, conversation, works, note = null, stands, closedAt }: ClosedCard): KeptCard => ({ number: address.number, name, written, agent, folder, conversation: conversation?.id ?? null, works, ...(note === null ? {} : { note }), stands: standsAsKept(stands), closedAt });
+const cardAsKept = ({ address, name, written, agent, folder, conversation, works, note = null, stands, closedAt, lastAt }: ClosedCard): KeptCard => ({ number: address.number, name, written, agent, folder, conversation: conversation?.id ?? null, works, ...(note === null ? {} : { note }), stands: standsAsKept(stands), closedAt, ...(lastAt === undefined ? {} : { lastAt }) });
 
 export function boardAsKept(desk: Desk): KeptBoard {
   const { closed, order } = boardOf(desk);

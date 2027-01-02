@@ -11,6 +11,7 @@ import { type Card, type Part, allOf, isAt, nameOf } from './cards';
 import { OTHER, OTHER_NAME, columnFor, holderOf, inCounts, othersIn } from './columns';
 import { Carry } from './carry';
 import { CarryRow } from './carry-row';
+import { oldOnes } from './closed-ones';
 import { EditedLane } from './edited-lane';
 import { Flows, calledAs } from './flows';
 import { Menu } from './menu';
@@ -75,6 +76,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
             </div>
             <ul class="cards own" data-cell="" [class.hot]="isHot(stage.id, null)" [attr.aria-label]="stage.name">
               @for (card of cardsAt(stage.id, null); track card.number) { <li><g-card [card]="card" (enters)="enters.emit($event)" /></li> }
+              @if (oldAt(stage.id).size; as count) { <li class="old"><button type="button" class="quiet" [attr.aria-expanded]="board.isUnfolded(lane().id, stage.id)" (click)="isFirst($event) && board.unfold(lane().id, stage.id)">{{ board.isUnfolded(lane().id, stage.id) ? 'Only the last closed ones' : count + ' more closed' }}</button></li> }
               @for (one of apartAt(stage.id); track one.terminal.address.number) { <li><g-part [terminal]="one.terminal" [main]="one.card.number" [of]="nameOf(one.card)" (enters)="enters.emit($event)" /></li> }
             </ul>
             @for (who of others(); track who) {
@@ -167,8 +169,14 @@ export class Lane {
     inject(DestroyRef).onDestroy(() => { room.disconnect(); });
   }
 
+  /** All but those that lie behind a line. */
   protected cardsAt(stage: string, who: string | null): readonly Card[] {
-    return this.cards().filter((card) => isAt(card, this.lane().id, stage) && this.board.columnOf(card) === who);
+    const old = who === null && !this.board.isUnfolded(this.lane().id, stage) ? this.oldAt(stage) : null;
+    return this._allAt(stage, who).filter((card) => old?.has(card) !== true);
+  }
+
+  protected oldAt(stage: string): ReadonlySet<Card> {
+    return oldOnes(this._allAt(stage, null), this.board.outlined()?.number ?? null);
   }
 
   /** Those who work at this stage for a card that stands at another one. It is with the person to come for them, whoever has the turn with the card. */
@@ -251,6 +259,10 @@ export class Lane {
     const pull = this.pull();
     const held = pull === null || pull.isLetGo ? { place, from: null, was: this._now(), by: 0, isLetGo: false } : pull;
     this.pull.set({ ...held, by: held.by + by });
+  }
+
+  private _allAt(stage: string, who: string | null): readonly Card[] {
+    return this.cards().filter((card) => isAt(card, this.lane().id, stage) && this.board.columnOf(card) === who);
   }
 
   private _isFor({ awaits }: Card, who: string): boolean {

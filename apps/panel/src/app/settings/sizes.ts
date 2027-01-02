@@ -1,8 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { type Arrangement, type DIALS, FILES_WIDTH, type Settings, USUAL_SETTINGS, type Way } from '@gripterm/core';
+import { type Arrangement, type DIALS, FILES_WIDTH, LIST_WIDTH, type ListArrangement, type Settings, USUAL_SETTINGS, type Way } from '@gripterm/core';
 import { CONNECTION } from '../connection/connection';
 
 const PERCENT = 100;
+const within = (width: number, { least, most }: { readonly least: number; readonly most: number }): number => Math.round(Math.min(most, Math.max(least, width)));
 
 /** How big things are in this window, and how they open. The program counts and remembers: the page asks for a step and draws what it is told. */
 @Injectable()
@@ -16,6 +17,11 @@ export class Sizes {
     const { files } = this._now() ?? USUAL_SETTINGS;
     return { ...files, width: this._pulled() ?? files.width };
   });
+  /** How the list of terminals stands. Its edge may be in the hand of somebody too. */
+  public readonly list = computed<ListArrangement>(() => {
+    const list = this._now()?.list ?? { width: LIST_WIDTH.usual };
+    return { ...list, width: this._pulledList() ?? list.width };
+  });
   /** Somebody looks at the files, however wide they are. */
   public readonly areFilesOpen = computed(() => this.files().open);
   /** How the next Markdown file opens. */
@@ -24,12 +30,14 @@ export class Sizes {
   private readonly _connection = inject(CONNECTION);
   private readonly _now = signal<Settings | null>(null);
   private readonly _pulled = signal<number | null>(null);
+  private readonly _pulledList = signal<number | null>(null);
 
   constructor() {
     this._connection.onLetter((letter) => {
       if (letter.kind !== 'settings') return;
       this._now.set(letter.settings);
       this._pulled.set(null);
+      this._pulledList.set(null);
     });
   }
 
@@ -39,7 +47,16 @@ export class Sizes {
 
   /** The files are that wide for now. The program hears of it when somebody lets go. */
   public pull(width: number): void {
-    this._pulled.set(Math.round(Math.min(FILES_WIDTH.most, Math.max(FILES_WIDTH.least, width))));
+    this._pulled.set(within(width, FILES_WIDTH));
+  }
+
+  /** And so is the list. */
+  public pullList(width: number): void {
+    this._pulledList.set(within(width, LIST_WIDTH));
+  }
+
+  public arrangeList(change: Partial<ListArrangement>): void {
+    this._connection.send({ kind: 'arrange-list', list: { ...this.list(), ...change } });
   }
 
   public arrange(change: Partial<Arrangement>): void {

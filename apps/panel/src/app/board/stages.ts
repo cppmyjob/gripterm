@@ -16,6 +16,7 @@ import { Trails } from './trails';
 import { WishOf } from './wish';
 
 const NAMES = new Intl.ListFormat('en');
+const placeOf = ({ number, at }: Card): string => `${number} ${at?.workflow}/${at?.stage}`;
 
 /**
  * The stages of the work above its terminal: where it stands, and whom the person waits for. A
@@ -102,6 +103,9 @@ export class Stages {
   private readonly _offers = inject(Offers);
   private readonly _trails = inject(Trails);
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** The person has moved the card to this stage here. What that has for its agent unfolds as soon as it is offered, and the keyboard stays with the agent. */
+  private readonly _leads = signal<string | null>(null);
+  private readonly _takesKeys = signal(true);
   /** The stage where the terminal in front works itself for the one above it; null when nobody has said so, or when it has a card. */
   private readonly _own = computed(() => {
     const terminal = this._desk.chosen();
@@ -126,6 +130,13 @@ export class Stages {
       this._stand();
       this.unfolds.set(null);
     });
+    effect(() => {
+      const card = this.card();
+      if (this._leads() === null || card?.offers !== true || placeOf(card) !== this._leads()) return;
+      this._leads.set(null);
+      this._takesKeys.set(false);
+      this.unfolds.set('offer');
+    });
     // What the person has sent waits without them, and lies over the terminal no more.
     const waits = computed(() => this.card()?.terminal?.toSend !== undefined);
     effect(() => { if (waits()) this.unfolds.set(null); });
@@ -142,7 +153,7 @@ export class Stages {
     afterNextRender(() => { room.observe(this._host); });
     inject(DestroyRef).onDestroy(() => { room.disconnect(); });
     // Whoever has opened it writes there. Escape is not for the agent then: that would stop its work.
-    afterRenderEffect(() => { if (this.unfolds() !== null) this._host.querySelector<HTMLElement>('g-offer input, g-wish .main')?.focus(); });
+    afterRenderEffect(() => { if (this.unfolds() !== null && this._takesKeys()) this._host.querySelector<HTMLElement>('g-offer input, g-wish .main')?.focus(); });
     // On the board its card takes the keyboard, and here the agent.
     afterRenderEffect(() => {
       if (this._board.isWanted() || this._board.wantsKeys() !== this.card()?.number) return;
@@ -168,7 +179,9 @@ export class Stages {
     if (this.isBelow() && terminal !== null && card.at !== null) { void this.moves.putPart(terminal, { workflow: card.at.workflow, stage }); return; }
     if (card.at === null || card.at.stage === stage) { this.ask(card, event); return; }
     this._board.wantsKeys.set(card.number);
-    void this.moves.put(card, { at: { workflow: card.at.workflow, stage } });
+    const at = { workflow: card.at.workflow, stage };
+    this._leads.set(placeOf({ ...card, at }));
+    void this.moves.put(card, { at });
   }
 
   protected ask(card: Card, { currentTarget }: Event): void {
@@ -178,6 +191,7 @@ export class Stages {
   /** The words of the stage unfold, or the keyboard is with the agent again. What was asked before lay in the same place. */
   protected turn({ number }: Card, what: 'offer' | 'wish'): void {
     this.moves.forget();
+    this._takesKeys.set(true);
     this.unfolds.update((now) => (now === what ? null : what));
     if (this.unfolds() === null) this._board.wantsKeys.set(number);
   }
@@ -192,6 +206,7 @@ export class Stages {
 
   private _leave(): void {
     this.unfolds.set(null);
+    this._leads.set(null);
     this._menu.asked.set(null);
     this.moves.forget();
   }

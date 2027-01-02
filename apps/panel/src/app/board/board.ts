@@ -50,6 +50,8 @@ export class Board {
   private readonly _letter = signal<BoardLetter | null>(null);
   private readonly _heardAt = signal(0);
   private readonly _looks = signal(NEVER_OPENED);
+  /** The stages where all closed cards are seen, as long as this window is open. */
+  private readonly _unfolded = signal<ReadonlySet<string>>(new Set());
   private readonly _movedAt = signal<number | null>(null);
   private readonly _isMoving = computed(() => { const at = this._movedAt(); return at !== null && this._desk.clock().now - at < RESTS_AFTER_MS; });
   /** What others move, and what is new, waits while the mouse is on its way to a card or carries one. */
@@ -87,6 +89,16 @@ export class Board {
   public fold(lane: string): void {
     const { folded } = this._looks();
     this._arrange({ folded: folded.includes(lane) ? folded.filter((one) => one !== lane) : [...folded, lane] });
+  }
+
+  /** All closed cards of that stage are seen, or only the last ones again. */
+  public unfold(lane: string, stage: string): void {
+    const at = `${lane}/${stage}`;
+    this._unfolded.update((all) => new Set(all.has(at) ? [...all].filter((one) => one !== at) : [...all, at]));
+  }
+
+  public isUnfolded(lane: string, stage: string): boolean {
+    return this._unfolded().has(`${lane}/${stage}`);
   }
 
   /** The lane goes one place up or down. */

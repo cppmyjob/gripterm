@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, type BoardArrangement, type ComesFirst, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, LONGEST_LINE, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type ToSend, type Way, asksToWrite, callsSince, closingOf, comesFirst, commandOf, finishedIn, hasNotHeard, hearsWhen, isAtWork, isUnder, nameOf, turnOf, visitedOn, waitsForIts, whyCome, worksInWords } from '@gripterm/core';
+import { type Address, type Arrangement, type Begun, type BoardArrangement, type ComesFirst, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, LIST_WIDTH, LONGEST_LINE, type ListArrangement, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type ToSend, type Way, asksToWrite, callsSince, closingOf, comesFirst, commandOf, finishedIn, hasNotHeard, hearsWhen, isAtWork, isUnder, nameOf, turnOf, visitedOn, waitsForIts, whyCome, worksInWords } from '@gripterm/core';
 import { address } from './address';
 import { type AwaitedView, type BoardLetter, awaitedView, isAwaited, isBoardLetter } from './board';
 import { deed, whatTheyAre } from './deeds';
@@ -34,6 +34,8 @@ export type PageLetter =
   | { readonly kind: 'turn'; readonly setting: keyof typeof DIALS; readonly way: Way }
   /** The files are to be there from now on, also the next time. */
   | { readonly kind: 'arrange'; readonly files: Arrangement }
+  /** The list of terminals stands so in this window from now on, also the next time. */
+  | { readonly kind: 'arrange-list'; readonly list: ListArrangement }
   /** The board looks so in this window from now on, also the next time. */
   | { readonly kind: 'arrange-board'; readonly board: BoardArrangement }
   /** So the next Markdown file opens. */
@@ -234,8 +236,10 @@ const within = ({ least, most }: { readonly least: number; readonly most: number
 const files = record<Arrangement>({ open: yesOrNo, width: within(FILES_WIDTH) });
 const markdown = word('read', 'text');
 const board = record<BoardArrangement>({ open: yesOrNo, folded: listOf(text), order: listOf(text) });
+const list = record<ListArrangement>({ width: within(LIST_WIDTH) });
+const begins = listOf(record<Begun>({ workflow: text, stage: text, agent: text, model: orMissing(text), effort: orMissing(text) }));
 /** Every setting is there and stands where a person can turn it. */
-export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown, board: orMissing(board), inFront: orMissing(address) });
+export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown, board: orMissing(board), list: orMissing(list), begins: orMissing(begins), inFront: orMissing(address) });
 const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
 const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
@@ -243,6 +247,7 @@ const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'room' }>>({ kind: word('room'), size }),
   record<Extract<PageLetter, { kind: 'turn' }>>({ kind: word('turn'), setting, way: word('down', 'up') }),
   record<Extract<PageLetter, { kind: 'arrange' }>>({ kind: word('arrange'), files }),
+  record<Extract<PageLetter, { kind: 'arrange-list' }>>({ kind: word('arrange-list'), list }),
   record<Extract<PageLetter, { kind: 'arrange-board' }>>({ kind: word('arrange-board'), board }),
   record<Extract<PageLetter, { kind: 'markdown' }>>({ kind: word('markdown'), opens: markdown }),
   record<Extract<PageLetter, { kind: 'browse' }>>({ kind: word('browse'), id: text, folder: text }),

@@ -43,6 +43,11 @@ describe('the next time', () => {
   });
 });
 
+it('when the person had to do with the card of a closed one the last is there the next time', () => {
+  save([], { closed: [{ ...CLOSED, address: at(5), conversation: null, lastAt: 9 }, { ...CLOSED, address: at(6), conversation: null }] });
+  expect(boardOf(open().read(10).desk).closed.map(({ lastAt }) => lastAt)).toStrictEqual([9, undefined]);
+});
+
 it('what an agent has asked for, whom it has named, and that it may go on are there the next time. What was only offered is not, nor where it had come from', () => {
   const awaits = [{ who: 'PM', since: 5 }, { who: 'QA', since: 6, by: 'agent' as const }];
   const all: readonly Partial<Terminal>[] = [
