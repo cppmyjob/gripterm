@@ -13,6 +13,8 @@ const ANGLE = /^\s+\u23BF/u;
 /** These have the point of an answer or the sign of a mishap, and what stands above them holds. */
 const OWN = /^[\u2237\u25CF\u23FA] (?:Background command "|How is Claude doing this session\?|Ran \d+ stop hook|Task ")/u;
 const MISHAP = /^\u2237 ?/u;
+/** It has thrown the words of the person away, and has done nothing. That is no mishap of its service. */
+const NOTHING_KNOWN = /^\u2237 (?:Unknown command|Args from unknown skill): /u;
 const STOPPED = /^Interrupted\b/u;
 const SHORTENED = /^\s+\u23BF\s+Compacted/u;
 /** After an hour of rest. Nobody has seen how that is drawn, only what it says. */
@@ -81,10 +83,10 @@ const answerOf = (rows: readonly string[], isWhole: boolean): Said => {
   return paragraphs.length === 0 ? { kind: 'nothing' } : { kind: 'answer', paragraphs, isWhole };
 };
 
-/** Either the person has stopped it, or the program says what has gone wrong. */
+/** Either the person has stopped it, or the program says what has gone wrong, or that it has nothing to do. */
 function mishapOf(rows: readonly string[], above: readonly string[]): Said {
   const [words = ''] = paragraphsOf(rows.map((row) => row.replace(MISHAP, '')));
-  return STOPPED.test(words) ? { kind: 'nothing' } : { kind: 'refused', words, below: lastRowsOf(above) };
+  return STOPPED.test(words) || NOTHING_KNOWN.test(rows[0] ?? '') ? { kind: 'nothing' } : { kind: 'refused', words, below: lastRowsOf(above) };
 }
 
 /** By a command of the person, which stands above that, or by itself. */

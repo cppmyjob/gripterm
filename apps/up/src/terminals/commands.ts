@@ -6,6 +6,8 @@ const EVERY_MS = 50;
 const LEAVES_WITHIN_MS = 20_000;
 /** So long an agent may take until it works on what has left its line. The slowest has taken 1.2 s, and a busy computer may take many times that. Whatever begins by itself in half a minute has hardly to do with a command of the same name. */
 const BEGINS_WITHIN_MS = 30_000;
+/** It may look for a moment as if it worked on a command, and only then say that it knows none of that name. */
+const REFUSES_WITHIN_MS = 3000;
 /** An agent that draws may hide its line for a moment. */
 const TWICE = 2;
 const DRAWN_AFTER_MS = 100;
@@ -54,6 +56,8 @@ export class Commands {
   /** Sent from elsewhere in the window: there the person has to hear when nobody knows it. */
   private _isFromElsewhere = false;
   private _timer: ReturnType<typeof setTimeout> | null = null;
+  /** Until then it may still be refused what it works on. */
+  private _forgets: ReturnType<typeof setTimeout> | undefined;
   private _isOver = false;
 
   constructor(around: Around) {
@@ -96,13 +100,15 @@ export class Commands {
     if (!this._isAtWork || wasAtWork) return;
     const gone = this._gone;
     this._gone = null;
-    this._refusals.forget();
+    clearTimeout(this._forgets);
+    this._forgets = setTimeout(() => { this._refusals.forget(); }, REFUSES_WITHIN_MS);
     if (gone !== null && Date.now() < gone.until) this._around.gave(gone.command, gone.isFirst);
   }
 
   public stop(): void {
     this._isOver = true;
     clearTimeout(this._timer ?? undefined);
+    clearTimeout(this._forgets);
   }
 
   /** What is written from now on comes after that, and any other key may change what stands there. */
@@ -117,6 +123,7 @@ export class Commands {
     if (commandOf(line) === '') return;
     this._watch += 1;
     [this._gone, this._isFromElsewhere] = [null, isFromElsewhere];
+    clearTimeout(this._forgets);
     this._refusals.sends(line, seen);
     this.moved();
     const after = await this._leaves(this._watch);

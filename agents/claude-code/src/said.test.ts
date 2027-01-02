@@ -33,6 +33,11 @@ it('how the last words of the person begin stands at the left edge of the conver
   expect([sent('\u276F /review-code SHOP-1', '', '\u25CF It is done.', '', ...LIST, EDGE, '\u276F\u00A0/rev', EDGE), sent('\u276F go on', '', '\u276F /review-plan   ', '  \u23BF  Queued', ...LINE), sent('> /plan', ...LINE), sent('\u25CF Hello.', ...LINE), sent(EDGE, ' Which one?', '  \u276F 1. Yes')]).toStrictEqual(['/review-code SHOP-1', '/review-plan', '/plan', null, null]);
 });
 
+it('a command that it does not know is no answer, and no mishap of its service either: on a slow computer it looks for a moment as if it worked on that', () => {
+  const SAID = ['\u25CF It is done.', '', '\u2237 Unknown command: /x'];
+  expect([above(...SAID), above(...SAID, '', '\u2237 Args from unknown skill: again')]).toStrictEqual([{ kind: 'nothing' }, { kind: 'nothing' }]);
+});
+
 describe('the last answer of Claude Code', () => {
   it('stands behind the last point, and the time it took is no part of it', () => {
     expect(above('\u276F go on', '', '\u25CF It is done.', '', DONE, '', '\u276F and the cart', '', '\u25CF I have looked', '  at it.', '', '  Shall I move it?', '', DONE)).toStrictEqual(answer('I have looked at it.', 'Shall I move it?'));

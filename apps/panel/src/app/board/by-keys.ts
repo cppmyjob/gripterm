@@ -60,6 +60,8 @@ export class ByKeys {
   }
 
   private _go(key: string): void {
+    // Some may still be on their way to where they stand now.
+    for (const way of this._document.querySelector('g-board')?.getAnimations({ subtree: true }) ?? []) way.finish();
     const cards = [...this._document.querySelectorAll<HTMLElement>('g-board [data-lane] [data-card]')];
     const next = neighbour(cards, cards.find((one) => Number(one.dataset.card) === this._board.outlined()?.number), key);
     if (next === undefined) return;

@@ -101,6 +101,19 @@ describe('a command', () => {
     expect([typed.did, sent.did]).toStrictEqual([[], ['unknown: /nothing at all']]);
   });
 
+  it('is known to be thrown away also when its agent has looked for a moment as if it worked on it. After three seconds it does work, and whatever stands there then is not of that', async () => {
+    const [refused, later] = [agent(), agent()];
+    for (const [one, lasts] of [[refused, 100], [later, 4000]] as const) {
+      one.commands.sends('/nothing', false);
+      await one.wait(400);
+      one.commands.hear(state('working'));
+      await one.wait(lasts);
+      one.screen.refused = ['/nothing'];
+      await one.wait(300);
+    }
+    expect([refused.did, later.did]).toStrictEqual([['/nothing', 'unknown: /nothing'], ['/nothing']]);
+  });
+
   it('is known to be thrown away also when that is drawn just while the screen is looked at', async () => {
     const one = agent();
     one.commands.sends('/nothing', false);
