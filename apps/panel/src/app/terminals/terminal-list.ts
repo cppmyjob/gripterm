@@ -8,7 +8,7 @@ import { Sizes } from '../settings/sizes';
 import { IntoSight } from './into-sight';
 import { Names } from './names';
 import { isFirst } from './presses';
-import { FINISHED, inOneRow, inWords, startedWith, toHear, whenItHears } from './words';
+import { FINISHED, hasHeard, inOneRow, inWords, startedWith, toHear, whenItHears } from './words';
 import { WHERE_IT_WAITS, waitingInTheList } from './waits';
 import { Keys, keysOf } from '../look/this-system';
 
@@ -207,8 +207,8 @@ export class TerminalList {
   });
   private readonly _news = computed<News>(() => new Map(this.desk.terminals().map((one) => {
     const [{ passed }, { toSend }] = [this.desk.clock(), one];
-    const others = toHear(one, passed);
-    return [keyOf(one.address), [...(toSend === undefined ? [] : [{ words: waitingInTheList(toSend), title: WHERE_IT_WAITS }]), ...(others === null ? [] : [{ words: others, title: whenItHears(one, passed) }])]];
+    const [others, heard] = [toHear(one, passed), hasHeard(one)];
+    return [keyOf(one.address), [...(heard === null ? [] : [heard]), ...(toSend === undefined ? [] : [{ words: waitingInTheList(toSend), title: WHERE_IT_WAITS }]), ...(others === null ? [] : [{ words: others, title: whenItHears(one, passed) }])]];
   })));
   private readonly _offers = computed<Offers>(() => {
     const [chosen, last, finished] = [this.desk.chosen(), this.desk.group().at(-1), this.desk.finished()];

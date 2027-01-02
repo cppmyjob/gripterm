@@ -9,6 +9,7 @@ import type { Address } from '../terminal/address';
 import type { TerminalState } from '../terminal/state';
 import { NO_PLACES, withFound, withoutGone } from '../terminal/places';
 import type { Conversation, Message, Terminal, Written } from '../terminal/terminal';
+import { withBrought } from './carry';
 import { type Desk, change, find, sameConversation } from './desk';
 import { doneAfter } from './finished';
 import { findLeaving } from './leaving';
@@ -31,17 +32,23 @@ type NewsOfPlaces =
 
 /** What an agent has heard from Gripterm itself. */
 type NewsOfTellings =
-  /** It was told this. `isSent` when it stood in its line and has left that: a turn begins. */
-  | { readonly kind: 'told'; readonly what: Telling; readonly isSent?: true }
+  /** It was told this. `isSent` when it stood in its line and has left that, or was said by its program: a turn begins. Or it was said in the middle of one: `isInItsTurn`. */
+  | { readonly kind: 'told'; readonly what: Telling; readonly isSent?: true; readonly isInItsTurn?: true }
   /** It has heard at once what came of the terminal with this number. */
   | { readonly kind: 'heard'; readonly from: number }
   /** What was sent to it has begun no turn that anybody has seen. */
-  | { readonly kind: 'no-turn' };
+  | { readonly kind: 'no-turn' }
+  /** This message was brought to it, word for word, at rest or in the middle of its turn. */
+  | { readonly kind: 'brought'; readonly message: Message; readonly isInItsTurn?: true }
+  /** Its program could not do that with what there is now. */
+  | { readonly kind: 'not-brought' };
 
 /** What its program knows and what it does not. */
 type NewsOfWhatItKnows =
   /** It has asked what it can ask Gripterm for. `isSo` when it can say at which stage it is, or hears as soon as it can. */
   | { readonly kind: 'knows-stages'; readonly isSo: boolean }
+  /** Its program asks what there is to bring, or does not ask any more. */
+  | { readonly kind: 'reached'; readonly isSo: boolean }
   /** These words were sent to it, and it knows no such command. */
   | { readonly kind: 'unknown-command'; readonly words: string };
 
@@ -77,8 +84,10 @@ const worked = ({ conversation, isNoteAhead = false }: Terminal): Partial<Termin
 function turnWith(terminal: Terminal, { kind }: TerminalState): Partial<Terminal> {
   const { isInTurn = false, isDone = null, isCalled = false } = terminal;
   if (kind === 'working') return { isInTurn: true, ...worked(terminal), ...(isInTurn ? {} : { isDone: false, wasDone: isDone }), ...(isCalled ? { isCalled: false } : {}) };
-  return isInTurn && (kind === 'idle' || kind === 'background') ? { isInTurn: false } : {};
+  return isInTurn && (kind === 'idle' || kind === 'background') ? { isInTurn: false, ...heardAll(terminal) } : {};
 }
+/** Its turn is over, and with it what it was told in it. */
+const heardAll = ({ brought = null }: Terminal): Partial<Terminal> => (brought === null ? {} : { brought: null });
 
 /** Whoever works was told something. And what nobody can read is no proof that nobody has said anything there. */
 const spokenTo = ({ isSilent = false }: Terminal, { kind }: TerminalState): Partial<Terminal> => (isSilent && (kind === 'working' || kind === 'unclear') ? { isSilent: false } : {});
@@ -172,26 +181,38 @@ function learnTurns(desk: Desk, terminal: Terminal, news: NewsOfTurns, now: numb
   return news.kind === 'answered' ? sendHeld(withWordTo(after, terminal.address.number), terminal) : after;
 }
 
-const isAboutTellings = (news: News): news is NewsOfTellings => news.kind === 'heard' || news.kind === 'no-turn' || news.kind === 'told';
+const isAboutTellings = (news: News): news is NewsOfTellings => news.kind === 'heard' || news.kind === 'no-turn' || news.kind === 'told' || news.kind === 'brought' || news.kind === 'not-brought';
 
-function learnTellings(desk: Desk, terminal: Terminal, news: NewsOfTellings): Desk {
+function learnTellings(desk: Desk, terminal: Terminal, news: NewsOfTellings, now: number): Desk {
   switch (news.kind) {
     case 'told': return withTold(desk, terminal, news);
     case 'heard': return withHeard(desk, terminal, news.from);
-    case 'no-turn': return terminal.isCalled === true ? change(desk, terminal.address, { isCalled: false, isDone: true, ...withUnread(terminal) }) : desk;
+    case 'brought': return withBrought(desk, terminal, { ...news, now });
+    case 'not-brought': return terminal.isByHand === true ? desk : change(desk, terminal.address, { isByHand: true });
+    case 'no-turn': return terminal.isCalled === true ? change(desk, terminal.address, { isCalled: false, isDone: true, ...withUnread(terminal), ...heardAll(terminal) }) : desk;
   }
 }
 
-const isAboutWhatItKnows = (news: News): news is NewsOfWhatItKnows => news.kind === 'knows-stages' || news.kind === 'unknown-command';
-function learnWhatItKnows(desk: Desk, { address, knowsStages, answered = null }: Terminal, news: NewsOfWhatItKnows, now: number): Desk {
+const isAboutWhatItKnows = (news: News): news is NewsOfWhatItKnows => news.kind === 'knows-stages' || news.kind === 'reached' || news.kind === 'unknown-command';
+/** Whether its program asks what there is to bring. When it begins to ask it can do that again, whatever it could not do before. */
+const withReach = (desk: Desk, { address, isReached = false }: Terminal, isSo: boolean): Desk => (isReached === isSo ? desk : change(desk, address, { isReached: isSo, isByHand: false }));
+function learnWhatItKnows(desk: Desk, terminal: Terminal, news: NewsOfWhatItKnows, now: number): Desk {
+  const { address, knowsStages, answered = null } = terminal;
+  if (news.kind === 'reached') return withReach(desk, terminal, news.isSo);
   // No turn comes of that, so nobody waits for the end of one.
   if (news.kind === 'unknown-command') return change(desk, address, { unknown: { words: news.words, at: now }, ...(answered === null ? {} : { answered: null }) });
   return knowsStages === news.isSo ? desk : change(desk, address, { knowsStages: news.isSo });
 }
+/** No turn has begun with what was sent to it last, so nobody there has heard that. It is at rest again, and the next program brings it once more. */
+function notBegun(terminal: Terminal): Partial<Terminal> {
+  const { isCalled = false, brought = null, mail: before = [] } = terminal;
+  const { mail = before } = withUnread(terminal);
+  return isCalled ? { isCalled: false, isDone: true, mail: brought === null ? mail : [{ from: brought.from, text: brought.text }, ...mail] } : {};
+}
 /** Nothing that it has not understood is to be said once more: the person has said something else, or does not want to. */
 const understood = ({ unknown = null }: Terminal): Partial<Terminal> => (unknown === null ? {} : { unknown: null });
 /** The next program there asks anew. */
-const knowsNothing = (terminal: Terminal): Partial<Terminal> => ({ ...understood(terminal), ...(terminal.knowsStages === undefined ? {} : { knowsStages: null }) });
+const knowsNothing = (terminal: Terminal): Partial<Terminal> => ({ ...understood(terminal), ...heardAll(terminal), ...(terminal.knowsStages === undefined ? {} : { knowsStages: null }), ...(terminal.isReached === undefined ? {} : { isReached: false, isByHand: false }) });
 export const withUnderstood = (desk: Desk, address: Address): Desk => { const terminal = find(desk, address); return (terminal?.unknown ?? null) === null ? desk : change(desk, address, { unknown: null }); };
 
 const isAboutWords = (news: News): news is NewsOfWords => news.kind === 'words-leave' || news.kind === 'words-sent' || news.kind === 'words-stay';
@@ -206,7 +227,7 @@ function learnRun(desk: Desk, terminal: Terminal, news: Exclude<News, NewsOfName
   const { address } = terminal;
   switch (news.kind) {
     // What was not sent is gone with the program.
-    case 'ended': return change(desk, address, { state: endOf(news), since: now, begun: false, ...withoutTurn(terminal), ...knowsNothing(terminal), ...whenGone(terminal) });
+    case 'ended': return change(desk, address, { state: endOf(news), since: now, begun: false, ...withoutTurn(terminal), ...knowsNothing(terminal), ...notBegun(terminal), ...whenGone(terminal) });
     case 'line': return learnLine(desk, terminal, news.isBegun);
     case 'started-with': return change(desk, address, chosenAt(news.works, now));
     case 'words-taken': return (terminal.firstWords ?? null) === null ? desk : change(desk, address, takesWords(terminal));
@@ -236,7 +257,7 @@ function learnOne(desk: Desk, address: Address, news: News, now: number): Desk {
   // After the end only a new start counts: what comes now was said before it.
   if (terminal.state.kind === 'stopped') return desk;
   if (isAboutTurns(news)) return learnTurns(desk, terminal, news, now);
-  if (isAboutTellings(news)) return learnTellings(desk, terminal, news);
+  if (isAboutTellings(news)) return learnTellings(desk, terminal, news, now);
   if (isAboutWhatItKnows(news)) return learnWhatItKnows(desk, terminal, news, now);
   if (isAboutWords(news)) return learnWords(desk, terminal, news);
   return isAboutNames(news) ? learnNames(desk, terminal, news) : learnRun(desk, terminal, news, now);

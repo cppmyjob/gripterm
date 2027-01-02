@@ -56,6 +56,13 @@ describe('what another agent has written', () => {
     expect([await says({ hears: null }), find('g-terminal-list .name').textContent]).toStrictEqual([undefined, 'task 1']);
   });
 
+  it('stands there as long as the turn goes on in which its agent has heard it, and all of it when the mouse rests there', async () => {
+    const says = async (words: string): Promise<readonly string[]> => { await lay([{ ...FREE, state: { kind: 'working' }, brought: { name: 'SHOP-101 review', words } }, OTHER]); const { textContent, title } = find('g-terminal-list .hears'); return [textContent, title]; };
+    const long = `The price of the cart is a third of a second late.\n\n${'And so on. '.repeat(20)}`;
+    expect(await says('Look at\nthe cart')).toStrictEqual(['SHOP-101 review has written: Look at the cart', 'Its agent hears this in the turn that is under way:\n\nLook at\nthe cart']);
+    expect(await says(long)).toStrictEqual(['SHOP-101 review has written: The price of the cart is a third of a second late. And so on. And so o\u2026', expect.stringContaining(long)]);
+  });
+
   it('neither comes nor goes in the list while the mouse moves over it', async () => {
     await lay([FREE, OTHER]);
     find('g-terminal-list').dispatchEvent(new MouseEvent('pointermove'));
@@ -68,6 +75,7 @@ describe('what another agent has written', () => {
 
   it('says above its terminal too when it waits for a word of the person', async () => {
     const title = async (hears: TerminalView['hears']): Promise<string> => { await lay([{ ...FREE, forMs: 9000, owed: [{ from: 12, answer: 'failed' }], hears }, OTHER]); return find('g-terminal-head .told').title; };
+    expect([await title(null), await title('in-its-turn')]).toStrictEqual(['Its agent hears of it in a moment. Press it when you have said it yourself', 'Its agent hears of it between two steps of its work, or when its turn is over. Press it when you have said it yourself']);
     expect([await title('after-its-turn'), await title('after-your-word')]).toStrictEqual(['Its agent hears of it when its turn is over. Press it when you have said it yourself', expect.stringContaining('It hears of this after your next word to it. Press it when you have said it yourself')]);
   });
 });

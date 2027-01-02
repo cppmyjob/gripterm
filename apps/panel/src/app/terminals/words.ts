@@ -60,14 +60,19 @@ export const inOneRow = (word: string): string => IN_ONE_ROW[word] ?? word;
 export const startedWith = ({ works }: Pick<TerminalView, 'works'>): string => (works === null ? '' : `Started with ${works}`);
 
 type ToHear = Pick<TerminalView, 'forMs' | 'hears' | 'mail' | 'mayGo' | 'owed' | 'state'>;
-type WhenHeard = NonNullable<TerminalView['hears']> | 'after-its-start';
+type WhenHeard = NonNullable<TerminalView['hears']> | 'after-its-start' | 'now';
 const WHEN: Readonly<Record<WhenHeard, string>> = {
+  'now': 'Its agent hears of it in a moment',
+  'in-its-turn': 'Its agent hears of it between two steps of its work, or when its turn is over',
   'after-its-turn': 'Its agent hears of it when its turn is over',
   'after-your-word': 'You have stopped its agent, it has asked you something, or your own words are begun in its line. It hears of this after your next word to it',
   'after-its-start': 'Its agent has ended, and hears of it when it is started again',
 };
+const ON_ITS_WAY = ['on its way', 'on their way'] as const;
 const UNTIL: Readonly<Record<WhenHeard, readonly [one: string, several: string]>> = {
-  'after-its-turn': ['on its way', 'on their way'],
+  'now': ON_ITS_WAY,
+  'in-its-turn': ON_ITS_WAY,
+  'after-its-turn': ON_ITS_WAY,
   'after-your-word': ['waits for your next word', 'wait for your next word'],
   'after-its-start': ['waits until it goes on', 'wait until it goes on'],
 };
@@ -75,7 +80,8 @@ const UNTIL: Readonly<Record<WhenHeard, readonly [one: string, several: string]>
 /** Of a turn that has only just come to an end nobody has read yet how. */
 function whenHeard({ hears, state, forMs }: ToHear, passed: number): WhenHeard {
   if (state.kind === 'stopped') return 'after-its-start';
-  return hears === 'after-your-word' && forMs + passed >= JUST_NOW ? hears : 'after-its-turn';
+  if (hears !== 'after-your-word') return hears ?? 'now';
+  return forMs + passed >= JUST_NOW ? hears : 'after-its-turn';
 }
 /** When this one hears of what others have to say to it. */
 export const whenItHears = (terminal: ToHear, passed: number): string => WHEN[whenHeard(terminal, passed)];
@@ -89,6 +95,17 @@ export function toHear(terminal: ToHear, passed: number): string | null {
   const all = messages + (mayGo ? 1 : 0);
   const [one, several] = UNTIL[whenHeard(terminal, passed)];
   return hears === null ? null : `${NAMES.format([...(mayGo ? ['\u201CAllow\u201D'] : []), ...many(answers, 'answer'), ...many(messages - answers, 'message')])} ${all === 1 ? one : several}`;
+}
+
+/** Two rows of the list take that much. */
+const MOST_OF_WORDS = 70;
+const HEARS_IT_NOW = 'Its agent hears this in the turn that is under way';
+/** What another agent has said to this one, for the list, as long as the turn goes on in which it has come; null when there is nothing. */
+export function hasHeard({ brought }: Pick<TerminalView, 'brought'>): { readonly words: string; readonly title: string } | null {
+  if (brought === undefined) return null;
+  const { name, words } = brought;
+  const all = words.replaceAll(/\s+/gu, ' ').trim();
+  return { words: `${name} has written: ${all.length > MOST_OF_WORDS ? `${all.slice(0, MOST_OF_WORDS).trimEnd()}\u2026` : all}`, title: `${HEARS_IT_NOW}:\n\n${words}` };
 }
 
 /** It was opened for some work, and that is done. */

@@ -30,23 +30,41 @@ function dueOf({ owed = [], mail = [], stands }: Terminal): Telling | null {
 /** Its last turn has come to an end by itself, or there was none. */
 const hasEnded = (terminal: Terminal, { news }: Telling): boolean => terminal.isDone === true || (news === null && isUntouched(terminal));
 
+/** Nobody asks the person anything there that this would answer, and they have not stopped it. That it may go on is the answer to what it has asked, however its turn has ended. */
+const hearsAtRest = (terminal: Terminal, what: Telling): boolean => what.mayGo === true || (hasEnded(terminal, what) && (terminal.reason?.kind !== 'asks' || isAReply(terminal, what)));
+/** Its own program brings what there is, as long as it has not failed with that. */
+export const isBrought = ({ isReached = false, isByHand = false }: Terminal): boolean => isReached && !isByHand;
+
 /**
  * What this one can be told now; null when there is nothing, or when it has to wait. An agent
  * takes what stands in its line for the words of the person. So nothing is put there while it
- * may have asked them something, or while their own words are there. That it may go on is the
- * answer to what it has asked, however its turn has ended.
+ * may have asked them something, or while their own words are there.
  */
 export function toTell(terminal: Terminal): Telling | null {
   const what = dueOf(terminal);
-  if (what === null || !AT_REST.has(terminal.state.kind) || holdsWords(terminal)) return null;
-  if (what.mayGo === true) return what;
-  if (!hasEnded(terminal, what)) return null;
-  return terminal.reason?.kind !== 'asks' || isAReply(terminal, what) ? what : null;
+  if (what === null || isBrought(terminal) || !AT_REST.has(terminal.state.kind) || holdsWords(terminal)) return null;
+  return hearsAtRest(terminal, what) ? what : null;
 }
 
-/** When this one hears of what there is to tell it: when its turn is over, or only when the person has said something to it once more. Null when there is nothing. */
-export function hearsWhen(terminal: Terminal): 'after-its-turn' | 'after-your-word' | null {
+/** In the middle of its turn it may ask whether it may do something. Before and after that its program asks something itself, and what comes then would begin a turn behind the question. */
+const isInItsTurn = ({ state: { kind }, isInTurn = false }: Terminal): boolean => kind === 'working' || (kind === 'waiting' && isInTurn);
+/**
+ * The same for one whose own program brings it. That does not touch the line. In the middle of a
+ * turn an agent hears something new only with a next step, and what comes with its last words
+ * begins another turn at once, over a question in them. So it has to wait until the program of
+ * this one has said that there is a next step: then `hasAStep`.
+ */
+export function toBring(terminal: Terminal, hasAStep = false): Telling | null {
+  const what = dueOf(terminal);
+  if (what === null || !isBrought(terminal) || (terminal.firstWords ?? null) !== null) return null;
+  return hasAStep || (AT_REST.has(terminal.state.kind) && hearsAtRest(terminal, what)) ? what : null;
+}
+
+/** When this one hears of what there is to tell it: at once; between two steps of its turn, or when that is over; only when it is over; or only when the person has said something to it once more. Null when there is nothing. */
+export function hearsWhen(terminal: Terminal): 'after-its-turn' | 'after-your-word' | 'in-its-turn' | 'now' | null {
   if (dueOf(terminal) === null) return null;
+  if (toBring(terminal) !== null) return 'now';
+  if (toBring(terminal, isInItsTurn(terminal)) !== null) return 'in-its-turn';
   const { state, isCalled = false, firstWords = null } = terminal;
   // It is about to begin a turn anyway.
   const isMoving = !AT_REST.has(state.kind) || isCalled || firstWords !== null;

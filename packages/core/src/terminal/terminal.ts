@@ -42,6 +42,13 @@ export interface Message {
   readonly told?: number;
 }
 
+/** What another agent has said to the one here, and it was brought there as it is. */
+export interface Brought {
+  readonly from: number;
+  readonly text: string;
+  readonly since: number;
+}
+
 /** What the agent here would write `to` the terminal with that number, when the person lets it. */
 export interface Held {
   readonly to: number;
@@ -97,6 +104,8 @@ export interface Terminal {
   readonly answers?: readonly string[];
   /** The same words, as long as somebody waits for one of them. Null when nobody waits any more. */
   readonly expects?: readonly string[] | null;
+  /** What they have written last was brought to it, and it may hear that only after it has answered: its program holds it back, or it has been in the middle of something. So it can answer once more than somebody waits for. */
+  readonly hasOneMore?: boolean;
   /** They were told that it has stopped without one. */
   readonly saidStop?: boolean;
   /** An agent wants it to close by itself: when its work is `done`, when it has `answered` and its turn is over, or `now`, and then only the person before it keeps it. Null, or left out, for one that only the person closes. */
@@ -109,6 +118,12 @@ export interface Terminal {
   readonly owed?: readonly Owed[];
   /** What its agent has not read yet. Like all of these it is written down nowhere. */
   readonly mail?: readonly Message[];
+  /** The program of its agent asks Gripterm what there is to bring, and can bring it in the middle of a turn. Left out where it does not. */
+  readonly isReached?: boolean;
+  /** What there is now it could not bring, so that is typed into the line, as for everybody else. */
+  readonly isByHand?: boolean;
+  /** The last that was brought to it from another agent, until the turn is over in which it has come. */
+  readonly brought?: Brought | null;
   /** Its agent has written to the one who has opened it, and nobody has come to an end with that yet: it has asked something, or has only told it. */
   readonly wrote?: 'asked' | 'told' | null;
   /** One of the two, this one or the one who has opened it, has gone on to another conversation. They have nothing to say to each other any more. */

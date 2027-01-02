@@ -18,14 +18,20 @@ function withOwed(desk: Desk, { address, origin }: Terminal, word: string | null
   return opener === undefined ? desk : withChange(desk, opener.address, { owed: [...withoutStop(opener, address.number), { from: address.number, answer: word }] });
 }
 
+/** With which words it can answer now; null when nobody waits for one. */
+const wordsFor = ({ answers, expects = null, hasOneMore = false, isApart = false }: Terminal): readonly string[] | null => expects ?? (hasOneMore && !isApart ? answers ?? null : null);
+/** With its answer the last one is given, or the one more that it had. */
+const withoutOne = ({ expects = null, closes = null }: Terminal): Partial<Terminal> => ({ expects: null, ...(expects === null ? { hasOneMore: false } : {}), ...(closes === null ? {} : { closes: 'answered' }) });
+
 /** Its agent gives one of the answers somebody waits for. When they have written to it since, and it has not read that yet, they wait for one more. */
 export function answer(desk: Desk, terminal: Terminal, word: string): Outcome {
-  const { address, expects = null, mail = [], origin, closes = null } = terminal;
-  if (expects === null) return refused('Nobody waits for an answer of this terminal, or it was given already.');
-  const meant = oneOfThem(expects, word);
-  if (meant === undefined) return refused(`Nobody waits for that. One of these is expected: ${expects.join(', ')}. When none of them fits, give none.`);
+  const { address, mail = [], origin } = terminal;
+  const words = wordsFor(terminal);
+  if (words === null) return refused('Nobody waits for an answer of this terminal, or it was given already.');
+  const meant = oneOfThem(words, word);
+  if (meant === undefined) return refused(`Nobody waits for that. One of these is expected: ${words.join(', ')}. When none of them fits, give none.`);
   const isAsked = mail.some(({ from }) => origin?.by === 'agent' && from === origin.number);
-  return done(withOwed(change(desk, address, isAsked ? { saidStop: false } : { expects: null, ...(closes === null ? {} : { closes: 'answered' }) }), terminal, meant));
+  return done(withOwed(change(desk, address, isAsked ? { saidStop: false } : withoutOne(terminal)), terminal, meant));
 }
 
 /** The person has said it themselves. */
@@ -34,13 +40,20 @@ export function withoutOwed(desk: Desk, { address, owed }: Terminal, from: numbe
   return owed === undefined || place === -1 ? desk : change(desk, address, { owed: owed.toSpliced(place, 1) });
 }
 
-/** Its agent has heard `what` it was to be told. When Gripterm has sent that to it a turn begins. A question that stood there is answered by it: nothing else is sent to one that asks. */
-export function withTold(desk: Desk, { address, mail = [], owed = [], stands, reason, isInTurn = false }: Terminal, { what, isSent = false }: { readonly what: Telling; readonly isSent?: boolean }): Desk {
+/** A turn begins with what was sent to it, and mostly has begun when that is known. A question that stood there is answered by it: nothing else is sent to one that asks. What is heard in the middle of a turn answers none: it may have begun by itself, and the question before it is still for the person. */
+export const beginsWithIt = ({ reason, isInTurn = false }: Terminal, isInItsTurn = false): Partial<Terminal> => ({ isDone: false, isCalled: !isInTurn, ...(reason?.kind === 'asks' && !isInItsTurn ? { reason: null } : {}) });
+/** Its program may bring the next one itself again. */
+const byItself = ({ isByHand = false }: Terminal): Partial<Terminal> => (isByHand ? { isByHand: false } : {});
+
+/** Its agent has heard `what` it was to be told. `isSent` when Gripterm has sent that to it, and `isInItsTurn` when that was in the middle of one. */
+export function withTold(desk: Desk, terminal: Terminal, { what, isSent = false, isInItsTurn = false }: { readonly what: Telling; readonly isSent?: boolean; readonly isInItsTurn?: boolean }): Desk {
+  const { address, mail = [], owed = [], stands } = terminal;
   return change(desk, address, {
     ...(what.mayGo === true && stands !== undefined ? { stands: withoutWish(stands) } : {}),
+    ...byItself(terminal),
     owed: owed.filter((one) => one !== what.news),
     mail: mail.map((one) => (what.mail.includes(one) ? { ...one, isTold: true, told: (one.told ?? 0) + 1 } : one)),
-    ...(isSent ? { isDone: false, isCalled: !isInTurn, ...(reason?.kind === 'asks' ? { reason: null } : {}) } : {}),
+    ...(isSent ? beginsWithIt(terminal, isInItsTurn) : {}),
   });
 }
 

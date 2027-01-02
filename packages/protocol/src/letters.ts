@@ -109,8 +109,10 @@ export interface TerminalView {
   readonly owed: readonly Owed[];
   /** What others have written to its agent, as long as nobody has told it so. */
   readonly mail: readonly WrittenView[];
-  /** When it is told all this: when its turn is over, or only after the next word of the person to it. Null when there is nothing. */
-  readonly hears: 'after-its-turn' | 'after-your-word' | null;
+  /** When it is told all this: when its turn is over, and by its own program also between two steps of it, or only after the next word of the person to it. Null when there is nothing to wait for. */
+  readonly hears: 'after-its-turn' | 'after-your-word' | 'in-its-turn' | null;
+  /** What the agent in the terminal of this `name` has said to it in the turn that is under way, where the programs of both have brought that by themselves. Left out when there is nothing of that. */
+  readonly brought?: { readonly name: string; readonly words: string } | undefined;
   /** The person lets it go on to the stage it has asked for, and it has not heard so yet. Left out when there is nothing of that. */
   readonly mayGo?: boolean | undefined;
   /** Its agent would go on writing `to` the terminal with that number, and the person has to say whether it may; null when it does not ask. They know it by its name. */
@@ -294,7 +296,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
     windowsBuild: orNull(count),
     folder: text,
     agents: listOf(record<AgentView>({ kind: text, title: text, mark: orMissing(record<Monogram>({ letters: text, ground: text, ink: text })), found: yesOrNo })),
-    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), turn: orNull(listOf(isAwaited)), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), isAtWork: orMissing(yesOrNo), waitsForIts: orMissing(yesOrNo), knowsBoard: orMissing(yesOrNo), toSend: orMissing(toSend), unknown: orMissing(record<NonNullable<TerminalView['unknown']>>({ command: text, words: orNull(text), at: count })), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word')), mayGo: orMissing(yesOrNo), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
+    terminals: listOf(record<TerminalView>({ address, name: text, agent: text, works: orNull(text), folder: text, state, forMs: count, begun: yesOrNo, reason: orNull(reason), turn: orNull(listOf(isAwaited)), call: orNull(count), note: orNull(text), group: orNull(count), openedBy: orNull(text), opener: orNull(count), isAtWork: orMissing(yesOrNo), waitsForIts: orMissing(yesOrNo), knowsBoard: orMissing(yesOrNo), toSend: orMissing(toSend), unknown: orMissing(record<NonNullable<TerminalView['unknown']>>({ command: text, words: orNull(text), at: count })), canGo: yesOrNo, closes: orNull(word('later', 'now', 'wanted')), owed: listOf(record<Owed>({ from: count, answer: orNull(text) })), mail: listOf(record<WrittenView>({ from: count, words: text })), hears: orNull(word('after-its-turn', 'after-your-word', 'in-its-turn')), brought: orMissing(record<NonNullable<TerminalView['brought']>>({ name: text, words: text })), mayGo: orMissing(yesOrNo), asks: orNull(record<NonNullable<TerminalView['asks']>>({ to: count, name: text, words: text })) })),
     visited: listOf(record<VisitedView>({ folder: text, agoMs: orNull(count) })),
     leaving: listOf(record<LeavingView>({ address, name: text, leftMs: count, together: orMissing(count), by: orMissing(text), isOver: orMissing(yesOrNo), byItself: orMissing(yesOrNo) })),
   }),
@@ -362,10 +364,10 @@ function placeIn(terminals: readonly Terminal[], terminal: Terminal): Pick<Termi
 }
 
 /** What its agent is still to hear of others, and what it would say to them. */
-function wordsBetween(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'asks' | 'hears' | 'mail' | 'mayGo' | 'owed'> {
-  const { owed = [], mail = [], stands } = terminal;
-  const asks = asksToWrite(terminals, terminal);
-  return { owed, mail: mail.filter((one) => one.isTold !== true).map(({ from, text: words }) => ({ from, words: beginning(words) })), hears: hearsWhen(terminal), ...(stands?.mayGo === true ? { mayGo: true } : {}), asks: asks === null ? null : { to: asks.to, name: nameOf(terminals, asks.to), words: beginning(asks.text) } };
+function wordsBetween(terminals: readonly Terminal[], terminal: Terminal): Pick<TerminalView, 'asks' | 'brought' | 'hears' | 'mail' | 'mayGo' | 'owed'> {
+  const { owed = [], mail = [], stands, brought = null } = terminal;
+  const [asks, hears] = [asksToWrite(terminals, terminal), hearsWhen(terminal)];
+  return { owed, mail: mail.filter((one) => one.isTold !== true).map(({ from, text: words }) => ({ from, words: beginning(words) })), hears: hears === 'now' ? null : hears, ...(brought === null ? {} : { brought: { name: nameOf(terminals, brought.from), words: beginning(brought.text) } }), ...(stands?.mayGo === true ? { mayGo: true } : {}), asks: asks === null ? null : { to: asks.to, name: nameOf(terminals, asks.to), words: beginning(asks.text) } };
 }
 
 function terminalView(desk: Desk, terminal: Terminal, now: number): TerminalView {

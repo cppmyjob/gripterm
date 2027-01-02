@@ -250,6 +250,17 @@ describe('the desk in a letter', () => {
     expect(deskLetter({ ...desk, terminals: desk.terminals.map((one) => ({ ...one, closes: 'answered' as const, note: 'look at this' })) }, around).terminals[0]?.closes).toBeNull();
   });
 
+  it('says what was brought to an agent in the turn that is under way, with how that begins. The next one waits for the end of a step there, and at rest for nothing', () => {
+    const [one] = desk.terminals;
+    if (one === undefined) throw new Error('nobody is there');
+    const other = { ...one, address: { ...HOME, number: 12 }, name: 'the review' };
+    const heard = { ...one, isReached: true, isInTurn: true, brought: { from: 12, text: 'x'.repeat(400), since: 3 }, mail: [{ from: 12, text: 'And this' }] };
+    const letter = deskLetter({ ...desk, terminals: [heard, other] }, around);
+    expect([letter.terminals[0]?.brought, letter.terminals[0]?.hears, letter.terminals[0]?.mail]).toStrictEqual([{ name: 'the review', words: `${'x'.repeat(300)}\u2026` }, 'in-its-turn', [{ from: 12, words: 'And this' }]]);
+    expect(readProgramLetter(writeLetter(letter))).toStrictEqual({ ok: true, letter });
+    expect(deskLetter({ ...desk, terminals: [{ ...heard, state: { kind: 'idle' }, isDone: true }, other] }, around).terminals[0]?.hears).toBeNull();
+  });
+
   it('says that an agent would go on writing to another one, as the reason to come, as long as that one is there', () => {
     const [one] = desk.terminals;
     if (one === undefined) throw new Error('nobody is there');
