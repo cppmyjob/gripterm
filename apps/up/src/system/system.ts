@@ -40,7 +40,8 @@ export interface Elsewhere {
 
 /** Where a person chooses a folder of this computer. One at a time: whoever asks again wants the new one. */
 export interface Folders {
-  readonly ask: (near: string) => Promise<FolderChoice>;
+  /** For a new terminal, or for a file that is to go there. */
+  readonly ask: (near: string, isForAFile?: boolean) => Promise<FolderChoice>;
   readonly close: () => void;
 }
 

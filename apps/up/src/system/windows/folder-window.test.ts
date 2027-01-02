@@ -16,7 +16,13 @@ beforeEach(() => {
 it.runIf(ON_WINDOWS)('opens at the folder that was named, and brings back the one the person has chosen', async () => {
   askWindows.mockResolvedValue('/other');
   expect(await folders.ask('/work')).toStrictEqual({ folder: '/other', refused: null });
-  expect(askWindows.mock.lastCall?.[0]).toMatchObject({ given: { GRIPTERM_NEAR: '/work', GRIPTERM_ICON: '/gripterm.ico' }, env: { A: '1' } });
+  expect(askWindows.mock.lastCall?.[0]).toMatchObject({ given: { GRIPTERM_NEAR: '/work', GRIPTERM_ICON: '/gripterm.ico', GRIPTERM_TITLE: 'Folder for the new terminal' }, env: { A: '1' } });
+});
+
+it.runIf(ON_WINDOWS)('says so when a file is to go there, and what else the person can do with that when it does not open', async () => {
+  askWindows.mockResolvedValue(null);
+  expect(await folders.ask('/work', true)).toStrictEqual({ folder: null, refused: 'Windows did not open its window for folders. Copy it instead.' });
+  expect(askWindows.mock.lastCall?.[0].given).toMatchObject({ GRIPTERM_TITLE: 'Folder for the file' });
 });
 
 it.runIf(ON_WINDOWS)('gives the place in front to Gripterm after the choice and before its own window goes. Whether Windows does it is seen in tests/folder-window.test.ts', async () => {

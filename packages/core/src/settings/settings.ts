@@ -1,5 +1,6 @@
 import type { Spot } from '../board/board';
 import { isSameName } from '../board/workflow';
+import type { ThemeChoice } from '../look/own';
 import type { Address } from '../terminal/address';
 
 /** How far a setting can be turned, in what steps, and where it stands until somebody touches it. */
@@ -56,6 +57,10 @@ export interface Settings extends Sizes {
   readonly list?: ListArrangement | undefined;
   /** With whom the person works at which stage, the last one first. Left out until they have begun something there, and by every program before 0.1.11. */
   readonly begins?: readonly Begun[] | undefined;
+  /** Left out until the person has chosen one, and by every program before 0.1.11. */
+  readonly theme?: ThemeChoice | undefined;
+  /** By its name. Left out as long as it is the usual one, and by every program before 0.1.11. */
+  readonly font?: string | undefined;
   /** The terminal the person has had in front the last time. Left out while there was none, and by every program before 0.1.5. */
   readonly inFront?: Address | undefined;
 }

@@ -42,6 +42,9 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'arrange-list', list: { width: 400 } },
   { kind: 'arrange-list', list: { width: 400, byWorkflow: true } },
   { kind: 'markdown', opens: 'read' },
+  { kind: 'look', theme: { kind: 'own', id: 'evening' } },
+  { kind: 'look', font: 'Hack' },
+  { kind: 'look', font: null },
   { kind: 'browse', id: 'a6', folder: '/work' },
   { kind: 'unbrowse' },
 ];
@@ -58,7 +61,7 @@ const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   { kind: 'screen', terminal: HOME, part: { kind: 'whole', text: 'x', size: SIZE, links: [{ words: 'the plan', address: 'docs/plan.md' }] } },
   { kind: 'screen', terminal: HOME, part: { kind: 'more', text: 'x' } },
   { kind: 'screen', terminal: HOME, part: { kind: 'size', size: SIZE } },
-  { kind: 'settings', settings: { terminalText: 10, rest: 200, files: { open: true, width: 320 }, markdown: 'text', inFront: HOME, list: { width: 640 } } },
+  { kind: 'settings', settings: { terminalText: 10, rest: 200, files: { open: true, width: 320 }, markdown: 'text', inFront: HOME, list: { width: 640 }, theme: { kind: 'own', id: 'evening' }, font: 'Hack' } },
   { kind: 'browsed', id: 'a6', folder: '/other', refused: null },
   { kind: 'browsed', id: 'a7', folder: null, refused: 'no' },
   { kind: 'stirred', terminal: HOME },

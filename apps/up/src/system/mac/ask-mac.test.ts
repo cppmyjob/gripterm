@@ -44,9 +44,14 @@ describe('the window for folders', () => {
   it('opens at a folder and brings back the one that was chosen, or none', async () => {
     const folders = new FolderWindow({});
     for (const said of ['/work \u4F60', '', null]) answers(said);
-    expect([await folders.ask('/near'), given()]).toStrictEqual([{ folder: '/work \u4F60', refused: null }, { GRIPTERM_NEAR: '/near' }]);
+    expect([await folders.ask('/near'), given()]).toStrictEqual([{ folder: '/work \u4F60', refused: null }, { GRIPTERM_NEAR: '/near', GRIPTERM_TITLE: 'Folder for the new terminal' }]);
     expect(await folders.ask('/near')).toStrictEqual({ folder: null, refused: null });
-    expect((await folders.ask('/near')).refused).toContain('macOS did not open its window for folders.');
+    expect((await folders.ask('/near')).refused).toBe('macOS did not open its window for folders. Write the folder here instead.');
+  });
+
+  it('says so when a file is to go there, and what else the person can do with that when it does not open', async () => {
+    answers(null);
+    expect([await new FolderWindow({}).ask('/near', true), given()]).toStrictEqual([{ folder: null, refused: 'macOS did not open its window for folders. Copy it instead.' }, { GRIPTERM_NEAR: '/near', GRIPTERM_TITLE: 'Folder for the file' }]);
   });
 
   it('is closed when somebody asks again or goes, and that is no failure', async () => {

@@ -7,4 +7,5 @@ export type { Commit, Commits, History, ServerBranch } from './history';
 export { type ChangedFile, type CommittedFile, type Draft, type EarlierView, type Entry, type Listed, type Mark, type Named, type Picture, type Question, type RecentFile, type Subject, type TextFile, type Told, type WorkFolder, isDraft } from './questions';
 export { type RemarkedFile, isRemarkedFile } from './remarks';
 export { type TaskView, taskOn } from './task';
+export { type GivenAway, IN_SMALL, type ThemeView, type ThemesLetter, themesLetter } from './themes';
 export { SCROLLBACK, type AgentView, type DeskLetter, type FolderChoice, type LeavingView, type Link, type PageLetter, type ProgramLetter, type Reading, type ReasonView, type ScreenPart, type Size, type SystemName, type TerminalView, type VisitedView, type Version, type WordsView, deskLetter, isSettings, readPageLetter, readProgramLetter, writeLetter } from './letters';

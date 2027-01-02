@@ -6,6 +6,7 @@ import { type History, history } from './history';
 import { type RemarkedFile, remarkedFields } from './remarks';
 import { type Check, count, listOf, oneOf, orMissing, orNull, record, text, word, yesOrNo } from './shape';
 import { type TaskView, taskFields } from './task';
+import { type AboutThemes, themeAnswers, themeQuestions } from './themes';
 
 /** A text as somebody reads and writes it: its lines end with \n, whatever they end with on the disk. Its path is whole and written as its machine writes it. */
 export interface TextFile {
@@ -133,7 +134,7 @@ export interface Draft {
  *
  * These are no commands: nothing on the desk changes, and the core has nothing to decide.
  */
-interface Subjects {
+interface Subjects extends AboutThemes {
   /**
    * Where the agent of a terminal works, and on what. There may be a reason to look at all of
    * it anew, and the person may have done something with one file or folder just now. What is
@@ -270,6 +271,7 @@ export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'workflow'>>({ kind: word('workflow'), id: text }),
   record<Question<'task'>>({ kind: word('task'), number: count }),
   record<Question<'done'>>({ kind: word('done'), workflow: text, behind: orNull(count) }),
+  ...Object.values<Check<Question<keyof AboutThemes>>>(themeQuestions),
 );
 
 export const isTold: Check<Told> = oneOf<Told>(
@@ -297,4 +299,5 @@ export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'workflow'>>({ kind: word('workflow'), path: text, text }),
   record<Told<'task'>>({ kind: word('task'), ...taskFields }),
   record<Told<'done'>>({ kind: word('done'), done: listOf(isDoneView), isMore: yesOrNo }),
+  ...Object.values<Check<Told<keyof AboutThemes>>>(themeAnswers),
 );

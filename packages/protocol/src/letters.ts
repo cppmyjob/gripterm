@@ -1,10 +1,11 @@
-import { type Address, type Arrangement, type Begun, type BoardArrangement, type ComesFirst, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, LIST_WIDTH, LONGEST_LINE, type ListArrangement, type Machine, type Monogram, type Owed, type Reason, type SentRemarks, type Settings, type Terminal, type TerminalState, type ToSend, type Way, asksToWrite, callsSince, closingOf, comesFirst, commandOf, finishedIn, hasNotHeard, hearsWhen, isAtWork, isUnder, nameOf, turnOf, visitedOn, waitsForIts, whyCome, worksInWords } from '@gripterm/core';
+import { type Address, type Arrangement, type Begun, type BoardArrangement, type ComesFirst, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, LIST_WIDTH, LONGEST_LINE, type ListArrangement, type Machine, type Monogram, type Owed, type Reason, type SentRemarks, type Settings, type Terminal, type TerminalState, type ThemeChoice, type ToSend, type Way, asksToWrite, callsSince, closingOf, comesFirst, commandOf, finishedIn, hasNotHeard, hearsWhen, isAtWork, isUnder, nameOf, turnOf, visitedOn, waitsForIts, whyCome, worksInWords } from '@gripterm/core';
 import { address } from './address';
 import { type AwaitedView, type BoardLetter, awaitedView, isAwaited, isBoardLetter } from './board';
 import { deed, whatTheyAre } from './deeds';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
 import { type RemarksLetter, isRemarksLetter, isSentRemarks } from './remarks';
+import { type ThemesLetter, isThemesLetter, themeChoice } from './themes';
 import { type Check, between, count, listOf, oneOf, orMissing, orNull, record, text, whole, word, yesOrNo } from './shape';
 
 /** Machines are not updated together, so every letter says which version it speaks. */
@@ -41,6 +42,8 @@ export type PageLetter =
   | { readonly kind: 'arrange-board'; readonly board: BoardArrangement }
   /** So the next Markdown file opens. */
   | { readonly kind: 'markdown'; readonly opens: Settings['markdown'] }
+  /** The window has another theme from now on, or its terminals another font; null for the usual one. */
+  | { readonly kind: 'look'; readonly theme?: ThemeChoice | undefined; readonly font?: string | null | undefined }
   /** The person wants to choose a folder in a window of the system. It opens at this one. */
   | { readonly kind: 'browse'; readonly id: string; readonly folder: string }
   /** Nobody waits for that any more. */
@@ -221,6 +224,7 @@ export type ProgramLetter =
   /** What is under way with the servers, and how the last of it has ended. */
   | ErrandsLetter
   | RemarksLetter
+  | ThemesLetter
   /** All last words that stand in the list now. Not with the desk, so that somebody can be shown the one without the other. */
   | { readonly kind: 'words'; readonly words: readonly WordsView[] }
   /** There is something new about the files of this terminal. Whoever wants to know asks. */
@@ -243,7 +247,7 @@ const board = record<BoardArrangement>({ open: yesOrNo, folded: listOf(text), or
 const list = record<ListArrangement>({ width: within(LIST_WIDTH), byWorkflow: orMissing(yesOrNo) });
 const begins = listOf(record<Begun>({ workflow: text, stage: text, agent: text, model: orMissing(text), effort: orMissing(text) }));
 /** Every setting is there and stands where a person can turn it. */
-export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown, board: orMissing(board), list: orMissing(list), begins: orMissing(begins), inFront: orMissing(address) });
+export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown, board: orMissing(board), list: orMissing(list), begins: orMissing(begins), theme: orMissing(themeChoice), font: orMissing(text), inFront: orMissing(address) });
 const setting: Check<keyof typeof DIALS> = (value): value is keyof typeof DIALS => text(value) && Object.hasOwn(DIALS, value);
 
 const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
@@ -255,6 +259,7 @@ const pageLetter: Check<PageLetter> = oneOf<PageLetter>(
   record<Extract<PageLetter, { kind: 'arrange-board' }>>({ kind: word('arrange-board'), board }),
   record<Extract<PageLetter, { kind: 'markdown' }>>({ kind: word('markdown'), opens: markdown }),
   record<Extract<PageLetter, { kind: 'browse' }>>({ kind: word('browse'), id: text, folder: text }),
+  record<Extract<PageLetter, { kind: 'look' }>>({ kind: word('look'), theme: orMissing(themeChoice), font: orMissing(orNull(text)) }),
   record<Extract<PageLetter, { kind: 'unbrowse' }>>({ kind: word('unbrowse') }),
   record<Extract<PageLetter, { kind: 'question' }>>({ kind: word('question'), id: text, question: isQuestion }),
   record<Watching>({ kind: word('watch', 'unwatch'), terminal: address }),
@@ -300,6 +305,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<Extract<ProgramLetter, { kind: 'told' }>>({ kind: word('told'), id: text, refused: orNull(text), told: orNull(isTold) }),
   errandsLetter,
   isRemarksLetter,
+  isThemesLetter,
   record<Extract<ProgramLetter, { kind: 'words' }>>({ kind: word('words'), words: listOf(record<WordsView>({ terminal: address, words: text })) }),
   record<Extract<ProgramLetter, { kind: 'stirred' }>>({ kind: word('stirred'), terminal: address }),
   record<Extract<ProgramLetter, { kind: 'screen' }>>({ kind: word('screen'), terminal: address, part }),

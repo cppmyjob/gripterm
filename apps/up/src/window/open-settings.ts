@@ -1,4 +1,4 @@
-import { type Address, type Arrangement, type Begun, type BoardArrangement, type DIALS, type ListArrangement, type Settings, USUAL_SETTINGS, type Way, sameAddress, turned, withBegun } from '@gripterm/core';
+import { type Address, type Arrangement, type Begun, type BoardArrangement, type DIALS, type ListArrangement, type Settings, type ThemeChoice, USUAL_SETTINGS, USUAL_THEME, type Way, sameAddress, turned, withBegun } from '@gripterm/core';
 import type { ProgramLetter } from '@gripterm/protocol';
 import { Memo } from '../storage/memo';
 import { SettingsFile } from '../storage/settings-file';
@@ -28,6 +28,10 @@ export interface OpenSettings {
   readonly arrangeList: (list: ListArrangement) => void;
   readonly arrangeBoard: (board: BoardArrangement) => void;
   readonly openMarkdown: (how: Settings['markdown']) => void;
+  readonly theme: () => ThemeChoice;
+  readonly chooseTheme: (theme: ThemeChoice) => void;
+  /** Null for the usual one. */
+  readonly chooseFont: (font: string | null) => void;
   /** The person has begun something new at a stage. */
   readonly begin: (begun: Begun) => void;
 }
@@ -60,6 +64,9 @@ export function openSettings(data: string, { complain, tell }: Pick<Told, 'compl
     arrangeList: (list) => { become({ ...settings, list }); },
     arrangeBoard: (board) => { become({ ...settings, board }); },
     openMarkdown: (markdown) => { become({ ...settings, markdown }); },
+    theme: () => settings.theme ?? USUAL_THEME,
+    chooseTheme: (theme) => { become({ ...settings, theme }); },
+    chooseFont: (font) => { become({ ...settings, font: font ?? undefined }); },
     begin: (begun) => { become(withBegun(settings, begun)); },
   };
 }

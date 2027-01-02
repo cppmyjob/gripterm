@@ -19,7 +19,7 @@ it('what is marked in a terminal has the colour of the theme only when the words
 });
 
 it('whoever makes their own begins with five colours of the one that is there, and hears which of them nobody could read', () => {
-  const mine = copyOf(READY.graphite, 'Mine');
+  const mine = copyOf(lookOf(READY.graphite), 'Mine');
   expect(mine).toStrictEqual({ name: 'Mine', background: '#1b1b1c', foreground: '#e4e4e4', terminal: READY.graphite.terminal, window: { bar: '#4d5a66', calls: expect.any(String) as string, work: expect.any(String) as string }, more: {}, moreOfWindow: {} });
   expect([movedIn(mine), movedIn({ ...mine, foreground: '#303030', window: { ...mine.window, calls: '#402020' } }), movedIn(themeOf({ background: '#a84b31', foreground: '#ffffff' }))]).toStrictEqual([[], ['foreground', 'calls'], ['background']]);
 });

@@ -82,12 +82,12 @@ public static class Folders {
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
 
-  public static string Choose(string near, IntPtr owner) {
+  public static string Choose(string near, string title, IntPtr owner) {
     var dialog = (IDialog)new Dialog();
     uint options;
     dialog.GetOptions(out options);
     dialog.SetOptions(options | ONLY_FOLDERS | ONLY_ON_A_DISK | LEAVE_THE_PROGRAM_WHERE_IT_IS);
-    dialog.SetTitle("Folder for the new terminal");
+    dialog.SetTitle(title);
     Guid kind = typeof(IItem).GUID;
     IItem item;
     // One that is not there is no reason to stop: it opens where it was the last time.
@@ -106,7 +106,7 @@ $gripterm = New-Object OfGripterm
 $unseen = New-Object Windows.Forms.Form -Property @{ FormBorderStyle = 'None'; ShowInTaskbar = $false; Opacity = 0; StartPosition = 'Manual'; Size = '1,1'; Location = $gripterm.Corner }
 if (Test-Path -LiteralPath $env:GRIPTERM_ICON) { $unseen.Icon = New-Object Drawing.Icon $env:GRIPTERM_ICON }
 if ($gripterm.Handle -eq [IntPtr]::Zero) { $unseen.Show() } else { $unseen.Show($gripterm) }
-$answer = [Folders]::Choose($env:GRIPTERM_NEAR, $unseen.Handle)
+$answer = [Folders]::Choose($env:GRIPTERM_NEAR, $env:GRIPTERM_TITLE, $unseen.Handle)
 # The place in front is ours now. If it went with us, Windows would give it to the window of somebody else, and Gripterm would lie behind that one.
 [void][Folders]::SetForegroundWindow($gripterm.Handle)
 $unseen.Close()`;

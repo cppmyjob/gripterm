@@ -1,4 +1,4 @@
-import type { Address, Arrangement, Author, BoardArrangement, DIALS, ListArrangement, Settings, Way } from '@gripterm/core';
+import type { Address, Arrangement, Author, BoardArrangement, DIALS, ListArrangement, Settings, ThemeChoice, Way } from '@gripterm/core';
 import type { BoardLetter, DeskLetter, PageLetter, ProgramLetter, Question } from '@gripterm/protocol';
 import type { DeskKeeper } from '../desk/desk-keeper';
 import type { Folders } from '../system/system';
@@ -23,9 +23,13 @@ interface Around {
     readonly arrangeList: (list: ListArrangement) => void;
     readonly arrangeBoard: (board: BoardArrangement) => void;
     readonly openMarkdown: (how: Settings['markdown']) => void;
+    readonly chooseTheme: (theme: ThemeChoice) => void;
+    readonly chooseFont: (font: string | null) => void;
     /** The person has gone to this terminal. */
     readonly bringToFront: (terminal: Address) => void;
   };
+  /** The theme of the window, and those the person can choose from. */
+  readonly look: () => ProgramLetter;
   readonly folders: Folders;
   /** About the files of this computer. Only this door hears such questions: a relay has none for them. */
   readonly answer: (question: Question) => Promise<Answered>;
@@ -34,7 +38,7 @@ interface Around {
 }
 
 /** One page and the program behind it: its letters become commands, and what happens becomes letters. */
-export function serve(visitor: Visitor, { keeper, letter: desk, board }: Desk, { settings, folders, answer, also }: Around): void {
+export function serve(visitor: Visitor, { keeper, letter: desk, board }: Desk, { settings, look: colours, folders, answer, also }: Around): void {
   const does: { readonly [Kind in PageLetter['kind']]: (letter: Extract<PageLetter, { kind: Kind }>) => void } = {
     command: ({ id, deed }) => { void keeper.command(THE_PERSON_HERE, deed).then((done) => { visitor.send({ kind: 'answer', id, ...done }); }); },
     turn: ({ setting, way }) => { settings.turn(setting, way); },
@@ -42,6 +46,10 @@ export function serve(visitor: Visitor, { keeper, letter: desk, board }: Desk, {
     'arrange-list': ({ list }) => { settings.arrangeList(list); },
     'arrange-board': ({ board: how }) => { settings.arrangeBoard(how); },
     markdown: ({ opens }) => { settings.openMarkdown(opens); },
+    look: ({ theme, font }) => {
+      if (theme !== undefined) settings.chooseTheme(theme);
+      if (font !== undefined) settings.chooseFont(font);
+    },
     browse: ({ id, folder }) => { void folders.ask(folder).then((choice) => { visitor.send({ kind: 'browsed', id, ...choice }); }); },
     unbrowse: () => { folders.close(); },
     question: ({ id, question }) => { void answer(question).then((answered) => { visitor.send({ kind: 'told', id, ...answered }); }); },
@@ -63,6 +71,8 @@ export function serve(visitor: Visitor, { keeper, letter: desk, board }: Desk, {
   });
   // The page measures its room for a terminal by how big the text is, so it has to know that first.
   visitor.send(settings.letter());
+  // And nobody is to see a terminal in other colours first.
+  visitor.send(colours());
   // Before the desk, here and always: nobody is to stand in no workflow, not even for a moment, who has a place.
   visitor.send(board());
   visitor.send(desk());

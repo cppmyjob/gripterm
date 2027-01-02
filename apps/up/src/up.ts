@@ -16,6 +16,7 @@ import { committed } from './files/committed';
 import { copies, tidyCopies } from './files/copies';
 import { deeds } from './files/deeds';
 import { Folders as Listing } from './files/folders';
+import { givesAway } from './files/give-away';
 import { Keepers } from './files/keepers';
 import type { Knows } from './files/knows';
 import { allNames } from './files/names';
@@ -31,6 +32,7 @@ import { answersFrom } from './link/answers';
 import { LocalLink, type Visitor } from './link/local-link';
 import { readPage } from './link/page-files';
 import { serve } from './link/serve';
+import { Themes } from './look/themes';
 import { type FullEnv, ownEnvironment } from './programs/environment';
 import { type Found, findProgram } from './programs/find-program';
 import { earlier } from './programs/earlier';
@@ -129,7 +131,7 @@ function longName(folder: string): string {
 }
 
 /** The files of this computer, as they are seen from the terminals. */
-function filesAround({ keeper, conversations, drafts, remark, models, flows, data }: { readonly keeper: DeskKeeper; readonly conversations: Conversations; readonly drafts: Drafts; readonly remark: Knows['remark']; readonly models: Models; readonly flows: WorkflowFiles; readonly data: string }, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
+function filesAround({ keeper, conversations, drafts, remark, models, themes, flows, data }: { readonly keeper: DeskKeeper; readonly conversations: Conversations; readonly drafts: Drafts; readonly remark: Knows['remark']; readonly models: Models; readonly themes: Themes; readonly flows: WorkflowFiles; readonly data: string }, { env: given, home, agents, programs, tortoises, folders: chooser }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
   const env = ownEnvironment(given);
   const { locale } = Intl.DateTimeFormat().resolvedOptions();
   const reach = new Reach(() => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? [])]));
@@ -155,6 +157,7 @@ function filesAround({ keeper, conversations, drafts, remark, models, flows, dat
     ...texts({ reach, home, locale, drafts }), ...copies(data), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, notesOf: (kind) => conversations.notesOf(kind), around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
     remark, models: async (asked) => await models.models(asked),
     workflow: async ({ id }) => await flows.textOf(id),
+    ...themes.knows, ...givesAway({ home, choose: async (near) => await chooser.ask(near, true), theme: async (theme) => await themes.textOf(theme), workflow: async (id) => await flows.textOf(id) }),
     done: async (asked) => await Promise.resolve(doneIn(keeper.desk, asked, Date.now())),
     task: async ({ number }) => await Promise.resolve(taskOn(keeper.desk, number)),
     folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
@@ -163,7 +166,7 @@ function filesAround({ keeper, conversations, drafts, remark, models, flows, dat
 }
 
 /** The desk as it was left, and everything it needs to start its terminals. `doorAt` tells where their agents find its door. */
-async function openDesk(options: UpOptions, data: string, { journal, complain, tell }: Told, { begin, doorAt }: Pick<OpenSettings, 'begin'> & { readonly doorAt: () => string }): Promise<OpenDesk> {
+async function openDesk(options: UpOptions, data: string, { journal, complain, tell }: Told, { begin, doorAt, themes }: Pick<OpenSettings, 'begin'> & { readonly doorAt: () => string; readonly themes: Themes }): Promise<OpenDesk> {
   const { env: given, agents, version, windowsBuild, folder, machineName, keeperFile } = options;
   const env = ownEnvironment(given);
   const models: Models = new Models({ agents, around: { env, find: lookIn(env) }, folder: data });
@@ -209,14 +212,14 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
       door.changed();
     },
   });
-  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), remark: async ({ path: file, remarks: all }) => { remarks.become({ path: file, remarks: all }); tell(remarksLetter()); return await Promise.resolve({}); }, models, flows: files, data }, options, { journal, complain, tell });
+  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), remark: async ({ path: file, remarks: all }) => { remarks.become({ path: file, remarks: all }); tell(remarksLetter()); return await Promise.resolve({}); }, models, themes, flows: files, data }, options, { journal, complain, tell });
   const door: Door = new Door({
     keeper, url: doorAt, version: version.number, agents: () => views.filter(({ found }) => found).map(({ kind }) => kind),
     withWhat: new WithWhat({ agents, env, models }), looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },
   });
   const workflows = new Workflows(files, (lanes) => { keeper.lay(lanes); });
-  const start = (): void => { workflows.begin(); keeper.recall(kept.done()); };
-  const end = (): void => { for (const one of [workflows, kept, conversations]) one.end(); };
+  const start = (): void => { workflows.begin(); themes.begin(); keeper.recall(kept.done()); };
+  const end = (): void => { for (const one of [workflows, themes, kept, conversations]) one.end(); };
   return { keeper, letter, board, running: kept.running, begin: start, also: () => [{ kind: 'errands', errands: errands.now }, remarksLetter()], answer, errands, door, end };
 }
 
@@ -235,16 +238,17 @@ export async function up(options: UpOptions): Promise<number> {
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
   const settings = openSettings(data, told);
-  const { keeper, letter, board, running, begin, also, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, { begin: settings.begin, doorAt: () => link.agents });
+  const themes = await Themes.open({ data, chosen: settings.theme, choose: settings.chooseTheme, changed: told.tell, toTheBin: async (file) => await here.recycle(file, ownEnvironment(options.env)) });
+  const { keeper, letter, board, running, begin, also, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, { begin: settings.begin, doorAt: () => link.agents, themes });
   const key = randomBytes(KEY_BYTES).toString('hex');
-  const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
+  const link = new LocalLink({ ...readPage(options.pageFolder), dressed: (html) => themes.dressed(html) }, key, (visitor) => {
     visitors.set(visitor.id, visitor);
     visitor.onLeave(() => {
       visitors.delete(visitor.id);
       if (visitors.size === 0) window.left();
       journal.write('a page has gone');
     });
-    serve(visitor, { keeper, letter, board }, { settings, folders: options.folders, answer, also });
+    serve(visitor, { keeper, letter, board }, { settings: { ...settings, chooseTheme: (theme) => { themes.choose(theme); } }, look: () => themes.letter, folders: options.folders, answer, also });
     window.connected();
   }, (request, response) => { door.hear(request, response); });
   await link.open();
@@ -255,10 +259,7 @@ export async function up(options: UpOptions): Promise<number> {
       journal.write('the window opens');
       return options.openWindow(`${link.address}/#${key}`, data);
     },
-    closed: () => {
-      journal.write('the window is closed');
-      end(0);
-    },
+    closed: () => { journal.write('the window is closed'); end(0); },
     failed: (why) => { complain(why); end(1); },
   });
   showItself = async () => await window.comes(visitors.size > 0);

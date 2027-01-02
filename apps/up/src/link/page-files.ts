@@ -19,11 +19,15 @@ interface PageFile {
   readonly body: Buffer;
 }
 
+/** The address where the page begins. */
+export const BEGINNING = '/';
 export interface Page {
   /** By their address. What is not here is not given to anybody. */
   readonly files: ReadonlyMap<string, PageFile>;
   /** What the browser lets the page do. */
   readonly policy: string;
+  /** What becomes of its beginning before somebody gets it: it has the colours of the window as they are at that moment. */
+  readonly dressed?: (html: string) => string;
 }
 
 /** The builder writes a small script into the page. It is known by its hash, and any other one is not run. */
@@ -52,7 +56,7 @@ export function readPage(folder: string): Page {
     if (!entry.isFile() || type === undefined) continue;
     const file = path.join(entry.parentPath, entry.name);
     const address = `/${path.relative(folder, file).split(path.sep).join('/')}`;
-    files.set(address === `/${START}` ? '/' : address, { type, body: readFileSync(file) });
+    files.set(address === `/${START}` ? BEGINNING : address, { type, body: readFileSync(file) });
   }
-  return { files, policy: policyFor(files.get('/')?.body.toString() ?? '') };
+  return { files, policy: policyFor(files.get(BEGINNING)?.body.toString() ?? '') };
 }

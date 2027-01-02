@@ -50,6 +50,15 @@ describe('the page', () => {
     expect(headers).toMatchObject({ 'content-security-policy': "default-src 'none'", 'x-content-type-options': 'nosniff', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
   });
 
+  it('can be changed before it goes out, and nothing else can', async () => {
+    const files = new Map([['/', { type: 'text/html', body: Buffer.from('<html>') }], ['/main.js', { type: 'text/javascript', body: Buffer.from('<html>') }]]);
+    const other = new LocalLink({ ...PAGE, files, dressed: (html) => `${html}now` }, KEY, () => undefined);
+    const at = await other.open();
+    const textOf = async (address: string): Promise<string> => await (await fetch(`http://127.0.0.1:${at}${address}`)).text();
+    expect([await textOf('/?a=1'), await textOf('/main.js')]).toStrictEqual(['<html>now', '<html>']);
+    await other.close();
+  });
+
   it.each([
     ['another file', '/../../secrets', {}, 'GET', 404],
     ['something other than reading', '/', {}, 'POST', 405],

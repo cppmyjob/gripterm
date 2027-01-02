@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { type PageLetter, type ProgramLetter, readPageLetter, writeLetter } from '@gripterm/protocol';
 import { type WebSocket, WebSocketServer } from 'ws';
-import type { Page } from './page-files';
+import { BEGINNING, type Page } from './page-files';
 
 const THIS_COMPUTER = '127.0.0.1';
 const LETTERS = '/letters';
@@ -108,7 +108,8 @@ export class LocalLink {
   }
 
   private _give({ method, url = '', headers }: IncomingMessage, response: ServerResponse): void {
-    const file = this._page.files.get(url.split('?')[0] ?? '');
+    const address = url.split('?')[0] ?? '';
+    const file = this._page.files.get(address);
     const status = this._refusal(headers.host, method, file !== undefined);
     if (status !== OK || file === undefined) {
       response.writeHead(status).end();
@@ -120,7 +121,7 @@ export class LocalLink {
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
       'Cache-Control': 'no-store',
-    }).end(file.body);
+    }).end(address === BEGINNING ? this._page.dressed?.(file.body.toString()) ?? file.body : file.body);
   }
 
   /** A page of somebody else can point a name of its own at this computer, and then it calls us by that name. */

@@ -49,6 +49,13 @@ const QUESTIONS: readonly Question[] = [
   { kind: 'task', number: 7 },
   { kind: 'done', workflow: 'shop', behind: null },
   { kind: 'done', workflow: 'shop', behind: 7 },
+  { kind: 'theme', theme: { kind: 'ready', id: 'day' } },
+  { kind: 'add-theme', text: '{}', called: 'evening' },
+  { kind: 'add-theme', text: '{}', called: 'evening', when: 'beside' },
+  { kind: 'change-theme', id: 'evening', text: '{}' },
+  { kind: 'drop-theme', id: 'evening' },
+  { kind: 'give-away', what: { kind: 'own', id: 'evening' } },
+  { kind: 'give-away', what: { kind: 'workflow', id: 'shop' } },
 ];
 const COMMIT = { id: '1a2b', title: 'Change the limit', author: 'Ann', agoMs: 60_000 } as const;
 const HISTORY: History = {
@@ -97,6 +104,13 @@ const ANSWERS: readonly Told[] = [
   { kind: 'task', name: 'SHOP-9', agent: 'first', folder: '/work', works: null, words: null },
   { kind: 'task', name: 'SHOP-9', agent: 'first', folder: '/work', works: { model: { id: 'big', full: 'maker-big-5', title: 'Big' }, effort: null }, words: 'look at it' },
   { kind: 'done', done: [{ address: { machine: 'home', number: 7 }, name: 'the cart', agoMs: 5000, stages: [{ name: 'Plan', ms: 60_000, times: 2 }] }], isMore: true },
+  { kind: 'theme', path: null, text: '{}' },
+  { kind: 'add-theme', id: 'evening', taken: null },
+  { kind: 'add-theme', id: null, taken: 'My evening' },
+  { kind: 'change-theme' },
+  { kind: 'drop-theme' },
+  { kind: 'give-away', path: 'C:\\mine\\evening.json' },
+  { kind: 'give-away', path: null },
 ];
 
 describe('questions about files', () => {
@@ -125,6 +139,8 @@ describe('questions about files', () => {
     ['it does not say which file', { kind: 'file', known: null, letters: null }, { kind: 'file', path: 'a', known: null, letters: null }],
     ['there are no such letters', { kind: 'file', path: 'a', known: null, letters: 'runes' }, { kind: 'file', path: 'a', known: null, letters: 'koi8-r' }],
     ['a remark without its lines', { kind: 'remark', path: 'a', remarks: [{ ...REMARK, lines: undefined }] }, { kind: 'remark', path: 'a', remarks: [REMARK] }],
+    ['nobody knows what becomes of a name that is taken', { kind: 'add-theme', text: '{}', called: 'x', when: 'perhaps' }, { kind: 'add-theme', text: '{}', called: 'x', when: 'replace' }],
+    ['it is none of what the person can give away', { kind: 'give-away', what: { kind: 'terminal', id: '7' } }, { kind: 'give-away', what: { kind: 'ready', id: 'day' } }],
     ['a draft without its text', { kind: 'draft', path: 'a', draft: { path: 'a', stamp: null, letters: LETTERS } }, { kind: 'draft', path: 'a', draft: { path: 'a', text: '', stamp: null, letters: LETTERS, insists: true } }],
     ['nobody insists in a half-hearted way', { kind: 'save', path: 'a', text: '', stamp: null, letters: LETTERS, insists: false }, { kind: 'save', path: 'a', text: '', stamp: null, letters: { ...LETTERS, ends: '\r\n' } }],
   ])('a question is not taken when %s, and is when it says that rightly', (_when, wrong, right) => {
