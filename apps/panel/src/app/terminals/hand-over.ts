@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import type { Address } from '@gripterm/core';
 import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
-import { asWords } from '../files/carried';
+import { asWords, bringsFiles, carried, carries } from '../files/carried';
 import { asEnding } from '../files/lines';
 import { Sheets } from '../files/sheets';
 import { Attention } from '../look/attention';
@@ -51,6 +51,16 @@ export class HandOver {
   public asPlace(path: string): string {
     const lines = this._sheets.isOnTheDisk() ? this._attention.text?.lines() ?? null : null;
     return asWords(`${path}${lines === null ? '' : asEnding(lines)}`);
+  }
+
+  public over(event: DragEvent): void {
+    if (carries(event) || bringsFiles(event)) event.preventDefault();
+  }
+
+  /** A file from one of the lists, or from another program. */
+  public drop(event: DragEvent): void {
+    if (carries(event)) void this.give(carried(event));
+    else if (bringsFiles(event)) void this.bring([...event.dataTransfer?.files ?? []]);
   }
 
   /** The form for a new terminal comes, with this file in the first words. */

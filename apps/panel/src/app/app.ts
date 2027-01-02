@@ -23,7 +23,6 @@ import { CONNECTION } from './connection/connection';
 import { Questions } from './connection/questions';
 import { Desk } from './desk/desk';
 import { Shown } from './desk/shown';
-import { bringsFiles, carried, carries } from './files/carried';
 import { FileMenu, FileMenuList } from './files/file-menu';
 import { FilesPanel } from './files/files-panel';
 import { Noting } from './files/remarks/noting';
@@ -89,6 +88,7 @@ export class App {
   /** What is done in a workflow. */
   protected readonly done = inject(DoneOnes);
   protected readonly leads = inject(Leads);
+  protected readonly handOver = inject(HandOver);
   protected readonly notice = inject(Notice);
   protected readonly errands = inject(Errands);
   protected readonly doing = inject(Doing);
@@ -107,7 +107,6 @@ export class App {
 
   private readonly _offers = inject(Offers);
   private readonly _draft = inject(Draft);
-  private readonly _handOver = inject(HandOver);
   private readonly _moves = inject(Moves);
   private readonly _remarks = inject(Remarks);
   private readonly _replies = inject(Replies);
@@ -265,16 +264,6 @@ export class App {
     if (terminal !== undefined) void this.desk.ask({ kind: 'restart', terminal, fresh });
   }
 
-  protected over(event: DragEvent): void {
-    if (carries(event) || bringsFiles(event)) event.preventDefault();
-  }
-
-  /** A file from one of the lists, or from another program. */
-  protected take(event: DragEvent): void {
-    if (carries(event)) void this._handOver.give(carried(event));
-    else if (bringsFiles(event)) void this._handOver.bring([...event.dataTransfer?.files ?? []]);
-  }
-
   /** Whoever comes for something they have left there wants to go on. */
   private _showFile(file: string): void {
     this.board.leave();
@@ -324,7 +313,7 @@ export class App {
   private _givePath(): void {
     const path = this.attention.row() ?? (this.files().open ? this.sheets.front()?.path ?? null : null);
     if (path === null) this.notice.words.set('Which file? Open one, or go to it in the list of files.');
-    else void this._handOver.give(path, this._handOver.asPlace(path));
+    else void this.handOver.give(path, this.handOver.asPlace(path));
   }
 
   /** A key that is still held after it has done its work means the same, and the agent does not hear the rest of it. */

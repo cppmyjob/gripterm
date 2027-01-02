@@ -1,10 +1,8 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { type Left, type Workflow, type WorkflowChange, asFile, edited, isSameName, likelyLetters, readWorkflow } from '@gripterm/core';
+import { type Left, type Workflow, type WorkflowChange, asFile, edited, isSameName, readWorkflow } from '@gripterm/core';
+import { readBrought } from '../look/read-brought';
 
-/** Nobody writes so many words about a list of stages. */
-const LARGEST = 300_000;
 const TOO_LARGE = 'This file is too large for a list of stages.';
-const NO_TEXT = 'Nobody can read this as a text.';
 /** For one that nobody has given a name. */
 const NAMELESS = 'My workflow';
 
@@ -21,22 +19,6 @@ export interface Taken {
 }
 
 const NOTHING_OUT: { readonly stages: readonly string[]; readonly people: readonly string[] } = { stages: [], people: [] };
-/** With these two bytes a file says itself in which letters it is written. */
-const MARKS: Readonly<Partial<Record<string, string>>> = { fffe: 'utf-16le', feff: 'utf-16be' };
-const HEX = 16;
-
-/** In the letters of today, or in those the file says it has, or in the likely ones of an old program. Null for what is no text, a picture for example: no text has a zero in it. */
-function textOf(bytes: ArrayBuffer, locale: string): string | null {
-  const all = new Uint8Array(bytes);
-  const mark = MARKS[[...all.slice(0, 2)].map((byte) => byte.toString(HEX)).join('')];
-  if (mark === undefined && all.includes(0)) return null;
-  try {
-    return new TextDecoder(mark ?? 'utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder(likelyLetters(locale)).decode(bytes);
-  }
-}
-
 /** A workflow that somebody brings to the board: they write its stages, or give a text or a file that has them. It is here also while they look at a terminal in between. */
 @Injectable()
 export class Bringing {
@@ -91,10 +73,10 @@ export class Bringing {
 
   public async open(file: File): Promise<void> {
     this.isWanted.set(true);
-    const text = file.size > LARGEST ? null : await file.arrayBuffer().then((bytes) => textOf(bytes, navigator.language), () => null);
+    const read = await readBrought(file, TOO_LARGE);
     // What they have written so far is still there when nobody can read the file.
-    if (text === null) this.trouble.set(file.size > LARGEST ? TOO_LARGE : NO_TEXT);
-    else this.give(text, file.name.replace(/\.[^.]+$/u, '') || NAMELESS);
+    if ('why' in read) this.trouble.set(read.why);
+    else this.give(read.text, read.called || NAMELESS);
   }
 
   public leaveOut(what: 'people' | 'stages', name: string): void {

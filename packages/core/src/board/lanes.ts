@@ -1,9 +1,10 @@
 import type { Desk } from '../desk/desk';
+import { freeName } from '../files/free-name';
 import type { ClosedCard, Lane, Off, Standing, Step } from './board';
 import { asTheirs, behind, boardOf, isOfALine, ofItsOwn, withBoard, withPlaceBefore, withTheirPlace, withoutItsOwn } from './cards';
 import { calledInTrail, isInTrail } from './trail';
 import { standings } from './went';
-import { asFile, isSameName, plain } from './workflow';
+import { asFile, isSameName } from './workflow';
 
 export const laneWith = (desk: Desk, id: string): Lane | undefined => boardOf(desk).lanes.find((one) => one.id === id);
 /** How one calls the workflow with that file, by the first of these that has a name for it. */
@@ -24,18 +25,8 @@ export function isSameLane(one: Lane | null, other: Lane | null): boolean {
   return JSON.stringify(said(one)) === JSON.stringify(said(other));
 }
 
-/** These mean a device to some systems, whatever stands behind them. */
-const DEVICES = /^(?:aux|con|nul|prn|com\d|lpt\d)$/u;
-/** Its file is called like the workflow, as far as that is a name for a file, and like no other one. */
-export function idFor(name: string, { lanes }: { readonly lanes: readonly Lane[] }): string {
-  const words = plain(name).replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, '-').replaceAll(/^-|-$/gu, '');
-  const root = words === '' || DEVICES.test(words) ? `workflow${words === '' ? '' : `-${words}`}` : words;
-  const isFree = (id: string): boolean => !lanes.some((lane) => isSameName(lane.id, id));
-  for (let more = 1; ; more += 1) {
-    const id = more === 1 ? root : `${root}-${more}`;
-    if (isFree(id)) return id;
-  }
-}
+/** Its file is called like the workflow, and like no other one. */
+export const idFor = (name: string, { lanes }: { readonly lanes: readonly Lane[] }): string => freeName(name, { taken: lanes.map(({ id }) => id), usual: 'workflow' });
 
 const isThere = (id: string) => ({ at }: Standing): boolean => at !== null && isSameName(at.workflow, id);
 

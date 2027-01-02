@@ -19,7 +19,7 @@
 
 <g-terminal-list [attr.inert]="doing.onBoard() ? '' : null" (choose)="choose($event)" (startNew)="doing.begin('new')" (left)="dismiss($event)" (gathered)="closeFinished($event)" (givesBack)="goOn()" />
 
-<main [attr.inert]="doing.onBoard() ? '' : null" (pointerdown)="doing.adjusting.set(false)" (focusin)="attention.toTheTerminal()" (dragover)="over($event)" (drop)="take($event)">
+<main [attr.inert]="doing.onBoard() ? '' : null" (pointerdown)="doing.adjusting.set(false)" (focusin)="attention.toTheTerminal()" (dragover)="handOver.over($event)" (drop)="handOver.drop($event)">
   <div class="terminal" [attr.inert]="doing.covered() ? '' : null">
     @if (desk.chosen(); as terminal) {
       <g-terminal-head [terminal]="terminal" [writing]="doing.writing()" (write)="doing.begin($event)" (written)="writeDown($event)" (closing)="askToClose()" />
