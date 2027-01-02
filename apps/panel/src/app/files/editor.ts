@@ -208,6 +208,11 @@ export class Editor {
     return markedOn(this._view);
   }
 
+  /** The keyboard stands behind it then. */
+  public unmark(): void {
+    this._view.dispatch({ selection: EditorSelection.cursor(this._view.state.selection.main.to) });
+  }
+
   /** The first and the last line the person is in; null when they write somewhere else. */
   public lines(): Lines | null {
     const { hasFocus, state: { doc, selection: { main } } } = this._view;

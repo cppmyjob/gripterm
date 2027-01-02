@@ -64,6 +64,10 @@ export function met(sheet: Sheet, file: TextFile): Sheet {
 /** Nothing is on the disk any more. What the person was reading stays in sight, and what they have written waits for them. */
 export const lost = (sheet: Sheet): Sheet => (sheet.draft === null ? { ...sheet, trouble: GONE } : { ...sheet, trouble: null, theirs: sheet.draft.stamp === null ? null : { file: null } });
 
+const KEYS = ['path', 'file', 'theirs', 'draft', 'letters', 'before', 'picture', 'note', 'trouble'] as const satisfies readonly (keyof Sheet)[];
+/** Nothing is another one. What stands on the disk instead is wrapped anew each time somebody looks. */
+export const isSameSheet = (one: Sheet, other: Sheet): boolean => KEYS.every((key) => one[key] === other[key] || (key === 'theirs' && one.theirs?.file === other.theirs?.file));
+
 /** The person has changed the text. Written back to what it was, it is no change. */
 export function written(sheet: Sheet, text: string): Sheet {
   const now = sheet.theirs === null ? sheet.file : sheet.theirs.file;

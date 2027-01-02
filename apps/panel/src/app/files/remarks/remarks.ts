@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import { type Lying, MOST_REMARKS, type Remark, type SentRemarks, findRemarks, remarksInWords, samePath, wayTo } from '@gripterm/core';
 import type { RemarkedFile, TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from '../../connection/connection';
@@ -34,6 +34,8 @@ const many = (count: number): string => (count === 1 ? '1 note' : `${count} note
 @Injectable()
 export class Remarks {
   public readonly opened = signal<Opened | null>(null);
+  /** Words stand in the box that are written down nowhere yet. */
+  public readonly isBegun = signal(false);
   /** A message with these goes into the line of an agent just now, and was not there before. */
   public readonly leaving = signal<SentRemarks | null>(null);
   /** The file in front, when something can be noted about it. An earlier text of it nobody changes any more. */
@@ -73,6 +75,7 @@ export class Remarks {
   private readonly _attention = inject(Attention);
   private readonly _notice = inject(Notice);
   private readonly _questions = inject(Questions);
+  private readonly _document = inject(DOCUMENT);
   private readonly _all = signal<readonly RemarkedFile[]>([]);
 
   constructor() {
@@ -89,9 +92,10 @@ export class Remarks {
     return this.isThere() ? this._attention.text?.marked() ?? null : null;
   }
 
-  /** They want to write something about that. */
+  /** They want to write something about that. When nothing is marked they mean what they have written about the place where they are. */
   public begin(): void {
-    const place = this.marked();
+    const [place, there] = [this.marked(), this._there()];
+    if (place === null && there !== null) { this.look(there.id, there.beside); return; }
     const why = this.here().length >= MOST_REMARKS ? `You have noted ${MOST_REMARKS} places in this file. Send them first.` : 'Mark the place in the file first. Then you can note something about it.';
     if (place === null || this.here().length >= MOST_REMARKS) this._notice.words.set(why);
     else this._open({ ...place, id: null });
@@ -108,7 +112,11 @@ export class Remarks {
     if (words.trim() === '') this._become(path, all.filter((one) => one.id !== id));
     else if (marked === null) this._become(path, all.map((one) => (one.id === id ? { ...one, words: words.trim() } : one)));
     // No two ever have the same number, or a new one could be taken for one that has gone.
-    else this._become(path, [...all, { id: Math.max(Date.now(), ...all.map((one) => one.id + 1)), ...marked, words: words.trim() }]);
+    else {
+      this._become(path, [...all, { id: Math.max(Date.now(), ...all.map((one) => one.id + 1)), ...marked, words: words.trim() }]);
+      // It has its number and its line now. The next key would be written over what is marked.
+      this._attention.text?.unmark();
+    }
   }
 
   /** A file has another name now, or a folder it lies in. What is noted in it goes along. */
@@ -135,6 +143,16 @@ export class Remarks {
     // An agent that works in several folders would look for a short path in the wrong one.
     const named = this._work.folders().length > 1 ? path : wayTo(folder, path) ?? path;
     return { text: remarksInWords(named, all, { text, words }), remarks: { path, ids: all.map(({ id }) => id), words } };
+  }
+
+  /** What is noted about the line the keyboard is in, and where its number stands; null when that is nothing, or when several lines are marked. */
+  private _there(): { readonly id: number; readonly beside: DOMRect } | null {
+    const [line, last] = this._attention.text?.lines() ?? [0, 0];
+    const one = this.here().find(({ lies, remark }) => (lies ?? remark).from <= line && (lies ?? remark).to >= line);
+    if (one === undefined || line !== last) return null;
+    const { id } = one.remark;
+    const beside = this._document.querySelector(`g-files [data-remark="${id}"]`) ?? this._document.activeElement;
+    return { id, beside: beside?.getBoundingClientRect() ?? new DOMRect() };
   }
 
   private _onTheirWay(file: string): ReadonlySet<number> {

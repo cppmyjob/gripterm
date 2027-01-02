@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, ElementRef, afterRenderEffect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, ElementRef, afterRenderEffect, effect, inject, signal } from '@angular/core';
 import { layBehind, layBeside } from '../../look/lay-beside';
 import { Keys } from '../../look/this-system';
 import { Sizes } from '../../settings/sizes';
@@ -41,6 +41,8 @@ export class Noting {
       // Below the words it would lie on the next row, and take the press of somebody who goes on there.
       if (!layBehind(button, { row: beside, free, end: text.right, scale: sizes.scale() })) layBeside(button, beside, sizes.scale());
     });
+    // When the box has gone nothing may be marked there any more, and nobody says so.
+    effect(() => { if (this.remarks.opened() === null) this._look(); });
     // Before anybody else hears of it, also of a part that is scrolled: such an event goes no further up.
     const hear = <Kind extends keyof DocumentEventMap>(kind: Kind, heard: (event: DocumentEventMap[Kind]) => void): void => { this._document.addEventListener(kind, heard, { capture: true, signal: gone.signal }); };
     hear('pointerdown', ({ target }) => { if (!(target instanceof Node && this._button()?.contains(target) === true)) this._press(true); });

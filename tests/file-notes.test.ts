@@ -19,6 +19,8 @@ const WHY = '\u041F\u043E\u0447\u0435\u043C\u0443? Ask $USER & <the server>.';
 const BESIDE = 40;
 /** As long as one message may be. */
 const MOST_SIGNS = 8000;
+/** The page has looked at the file in front by then. */
+const LOOKS_AGAIN_MS = 2600;
 
 const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-notes-')));
 const at = (way: string): string => path.join(root, ...way.split('/'));
@@ -135,6 +137,10 @@ describe.each([[CLAUDE.title, CLAUDE, 'one'], [CODEX.title, CODEX, 'two']] as co
     const longest = 'word '.repeat(MOST_SIGNS).slice(0, MOST_SIGNS - message('').length - 1);
     await page.locator('g-document .remark-no').nth(1).click();
     await page.locator('g-remark-box button', { hasText: 'Change' }).click();
+    // The page looks at the file every two seconds. What somebody has begun to write here stays all the same.
+    await page.locator('g-remark-box textarea').fill('begun');
+    await page.waitForTimeout(LOOKS_AGAIN_MS);
+    expect(await page.locator('g-remark-box textarea').inputValue()).toBe('begun');
     await say(`${longest}.`);
     const before = agents.heard().length;
     await page.locator('g-reply button[type=submit]').click();

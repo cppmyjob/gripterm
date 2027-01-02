@@ -349,6 +349,6 @@ export class App {
 
   private _isLost(): boolean {
     const isBusy = this.desk.terminals().some((one) => one.begun || one.toSend !== undefined || one.hears !== null || one.asks !== null || inTheMiddle(one.state));
-    return this.connection.open() && (isBusy || this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._remarks.isAny() || this._replies.begun().length > 0 || this._offers.isBegun() || this._draft.isAnyBegun());
+    return this.connection.open() && (isBusy || this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._remarks.isAny() || this._remarks.isBegun() || this._replies.begun().length > 0 || this._offers.isBegun() || this._draft.isAnyBegun());
   }
 }

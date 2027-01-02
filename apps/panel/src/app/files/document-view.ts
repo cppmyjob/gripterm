@@ -90,6 +90,11 @@ export class DocumentView {
     return markedIn(this._place, this.text());
   }
 
+  /** Nothing is marked any more. */
+  public unmark(): void {
+    this._place.ownerDocument.getSelection()?.collapseToEnd();
+  }
+
   protected press(event: MouseEvent): void {
     const target = event.target as Element;
     this._pressed = lineAt(target);

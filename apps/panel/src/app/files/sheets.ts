@@ -6,7 +6,7 @@ import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
 import { Sizes } from '../settings/sizes';
 import { Fronts, type Past } from './fronts';
-import { type Mode, type Sheet, firstOf, insisted, lost, met, modesOf, modesOfThePast, newSheet, saved, textOf, undone, written } from './sheet';
+import { type Mode, type Sheet, firstOf, insisted, isSameSheet, lost, met, modesOf, modesOfThePast, newSheet, saved, textOf, undone, written } from './sheet';
 import { FolderWork } from './work';
 
 /** An agent writes while a person reads. So often the page looks whether the file in front is still the same. */
@@ -297,6 +297,8 @@ export class Sheets {
   private _change(path: string, how: (sheet: Sheet) => Sheet): void {
     const sheet = this._sheets().get(path);
     if (sheet === undefined) return;
-    this._sheets.update((before) => new Map(before).set(path, how(sheet)));
+    const after = how(sheet);
+    // The page looks again and again, and mostly there is nothing new. Whatever hangs on the file would be drawn anew for that, and what somebody is just writing beside it would be gone.
+    if (!isSameSheet(after, sheet)) this._sheets.update((before) => new Map(before).set(path, after));
   }
 }

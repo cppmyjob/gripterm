@@ -73,6 +73,10 @@ export class FileEditor {
     return this._gone ? null : this._editor()?.marked() ?? null;
   }
 
+  public unmark(): void {
+    if (!this._gone) this._editor()?.unmark();
+  }
+
   private async _begin(): Promise<void> {
     const { Editor: Kind } = await import('./editor');
     // The person has gone on to another file while this one was coming.

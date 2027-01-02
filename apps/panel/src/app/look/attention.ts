@@ -17,8 +17,8 @@ export class Attention {
   public readonly wantsTheFile = signal(false);
   /** When the person has pressed a key the last time that was none for the window. */
   public keyAt = -Infinity;
-  /** The text the keyboard was in the last. It knows in which lines that is now, and says nothing when the keyboard has gone; and what is marked there. */
-  public text: { readonly lines: () => Lines | null; readonly marked: () => OnTheScreen | null } | null = null;
+  /** The text the keyboard was in the last. It knows in which lines that is now, and says nothing when the keyboard has gone; what is marked there; and how to end that. */
+  public text: { readonly lines: () => Lines | null; readonly marked: () => OnTheScreen | null; readonly unmark: () => void } | null = null;
 
   private readonly _document = inject(DOCUMENT);
 

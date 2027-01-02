@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, linkedSignal } from '@angular/core';
 import { FocusFirst } from '../../look/focus-first';
 import { givesTheKeyboardBack } from '../../look/gives-back';
 import { layBeside } from '../../look/lay-beside';
@@ -41,9 +41,11 @@ export class RemarkBox {
   protected readonly placed = computed(() => this._remarks.here().find(({ remark }) => remark.id === this.opened().id) ?? null);
   /** What is there already is only to be seen first. */
   protected readonly isWritten = linkedSignal(() => this.opened().id === null);
-  protected readonly words = linkedSignal(() => this.placed()?.remark.words ?? '');
+  /** What is begun here stays when the note is found somewhere else in the text. It makes way only for other words that were written down. */
+  protected readonly words = linkedSignal(() => this._written());
   protected readonly isOnItsWay = computed(() => { const { id } = this.opened(); return id !== null && this._remarks.onTheirWay().has(id); });
 
+  private readonly _written = computed(() => this.placed()?.remark.words ?? '');
   private readonly _remarks = inject(Remarks);
   private readonly _document = inject(DOCUMENT);
   private readonly _box = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -58,7 +60,13 @@ export class RemarkBox {
       // Whatever can be pressed in it takes the keyboard. When there is nothing, Escape is heard here all the same.
       if (!this._hasKeyboard()) this._box.focus();
     });
-    inject(DestroyRef).onDestroy(() => { this._keep(); });
+    effect(() => { this._remarks.isBegun.set(this.isWritten() && this.words().trim() !== this._written()); });
+    inject(DestroyRef).onDestroy(() => {
+      this._keep();
+      this._remarks.isBegun.set(false);
+      // The board has taken its place. It is not to come back empty, and take the next words of the person.
+      if (this._remarks.opened() === this.opened()) this._remarks.opened.set(null);
+    });
   }
 
   protected enter(event: Event): void {

@@ -105,6 +105,7 @@ interface Draws {
 function numberOf(document: Document, { remark: { id, words }, lies, number }: Placed, looks: Draws['looks']): HTMLElement {
   const button = document.createElement('button');
   button.type = 'button';
+  button.dataset.remark = `${id}`;
   button.className = lies === null ? 'remark-no changed' : 'remark-no';
   button.textContent = `${number}`;
   button.title = lies === null ? `${words}\n\nThis place has changed since` : words;
