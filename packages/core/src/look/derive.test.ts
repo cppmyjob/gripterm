@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { apart, contrast } from './colour';
+import { apart, contrast, over } from './colour';
 import { type WindowColours, weakIn, windowOf } from './derive';
 import { TERMINAL_NAMES, WINDOW_NAMES } from './names';
 import type { Theme } from './theme';
 import { GRIPTERM, READY } from './themes';
 
-const themeOf = (background: string, foreground: string, over: Partial<Theme> = {}): Theme => ({ name: 'x', background, foreground, terminal: {}, window: {}, more: {}, moreOfWindow: {}, ...over });
+const themeOf = (background: string, foreground: string, besides: Partial<Theme> = {}): Theme => ({ name: 'x', background, foreground, terminal: {}, window: {}, more: {}, moreOfWindow: {}, ...besides });
 
 /** Numbers that look as if nobody had chosen them, and are the same every time. */
 function numbers(): () => number {
@@ -39,7 +39,9 @@ describe('all colours of a window', () => {
     ['letters nobody sees on the paper become lighter', themeOf('#101010', '#1a1a1a'), ({ ink, base }) => [contrast(ink, base) >= 7, base], [true, '#101010']],
     ['a grey that is to call does not: the usual colour does', themeOf('#101010', '#eeeeee', { window: { calls: '#bbbbbb' } }), ({ calls }) => calls, '#ff7a6a'],
     ['another colour may call, and then nobody works in that one', themeOf('#101010', '#eeeeee', { window: { calls: '#3a9ce7' } }), ({ calls, work }) => [apart(calls, '#3a9ce7') < 0.05, apart(calls, work) >= 0.1], [true, true]],
+    ['and when no blue can be told from it, in the colour of the other words', themeOf('#46b4ee', '#0e480f', { window: { calls: '#181f7b', side: '#ff4977' } }), ({ calls, work, ink }) => [work === ink, apart(calls, work) >= 0.1], [true, true]],
     ['words on a light bar are dark', themeOf('#101010', '#eeeeee', { window: { bar: '#e0e0c0' } }), (colours) => colours['on-bar'], '#000000'],
+    ['a comment on a word that has changed is read too, and that it has changed is still seen', themeOf('#fcfdfd', '#1d2a31'), (colours) => [contrast(colours['c-note'], over(colours.come, over(colours['come-line'], colours.base))) >= 4.5, colours.come.slice(7)], [true, '4d']],
     ['and paper on which no colour can be read becomes darker or lighter', themeOf('#a84b31', '#101010'), ({ base }) => [base === '#a84b31', apart(base, '#a84b31') < 0.2], [false, true]],
   ])('%s', (_what, theme, what, is) => {
     expect(what(windowOf(theme))).toStrictEqual(is);

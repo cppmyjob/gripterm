@@ -55,8 +55,8 @@ function colourOf({ light, a, b }: Lab): Colour {
 export function mix(one: Colour, other: Colour, part: number): Colour {
   if (part <= 0) return one;
   const [from, to] = [labOf(one), labOf(other)];
-  const between = (here: number, there: number): number => here + (there - here) * part;
-  return colourOf({ light: between(from.light, to.light), a: between(from.a, to.a), b: between(from.b, to.b) });
+  const onTheWay = (here: number, there: number): number => here + (there - here) * part;
+  return colourOf({ light: onTheWay(from.light, to.light), a: onTheWay(from.a, to.a), b: onTheWay(from.b, to.b) });
 }
 /** As light as it was, and so much nearer to grey. */
 export function greyer(colour: Colour, part: number): Colour {
@@ -78,8 +78,8 @@ export const inFull = (colour: Colour): Colour => (THIN.test(colour) ? colour.to
 /** What is seen when a thin colour lies on a paper. A screen mixes them as they are written. */
 export function over(veil: Colour, paper: Colour): Colour {
   const [above, below, part] = [rgbOf(veil), rgbOf(paper), partOf(veil)];
-  const between = (here: number, there: number): number => here * part + there * (1 - part);
-  return written({ red: between(above.red, below.red), green: between(above.green, below.green), blue: between(above.blue, below.blue) });
+  const mixed = (here: number, there: number): number => here * part + there * (1 - part);
+  return written({ red: mixed(above.red, below.red), green: mixed(above.green, below.green), blue: mixed(above.blue, below.blue) });
 }
 
 /** How much light comes from it, as it counts for reading, and what the room adds to that (WCAG 2.2). */
@@ -89,11 +89,9 @@ function lightOf(colour: Colour): number {
   const { red, green, blue } = each(rgbOf(colour), toLight);
   return sum(READING, red, green, blue);
 }
+const between = (here: number, there: number): number => (Math.max(here, there) + GLARE) / (Math.min(here, there) + GLARE);
 /** From 1, where nobody sees anything, to 21 for black on white. */
-export function contrast(one: Colour, other: Colour): number {
-  const [here, there] = [lightOf(one), lightOf(other)];
-  return (Math.max(here, there) + GLARE) / (Math.min(here, there) + GLARE);
-}
+export const contrast = (one: Colour, other: Colour): number => between(lightOf(one), lightOf(other));
 export const WHITE = '#ffffff';
 export const BLACK = '#000000';
 /** White can be read on it better than black. */
@@ -119,7 +117,7 @@ const fades = (light: number): number => within(Math.min((1 - light) / PALE.over
 /** The same colour, as much lighter or darker as it takes until it is that strong on each of these papers: on dark ones lighter, when that is enough. Null where neither black nor white is. */
 export function strong(colour: Colour, papers: readonly Colour[], least: number): Colour | null {
   const lights = papers.map(lightOf);
-  const isEnough = (one: Colour): boolean => { const here = lightOf(one); return lights.every((there) => (Math.max(here, there) + GLARE) / (Math.min(here, there) + GLARE) >= least); };
+  const isEnough = (one: Colour): boolean => { const here = lightOf(one); return lights.every((there) => between(here, there) >= least); };
   if (isEnough(colour)) return colour;
   const end = (papers.every(isDark) ? [WHITE, BLACK] : [BLACK, WHITE]).find(isEnough);
   if (end === undefined) return null;
@@ -135,8 +133,8 @@ export function strong(colour: Colour, papers: readonly Colour[], least: number)
 
 /** As much of it as there may be, so that all these words are that strong on every one of these papers with it. */
 export function thinner(veil: Colour, { papers, words, least }: { readonly papers: readonly Colour[]; readonly words: readonly Colour[]; readonly least: number }): Colour {
-  const most = partOf(veil);
-  const isEnough = (one: Colour): boolean => papers.every((paper) => { const now = over(one, paper); return words.every((word) => contrast(word, now) >= least); });
+  const [most, lights] = [partOf(veil), words.map(lightOf)];
+  const isEnough = (one: Colour): boolean => papers.every((paper) => { const now = lightOf(over(one, paper)); return lights.every((light) => between(light, now) >= least); });
   if (isEnough(veil)) return veil;
   const on = (part: number): Colour => thin(veil, most * (1 - part));
   return on(nearest((part) => isEnough(on(part))));

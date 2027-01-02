@@ -11,6 +11,8 @@ type Name = keyof WindowColours;
 const READ = 4.5;
 const WELL_READ = 7;
 const SEEN = 3;
+/** The browser rounds what shines through, so a little more is needed there. */
+const SPARE = 0.05;
 /** Nearer to each other than that nobody tells two colours apart at a glance. */
 const APART = 0.1;
 /** How a colour gives way: step by step. */
@@ -21,6 +23,7 @@ const PAPERS = ['base', 'side', 'field', 'pick', 'own'] as const;
 const IN_A_TEXT = ['base', 'side', 'field', 'pick'] as const;
 const BELOW_CARDS = ['base', 'side'] as const;
 const CODE = ['c-word', 'c-text', 'c-number', 'c-note', 'c-does', 'c-kind', 'c-field'] as const;
+const isOfCode = (name: string): boolean => (CODE as readonly string[]).includes(name);
 
 /** On dark paper and on light, as a part of the whole. */
 interface Much { readonly dark: number; readonly light: number }
@@ -50,17 +53,20 @@ const SOLID: Readonly<Record<Exclude<WindowName, Special | ThinName | 'bad'>, So
   'c-does': { ...IN_CODE, from: 'yellow', dark: 0.4, light: 0.4 }, 'c-kind': { ...IN_CODE, from: 'cyan', ...ITSELF }, 'c-field': { ...IN_CODE, from: 'cyan', dark: 0.5, light: 0.5 },
   file: { ...WORD, from: 'ink', to: 'base', least: SEEN, dark: 0.08, light: 0.08 }, 'hit-now': { ...WORD, from: 'yellow', on: ['base'], ...ITSELF },
 };
-/** What shines through, and of what there is so much. All these words can be read on it, wherever it lies. */
-interface Veil extends Much { readonly of: Name | TerminalName; readonly on: readonly Name[]; readonly words: readonly Name[] }
+/** What shines through, and of what there is so much. All these words can be read on it, wherever it lies, also when others lie between it and the paper. */
+interface Veil extends Much { readonly of: Name | TerminalName; readonly on: readonly Name[]; readonly words: readonly Name[]; readonly above?: readonly ThinName[] | undefined }
 const ON_ALL = { of: 'ink', on: PAPERS, words: ['ink'] } as const;
 const BELOW_CODE = { on: ['base'], words: ['ink', ...CODE] } as const;
 const SHADE = { of: 'black', on: NOWHERE, words: NOWHERE } as const;
 const THIN: Readonly<Record<ThinName, Veil>> = {
   veil: { ...ON_ALL, dark: 0.11, light: 0.11 }, 'veil-thin': { ...ON_ALL, dark: 0.06, light: 0.06 }, 'veil-hot': { ...ON_ALL, dark: 0.2, light: 0.2 }, 'own-veil': { ...ON_ALL, dark: 0.03, light: 0.03 },
-  here: { ...BELOW_CODE, of: 'ink', dark: 0.05, light: 0.05 }, marked: { ...BELOW_CODE, of: 'bar', dark: 0.6, light: 0.3 }, hit: { ...BELOW_CODE, of: 'yellow', dark: 0.27, light: 0.27 },
-  'come-line': { ...BELOW_CODE, of: 'plus', dark: 0.16, light: 0.16 }, come: { ...BELOW_CODE, of: 'plus', dark: 0.3, light: 0.3 }, 'gone-line': { ...BELOW_CODE, of: 'minus', dark: 0.16, light: 0.16 }, gone: { ...BELOW_CODE, of: 'minus', dark: 0.3, light: 0.3 },
+  here: { ...BELOW_CODE, of: 'ink', dark: 0.05, light: 0.05 }, marked: { ...BELOW_CODE, of: 'bar', above: ['here'], dark: 0.6, light: 0.3 }, hit: { ...BELOW_CODE, of: 'yellow', above: ['here'], dark: 0.27, light: 0.27 },
+  'come-line': { ...BELOW_CODE, of: 'plus', dark: 0.16, light: 0.16 }, come: { ...BELOW_CODE, of: 'plus', above: ['come-line'], dark: 0.3, light: 0.3 }, 'gone-line': { ...BELOW_CODE, of: 'minus', dark: 0.16, light: 0.16 }, gone: { ...BELOW_CODE, of: 'minus', above: ['gone-line'], dark: 0.3, light: 0.3 },
   'shade-light': { ...SHADE, dark: 0.53, light: 0.17 }, shade: { ...SHADE, dark: 0.6, light: 0.2 }, 'shade-deep': { ...SHADE, dark: 0.73, light: 0.27 }, 'shade-carried': { ...SHADE, dark: 0.8, light: 0.33 },
 };
+
+/** Every paper that one of them lies on, bare and with what lies between. */
+const below = ({ on, above = [] }: Pick<Veil, 'above' | 'on'>, of: (name: Name) => Colour): readonly Colour[] => on.flatMap((paper) => (above.length === 0 ? [of(paper)] : [of(paper), above.reduce((lower, one) => over(of(one), lower), of(paper))]));
 
 /** What lies on the paper is a little nearer to the letters, and then a little nearer to the bar. */
 interface Raised { readonly letters: Much; readonly bar: Much }
@@ -99,17 +105,26 @@ class Window {
     this._all = { ...sixteenOf(theme), base };
     this._papers(base);
     this._words();
-    for (const [name, rule] of Object.entries(SOLID)) this._all[name] = this._solid(theme.window[name as WindowName] ?? this._following(rule), rule);
-    for (const [name, { on, words, of, ...much }] of Object.entries(THIN)) {
-      const colour = theme.window[name as WindowName] ?? thin(of === 'black' && this._dark ? BLACK : this._of(of === 'black' ? 'ink' : of), this._much(much));
-      this._all[name] = thinner(colour, { papers: on.map((paper) => this._of(paper)), words: words.map((word) => this._of(word)), least: READ });
-    }
+    this._rest();
     const bad = theme.window.bad ?? thin(this._of('calls'), WORDS.warning);
     this._all.bad = over(thinner(bad, { papers: [base], words: [this._of('ink')], least: READ }), base);
   }
 
   public get colours(): WindowColours {
     return Object.fromEntries(['base', ...WINDOW_NAMES].map((name) => [name, this._of(name)])) as WindowColours;
+  }
+
+  /** What follows from those. A program is read below every veil too, and it becomes stronger before a veil becomes weaker: somebody has to see what is marked. */
+  private _rest(): void {
+    const { window: named } = this._theme;
+    const of = (name: Name): Colour => this._of(name);
+    const wanted = (name: WindowName, rule: Follows): Colour => named[name] ?? this._following(rule);
+    for (const [name, rule] of Object.entries(SOLID) as [WindowName, Solid][]) if (!isOfCode(name)) this._all[name] = this._solid(wanted(name, rule), rule);
+    const veils = Object.entries(THIN) as [ThinName, Veil][];
+    for (const [name, { of: what, ...much }] of veils) this._all[name] = named[name] ?? thin(what === 'black' && this._dark ? BLACK : this._of(what === 'black' ? 'ink' : what), this._much(much));
+    const veiled = veils.filter(([, { words }]) => words.some(isOfCode)).flatMap(([name, veil]) => below(veil, of).map((paper) => over(of(name), paper)));
+    for (const name of CODE) this._all[name] = this._solid(wanted(name, SOLID[name]), { ...SOLID[name], least: READ + SPARE }, veiled);
+    for (const [name, veil] of veils) this._all[name] = thinner(of(name), { papers: below(veil, of), words: veil.words.map(of), least: READ + SPARE });
   }
 
   private _of(name: string): Colour {
@@ -124,8 +139,9 @@ class Window {
     return mix(this._of(from), this._of(to), this._much(much));
   }
 
-  private _solid(colour: Colour, { on, least }: Pick<Solid, 'least' | 'on'>): Colour {
-    return strong(colour, on.map((paper) => this._of(paper)), least) ?? this._of('ink');
+  /** As strong as it has to be on its papers, and on these others. */
+  private _solid(colour: Colour, { on, least }: Pick<Solid, 'least' | 'on'>, others: readonly Colour[] = []): Colour {
+    return strong(colour, [...on.map((paper) => this._of(paper)), ...others], least) ?? this._of('ink');
   }
 
   /** When nobody could read on all of it, or the colour that calls would have to be as good as grey for that, all that lies on the paper comes nearer to it. */
@@ -156,8 +172,8 @@ class Window {
     const calmed = (colour: Colour, calls: Colour): Colour => greyer(colour, until((part) => apart(greyer(colour, part), calls) >= APART));
     const calls = [named.calls ?? usual.calls].map((one) => read(one)).find(isOfItsOwn) ?? read(usual.calls);
     const ink = read(calmed(letters, calls), WELL_READ);
-    const works = [named.work ?? mix(usual.work, this._of('blue'), usual.blue), usual.work].map((one) => read(one));
-    const work = works.find((one) => apart(one, calls) >= APART) ?? read(calmed(usual.work, calls));
+    const works = [named.work ?? mix(usual.work, this._of('blue'), usual.blue), usual.work, calmed(usual.work, calls)].map((one) => read(one));
+    const work = works.find((one) => apart(one, calls) >= APART) ?? ink;
     // On reddish paper what matters less would be as reddish. Then it comes nearer to the other words again.
     const less = (wanted: Colour | undefined, part: number): Colour => [...(wanted === undefined ? [] : [wanted]), ...NEARER.map((left) => mix(ink, base, part * left))].map((one) => read(calmed(one, calls))).find((one) => apart(one, calls) >= APART) ?? ink;
     Object.assign(this._all, { ink, calls, work, dim: less(named.dim, WORDS.dim), idle: less(named.idle, WORDS.idle) });
@@ -170,9 +186,12 @@ export function weakIn(colours: WindowColours): readonly string[] {
     ...(Object.entries(SOLID) as [WindowName, Solid][]), ...(['ink', 'dim', 'idle', 'calls', 'work'] as const).map((name) => [name, WORD] as const), ['on-bar', { on: ['bar', 'bar-hot'], least: READ }], ['ink', { on: ['bad'], least: READ }],
   ];
   const weak = rules.flatMap(([name, { on, least }]) => on.filter((paper) => contrast(colours[name], colours[paper]) < least).map((paper) => `${name} on ${paper}`));
-  const below = Object.entries(THIN).flatMap(([veil, { on, words }]) => on.flatMap((paper) => words.filter((word) => contrast(colours[word], over(colours[veil as ThinName], colours[paper])) < READ).map((word) => `${word} on ${veil} on ${paper}`)));
+  const veiled = Object.entries(THIN).flatMap(([veil, { on, above, words }]) => on.flatMap((paper) => {
+    const papers = below({ on: [paper], above }, (name) => colours[name]).map((one) => over(colours[veil as ThinName], one));
+    return words.filter((word) => papers.some((one) => contrast(colours[word], one) < READ)).map((word) => `${word} on ${veil} on ${paper}`);
+  }));
   const warm = (['ink', 'idle', 'dim', 'work'] as const).filter((name) => apart(colours[name], colours.calls) < APART).map((name) => `${name} like calls`);
-  return [...weak, ...below, ...warm];
+  return [...weak, ...veiled, ...warm];
 }
 
 /** All colours of the window, from the few that somebody has named. What could not be read is moved until it can, and the paper itself when nothing else helps. */

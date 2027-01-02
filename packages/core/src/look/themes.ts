@@ -29,7 +29,7 @@ export const GRIPTERM: Theme = {
     stage: '#3a5261', been: '#7f9aa8', way: '#87a0ad', own: '#212e35', 'own-veil': '#ffffff08', card: '#2f4350', 'card-hot': '#5a7585', 'call-edge': '#b65b50', stub: '#4b6473', bad: '#6b3a35',
     plus: '#7fc79a', minus: '#e79a93', 'git-new': '#73c991', 'git-added': '#81b88b', 'git-changed': '#e2c08d', 'git-clash': '#ff8688', 'git-ignored': '#aaaaaa',
     here: '#ffffff0d', marked: '#2e6f8e80', hit: '#e2c27a3a', 'hit-now': '#e2c27a', 'come-line': '#2f6b4a40', come: '#3f8f6260', 'gone-line': '#8a3a3433', gone: '#a5483f55',
-    'c-word': '#8fc7e8', 'c-text': '#c9d98f', 'c-number': '#e2c27a', 'c-note': '#99aeb8', 'c-does': '#f0d9a8', 'c-kind': '#a9d8c2', 'c-field': '#bcd3de', file: '#d4d7d6',
+    'c-word': '#8fc7e8', 'c-text': '#c9d98f', 'c-number': '#e2c27a', 'c-note': '#a9bec9', 'c-does': '#f0d9a8', 'c-kind': '#a9d8c2', 'c-field': '#bcd3de', file: '#d4d7d6',
   },
 };
 const DAY: Theme = { name: 'Day', background: '#fcfdfd', foreground: '#1d2a31', terminal: ON_LIGHT, window: { bar: '#2e6f8e' }, ...NOTHING_ELSE };
