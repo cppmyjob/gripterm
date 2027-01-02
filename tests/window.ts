@@ -230,7 +230,9 @@ export class OpenedWindow {
     if (!await Promise.race([closed, pause(PAUSE_MS * PAUSE_MS).then(() => false)])) return { asked, code: null };
     // A browser without a window does not end with its last page, as one with a window does.
     await this._closeBrowser().catch(() => undefined);
-    return { asked, code: await this._ended };
+    const code = await this._ended;
+    OpenedWindow._all.delete(this);
+    return { asked, code };
   }
 
   /** Whatever has happened, nothing stays behind: a window outlives a program that was killed. */

@@ -79,12 +79,13 @@ describe.each([{ agent: CLAUDE, name: 'one', other: 'two: Demo', sign: '/', ente
     await hands.write(`${sign}review-code SHOP-2`);
     await stands('Review');
     expect(await window.kind(name)).toBe('working');
+    // The key takes back only what stands below the terminal, and that is not for long.
+    await window.page.keyboard.press('Alt+z');
+    await stands('Plan');
     goesOn();
     await rests();
     await expect.poll(async () => agents.heard().at(-1), SOON).toContain('SHOP-2');
     await rests();
-    await window.page.keyboard.press('Alt+z');
-    await stands('Plan');
     await window.page.keyboard.press('ArrowUp');
     await vi.waitUntil(async () => (await window.screen()).includes(`${sign}review-code SHOP-2`), SOON);
     await new Promise((resolve) => { setTimeout(resolve, 600); });

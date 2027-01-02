@@ -57,8 +57,9 @@ describe.each([[CLAUDE.title, CODEX.title, CLAUDE, 'codex', {}], [CODEX.title, C
     expect(await window.page.locator('g-terminal-head .told').count()).toBe(0);
     // One of its own commands gets the number alone, and another agent takes all of it as words.
     expect(agents.heard().some((said) => said.includes(kind === 'codex' ? '/run-it SHOP-101' : 'the made-up command for SHOP-101'))).toBe(true);
-    const refused = agents.heard().filter((said) => /Nobody waits for (?:that|an answer)/u.test(said));
-    expect(refused.map((said) => /One of these is expected: passed, failed|it was given already/u.exec(said)?.[0])).toStrictEqual(['One of these is expected: passed, failed', 'it was given already']);
+    // It answers once more after that, and hears that nobody waits for it.
+    const refused = (): readonly string[] => agents.heard().flatMap((said) => (/Nobody waits for (?:that|an answer)/u.test(said) ? /One of these is expected: passed, failed|it was given already/u.exec(said) ?? [] : []));
+    await expect.poll(refused, SOON).toStrictEqual(['One of these is expected: passed, failed', 'it was given already']);
     const last = window.page.locator('g-terminal-list li').last();
     await expect.poll(async () => await last.innerText(), SOON).toContain('not seen yet');
     await last.click();

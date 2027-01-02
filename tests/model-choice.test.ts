@@ -112,6 +112,8 @@ describe.each([[CLAUDE.title, CLAUDE, 'claude-code', OF_CLAUDE], [CODEX.title, C
       await window.page.waitForTimeout(NEXT_QUESTION_MS);
       await window.page.keyboard.press(key);
     }
+    // Before it has said so it may lose what somebody writes.
+    await expect.poll(async () => await window.screen(), SOON).toMatch(/Set model to|Model changed to/u);
     await window.page.waitForTimeout(NEXT_QUESTION_MS);
     await order('open the later');
     await expect.poll(() => last('for:later'), SOON).toStrictEqual(models.changedAsks);
