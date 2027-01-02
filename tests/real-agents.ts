@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { onTestFinished } from 'vitest';
 import type { Hands, Order } from '../packages/testkit/src';
 import { type Talk, scriptedAnthropic } from './models/anthropic.ts';
 import { claudeEnvironment } from './models/claude-profile.ts';
@@ -35,6 +36,11 @@ export interface Agents {
   readonly spokeAt: () => number;
   /** What the models were asked, word for word. */
   readonly heard: () => readonly string[];
+  /**
+   * From now on no model answers, or none whose conversation begins like this, until somebody calls what comes back or the
+   * test is over. A turn that is looked at has to last until it was seen, and a busy computer takes longer for that than the models do.
+   */
+  readonly holds: (whose?: RegExp) => () => void;
   readonly close: () => void;
 }
 
@@ -57,18 +63,20 @@ export async function realAgents(home: string, folders: readonly string[], claud
   let spokeAt = 0;
   let asked = 0;
   const heard: string[] = [];
-  const think = async (text: string, hasResult: boolean): Promise<{ readonly order: string; readonly name: string }> => {
+  const held = new Set<{ readonly whose: RegExp; readonly until: Promise<void> }>();
+  const think = async (text: string, { begins, hasResult }: { readonly begins: string; readonly hasResult: boolean }): Promise<{ readonly order: string; readonly name: string }> => {
     // After a No the next order comes together with the news of it.
     heard.push(text);
     const said = hasResult && !text.includes('order:') ? { order: 'answer', name: 'the one who was allowed' } : orderIn(text);
     await pause(THINKS_MS);
+    for (const { whose, until } of held) if (whose.test(begins)) await until;
     spokeAt = Date.now();
     asked += 1;
     return said;
   };
   const wordsFor = (order: string, name: string): string => ({ tell: told, wonder: `I have looked at it.\n\n${QUESTION}` }[order] ?? answerFor(name));
   const anthropic = await scriptedAnthropic(async ({ text, results, talk }) => {
-    const { order, name } = await think([text, ...results.map((one) => one.text)].join('\n'), results.length > 0);
+    const { order, name } = await think([text, ...results.map((one) => one.text)].join('\n'), { begins: talk.begins, hasResult: results.length > 0 });
     const step = does?.(talk) ?? null;
     if (typeof step === 'string') return { type: 'text', text: step };
     // In the first question it does not know them yet, so it looks at something first.
@@ -80,7 +88,7 @@ export async function realAgents(home: string, folders: readonly string[], claud
       : { type: 'text', text: wordsFor(order, name) };
   }, title);
   const openAi = await scriptedOpenAi(async ({ text, results, talk }) => {
-    const { order, name } = await think([text, ...results].join('\n'), results.length > 0);
+    const { order, name } = await think([text, ...results].join('\n'), { begins: talk.begins, hasResult: results.length > 0 });
     const step = does?.(talk) ?? null;
     if (typeof step === 'string') return { type: 'text', text: step };
     if (step !== null) return { type: 'tool', name: step.tool, input: step.input };
@@ -98,6 +106,14 @@ export async function realAgents(home: string, folders: readonly string[], claud
     },
     spokeAt: () => spokeAt,
     heard: () => heard,
+    holds: (whose = /^/u) => {
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      const one = { whose, until: promise };
+      held.add(one);
+      const goesOn = (): void => { held.delete(one); resolve(undefined); };
+      onTestFinished(goesOn);
+      return goesOn;
+    },
     close: (): void => { anthropic.close(); openAi.close(); },
   };
 }

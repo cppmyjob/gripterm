@@ -57,6 +57,13 @@ const plain = (words: string): string => words.replaceAll(/\s/gu, '');
 /** What stands on the screen since the person has written the last time. */
 const lastWords = async (): Promise<string> => { const all = plain(await window.screen()); return all.slice(Math.max(all.lastIndexOf('\u276F'), all.lastIndexOf('\u203A'))); };
 const becomes = async (name: string, kind: string): Promise<void> => { await expect.poll(async () => await window.kind(name), SOON).toBe(kind); };
+/** The person is done with the files, and with this terminal: there is none left then. */
+async function leaves(name: string): Promise<void> {
+  await window.page.keyboard.press('Alt+f');
+  await becomes(name, 'idle');
+  await window.page.keyboard.press('Alt+x');
+  await expect.poll(async () => await window.names(), SOON).toStrictEqual([]);
+}
 /** Whatever the page has typed for an agent from here on. */
 const listen = async (): Promise<void> => {
   await window.page.evaluate(`(() => {
@@ -121,10 +128,7 @@ it('a file with a long name keeps to its place, and nothing pushes the window as
   // The next one would open to be read, too.
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await button.click();
-  await page.keyboard.press('Alt+f');
-  await becomes('long', 'idle');
-  await page.keyboard.press('Alt+x');
-  await expect.poll(async () => await window.names(), SOON).toStrictEqual([]);
+  await leaves('long');
   rmSync(at('work/a folder with quite a long name'), { recursive: true });
 });
 
@@ -143,10 +147,7 @@ it('in half of a wide screen with large letters nothing that can be pressed is b
   })()`)).toStrictEqual([[], [], 0]);
   await page.setViewportSize({ width: 1536, height: 900 });
   await page.getByRole('button', { name: 'Close the file' }).click();
-  await page.keyboard.press('Alt+f');
-  await becomes('half', 'idle');
-  await page.keyboard.press('Alt+x');
-  await expect.poll(async () => await window.names(), SOON).toStrictEqual([]);
+  await leaves('half');
   rmSync(at('work/a review that somebody has given a very long name 2026-12-29.md'));
 });
 
@@ -173,10 +174,7 @@ it('a path in a document leads to the project beside, while it is written and wh
   await expect.poll(isInTheFile, SOON).toBe(true);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.keyboard.press('Escape');
-  await becomes('reader', 'idle');
-  await page.keyboard.press('Alt+f');
-  await page.keyboard.press('Alt+x');
-  await expect.poll(async () => await window.names(), SOON).toStrictEqual([]);
+  await leaves('reader');
   rmSync(at('work/docs/findings.md'));
 });
 
@@ -290,6 +288,7 @@ describe.each(BOTH)('%s', (name, agent) => {
   it('beside a file in the whole width a reply of 500 signs reaches it, and nothing answers its question', async () => {
     const { page } = window;
     const reply = page.locator('g-reply input');
+    const why = async (): Promise<string> => await page.locator('g-reply [role=status]').innerText();
     const say = async (words: string): Promise<void> => { await reply.fill(words); await reply.press('Enter'); };
     await inTree('a.ts').click();
     await page.keyboard.press('Alt+k');
@@ -303,7 +302,7 @@ describe.each(BOTH)('%s', (name, agent) => {
     await say('order:ask for:one message:201');
     await becomes(name, 'waiting');
     await say('y yes 1');
-    await expect.poll(async () => await page.locator('g-reply [role=alert]').innerText(), SOON).toBe('The agent asks something. Answer it in its terminal first.');
+    await expect.poll(why, SOON).toBe('It asks something first.');
     await page.keyboard.press('Alt+j');
     expect(await page.locator('g-files.wide').count()).toBe(0);
     await expect.poll(async () => await window.screen(), SOON).toMatch(agent.question);
@@ -312,9 +311,11 @@ describe.each(BOTH)('%s', (name, agent) => {
     await handsOf(window, agent, name).refuse();
     await becomes(name, 'idle');
     expect([existsSync(at('work/made')), readdirSync(at('work'))]).toStrictEqual([false, ['.git', 'docs', 'src']]);
-    // The words that were not sent are still there. They would keep the window from closing.
+    // Nobody knows whether the person still means those words now. They would keep the window from closing.
     await page.keyboard.press('Alt+k');
-    expect(await reply.inputValue()).toBe('y yes 1');
+    await expect.poll(why, SOON).toBe('It was stopped. Send this now?');
+    await page.locator('g-reply button', { hasText: 'Take it back' }).click();
+    await expect.poll(async () => [await reply.isEditable(), await reply.inputValue()], SOON).toStrictEqual([true, 'y yes 1']);
     await reply.fill('');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Alt+f');

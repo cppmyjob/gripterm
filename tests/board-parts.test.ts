@@ -12,6 +12,8 @@ vi.setConfig(PATIENT);
 
 /** An agent lets others work at the stages of its own work, and its card goes after them. */
 const ASKS = 'Which account is it for?';
+/** How the conversations of the two others begin. */
+const [REVIEW, TEST] = [/review(?:-code| of) SHOP-103/u, /try SHOP-103 out/u];
 
 const calls = (whole: string, tool: string): number => [...whole.matchAll(/"type":"(?:function_call|tool_use)"[^{}]*?"name":"(?:mcp__gripterm__)?(\w+)"/gu)].filter(([, name]) => name === tool).length;
 /**
@@ -38,8 +40,8 @@ function script(agent: string, folder: string): (talk: Talk) => Call | string | 
   const [review, test] = [model([ASKS, passes, 'It is reviewed.', passes, 'It is reviewed again.']), model([ASKS, passes, 'It is tested.', passes, 'It is tested again.'])];
   return (talk) => {
     if (talk.begins.includes('send SHOP-103 out')) return main(talk);
-    if (talk.begins.includes('try SHOP-103 out')) return test(talk);
-    return /review(?:-code| of) SHOP-103/u.test(talk.begins) ? review(talk) : null;
+    if (TEST.test(talk.begins)) return test(talk);
+    return REVIEW.test(talk.begins) ? review(talk) : null;
   };
 }
 
@@ -120,12 +122,15 @@ describe.each([[CLAUDE.title, CODEX.title, CLAUDE, 'claude-code', CODEX, 'codex'
   it('one after the other: the card goes back with new work, and on with the next. The person has the last word', async () => {
     await turns(false);
     await window.page.locator('g-terminal-list .name').getByText('one', { exact: true }).click();
+    const [isReviewed, isTested] = [agents.holds(REVIEW), agents.holds(TEST)];
     await handsOf(window, opener, 'one').write('once more, one after the other');
     await turns(true);
     await expect.poll(async () => await board.cells(), SOON).toStrictEqual(['shop/review: 1']);
+    isReviewed();
     await expect.poll(async () => await board.cells(), SOON).toStrictEqual(['shop/test: 1']);
     await window.page.locator('g-board g-card .moved button').click();
     await expect.poll(async () => await board.cells(), SOON).toStrictEqual(['shop/review: 1']);
+    isTested();
     await expect.poll(async () => agents.heard().filter((one) => one.includes('terminal t3 answered: passed')).length, SOON).toBeGreaterThan(1);
     await expect.poll(async () => await window.kind('one'), SOON).toBe('idle');
     expect(await board.cells()).toStrictEqual(['shop/review: 1']);
