@@ -114,7 +114,7 @@ describe('files, asked for by letters', () => {
     const { page } = await withOneTerminal();
     writeFileSync(path.join(home, 'a.ts'), '');
     const { told } = await page.question({ kind: 'folders', paths: [home] });
-    expect(told?.kind === 'folders' && told.folders[0]?.entries.map(({ name }) => name)).toStrictEqual(['data', 'page', 'a.ts']);
+    expect(told?.kind === 'folders' && told.folders[0]?.entries.map(({ name }) => name)).toStrictEqual(['data', 'mods', 'page', 'a.ts']);
     expect((await page.question({ kind: 'names', folders: [path.join(home, 'page')] })).told).toStrictEqual({ kind: 'names', folders: [{ path: path.join(home, 'page'), files: ['index.html'] }] });
     expect((await page.question({ kind: 'make', folder: home, name: 'a.ts', what: 'file' })).refused).toBe('This name is taken.');
     expect((await page.question({ kind: 'recycle', path: home })).refused).toBe('A terminal works in this folder, so it stays as it is.');

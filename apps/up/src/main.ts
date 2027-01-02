@@ -71,6 +71,7 @@ async function openTheWindow({ env, say, exists }: World, hello: () => void): Pr
     agents: AGENTS,
     keeperFile: path.join(import.meta.dirname, 'keeper.mjs'),
     pageFolder: path.join(import.meta.dirname, 'page'),
+    modsFolder: path.join(import.meta.dirname, 'mods'),
     openWindow: (address, data) => openWindow({ browser, extra, env: ownEnvironment(env) }, address, data),
     programs: here.elsewhere(ownEnvironment(env)),
     tortoises: here.tortoises(ownEnvironment(env)),

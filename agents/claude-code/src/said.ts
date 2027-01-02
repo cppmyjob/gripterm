@@ -4,14 +4,16 @@ import { type Said, type Seen, lastRowsOf, paragraphsOf, whatRuns } from '@gript
 const EDGE = /^[\u2500\u2594]{3}/u;
 /** The plain one in a terminal it does not know. */
 const PERSON = /^[\u276F>]/u;
+/** Another agent has said that, or an addition to the program. It begins something new as the person does, so an answer above it is an old one. */
+const FROM_OTHERS = /^\u203A (?:Message|Prompt) from /u;
 const SIGN = /^\S/u;
 const BAR = '\u2502';
 
 /** The point stands before what it says and before what it does, and on a Mac it is another one. What it does has an angle below. */
 const POINT = /^[\u25CF\u23FA] /u;
 const ANGLE = /^\s+\u23BF/u;
-/** These have the point of an answer or the sign of a mishap, and what stands above them holds. */
-const OWN = /^[\u2237\u25CF\u23FA] (?:Background command "|How is Claude doing this session\?|Ran \d+ stop hook|Task ")/u;
+/** These have the point of an answer or the sign of a mishap, and what stands above them holds. What it says of the messages of others has only that sign: behind the point an answer may begin with the same words. */
+const OWN = /^(?:[\u2237\u25CF\u23FA] (?:Background command "|How is Claude doing this session\?|Ran \d+ stop hook|Task ")|\u2237 (?:Cross-session message |Held peer message |Released \d+ held ))/u;
 const MISHAP = /^\u2237 ?/u;
 /** It has thrown the words of the person away, and has done nothing. That is no mishap of its service. */
 const NOTHING_KNOWN = /^\u2237 (?:Unknown command|Args from unknown skill): /u;
@@ -31,6 +33,8 @@ const NEAR = 3;
 
 const DASHES = /^\s*\u254C{3}/u;
 const COMMAND = 'command';
+/** Another agent has written something, and its program hands that on only when the person says Yes. From whom it is and what it says the list tells already. */
+const HELD = 'Held message from another session';
 const BEFORE_A_COMMAND = /^\s*(?:\u2502 ?)?/u;
 const FIRST_ANSWER = /^\s+(?:[\u276F>] )?1\. \S/u;
 const MARKED_ANSWER = /^\s+[\u276F>] /u;
@@ -51,6 +55,17 @@ function withoutPanel(rows: readonly string[]): readonly string[] {
   return rows;
 }
 
+/** What it asks about, where its own question says less: the command it wants to run, or a message. Null when that is something else. */
+function aboutWhat(title: string, asked: readonly string[]): string | null {
+  // Where the screen was drawn anew there may be blanks behind the words of a row.
+  const about = title.trim();
+  if (about === HELD) return HELD;
+  const from = asked.findIndex((row) => DASHES.test(row));
+  if (!about.endsWith(COMMAND) || from === -1) return null;
+  const rows = asked.slice(from + 1, asked.findIndex((row, place) => place > from && DASHES.test(row)));
+  return whatRuns(rows.map((row) => row.replace(BEFORE_A_COMMAND, '').trim()).join(' '));
+}
+
 /** The command it wants to run, or what stands above the answers. */
 function choiceOn(rows: readonly string[]): Said | null {
   const marked = rows.findLastIndex((row) => MARKED_ANSWER.test(row));
@@ -60,12 +75,8 @@ function choiceOn(rows: readonly string[]): Said | null {
   const top = rows.findLastIndex((row, place) => place < answers && EDGE.test(row));
   if (top === -1) return null;
   const [title = '', ...asked] = rows.slice(top + 1, answers);
-  const from = asked.findIndex((row) => DASHES.test(row));
-  // Where the screen was drawn anew there may be blanks behind the words of a row.
-  if (title.trimEnd().endsWith(COMMAND) && from !== -1) {
-    const command = asked.slice(from + 1, asked.findIndex((row, place) => place > from && DASHES.test(row)));
-    return { kind: 'choice', words: whatRuns(command.map((row) => row.replace(BEFORE_A_COMMAND, '').trim()).join(' ')) };
-  }
+  const about = aboutWhat(title, asked);
+  if (about !== null) return { kind: 'choice', words: about };
   const paragraphs = paragraphsOf([title, ...asked]);
   const words = paragraphs.findLast((paragraph) => paragraph.endsWith('?')) ?? paragraphs.at(-1) ?? '';
   return { kind: 'choice', words, ...(ASKS_ITSELF.test(title) || words === ABOUT_A_PLAN ? { isOwn: true } : {}) };
@@ -99,10 +110,14 @@ function lastOf(rows: readonly string[]): Said {
   const [first = '', ...rest] = rows.slice(at);
   if (isShortened(first, rest)) return { kind: 'shortened' };
   // In the first row the words of the person stay while a long answer moves up behind them.
-  if (PERSON.test(first)) return at === 0 ? answerOf(rest, false) : { kind: 'nothing' };
-  if (OWN.test(first)) return lastOf(rows.slice(0, at));
-  if (MISHAP.test(first)) return mishapOf([first, ...rest], rows.slice(0, at));
-  if (!POINT.test(first)) return lastOf(rows.slice(0, at));
+  if (PERSON.test(first) || FROM_OTHERS.test(first)) return at === 0 ? answerOf(rest, false) : { kind: 'nothing' };
+  return saidIn(first, rest, rows.slice(0, at));
+}
+
+/** What the agent or its program has said there. Nobody else has. */
+function saidIn(first: string, rest: readonly string[], above: readonly string[]): Said {
+  if (MISHAP.test(first) && !OWN.test(first)) return mishapOf([first, ...rest], above);
+  if (OWN.test(first) || !POINT.test(first)) return lastOf(above);
   return withoutHook(rest).some((row) => ANGLE.test(row)) ? { kind: 'nothing' } : answerOf([first, ...rest], true);
 }
 
@@ -136,6 +151,6 @@ export function saidOnScreen({ rows: all }: Seen): Said | null {
   if (rows.slice(Math.max(0, edge - NEAR), edge).some((row) => SCROLLED.test(row))) return { kind: 'scrolled' };
   const above = rows.slice(0, edge).filter((row, place) => place < edge - 1 || !isHint(row, rows[edge]?.length ?? 0));
   // Nobody has said a word since then, so this answer is an old one.
-  const isOld = above.findLastIndex((row) => row.startsWith(DRAWN_ANEW)) > above.findLastIndex((row) => PERSON.test(row));
+  const isOld = above.findLastIndex((row) => row.startsWith(DRAWN_ANEW)) > above.findLastIndex((row) => PERSON.test(row) || FROM_OTHERS.test(row));
   return isOld ? { kind: 'shortened' } : lastOf(above);
 }

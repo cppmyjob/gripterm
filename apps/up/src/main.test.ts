@@ -44,6 +44,7 @@ describe('the command line', () => {
     expect(options?.agents).toBe(AGENTS);
     expect(options?.keeperFile).toMatch(/keeper\.mjs$/u);
     expect(options?.pageFolder).toMatch(/page$/u);
+    expect(options?.modsFolder).toMatch(/mods$/u);
   });
 
   it('up starts nothing on a computer Gripterm was not made for, and says so', async () => {

@@ -234,6 +234,7 @@ Seen with `--mcp-config=<json>`: `type: http` on 127.0.0.1, a key in a header th
 - `/review-the-code now`, pasted and sent, leaves its line. The screen says `∷ Unknown command:
   /review-the-code`, and with words behind it also `∷ Args from unknown skill: now`. The model hears
   nothing of it, and it stays `idle`. With a space before the slash the model gets it as a text.
+  So does a text of several rows that is pasted, whatever its first row begins with (2027-01-02).
 - It says so 138 to 267 ms after Enter, and just so when the command is its first message. On a Mac at
   GitHub it called itself busy for about 0.1 s before that (2027-01-01).
 
@@ -283,6 +284,58 @@ Seen with `--mcp-config=<json>`: `type: http` on 127.0.0.1, a key in a header th
   without an answer. With `COLORFGBG=0;15` it is light, and with `15;0` dark. Without `auto` nobody asks
   that name.
 - A `theme` in `.claude.json`, where it stood in earlier versions, still counts when no settings name one.
+
+### Messages from one session to another, 2027-01-02
+
+With a scripted model, and an addition of our own (a folder with `.claude-plugin/plugin.json`,
+`hooks/hooks.json` and a module) that is named with `--plugin-dir` for one run.
+
+- It starts without a question and without a trace on the screen. It writes `tsconfig.json` and
+  descriptions of its interface into that folder, 1.3 MB. What the agent starts itself, another
+  Claude Code for example, has no such addition: nothing in its environment names it. But it
+  has everything else of the environment.
+- `$.session.send({ to: { sessionId }, text })`: the other one hears it after 0.03 to 0.3 s. At
+  rest it begins a turn with it. At work it hears it with its next step. While it asks whether
+  it may do something the question stays, and it hears it after the answer. What is begun in
+  its line stays. Its model is told from whom it is, and that it comes from another session
+  and can allow nothing. On the screen stands `› Message from @name:` and the first row.
+- One that was stopped with Esc begins a turn with it all the same. What comes within a tenth of
+  a second after Esc begins none, and is heard after the next turn of the person.
+- What comes with the last words of a turn begins another one 0.1 s after them. A question in
+  them moves up, and nobody has answered it. So it is with both ways.
+- An addition hears of a message before it is queued, and may keep it out: a hook on
+  `session.receive` that answers `{ consumed }`. Its `origin` names the addition that has sent
+  it. The sender hears all the same that it was delivered. A message that is to be held comes by
+  there first, before the person is asked.
+- There is a next step for certain only after all tools of a reply. What is queued at the end of
+  the first of two is heard only after the second, and when the person says No to that one the
+  agent begins another turn with it half a second later. `classic.PostToolBatch` comes once after
+  all of them, and not at all after such a No. Its hook may hold the next step, and that hears
+  what is queued in that time. Held for three seconds nobody sees anything of it. Tools of helpers
+  come by there too, with an `agent_id`.
+- After Esc `turn.complete` says `aborted` at once. After a No of the person to what a tool is to
+  do it says `answer`, like after any other turn. But in the hook of that tool, on `tool.call`,
+  the signal of `next` is aborted, both times.
+- `$.prompt.submit({ text, wait: false })` says something to its own agent, with the name of the
+  addition: `› Prompt from the … plugin`, and the text behind `❯`. It answers when that has
+  entered the conversation, in the middle of a turn with the next step, or that it was thrown
+  away. A command with a slash does nothing.
+- In the module of an addition `$` may only be given to functions that stand at the top of the
+  file. Otherwise the whole module is not loaded, and nothing on the screen says so.
+  `claude plugin validate <folder>` does.
+- In the file of the conversation the `origin` of the first is `peer` and of the second `plugin`.
+- After `/clear` and after going back to another conversation there is another id, and no new
+  `session.start`, only a `session.end`. What is sent to the old one is refused at once.
+- When one of the two asks before it does something and the other does not, the message is held,
+  both ways, although it counts as delivered. The list says `waiting`, `permission prompt`. The
+  question is called `Held message from another session`, and the first answer is `Deny`. The
+  sender is told so, and begins a turn with that; once more when it is denied. After five
+  minutes it would be thrown away. With `CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS=0` it was there
+  after six.
+- `crossSessionInbound` is `accept`, `hold` or `refuse`. Of all its settings the strictest counts
+  (documentation). It knows such additions since 2.1.287 (changelog).
+- It tells the programs it starts four names more than we knew: `CLAUDE_CODE_CHILD_NOTES_DIR`,
+  `CLAUDE_CODE_SESSION_ATTENDED`, `CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS`, `CLAUDE_EFFORT`.
 
 ## Codex 0.129.0 and 0.180.0, Windows 11, 2026-12-27
 

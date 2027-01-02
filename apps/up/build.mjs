@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { build } from 'esbuild';
 import { pack } from './pack.mjs';
 
@@ -30,4 +30,8 @@ const { metafile } = await build({
 });
 
 cpSync('gripterm.ico', 'dist/gripterm.ico');
+/** What an agent has as an addition to its program goes along as it is. */
+const AGENTS = '../../agents';
+rmSync('dist/mods', { recursive: true, force: true });
+for (const kind of readdirSync(AGENTS)) if (existsSync(`${AGENTS}/${kind}/mod`)) cpSync(`${AGENTS}/${kind}/mod`, `dist/mods/${kind}`, { recursive: true });
 pack({ number: own.version, terminals: own.dependencies['node-pty'], sources: Object.keys(metafile.inputs) });

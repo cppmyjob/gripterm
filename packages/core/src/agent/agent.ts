@@ -54,6 +54,8 @@ export interface Launch {
   readonly env: EnvChange;
   /** The conversation, when it is known before the agent has said a word. */
   readonly conversation: string | null;
+  /** The person has told its program to take nothing from other conversations by itself. So it gets no addition that brings them. Left out when they have not. */
+  readonly keepsToItself?: true;
   /** Follows the program until the returned function is called. */
   readonly follow: (running: Running, tell: (news: AgentNews) => void) => () => void;
 }
@@ -63,6 +65,8 @@ export interface Door {
   readonly url: string;
   /** The name under which its terminal has the key. It never stands in a command line: everybody here can read those. */
   readonly keyIn: string;
+  /** The folder of the addition to its program that brings messages. Left out, or null, when it gets none. */
+  readonly addition?: string | null;
 }
 
 export interface LaunchPlan {

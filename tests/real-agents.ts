@@ -52,10 +52,21 @@ interface Words {
   readonly does?: (talk: Talk) => Call | string | null;
 }
 
-/** A tool of Gripterm, by its short name. */
+/** A tool of Gripterm, by its short name. What is none of them becomes a look at the files of the folder, or with `BOTH` that and a new file in the same reply. About the file Claude Code asks. */
+export const BOTH = 'both';
 export interface Call {
   readonly tool: string;
   readonly input: Readonly<Record<string, unknown>>;
+}
+
+interface Tool { readonly type: 'tool_use'; readonly id: string; readonly name: string; readonly input: Call['input'] }
+const looks = (id: string): Tool => ({ type: 'tool_use', id, name: 'Glob', input: { pattern: '*' } });
+const makes = (id: string, file: string): Tool => ({ type: 'tool_use', id, name: 'Write', input: { file_path: file, content: 'hello\n' } });
+/** In the first question the model does not know the tools of Gripterm yet, so it looks at something first. */
+function toolsFor({ tool, input }: Call, { whole }: Talk, { id, file }: { readonly id: string; readonly file: string }): Tool | readonly Tool[] {
+  if (tool === BOTH) return [looks(id), makes(`${id}_too`, file)];
+  const name = `mcp__gripterm__${tool}`;
+  return whole.includes(name) ? { type: 'tool_use', id, name, input } : looks(id);
 }
 
 /** `home` becomes the whole memory of both programs. */
@@ -80,13 +91,11 @@ export async function realAgents(home: string, folders: readonly string[], claud
     const { order, name } = await think([text, ...results.map((one) => one.text)].join('\n'), { begins: talk.begins, hasResult: results.length > 0 });
     const step = does?.(talk) ?? null;
     if (typeof step === 'string') return { type: 'text', text: step };
-    // In the first question it does not know them yet, so it looks at something first.
-    if (step !== null) return { type: 'tool_use', id: `tool_${asked}`, ...(talk.whole.includes(`mcp__gripterm__${step.tool}`) ? { name: `mcp__gripterm__${step.tool}`, input: step.input } : { name: 'Glob', input: { pattern: '*' } }) };
+    const [id, file] = [`tool_${asked}`, path.join(folders[0] ?? home, `file-${asked}.txt`)];
+    if (step !== null) return toolsFor(step, talk, { id, file });
     if (order === 'think') return null;
     if (order === 'fail') return { type: 'error', text: 'The service does not like this.' };
-    return order === 'ask'
-      ? { type: 'tool_use', id: `tool_${asked}`, name: 'Write', input: { file_path: path.join(folders[0] ?? home, `file-${asked}.txt`), content: 'hello\n' } }
-      : { type: 'text', text: wordsFor(order, name) };
+    return order === 'ask' ? makes(id, file) : { type: 'text', text: wordsFor(order, name) };
   }, title);
   const openAi = await scriptedOpenAi(async ({ text, results, talk }) => {
     const { order, name } = await think([text, ...results].join('\n'), { begins: talk.begins, hasResult: results.length > 0 });

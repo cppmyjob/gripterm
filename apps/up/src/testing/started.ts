@@ -80,6 +80,8 @@ export function begin(): void {
   home = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-up-')));
   mkdirSync(path.join(home, 'page'));
   writeFileSync(path.join(home, 'page/index.html'), '<html></html>');
+  // Its program is given an addition, and there is nothing in that.
+  mkdirSync(path.join(home, 'mods/stand-in'), { recursive: true });
   windows = [];
   said = [];
   chooses = [];
@@ -96,7 +98,7 @@ export async function finish(): Promise<void> {
 export async function start(over: Partial<UpOptions> = {}): Promise<number> {
   const run = up({
     env: { ...process.env, GRIPTERM_HOME: path.join(home, 'data') }, home, machineName: 'My computer', version: { number: '0.1.0', commit: 'abc1234' }, folder: home, windowsBuild: null, agents: [STAND_IN],
-    keeperFile: fileURLToPath(new URL('raw-keeper.mjs', import.meta.url)), pageFolder: path.join(home, 'page'),
+    keeperFile: fileURLToPath(new URL('raw-keeper.mjs', import.meta.url)), pageFolder: path.join(home, 'page'), modsFolder: path.join(home, 'mods'),
     openWindow: (address) => {
       const listeners: ((code: number) => void)[] = [];
       const window: TestWindow = { address, end: (code: number): void => { for (const listener of listeners) listener(code); }, closed: false, comes: false };

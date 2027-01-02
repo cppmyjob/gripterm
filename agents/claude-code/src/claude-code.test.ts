@@ -45,6 +45,34 @@ describe('a new conversation', () => {
   });
 });
 
+describe('what the agents in other terminals have to say', () => {
+  const TIME = 'CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS';
+  const folder = (): string => path.join(home, 'shop');
+  const starts = async (files: Readonly<Record<string, object>>, env: LaunchPlan['env'] = {}): Promise<unknown> => {
+    rmSync(path.join(folder(), '.claude'), { recursive: true, force: true });
+    mkdirSync(path.join(folder(), '.claude'), { recursive: true });
+    for (const [file, settings] of Object.entries({ 'settings.json': {}, ...files })) writeFileSync(path.join(home, file), JSON.stringify(settings));
+    const launch = launched(await claudeCode.launch({ ...plan(null), folder: folder(), env: { ...plan(null).env, ...env } }));
+    return [launch.keepsToItself ?? false, launch.env[TIME] ?? null];
+  };
+  const [HERE, OF_ALL, THEIRS] = ['shop/.claude/settings.local.json', 'shop/.claude/settings.json', 'settings.json'];
+
+  it.each<[string, Readonly<Record<string, object>>, boolean]>([
+    ['is brought by its own program', {}, false],
+    ['and also when they have said so', { [THEIRS]: { crossSessionInbound: 'accept' } }, false],
+    ['is not when they want to hear nothing of others', { [THEIRS]: { crossSessionInbound: 'refuse' } }, true],
+    ['nor when they want to be asked each time, and a nearer setting does not change that', { [THEIRS]: { crossSessionInbound: 'hold' }, [HERE]: { crossSessionInbound: 'accept' } }, true],
+    ['nor when those who work on the project want it so', { [OF_ALL]: { crossSessionInbound: 'refuse' } }, true],
+  ])('%s', async (_what, files, keepsToItself) => {
+    expect(await starts(files)).toStrictEqual([keepsToItself, '0']);
+  });
+
+  it('waits there as long as it takes when its program asks them about it, unless they have chosen a time. What stands in the settings of a project does not count for that', async () => {
+    const chosen = { dialogExpiry: '10m' };
+    expect([await starts({ [THEIRS]: chosen }), await starts({ [HERE]: chosen }), await starts({ [OF_ALL]: chosen }), await starts({}, { [TIME]: '60000' })]).toStrictEqual([[false, null], [false, null], [false, '0'], [false, null]]);
+  });
+});
+
 describe('on light paper', () => {
   const write = (file: string, settings: object): void => {
     mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
@@ -117,7 +145,7 @@ describe('its environment', () => {
   it('does not carry the names of another run, and one key does not send it to the background', async () => {
     const { env } = launched(await claudeCode.launch(plan(null)));
     expect(env.CLAUDE_CODE_DISABLE_AGENT_VIEW).toBe('1');
-    expect(env).toMatchObject({ CLAUDECODE: null, CLAUDE_CODE_CHILD_SESSION: null, CLAUDE_CODE_SESSION_ID: null, CLAUDE_CODE_SSE_PORT: null });
+    expect(env).toMatchObject({ CLAUDECODE: null, CLAUDE_CODE_CHILD_SESSION: null, CLAUDE_CODE_SESSION_ID: null, CLAUDE_CODE_SSE_PORT: null, CLAUDE_CODE_CHILD_NOTES_DIR: null, CLAUDE_CODE_SESSION_ATTENDED: null, CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS: null });
   });
 
   it('asks for the whole address of every file it names, unless the person has chosen about that', async () => {

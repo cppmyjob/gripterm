@@ -35,6 +35,7 @@ import { serve } from './link/serve';
 import { Themes } from './look/themes';
 import { type FullEnv, ownEnvironment } from './programs/environment';
 import { type Found, findProgram } from './programs/find-program';
+import { layAdditions } from './programs/additions';
 import { earlier } from './programs/earlier';
 import { Models } from './programs/models';
 import { cannotStart, prepare } from './programs/prepare';
@@ -67,6 +68,8 @@ export interface UpOptions {
   readonly agents: readonly Agent[];
   readonly keeperFile: string;
   readonly pageFolder: string;
+  /** The additions to the programs of agents, one folder for each. */
+  readonly modsFolder: string;
   readonly openWindow: (address: string, dataFolder: string) => AppWindow;
   readonly folders: Folders;
   readonly programs: Elsewhere;
@@ -167,10 +170,11 @@ function filesAround({ keeper, conversations, drafts, remark, models, themes, fl
 
 /** The desk as it was left, and everything it needs to start its terminals. `doorAt` tells where their agents find its door. */
 async function openDesk(options: UpOptions, data: string, { journal, complain, tell }: Told, { begin, doorAt, themes }: Pick<OpenSettings, 'begin'> & { readonly doorAt: () => string; readonly themes: Themes }): Promise<OpenDesk> {
-  const { env: given, agents, version, windowsBuild, folder, machineName, keeperFile } = options;
+  const { env: given, agents, version, windowsBuild, folder, machineName, keeperFile, modsFolder } = options;
   const env = ownEnvironment(given);
   const models: Models = new Models({ agents, around: { env, find: lookIn(env) }, folder: data });
-  const around = { env, find: lookIn(env), known: (kind: string) => models.known(kind), paper: () => themes.paper };
+  const additions = layAdditions(modsFolder, data, journal);
+  const around = { env, find: lookIn(env), known: (kind: string) => models.known(kind), paper: () => themes.paper, addition: (kind: string) => additions.get(kind) ?? null };
   const views = await viewsOf(agents, around.find);
   const kept = new KeptDesk({ folder: data, machineName, journal, complain });
   // They are on the desk from the first moment. Nobody is running yet, so nothing may be written down before those who were are started again.
@@ -215,7 +219,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), remark: async ({ path: file, remarks: all }) => { remarks.become({ path: file, remarks: all }); tell(remarksLetter()); return await Promise.resolve({}); }, models, themes, flows: files, data }, options, { journal, complain, tell });
   const door: Door = new Door({
     keeper, url: doorAt, version: version.number, agents: () => views.filter(({ found }) => found).map(({ kind }) => kind),
-    withWhat: new WithWhat({ agents, env, models }), looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },
+    withWhat: new WithWhat({ agents, env, models }), looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); }, brings: (kind) => additions.has(kind),
   });
   const workflows = new Workflows(files, (lanes) => { keeper.lay(lanes); });
   const start = (): void => { workflows.begin(); themes.begin(); keeper.recall(kept.done()); };

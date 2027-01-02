@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { type Agent, type Ask, type EnvChange, type LaunchPlan, wayTo } from '@gripterm/core';
+import { hasSet } from './chosen';
 import { fileOf } from './conversation-file';
 import { followWith } from './follow';
 import { GUARDED, door } from './door';
@@ -8,14 +9,15 @@ import { holds, lineOnScreen } from './line';
 import { saidOnScreen, sentOnScreen, unknownOnScreen } from './said';
 import { LISTING, WITH_THE_VIEW, readListing } from './listing';
 import { models } from './models';
+import { hearsOthers } from './others';
 import { ownList } from './own-list';
 import { drawsFor } from './paper';
 import { plansFolder } from './plans-folder';
 
 /** What a running Claude Code tells the programs it starts about itself. A terminal of ours is not one of them. */
 const NAMES_OF_ANOTHER_RUN = [
-  'CLAUDECODE', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_MESSAGING_SOCKET',
-  'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_ENV_FILE', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR',
+  'CLAUDECODE', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN',
+  'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS', 'CLAUDE_ENV_FILE', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR',
 ];
 
 const ENV: EnvChange = {
@@ -30,7 +32,6 @@ const ENV: EnvChange = {
  * chosen a value of their own keeps it.
  */
 const LINKS = 'FORCE_HYPERLINK';
-const hasChosen = (name: string, env: Readonly<Record<string, string | undefined>>): boolean => Object.keys(env).some((other) => other.toUpperCase() === name);
 
 /** One that was closed a moment ago is still in the listing while it puts its things away, for up to five seconds. */
 const GOODBYE = { afterMs: 1000, looks: 6 };
@@ -63,11 +64,12 @@ export const claudeCode: Agent = {
     const goOnWith = conversation !== null && fileOf(conversation.id, env) !== null ? conversation.id : null;
     if (goOnWith !== null && await isOpenSomewhere(goOnWith, ask)) return { refused: 'This conversation is open in another terminal. Close it there first.' };
     const named = nameFor(name, goOnWith === null);
-    const drawn = await drawsFor({ paper, env, folder });
+    const [drawn, { env: forOthers, ...others }] = await Promise.all([drawsFor({ paper, env, folder }), hearsOthers({ env, folder })]);
     return {
       args: [...(goOnWith === null ? ['--session-id', freshId] : ['--resume', goOnWith]), ...named, ...drawn.args],
-      env: { ...ENV, ...(hasChosen(LINKS, env) ? {} : { [LINKS]: '1' }), ...drawn.env },
+      env: { ...ENV, ...(hasSet(LINKS, env) ? {} : { [LINKS]: '1' }), ...drawn.env, ...forOthers },
       conversation: goOnWith ?? freshId,
+      ...others,
       follow: followWith({ env, folder, conversation: goOnWith ?? freshId, isNamed: named.length > 0 }),
     };
   },

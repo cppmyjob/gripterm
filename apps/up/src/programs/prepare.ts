@@ -28,6 +28,8 @@ export interface Around {
   readonly find: (command: string) => Promise<Found | null>;
   /** The models an agent has named the last time. Left out where nobody wants to know. */
   readonly known?: (kind: string) => readonly Model[];
+  /** The folder of the addition to the program of an agent that brings messages; null when there is none. Left out where nobody has any. */
+  readonly addition?: (kind: string) => string | null;
   /** Which paper the window has now. Left out where nobody looks. */
   readonly paper?: () => LaunchPlan['paper'];
 }
@@ -37,8 +39,9 @@ export interface Doorway {
   readonly url: string;
   readonly key: string;
 }
-/** Under this name the terminal has its key. */
+/** Under these names the terminal has its key, and the addition to its program finds the way. */
 const KEY = 'GRIPTERM_KEY';
+const ADDRESS = 'GRIPTERM_URL';
 /** Longer ones an agent takes for something that was pasted, and shows only that. */
 const MOST_TYPED = 500;
 /** Tomorrow the program may be started somewhere else, so nobody could say what the rest of a path means. */
@@ -68,9 +71,9 @@ export async function cannotStart(agent: Agent, { folder, words }: { readonly fo
 export const askerOf = ({ file, before }: Found, folder: string, env: FullEnv, longestMs?: number): Ask => async (args, change, talk) => await ask({ file, args: [...before, ...args], folder, env: changed(env, change ?? {}), talk }, longestMs);
 
 /** What tells the agent where Gripterm is. The key stands only in the environment of its terminal. */
-function throughTheDoor({ door }: Agent, way: Doorway | null, env: FullEnv): { readonly args: readonly string[]; readonly env: FullEnv } {
-  const args = way === null ? [] : door?.args({ url: way.url, keyIn: KEY }) ?? [];
-  return { args, env: way === null || args.length === 0 ? env : changed(env, { [KEY]: way.key, ...pastTheProxy(env) }) };
+function throughTheDoor({ door, kind }: Agent, way: Doorway | null, { env, addition }: Around, { keepsToItself }: Launch): { readonly args: readonly string[]; readonly env: FullEnv } {
+  const args = way === null ? [] : door?.args({ url: way.url, keyIn: KEY, addition: keepsToItself === true ? null : addition?.(kind) ?? null }) ?? [];
+  return { args, env: way === null || args.length === 0 ? env : changed(env, { [KEY]: way.key, [ADDRESS]: way.url, ...pastTheProxy(env) }) };
 }
 
 /** With what it goes on: with what was chosen for this terminal, or with what its last turn since then went. The person may have changed it there, or in the conversation before this one. */
@@ -93,7 +96,7 @@ export async function prepare(agent: Agent, terminal: Pick<Terminal, 'conversati
   const launch = await agent.launch({ name: nameToTell(terminal), folder, conversation, freshId: randomUUID(), env, ask: asking, paper: around.paper?.() ?? 'dark' });
   if ('refused' in launch) return launch;
   const words = firstWords === null ? [] : agent.beginsWith?.(firstWords) ?? [];
-  const door = throughTheDoor(agent, way, env);
+  const door = throughTheDoor(agent, way, around, launch);
   const chosen = await goesOnWith(agent, terminal, around);
   return {
     program: { file: found.file, args: [...found.before, ...launch.args, ...chosen.args, ...door.args, ...words], folder, env: changed(changed(door.env, launch.env), chosen.env) },

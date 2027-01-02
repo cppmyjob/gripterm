@@ -1,9 +1,9 @@
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Agent, Door, LaunchPlan, OfModels, Terminal } from '@gripterm/core';
+import type { Agent, Door, Launch, LaunchPlan, OfModels, Terminal } from '@gripterm/core';
 import { describe, expect, it } from 'vitest';
 import { SILENT } from '../testing/silent';
-import { cannotStart, prepare } from './prepare';
+import { type Around, cannotStart, prepare } from './prepare';
 
 const ENV = { HOME: '/me', OLD: 'x' };
 const GONE = path.join(tmpdir(), 'no such folder');
@@ -60,9 +60,20 @@ describe('before a program is started', () => {
     };
     const [way, proxy, plain] = [{ url: 'http://here/agents', key: 'k1' }, { HTTPS_PROXY: 'http://p' }, { HOME: '/me', NEW: '1' }];
     const args = ['--at=http://here/agents', '--key-in=GRIPTERM_KEY', 'go'];
-    expect(await started(hears, way)).toStrictEqual([args, { ...plain, GRIPTERM_KEY: 'k1' }, true]);
-    expect(await started(hears, way, proxy)).toStrictEqual([args, { ...plain, ...proxy, GRIPTERM_KEY: 'k1', NO_PROXY: '127.0.0.1' }, true]);
+    const theWay = { GRIPTERM_KEY: 'k1', GRIPTERM_URL: 'http://here/agents' };
+    expect(await started(hears, way)).toStrictEqual([args, { ...plain, ...theWay }, true]);
+    expect(await started(hears, way, proxy)).toStrictEqual([args, { ...plain, ...proxy, ...theWay, NO_PROXY: '127.0.0.1' }, true]);
     expect([await started(hears, null, proxy), await started({}, way)]).toStrictEqual([[['go'], { ...plain, ...proxy }, false], [[], plain, false]]);
+  });
+
+  it('the addition to its program goes along, unless the person wants it to hear nothing of others', async () => {
+    const launch = async (keepsToItself: boolean): Promise<Launch> => await Promise.resolve({ args: [], env: {}, conversation: 'c1', follow: () => () => undefined, ...(keepsToItself ? { keepsToItself } : {}) });
+    const added = async (around: Partial<Around>, keepsToItself = false): Promise<unknown> => {
+      const ready = await prepare(agent({ door: { args: ({ addition }) => [String(addition)] }, launch: async () => await launch(keepsToItself) }), WANTED, { env: ENV, find: found, ...around }, { url: 'u', key: 'k' });
+      return 'refused' in ready ? ready : ready.program.args.at(-1);
+    };
+    const addition = (kind: string): string | null => (kind === 'first-agent' ? '/data/mods/first-agent' : null);
+    expect([await added({ addition }), await added({ addition }, true), await added({ addition: () => null }), await added({})]).toStrictEqual(['/data/mods/first-agent', 'null', 'null', 'null']);
   });
 
   it('goes on with the model that was chosen, or with the one its last turn went with since: in this conversation, or in the one before', async () => {

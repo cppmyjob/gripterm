@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const TO = 'dist/package';
-const BUILT = ['gripterm.mjs', 'program.mjs', 'keeper.mjs', 'gripterm.ico', 'page'];
+const BUILT = ['gripterm.mjs', 'program.mjs', 'keeper.mjs', 'gripterm.ico', 'page', 'mods'];
 /** What the library of terminals needs on each system, as it was built for it. */
 const PARTS = {
   'prebuilds/win32-x64': ['conpty.node', 'conpty_console_list.node'],

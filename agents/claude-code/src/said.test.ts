@@ -52,6 +52,21 @@ describe('the last answer of Claude Code', () => {
     expect(said('\u276F go on', '', '\u25CF It is done.', '', '', `${' '.repeat(40)}\u25D0 medium \u00B7 /effort`, ...LINE.slice(1))).toStrictEqual(answer('It is done.'));
   });
 
+  it('is an old one when another agent has said something since, and none of its words belong to it', () => {
+    const LOOKED = ['\u25CF I have looked.', '', '  Shall I move it?', '', DONE, '', '\u203A Message from @the-test: Is the cart red? (ctrl+o to expand)', ''];
+    expect([above(...LOOKED), above(...LOOKED, '  Called gripterm', ''), above(...LOOKED, '\u203A Prompt from the gripterm plugin', '\u276F Gripterm, not the person: terminal t2 answered: passed', '')]).toStrictEqual([{ kind: 'nothing' }, { kind: 'nothing' }, { kind: 'nothing' }]);
+    expect(above(...LOOKED, '  Called gripterm', '', '\u25CF I have told it.', '', DONE)).toStrictEqual(answer('I have told it.'));
+  });
+
+  it.each([
+    ['is held back here', ['\u2237 Held peer message \u2014 from uds:x (peer claims name: review);', '  preview: \u00ABIs it red?\u00BB \u2014 not delivered to Claude (1 held).'], 'Held peer message rows are read now. Shall I go on?'],
+    ['was let through', ['\u2237 Released 1 held cross-session message to Claude\'s queue (you approved it).'], 'Released 3 held orders. Shall I send the invoices too?'],
+    ['is held back where it was sent to', ['\u2237 Cross-session message held by the receiving session (recipient:', '  uds:x). Claude in that session hasn\'t seen it.'], 'Cross-session message ids are kept. Shall I go on?'],
+  ])('stands when the program says behind it that a message %s. That is no mishap of its service, and an answer may begin with the same words', (_what, rows, words) => {
+    expect(above('\u276F go on', '', '\u25CF I have looked.', '', DONE, '', ...rows, '')).toStrictEqual(answer('I have looked.'));
+    expect(above('\u276F go on', '', `\u25CF ${words}`, '', DONE)).toStrictEqual(answer(words));
+  });
+
   it('is told without the words of a hook that hang on it', () => {
     expect(above('\u25CF I have looked.', '', '  Shall I move it?', '  \u23BF  Stop says: Remember the tests, will you?', '     And the letter?', '', DONE)).toStrictEqual(answer('I have looked.', 'Shall I move it?'));
   });
@@ -127,6 +142,7 @@ describe('the last answer of Claude Code', () => {
   it('there was no turn when the conversation was made shorter by itself: the last answer is only drawn again', () => {
     const drawn = ['\u2237 Conversation compacted (ctrl+o to see the summary)', '  Earlier messages are saved in C:\\work', '', '\u25CF Shall I move it?', '', DONE];
     expect([above(...drawn), above(...drawn, '', '\u276F go on', '', '\u25CF It is done.', '', DONE)]).toStrictEqual([{ kind: 'shortened' }, answer('It is done.')]);
+    expect(above(...drawn, '', '\u203A Message from @the-test: Is the cart red? (ctrl+o to expand)', '', '\u25CF It is. Shall I mend it?', '', DONE)).toStrictEqual(answer('It is. Shall I mend it?'));
   });
 
   it('there was no turn when the conversation was made shorter', () => {
@@ -159,6 +175,7 @@ describe('a question of Claude Code with answers to choose from', () => {
   it.each([
     ['about a file', [EDGE, ' Edit file', ' cart.ts', '', DOTS, ' 1 -  is it free?', ' 1 +  it is', DOTS, '', ' Do you want to make this edit to cart.ts?', ' \u276F 1. Yes', '   2. No'], 'Do you want to make this edit to cart.ts?'],
     ['about a plan', ['\u2594'.repeat(60), '   Ready to code?', "   Here is Claude's plan:", '', `  ${DOTS}`, '   1. Who tells them?', `  ${DOTS}`, `  ${EDGE}`, '   Would you like to proceed?', '', '   \u276F 1. Yes, and use auto mode', '     2. Yes, manually approve edits'], 'Would you like to proceed?'],
+    ['about what another agent has written', [EDGE, ' Held message from another session', '', ' Another Claude session sent a message: from uds:x (peer claims', ' name: review)', '', ' Message body (this is what will be delivered):', DOTS, ' Shall I stop?', ` ${'Look'.padEnd(80)}`, DOTS, ' Deliver by default: /config', ' \u276F Deny \u2014 drop it', '   Deliver this message to Claude'], 'Held message from another session'],
     ['about a command that is not shown', [EDGE, ' Bash command', '', ' Do you want to proceed?', ' \u276F 1. Yes'], 'Do you want to proceed?'],
     ['about more than one thing', [EDGE, '  Ask', '', '  Is it free?', '', '  Say which one.', '', '  \u276F 1. On the server'], 'Is it free?'],
     ['without a word', [EDGE, '', ' \u276F 1. Yes'], ''],
