@@ -11,20 +11,27 @@ const state = (kind: 'idle' | 'working'): News => ({ kind: 'state', state: { kin
 function agent(): { readonly screen: { line: string | null; sent: string | null; refused: string[] }; readonly did: string[]; readonly commands: Commands; readonly wait: (ms?: number) => Promise<void> } {
   const screen: ReturnType<typeof agent>['screen'] = { line: '', sent: null, refused: [] };
   const did: string[] = [];
-  const look = async (): Promise<Seen> => await Promise.resolve({ rows: [screen.line ?? 'hidden', screen.sent ?? 'nothing', ...screen.refused], written: [], cursor: null });
+  let typed: string | null = null;
+  /** What was in the line stands in the conversation, unless the test says what does. */
+  const look = async (): Promise<Seen> => {
+    const { line, sent, refused } = screen;
+    if ((line ?? '') !== '') typed = line;
+    return await Promise.resolve({ rows: [line ?? 'hidden', sent ?? (line === '' ? typed : null) ?? 'nothing', ...refused], written: [], cursor: null });
+  };
   const commands = new Commands({
     agent: { sends: [ENTER, '\t'], line: ({ rows: [line = ''] }) => (line === 'hidden' ? null : line), sent: ({ rows: [, sent = ''] }) => (sent === 'nothing' ? null : sent), refuses: ({ rows: [, , ...refused] }) => refused },
     look, gave: (command, isFirst) => { did.push(`${command}${isFirst ? ', first' : ''}`); }, learn: ({ words }) => { did.push(`unknown: ${words}`); },
   });
-  return { screen, did, commands, wait: async (ms = 1000) => { commands.moved(); await vi.advanceTimersByTimeAsync(ms); commands.moved(); } };
+  return { screen, did, commands, wait: async (ms = 4000) => { commands.moved(); await vi.advanceTimersByTimeAsync(ms); commands.moved(); } };
 }
-/** The person writes this and presses Enter. Then it is gone from the line, and stands in the conversation. */
-async function types({ screen, commands, wait }: ReturnType<typeof agent>, text: string, whole = text): Promise<void> {
+/** The person writes this and presses Enter. Then it is gone from the line, and stands in the conversation. So long nobody waits for anything else there. */
+const NOTHING_ELSE_MS = 3300;
+async function types({ screen, commands, wait }: ReturnType<typeof agent>, text: string, whole = text, ms = NOTHING_ELSE_MS): Promise<void> {
   screen.line = text;
   commands.typed(ENTER);
   await wait(20);
   Object.assign(screen, { line: '', sent: whole });
-  await wait(300);
+  await wait(ms);
 }
 
 describe('a command', () => {
@@ -63,6 +70,22 @@ describe('a command', () => {
     one.screen.sent = 'thank you';
     await types(one, '/plan', 'thank you');
     expect(one.did).toStrictEqual(['/review-code', '/review-code', '/plan']);
+  });
+
+  it('that was chosen from a list may be seen as a whole only after its agent has begun to work on it. Until then nobody is told a part of it', async () => {
+    const one = agent();
+    const BEFORE = '$think-first SHOP-1';
+    one.screen.sent = BEFORE;
+    await types(one, '$think', BEFORE, 300);
+    one.commands.hear(state('working'));
+    await one.wait(500);
+    expect(one.did).toStrictEqual([]);
+    // What is drawn for one moment alone is no word of theirs.
+    one.screen.sent = '/older';
+    await one.wait(50);
+    one.screen.sent = '$think-again';
+    await one.wait(150);
+    expect(one.did).toStrictEqual(['$think-again']);
   });
 
   it('is not given by plain words, by a key that only completes it, and when the person has changed the line since. What they write on does not matter', async () => {

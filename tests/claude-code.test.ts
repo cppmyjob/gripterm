@@ -149,8 +149,8 @@ it('is still known after it has started itself anew to draw in another way', asy
   expect(await full.count()).toBe(1);
   await say('plans', '/tui default');
   await expect.poll(async () => await full.count(), SOON).toBe(0);
-  // For a moment nobody is there: a terminal shows the words then all the same, and nobody reads them.
-  await expect.poll(async () => await window.screen(), SOON).toContain('\u276F');
+  // For a moment nobody is there: a terminal shows the words then all the same, and nobody reads them. What stands on the screen may be of the one before, but for this.
+  await expect.poll(async () => await window.screen(), SOON).toContain('classic renderer');
   await expect.poll(async () => await window.kind('plans'), SOON).toBe('idle');
   await say('plans', 'hello');
   expect(await list.when('plans', 'working', SOON_MS)).not.toBeNull();

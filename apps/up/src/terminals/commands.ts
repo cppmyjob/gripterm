@@ -10,6 +10,8 @@ const BEGINS_WITHIN_MS = 30_000;
 const REFUSES_WITHIN_MS = 3000;
 /** An agent that draws may hide its line for a moment. */
 const TWICE = 2;
+/** The conversation shows what was sent a little later than it has left the line. On a busy computer Codex has taken half a second. */
+const SHOWN_WITHIN_MS = 3000;
 const DRAWN_AFTER_MS = 100;
 /** A text, and no key that does something to what stands in the line. */
 const PLAIN = /^\P{Cc}*$/u;
@@ -22,19 +24,24 @@ interface Around {
   readonly learn: (news: Extract<News, { kind: 'unknown-command' }>) => void;
 }
 
-/** What was given to an agent. */
-interface Given {
-  readonly command: string;
-  readonly isFirst: boolean;
-}
-
 /** Who has given it: the one who has opened the terminal with it, or the person from elsewhere in the window or there. */
-interface From extends Pick<Given, 'isFirst'> {
+interface From {
+  readonly isFirst: boolean;
   readonly isFromElsewhere: boolean;
 }
 
-/** What somebody has chosen from the list of its program is seen as a whole only in the conversation. That may show older words still, and then the line has all there is. */
-const wholeOf = (line: string, before: string | null, after: string | null): string => (after !== null && (after !== before || after.startsWith(line.trim())) ? after : line);
+/** The conversation shows a command that was not there before, or the line had it as a whole. */
+const isWhole = (now: string | null, before: string | null, typed: string): now is string => now !== null && commandOf(now) !== '' && (now !== before || now === typed);
+
+/** What has left the line of its agent, or was there from the start. */
+interface Gone extends Pick<From, 'isFirst'> {
+  /** Null until it is certain what it is called. */
+  command: string | null;
+  /** The agent was at work when it came, or has begun to work with it. */
+  isHeard: boolean;
+  /** An agent at rest has to begin until then. */
+  readonly until: number;
+}
 
 /**
  * The commands an agent is given: typed or chosen in its terminal, sent from a card, or given at
@@ -51,8 +58,8 @@ export class Commands {
   private _watch = 0;
   /** So the person has written on since. */
   private _since = '';
-  /** It has left the line of an agent at rest, and until then that has to begin with it. */
-  private _gone: Given & { readonly until: number } | null = null;
+  /** The last one, until it is told. */
+  private _gone: Gone | null = null;
   /** Sent from elsewhere in the window: there the person has to hear when nobody knows it. */
   private _isFromElsewhere = false;
   private _timer: ReturnType<typeof setTimeout> | null = null;
@@ -69,7 +76,7 @@ export class Commands {
   public async starts(words: string): Promise<void> {
     this._isFromElsewhere = true;
     const command = commandOf(words);
-    this._gone = command === '' ? null : { command, isFirst: true, until: Infinity };
+    this._gone = command === '' ? null : { command, isFirst: true, isHeard: false, until: Infinity };
     this._refusals.sends(words, await this._around.look());
     this.moved();
   }
@@ -98,15 +105,16 @@ export class Commands {
     const wasAtWork = this._isAtWork;
     this._isAtWork = news.state.kind === 'working';
     if (!this._isAtWork || wasAtWork) return;
-    const gone = this._gone;
-    this._gone = null;
     clearTimeout(this._forgets);
     this._forgets = setTimeout(() => { this._refusals.forget(); }, REFUSES_WITHIN_MS);
-    if (gone !== null && Date.now() < gone.until) this._around.gave(gone.command, gone.isFirst);
+    if (this._gone === null || Date.now() >= this._gone.until) { this._gone = null; return; }
+    this._gone.isHeard = true;
+    this._tells();
   }
 
   public stop(): void {
     this._isOver = true;
+    this._gone = null;
     clearTimeout(this._timer ?? undefined);
     clearTimeout(this._forgets);
   }
@@ -126,21 +134,42 @@ export class Commands {
     clearTimeout(this._forgets);
     this._refusals.sends(line, seen);
     this.moved();
-    const after = await this._leaves(this._watch);
-    if (after !== null) this._goes({ command: commandOf(wholeOf(line, agent.sent?.(seen) ?? null, agent.sent?.(after) ?? null)), isFirst });
+    if (!await this._leaves(this._watch)) return;
+    const gone: Gone = { command: null, isFirst, isHeard: this._isAtWork, until: Date.now() + BEGINS_WITHIN_MS };
+    this._gone = gone;
+    // Only what the person has typed may be a part of it.
+    gone.command = commandOf(isFromElsewhere || agent.sent === undefined ? line : await this._wholeOf(line, agent.sent(seen), gone));
+    this._tells();
   }
 
-  /** What its line looks like when the command has left it; null when it does not, or when nobody knows any more what became of it. */
-  private async _leaves(mine: number): Promise<Seen | null> {
+  /** Whether it leaves the line. When it does not, nobody knows what has become of it. */
+  private async _leaves(mine: number): Promise<boolean> {
     let times = 0;
     for (const began = Date.now(); Date.now() - began < LEAVES_WITHIN_MS;) {
       await new Promise((resolve) => { setTimeout(resolve, EVERY_MS); });
-      const seen = await this._around.look();
-      if (this._isOver || mine !== this._watch) return null;
-      times = this._isGone(this._around.agent.line(seen)) ? times + 1 : 0;
-      if (times === TWICE) return seen;
+      const line = this._around.agent.line(await this._around.look());
+      if (this._isOver || mine !== this._watch) return false;
+      times = this._isGone(line) ? times + 1 : 0;
+      if (times === TWICE) return true;
     }
-    return null;
+    return false;
+  }
+
+  /**
+   * What somebody has chosen from the list of its program is seen as a whole only in the
+   * conversation. As long as that shows what stood there before, the line may have had only a
+   * part of it. When nothing else comes there, this is all there is.
+   */
+  private async _wholeOf(line: string, before: string | null, gone: Gone): Promise<string> {
+    const typed = line.trim();
+    let last: string | null = null;
+    for (const began = Date.now(); this._gone === gone && Date.now() - began < SHOWN_WITHIN_MS;) {
+      const now = this._around.agent.sent?.(await this._around.look()) ?? null;
+      if (now === last && isWhole(now, before, typed)) return now;
+      last = now;
+      await new Promise((resolve) => { setTimeout(resolve, EVERY_MS); });
+    }
+    return before?.startsWith(typed) === true ? before : line;
   }
 
   /** Nothing stands there, or only what was written since. */
@@ -148,10 +177,12 @@ export class Commands {
     return line !== null && this._since.trim().startsWith(line);
   }
 
-  /** An agent at work hears it when it comes to it, and the person has said it now. */
-  private _goes(given: Given): void {
-    if (this._isAtWork) this._around.gave(given.command, given.isFirst);
-    else this._gone = { ...given, until: Date.now() + BEGINS_WITHIN_MS };
+  /** An agent at work hears it when it comes to it, and the person has said it now. One at rest has it when it begins to work. */
+  private _tells(): void {
+    const { command = null, isHeard = false, isFirst = false } = this._gone ?? {};
+    if (command === null || !isHeard) return;
+    this._gone = null;
+    this._around.gave(command, isFirst);
   }
 
   private async _read(): Promise<void> {
