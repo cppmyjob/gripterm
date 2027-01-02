@@ -19,10 +19,9 @@ export class Remarks extends ByFile<RemarkedFile> {
     else this.keep({ path: file, remarks: left });
   }
 
-  /** They have left the line of an agent. Others about the same file may have come since. */
-  public drop({ path: file, ids }: SentRemarks): void {
+  /** They have left the line of an agent. Others about the same file may have come since, and it may have another name by now. */
+  public drop({ ids }: SentRemarks): void {
     for (const id of ids) this._gone.add(id);
-    const kept = this.of(file);
-    if (kept !== undefined) this.become(kept);
+    for (const one of this.all) if (one.remarks.some(({ id }) => ids.includes(id))) this.become(one);
   }
 }

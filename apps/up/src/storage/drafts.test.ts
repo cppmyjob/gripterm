@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Draft } from '@gripterm/protocol';
@@ -38,12 +38,21 @@ it('one that cannot be read is put aside and told, and costs no other one', () =
 });
 
 it('a disk that refuses costs only what a fall would cost, and that is said once', () => {
-  // A folder has the place of the file.
-  open().keep(draft('a.ts', 'one'));
-  const [name = ''] = names();
-  rmSync(path.join(folder, 'drafts', name));
-  mkdirSync(path.join(folder, 'drafts', name));
   const now = open();
+  // A file has the place of the folder.
+  writeFileSync(path.join(folder, 'drafts'), '');
   for (const text of ['two', 'three']) now.keep(draft('a.ts', text));
-  expect([now.all.map(({ text }) => text), complaints]).toStrictEqual([['three'], [expect.stringMatching(/^What is written into a file and not saved is not on the disk, and would be lost with the program: /u)]]);
+  expect([now.all.map(({ text }) => text), complaints.splice(0)]).toStrictEqual([['three'], [expect.stringMatching(/^What is written into a file and not saved is not on the disk, and would be lost with the program: /u)]]);
+  rmSync(path.join(folder, 'drafts'));
+  // Nobody can open one at the start. It is missing, and the person hears it. Nothing is written over it: it is put aside when there is something new.
+  for (const [way, text] of [['a.ts', 'one'], ['b.ts', 'two']] as const) open().keep(draft(way, text));
+  const name = names().find((one) => readFileSync(path.join(folder, 'drafts', one), 'utf8').includes('"one"')) ?? '';
+  // A folder has its place, and nobody reads that.
+  rmSync(path.join(folder, 'drafts', name));
+  mkdirSync(path.join(folder, 'drafts', name, 'kept'), { recursive: true });
+  const then = open();
+  expect([then.all.map(({ text }) => text), complaints.splice(0)]).toStrictEqual([['two'], [expect.stringMatching(/^What was written into a file and not saved cannot be opened now, so it is missing\. It was left as it is: .*json/u)]]);
+  for (const text of ['new', 'newer']) then.keep(draft('a.ts', text));
+  expect([open().all.map(({ text }) => text).toSorted(), complaints]).toStrictEqual([['newer', 'two'], [expect.stringMatching(/^There is something new in the place of it\. What was there before was put aside: .*unreadable/u)]]);
+  expect(names().filter((one) => one.includes('unreadable')).map((one) => existsSync(path.join(folder, 'drafts', one, 'kept')))).toStrictEqual([true]);
 });

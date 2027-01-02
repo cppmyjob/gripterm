@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import type { shape } from '@gripterm/protocol';
-import { readKept, writeWhole } from './whole-file';
+import { patiently, readKept, unreadable, writeWhole } from './whole-file';
 
 /** Windows does not tell large letters from small ones in a path. */
 const keyOf = (file: string): string => file.toLowerCase();
@@ -28,6 +28,8 @@ interface How<Thing> {
 export class ByFile<Thing extends { readonly path: string }> {
   private readonly _how: How<Thing>;
   private readonly _all: Map<string, Thing>;
+  /** Those that nobody could open. They are on the disk still, and nobody knows what they are about. */
+  private readonly _closed = new Set<string>();
   private _isSaid = false;
 
   constructor(how: How<Thing>) {
@@ -46,7 +48,10 @@ export class ByFile<Thing extends { readonly path: string }> {
   public keep(thing: Thing): void {
     const key = keyOf(thing.path);
     this._all.set(key, thing);
-    this._onDisk(() => { writeWhole(path.join(this._how.folder, nameOf(key)), JSON.stringify(thing), { atOnce: true }); });
+    this._onDisk(() => {
+      if (this._closed.has(nameOf(key))) this._putAside(nameOf(key));
+      writeWhole(path.join(this._how.folder, nameOf(key)), JSON.stringify(thing), { atOnce: true });
+    });
   }
 
   public forget(file: string): void {
@@ -58,19 +63,32 @@ export class ByFile<Thing extends { readonly path: string }> {
     const { folder, complain, words } = this._how;
     if (!existsSync(folder)) return [];
     return readdirSync(folder).filter((name) => IS_ONE.test(name)).flatMap((name) => {
-      const { kept, putAside } = this._readOne(path.join(folder, name));
+      const { kept, putAside } = this._readOne(name);
       if (putAside !== null) complain(`${words.unread} could not be read. It was put aside: ${putAside}`);
       return kept === null ? [] : [kept];
     });
   }
 
-  private _readOne(file: string): ReturnType<typeof readKept<Thing>> {
+  private _readOne(name: string): ReturnType<typeof readKept<Thing>> {
+    const { folder, isOne, complain, words } = this._how;
     try {
-      return readKept(file, this._how.isOne, Date.now());
+      return patiently(() => readKept(path.join(folder, name), isOne, Date.now()));
     } catch {
-      // Somebody holds it, and it stays where it is.
+      this._closed.add(name);
+      complain(`${words.unread} cannot be opened now, so it is missing. It was left as it is: ${path.join(folder, name)}`);
       return { kept: null, putAside: null };
     }
+  }
+
+  /** Something new comes into its place, and nobody has seen what was there. */
+  private _putAside(name: string): void {
+    const file = path.join(this._how.folder, name);
+    const aside = unreadable(file, Date.now());
+    if (existsSync(file)) {
+      renameSync(file, aside);
+      this._how.complain(`There is something new in the place of it. What was there before was put aside: ${aside}`);
+    }
+    this._closed.delete(name);
   }
 
   /** A disk that refuses must not cost more than what is on it. */

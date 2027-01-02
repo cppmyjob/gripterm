@@ -40,6 +40,15 @@ it('those that an agent has go, and no others about the same file: some may have
   expect([open().all, names()]).toStrictEqual([[], []]);
 });
 
+it('those that an agent has go also when their file has got another name since they were sent', () => {
+  const now = open();
+  now.become(inPlan(about(1), about(2)));
+  now.become(inPlan());
+  now.become({ path: 'C:\\shop\\coupons.md', remarks: [about(1), about(2), about(3)] });
+  now.drop({ path: PLAN, ids: [1, 2], words: '' });
+  expect(open().all).toStrictEqual([{ path: 'C:\\shop\\coupons.md', remarks: [about(3)] }]);
+});
+
 it('notes that nobody can read are put aside, and the person hears it', () => {
   open().become(inPlan(about(1)));
   writeFileSync(path.join(folder, 'remarks', names()[0] ?? ''), '{ half');

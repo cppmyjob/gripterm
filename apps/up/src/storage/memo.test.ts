@@ -28,6 +28,21 @@ it('what could not be written is tried again by itself, and nobody hears of a di
   expect(said).toStrictEqual([]);
 });
 
+it('whoever waits for that hears when it was written after all', () => {
+  const caughtUp = vi.fn<() => void>();
+  let isRefusing = true;
+  const memo = new Memo<string>('The list', { write: () => { if (isRefusing) throw new Error('EBUSY'); } }, () => undefined, caughtUp);
+  memo.write('one');
+  expect(memo.isLate).toBe(true);
+  seconds(5);
+  isRefusing = false;
+  expect(caughtUp).not.toHaveBeenCalled();
+  seconds(5);
+  expect([memo.isLate, caughtUp.mock.calls.length]).toStrictEqual([false, 1]);
+  memo.write('two');
+  expect(caughtUp).toHaveBeenCalledOnce();
+});
+
 it('after a minute the person hears why, and only once, also when something new comes in between', () => {
   const { memo, said, refuses } = disk();
   refuses(true);

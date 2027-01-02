@@ -35,10 +35,19 @@ export class KeptDesk {
     if (tasksAside !== null) complain(`What lay on the board for later could not be read. It was put aside: ${tasksAside}`);
     [this.desk, this.running] = [desk, running];
     this._done = new DoneFiles({ folder, at: (number) => ({ machine: desk.machine.id, number }), journal: (line) => { journal.write(line); }, complain });
-    const memos = { done: new Memo('What is done', this._done, complain), list: new Memo('The list of terminals', list, complain), tasks: new Memo('What lies on the board for later', tasks, complain) };
-    // First what has gone from the board, and then the board without it; and who has begun is there before the work is gone that it has begun with. So nothing is lost when the power fails between two of them.
-    this._settled = new Settled(desk, (next) => { memos.done.write(boardOf(next).done); memos.list.write(next); memos.tasks.write(next); });
-    this._memos = Object.values(memos);
+    let last = desk;
+    const byList = new Memo('The list of terminals', list, complain);
+    const writeList = (): void => { byList.write(this._withAll(last)); };
+    const byDone = new Memo('What is done', this._done, complain, writeList);
+    const byTasks = new Memo('What lies on the board for later', { write: (next: Desk): void => { if (byList.isLate) throw new Error('The list of terminals has to be there first.'); tasks.write(next); } }, complain);
+    // First what has gone from the board, and then the board without it; and who has begun is there before the work is gone that it has begun with. So nothing is lost when the power fails between two of them, or the disk does not take one.
+    this._settled = new Settled(desk, (next) => {
+      last = next;
+      byDone.write(boardOf(next).done);
+      writeList();
+      byTasks.write(next);
+    });
+    this._memos = [byDone, byList, byTasks];
   }
 
   public write(desk: Desk): void {
@@ -54,5 +63,11 @@ export class KeptDesk {
   public end(): void {
     this._settled.end();
     for (const memo of this._memos) memo.end();
+  }
+
+  /** What its month has not taken yet stands on the board still, for whoever reads that. */
+  private _withAll(desk: Desk): Desk {
+    const missing = this._done.lacks(boardOf(desk).done);
+    return missing.length === 0 ? desk : { ...desk, board: { ...boardOf(desk), closed: [...boardOf(desk).closed, ...missing.map(({ card }) => card)] } };
   }
 }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Address, Done, StageTime } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
 import { type KeptCard, cardAgain, cardAsKept, isCard } from './kept-board';
-import { writeWhole } from './whole-file';
+import { patiently, writeWhole } from './whole-file';
 
 const { record, text, count, listOf } = shape;
 
@@ -73,6 +73,11 @@ export class DoneFiles {
     this._last = done;
   }
 
+  /** Those of them that the disk has not taken yet. */
+  public lacks(done: readonly Done[]): readonly Done[] {
+    return done.filter((one) => !this._kept.has(numberOf(one)));
+  }
+
   private _fileOf(month: string): string {
     return path.join(this._folder, `${month}.jsonl`);
   }
@@ -97,7 +102,7 @@ export class DoneFiles {
   }
 
   private _linesOf(month: string): readonly string[] {
-    return readFileSync(this._fileOf(month), 'utf8').split('\n').filter((line) => line.trim() !== '');
+    return patiently(() => readFileSync(this._fileOf(month), 'utf8')).split('\n').filter((line) => line.trim() !== '');
   }
 
   private _erase(month: string, numbers: ReadonlySet<number>): void {
