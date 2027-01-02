@@ -71,7 +71,17 @@ export function markedIn(document: HTMLElement, text: string): OnTheScreen | nul
   before.setStartBefore(pieces[0] ?? document);
   before.setEnd(range.startContainer, range.startOffset);
   const skips = timesBefore(textOf(signsIn(pieces)), dense(quote), dense(before.toString()).length);
-  return { marked: { from, to, lines: all.slice(from - 1, to), quote, skips }, beside: [...range.getClientRects()].at(-1) ?? range.getBoundingClientRect() };
+  const beside = [...range.getClientRects()].at(-1) ?? range.getBoundingClientRect();
+  return { marked: { from, to, lines: all.slice(from - 1, to), quote, skips }, beside, free: endOfTheRow(range, pieces.at(-1) ?? document, beside) };
+}
+
+/** Where the last word of the row stands in which something ends. */
+function endOfTheRow({ endContainer, endOffset }: Range, piece: Element, { top, bottom, right }: DOMRect): number {
+  const rest = piece.ownerDocument.createRange();
+  rest.setStart(endContainer, endOffset);
+  rest.setEndAfter(piece.lastChild ?? piece);
+  const isInIt = (one: DOMRect): boolean => one.top < bottom && one.bottom > top;
+  return Math.max(right, ...[...rest.getClientRects()].filter(isInIt).map((one) => one.right));
 }
 
 /** Where one of them lies in the document that is drawn there. */

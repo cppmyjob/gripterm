@@ -49,6 +49,8 @@ const ON_THE_NAME = { x: 10, y: 8 };
 const LIFTED = { x: 26, y: 18 };
 const FROM_THE_END = { x: 20, y: 8 };
 const BEFORE = { x: 14, y: -4 };
+/** So often a person looks where it would go. Where it stands already nobody shows them anything. */
+const LOOKS = 5;
 /** Where a carried card is let go: at the end of a stage, before another card, or nowhere yet. */
 interface How { readonly before?: number; readonly holds?: boolean }
 
@@ -108,9 +110,13 @@ export class BoardHands {
     await mouse.move(from.x + ON_THE_NAME.x, from.y + ON_THE_NAME.y);
     await mouse.down();
     await mouse.move(from.x + LIFTED.x, from.y + LIFTED.y, { steps: 3 });
-    const to = await this.box(before === undefined ? cellOf(where) : CARD(before));
-    if (before === undefined) await mouse.move(to.x + to.width - FROM_THE_END.x, to.y + to.height - FROM_THE_END.y, { steps: 6 });
-    else await mouse.move(to.x + BEFORE.x, to.y + to.height / 2 + BEFORE.y, { steps: 6 });
+    // The rows move when the card has left its own, and a slow computer draws that later. A person goes after them, and lets go where they see that it would go.
+    for (let look = 0; look < LOOKS; look += 1) {
+      const to = await this.box(before === undefined ? cellOf(where) : CARD(before));
+      if (before === undefined) await mouse.move(to.x + to.width - FROM_THE_END.x, to.y + to.height - FROM_THE_END.y, { steps: 6 });
+      else await mouse.move(to.x + BEFORE.x, to.y + to.height / 2 + BEFORE.y, { steps: 6 });
+      if (await page.locator(`${cellOf(where)}.hot`).count() > 0) break;
+    }
     if (!holds) await mouse.up();
   }
 

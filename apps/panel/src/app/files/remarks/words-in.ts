@@ -6,6 +6,8 @@ export type Marked = Pick<Remark, 'from' | 'lines' | 'quote' | 'skips' | 'to'>;
 export interface OnTheScreen {
   readonly marked: Marked;
   readonly beside: DOMRect;
+  /** In that row nothing is written any more from here on. */
+  readonly free: number;
 }
 
 /** Without any blanks. In a document the same words stand in other rows than in its file, and between two pieces of it there is nothing at all. */

@@ -7,6 +7,7 @@ import { ALT, find, key, lay, openPage, page, press, program, root } from '../..
 import { terminal } from '../../testing/pretend-connection';
 import { resizeWindow } from '../../testing/browser-parts';
 import { FILE, PLAN, about, mark, noted, openPlan, say, settled } from '../../testing/remarks';
+import { markedIn } from './in-a-document';
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'Date'] });
@@ -107,6 +108,15 @@ describe('something to say about a place in a document', () => {
     expect([text('.notice'), isThere('g-remark-box')]).toStrictEqual(['Mark the place in the file first. Then you can note something about it.', false]);
     await key('Escape');
     expect([inTheTerminal(), (await key('KeyC', ALT)).defaultPrevented && isThere('g-remark-box')]).toStrictEqual([true, false]);
+  });
+
+  it('has its button behind the last word of the row that is marked, and not over what stands there', async () => {
+    await openPlan();
+    // The marked words themselves, and behind them the rest of their row and the next one.
+    vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(function rowsOf(this: Range) { return (String(this) === 'comes from' ? [new DOMRect(10, 20, 60, 18)] : [new DOMRect(70, 20, 90, 18), new DOMRect(0, 40, 300, 18)]) as unknown as DOMRectList; });
+    await mark('comes from');
+    const { beside, free } = markedIn(find('g-document'), PLAN.join('\n')) ?? { beside: new DOMRect(), free: 0 };
+    expect([beside.left, beside.top, free]).toStrictEqual([10, 20, 160]);
   });
 
   it('has an end: nobody finds their way among more than fifty', async () => {

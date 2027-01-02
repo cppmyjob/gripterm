@@ -7,6 +7,7 @@ import { ALT, find, key, lay, openPage, page, program, root } from '../../testin
 import { terminal } from '../../testing/pretend-connection';
 import { about, say, settled } from '../../testing/remarks';
 import { Sheets } from '../sheets';
+import { markedOn } from './in-the-editor';
 
 const CODE = ['const sum = 1;', '', 'return sum - sum;', ''];
 const FILE = at('a.ts');
@@ -94,4 +95,21 @@ describe('notes in a text', () => {
     await key('KeyC', ALT);
     expect([drawn(), root().querySelector('g-noting > *'), root().querySelector('.noted, .notice')]).toStrictEqual([[[], []], null, null]);
   });
+});
+
+it('the button for it stands behind the last row of what is marked, and what is written lies below that row, where it begins', () => {
+  const place = document.body.appendChild(document.createElement('div'));
+  const alone = new EditorView({ doc: CODE.join('\n'), parent: place });
+  // Each row is as high as twenty points, and each sign ten points wide.
+  vi.spyOn(alone, 'coordsAtPos').mockImplementation((sign) => { const { number, from } = alone.state.doc.lineAt(sign); return new DOMRect((sign - from) * 10, (number - 1) * 20, 0, 18); });
+  alone.focus();
+  const where = (from: number, to: number): unknown => {
+    alone.dispatch({ selection: { anchor: from, head: to } });
+    const { beside, free } = markedOn(alone) ?? { beside: new DOMRect(), free: 0 };
+    return [beside.left, beside.top, beside.height, free];
+  };
+  const end = CODE.join('\n').indexOf('return') + 'return'.length;
+  expect([where(6, 9), where(6, end)]).toStrictEqual([[60, 0, 18, 140], [0, 40, 18, 170]]);
+  alone.destroy();
+  place.remove();
 });

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, ElementRef, afterRenderEffect, inject, signal } from '@angular/core';
-import { layBeside } from '../../look/lay-beside';
+import { layBehind, layBeside } from '../../look/lay-beside';
 import { Keys } from '../../look/this-system';
 import { Sizes } from '../../settings/sizes';
 import { isFirst } from '../../terminals/presses';
@@ -35,8 +35,11 @@ export class Noting {
   constructor() {
     const [sizes, gone] = [inject(Sizes), new AbortController()];
     afterRenderEffect(() => {
-      const [marked, button] = [this.marked(), this._button()];
-      if (button !== null && marked !== null) layBeside(button, marked.beside, sizes.scale());
+      const [marked, button, text] = [this.marked(), this._button(), this._text()];
+      if (button === null || marked === null || text === undefined) return;
+      const { beside, free } = marked;
+      // Below the words it would lie on the next row, and take the press of somebody who goes on there.
+      if (!layBehind(button, { row: beside, free, end: text.right, scale: sizes.scale() })) layBeside(button, beside, sizes.scale());
     });
     // Before anybody else hears of it, also of a part that is scrolled: such an event goes no further up.
     const hear = <Kind extends keyof DocumentEventMap>(kind: Kind, heard: (event: DocumentEventMap[Kind]) => void): void => { this._document.addEventListener(kind, heard, { capture: true, signal: gone.signal }); };
@@ -69,7 +72,12 @@ export class Noting {
 
   /** It may have been scrolled away, and there is something else. */
   private _isInSight({ beside }: OnTheScreen): boolean {
-    const text = this._document.activeElement?.closest('g-document, g-editor')?.getBoundingClientRect();
+    const text = this._text();
     return text !== undefined && beside.bottom >= text.top && beside.top <= text.bottom;
+  }
+
+  /** The window of the text the keyboard is in. */
+  private _text(): DOMRect | undefined {
+    return this._document.activeElement?.closest('g-document, g-editor')?.getBoundingClientRect();
   }
 }

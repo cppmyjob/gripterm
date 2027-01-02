@@ -1,4 +1,4 @@
-import { type EditorState, type Extension, type Range, RangeSet, StateEffect, StateField, type Text } from '@codemirror/state';
+import { EditorSelection, type EditorState, type Extension, type Range, RangeSet, StateEffect, StateField, type Text } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter } from '@codemirror/view';
 import type { Lying } from '@gripterm/core';
 import type { Placed } from './remarks';
@@ -83,6 +83,15 @@ export function remarked(begins: readonly Placed[], looks: (id: number, beside: 
   })];
 }
 
+/** Where this ends on the screen. */
+function placeOf(view: EditorView, from: number, to: number): Pick<OnTheScreen, 'beside' | 'free'> {
+  const [begin, end, text] = [view.coordsAtPos(from), view.coordsAtPos(to, -1), view.contentDOM.getBoundingClientRect()];
+  if (end === null) return { beside: text, free: text.right };
+  const row = view.coordsAtPos(view.moveToLineBoundary(EditorSelection.cursor(to, -1), true).head, -1);
+  // In the last row of it: from where it begins there.
+  return { beside: new DOMRect(begin?.top === end.top ? begin.left : text.left, end.top, 0, end.bottom - end.top), free: row?.right ?? end.right };
+}
+
 /** What is marked in the editor; null when that is nothing, or when the person writes somewhere else. */
 export function markedOn(view: EditorView): OnTheScreen | null {
   const { doc, selection: { main } } = view.state;
@@ -91,9 +100,6 @@ export function markedOn(view: EditorView): OnTheScreen | null {
   if (quote === '' || !view.hasFocus) return null;
   const at = main.from + chosen.indexOf(quote);
   const [first, last] = [doc.lineAt(at), doc.lineAt(at + quote.length)];
-  const [begin, end, box] = [view.coordsAtPos(at), view.coordsAtPos(at + quote.length, -1), view.contentDOM.getBoundingClientRect()];
-  // Below the last row of it: from where it begins there.
-  const beside = end === null ? box : new DOMRect(begin?.top === end.top ? begin.left : box.left, end.top, 0, end.bottom - end.top);
-  const [text, before] = [doc.sliceString(first.from, last.to), doc.sliceString(first.from, at)].map(dense);
-  return { marked: { from: first.number, to: last.number, lines: doc.sliceString(first.from, last.to).split('\n'), quote, skips: timesBefore(text ?? '', dense(quote), before?.length ?? 0) }, beside };
+  const [text, before] = [doc.sliceString(first.from, last.to), doc.sliceString(first.from, at)];
+  return { marked: { from: first.number, to: last.number, lines: text.split('\n'), quote, skips: timesBefore(dense(text), dense(quote), dense(before).length) }, ...placeOf(view, at, at + quote.length) };
 }
