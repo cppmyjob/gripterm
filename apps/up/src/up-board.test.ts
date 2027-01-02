@@ -166,6 +166,8 @@ it('what the person calls done goes from the board into the list of its workflow
   const month = inData('done', `${new Date().toISOString().slice(0, 7)}.jsonl`);
   const first = start();
   const { page, terminal } = await withOneTerminal();
+  // Nobody gets the number of what was done, also when the list of terminals begins anew.
+  expect(terminal.number).toBe(901);
   const does = async (on: TestPage, deed: Parameters<TestPage['ask']>[0]): Promise<unknown> => { const { refused, opened } = await on.ask(deed); return refused ?? opened?.number ?? null; };
   const count = (on: TestPage): number | undefined => board(on)?.lanes[0]?.done;
   const list = async (on: TestPage, behind: number | null): Promise<unknown> => { const { told } = await on.question({ kind: 'done', workflow: 'shop', behind }); return told?.kind === 'done' ? [told.done.map(({ name, stages }) => [name, stages]), told.isMore] : null; };
@@ -174,9 +176,9 @@ it('what the person calls done goes from the board into the list of its workflow
   await expect.poll(() => states(page), SOON).toStrictEqual(['working']);
   expect([await does(page, { kind: 'place', terminal, at: { workflow: 'shop', stage: 'code' } }), await does(page, { kind: 'close', terminal }), await does(page, { kind: 'is-done', terminal })]).toStrictEqual([null, null, null]);
   await expect.poll(() => [cards(page), count(page)], SOON).toStrictEqual(['', 1]);
-  expect([await list(page, null), await list(page, 1)]).toStrictEqual([[[['task', []]], true], [[['the first one', LONG_AGO.stages]], false]]);
+  expect([await list(page, null), await list(page, terminal.number)]).toStrictEqual([[[['task', []]], true], [[['the first one', LONG_AGO.stages]], false]]);
   expect([await does(page, { kind: 'undo' }), readFileSync(month, 'utf8')]).toStrictEqual([null, '']);
-  expect([await does(page, { kind: 'is-done', terminal }), JSON.parse(readFileSync(month, 'utf8'))]).toMatchObject([null, { number: 1, name: 'task', stages: [] }]);
+  expect([await does(page, { kind: 'is-done', terminal }), JSON.parse(readFileSync(month, 'utf8'))]).toMatchObject([null, { number: terminal.number, name: 'task', stages: [] }]);
   windows[0]?.end(0);
   await first;
 
@@ -186,8 +188,8 @@ it('what the person calls done goes from the board into the list of its workflow
   await expect.poll(() => count(again), SOON).toBe(1);
   expect([await does(again, { kind: 'drop-done', terminal: { ...terminal, number: 900 } }), readFileSync(inData('done', '2020-05.jsonl'), 'utf8')]).toStrictEqual([null, 'something else\n']);
   expect(readFileSync(inData('log.txt'), 'utf8')).toContain('1 of 2 lines of what was done in 2020-05 cannot be read');
-  expect(await does(again, { kind: 'open-again', terminal })).toBe(2);
-  await expect.poll(() => [cards(again), count(again), readFileSync(month, 'utf8')], SOON).toStrictEqual(['2 code', undefined, '']);
+  expect(await does(again, { kind: 'open-again', terminal })).toBe(902);
+  await expect.poll(() => [cards(again), count(again), readFileSync(month, 'utf8')], SOON).toStrictEqual(['902 code', undefined, '']);
 });
 
 it('a piece of work for later lies on the board without a terminal, also the next time. Its agent begins with what was written then, and when it is closed the card stays', async () => {

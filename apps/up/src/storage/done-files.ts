@@ -35,6 +35,8 @@ interface Around {
   readonly at: (number: number) => Address;
   /** For the log of the program. */
   readonly journal: (line: string) => void;
+  /** For the person. Left out where it is enough that the log says it. */
+  readonly complain?: (words: string) => void;
 }
 
 /**
@@ -76,11 +78,22 @@ export class DoneFiles {
   }
 
   private _readOne(month: string): readonly Done[] {
-    const lines = this._linesOf(month);
+    const lines = this._heldOrLines(month);
     const all = lines.map(parsed).filter(isKept).map(({ doneAt, stages, ...card }): Done => ({ card: cardAgain(card, this._around.at), at: doneAt, stages }));
     if (all.length < lines.length) this._around.journal(`${lines.length - all.length} of ${lines.length} lines of what was done in ${month} cannot be read`);
     for (const one of all) this._kept.set(numberOf(one), one);
     return all;
+  }
+
+  /** Somebody may hold the file just now. That costs this month for this once, and neither the others nor the whole program: what was not read is not known here, and so it is never taken for something that has gone. */
+  private _heldOrLines(month: string): readonly string[] {
+    try {
+      return this._linesOf(month);
+    } catch (error) {
+      const { complain, journal } = this._around;
+      (complain ?? journal)(`What was done in ${month} cannot be read now, so it is missing in the list. It was left as it is: ${String(error)}`);
+      return [];
+    }
   }
 
   private _linesOf(month: string): readonly string[] {

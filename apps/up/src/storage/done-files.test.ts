@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Done } from '@gripterm/core';
@@ -7,10 +7,11 @@ import { DoneFiles } from './done-files';
 
 let folder = '';
 let journal: string[] = [];
-beforeEach(() => { [folder, journal] = [mkdtempSync(path.join(tmpdir(), 'gripterm-done-')), []]; });
+let said: string[] = [];
+beforeEach(() => { [folder, journal, said] = [mkdtempSync(path.join(tmpdir(), 'gripterm-done-')), [], []]; });
 afterEach(() => { rmSync(folder, { recursive: true, force: true }); });
 
-const open = (): DoneFiles => new DoneFiles({ folder, at: (number) => ({ machine: 'home', number }), journal: (line) => { journal.push(line); } });
+const open = (): DoneFiles => new DoneFiles({ folder, at: (number) => ({ machine: 'home', number }), journal: (line) => { journal.push(line); }, complain: (words) => { said.push(words); } });
 const inDone = (...parts: readonly string[]): string => path.join(folder, 'done', ...parts);
 const lines = (month: string): readonly string[] => readFileSync(inDone(`${month}.jsonl`), 'utf8').split('\n').filter((line) => line !== '');
 const numbers = (month: string): readonly unknown[] => lines(month).map((line) => (line.endsWith('}') ? (JSON.parse(line) as { readonly number: number }).number : line));
@@ -55,6 +56,18 @@ describe('what is done', () => {
     files.write(all);
     files.write([...all]);
     expect([numbers('2026-12'), numbers('2027-01')]).toStrictEqual([[1], [2]]);
+  });
+
+  it('a month that nobody can open now costs only itself. It is left as it is, and so are the others', () => {
+    open().write([OLD, LAST_YEAR, TODAY]);
+    // Nobody reads a folder like a file, whatever it is called.
+    rmSync(inDone('2026-12.jsonl'));
+    mkdirSync(inDone('2026-12.jsonl', 'kept'), { recursive: true });
+    const files = open();
+    const all = files.read();
+    expect([all, said.map((words) => words.replace(/: .*/u, ''))]).toStrictEqual([[OLD, TODAY], ['What was done in 2026-12 cannot be read now, so it is missing in the list. It was left as it is']]);
+    files.write([...all, entry(4, '2027-01-02')]);
+    expect([numbers('2026-11'), existsSync(inDone('2026-12.jsonl', 'kept')), numbers('2027-01')]).toStrictEqual([[7], true, [2, 4]]);
   });
 
   it('is written anew when something more is known about it', () => {

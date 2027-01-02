@@ -95,5 +95,8 @@ describe('what is in the list', () => {
     const entry = (number: number): Done => ({ card: { address: at(number), name: `old ${number}`, agent: 'first', folder: '/work', conversation: null, stands: { at: spot('pr') }, closedAt: 5 }, at: 9, stages: [] });
     const all = withDoneBefore(DONE, [entry(7), entry(1), entry(2)]);
     expect([listed(all), boardOf(all).done[1]?.card.name, withDoneBefore(all, [entry(7)])]).toStrictEqual([[7, 1], 'SHOP-1', all]);
+    // The list of terminals was lost, and begins anew with the first number. None of these may have to go for one that is opened now.
+    const anew = withDoneBefore({ ...deskOf(), nextNumber: 1 }, [entry(7), entry(3)]);
+    expect([listed(anew), anew.nextNumber, withDoneBefore(deskOf(), [entry(7)]).nextNumber]).toStrictEqual([[7, 3], 8, 10]);
   });
 });

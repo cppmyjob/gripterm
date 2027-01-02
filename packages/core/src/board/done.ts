@@ -21,12 +21,14 @@ export function withoutThoseBack(desk: Desk): Desk {
   return left.length === all.length ? desk : withDone(desk, left);
 }
 
-/** These were read from the disk. */
+/** These were read from the disk. Nobody who comes gets the number of one of them, also when the list of terminals was lost and begins anew: it would take that one out of here. */
 export function withDoneBefore(desk: Desk, read: readonly Done[]): Desk {
   const { done: all } = boardOf(desk);
   const known = new Set(all.map(numberOf));
   const more = read.filter((one) => !known.has(numberOf(one)));
-  return more.length === 0 ? desk : withoutThoseBack(withDone(desk, [...more, ...all]));
+  if (more.length === 0) return desk;
+  const nextNumber = more.reduce((next, one) => Math.max(next, numberOf(one) + 1), desk.nextNumber);
+  return withoutThoseBack(withDone({ ...desk, nextNumber }, [...more, ...all]));
 }
 
 /** How long it was where. It was under way until its terminal was closed, or until the person has done something with its card after that: how long that has waited for them to call it done is no part of it. */

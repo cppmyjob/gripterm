@@ -34,7 +34,7 @@ export class KeptDesk {
     const { desk, putAside: tasksAside } = tasks.addTo(left, now);
     if (tasksAside !== null) complain(`What lay on the board for later could not be read. It was put aside: ${tasksAside}`);
     [this.desk, this.running] = [desk, running];
-    this._done = new DoneFiles({ folder, at: (number) => ({ machine: desk.machine.id, number }), journal: (line) => { journal.write(line); } });
+    this._done = new DoneFiles({ folder, at: (number) => ({ machine: desk.machine.id, number }), journal: (line) => { journal.write(line); }, complain });
     const memos = { done: new Memo('What is done', this._done, complain), list: new Memo('The list of terminals', list, complain), tasks: new Memo('What lies on the board for later', tasks, complain) };
     // First what has gone from the board, and then the board without it; and who has begun is there before the work is gone that it has begun with. So nothing is lost when the power fails between two of them.
     this._settled = new Settled(desk, (next) => { memos.done.write(boardOf(next).done); memos.list.write(next); memos.tasks.write(next); });
