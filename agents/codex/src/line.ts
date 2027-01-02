@@ -31,3 +31,34 @@ export const UNKNOWN = {
   keys: '\u0001 ',
   isText: (seen: Seen): boolean => /^\s{2}\S/u.test(behindTheSign(seen) ?? ''),
 };
+
+/** In the place of a long text stands how many signs it has. Behind the next one of that length it says which one it is. */
+const PASTED = /\[Pasted Content (\d+) chars\](?: #\d+)?/u;
+const isBlank = (sign: string | undefined): boolean => sign !== undefined && plain(sign) === '';
+
+/** Where the text goes on behind these words; null when it does not begin with them. The words are broken into rows, so blanks are not compared. */
+function behind(words: string, text: readonly string[]): number | null {
+  let at = 0;
+  for (const sign of plain(words)) {
+    while (isBlank(text[at])) at += 1;
+    if (text[at] !== sign) return null;
+    at += 1;
+  }
+  return at;
+}
+
+/** The line has all of this text in it, and nothing else. */
+function hasAll(line: string, text: readonly string[]): boolean {
+  const pasted = PASTED.exec(line);
+  const at = behind(line.slice(0, pasted?.index), text);
+  const rest = at === null ? null : text.slice(at);
+  if (rest === null || pasted === null) return rest?.every(isBlank) === true;
+  const [whole, count] = pasted;
+  const next = line.slice(pasted.index + whole.length);
+  // A blank between the two belongs to the one or to the other.
+  const blanks = rest.findIndex((sign) => !isBlank(sign));
+  return Array.from({ length: Math.max(0, blanks) + 1 }, (_blank, skip) => skip + Number(count)).some((end) => end <= rest.length && hasAll(next, rest.slice(end)));
+}
+
+/** What comes quickly it takes for a paste. When it has to wait in between, the first words are there as they are, and only for the rest stands how long that is. */
+export const holds = (line: string, text: string): boolean => hasAll(line, Array.from(text));

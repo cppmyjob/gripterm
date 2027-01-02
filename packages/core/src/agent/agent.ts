@@ -182,6 +182,8 @@ export interface Agent {
   readonly refuses?: (seen: Seen) => readonly string[];
   /** How the last words of the person begin that stand in its conversation on the screen; null when none do. Left out when its line has all of a command when it is sent, also of one that was chosen from a list. */
   readonly sent?: (seen: Seen) => string | null;
+  /** All of this long text stands in the line, although its program shows there only how long it is. Left out by one that always shows all of it. */
+  readonly holds?: (line: string, text: string) => boolean;
   /** The keys that send what stands in that line. The first one is Enter. */
   readonly sends: readonly string[];
   /** The keys that empty that line, or take a part of it away. Left out when there are none. */

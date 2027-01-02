@@ -25,7 +25,8 @@ describe('what a person types on its way into the console of Windows', () => {
   });
 
   it('of a text that is pasted all signs go as keys, and what stands around it does not', () => {
-    expect(new Keys().from('\u001B[200~a[1]\r\n\u001B[201~')).toBe(`\u001B[200~a${key(0x5B)}1${key(0x5D)}\r\n\u001B[201~`);
+    const row = '\u001B[74;36;10;1;8;1_\u001B[74;36;10;0;8;1_';
+    expect(new Keys().from('\u001B[200~a[1]\r\nb\rc\n\u001B[201~\r')).toBe(`\u001B[200~a${key(0x5B)}1${key(0x5D)}${row}b${row}c${row}\u001B[201~\r`);
   });
 
   it('after such a sign Escape goes as a key too: the console would wait for what comes after it, and nobody could stop an agent', () => {

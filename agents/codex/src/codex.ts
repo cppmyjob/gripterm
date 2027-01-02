@@ -3,7 +3,7 @@ import { type Agent, wayTo } from '@gripterm/core';
 import { Called } from './called';
 import { bornAt, homeOf, wholeId } from './conversation-file';
 import { GUARDED, door } from './door';
-import { UNKNOWN, lineOnScreen, sentOnScreen } from './line';
+import { UNKNOWN, holds, lineOnScreen, sentOnScreen } from './line';
 import { models } from './models';
 import { saidOnScreen } from './said';
 import { threads } from './threads';
@@ -51,6 +51,7 @@ export const codex: Agent = {
   door,
   line: lineOnScreen,
   sent: sentOnScreen,
+  holds,
   unknown: UNKNOWN,
   said: saidOnScreen,
   // With Tab it waits until the turn that is under way is over.

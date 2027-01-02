@@ -4,7 +4,7 @@ import { fileOf } from './conversation-file';
 import { followWith } from './follow';
 import { GUARDED, door } from './door';
 import { homeOf } from './home';
-import { lineOnScreen } from './line';
+import { holds, lineOnScreen } from './line';
 import { saidOnScreen, sentOnScreen, unknownOnScreen } from './said';
 import { LISTING, WITH_THE_VIEW, readListing } from './listing';
 import { models } from './models';
@@ -77,6 +77,7 @@ export const claudeCode: Agent = {
   said: saidOnScreen,
   refuses: unknownOnScreen,
   sent: sentOnScreen,
+  holds,
   sends: ['\r'],
   clears: '\u0015',
   earlier: async ({ folder, env }, most) => await ownList(folder, env, most),

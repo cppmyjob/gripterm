@@ -48,4 +48,15 @@ describe('the line where one writes to Codex', () => {
   it('is not there before the cursor has come to it', () => {
     expect(seen(0, '', '\u203A ~Explain this codebase~')).toBeNull();
   });
+
+  it.each<[string, string, boolean]>([
+    ['whole', '[Pasted Content 1506 chars]', true], ['and that is not the first one of this length', '[Pasted Content 1506 chars] #2', true], ['in two pieces', '[Pasted Content 1000 chars][Pasted Content 506 chars]', true],
+    ['behind its first words, in the middle of one', 'First wor[Pasted Content 1497 chars]', true], ['behind a blank that belongs to the rest', 'First word[Pasted Content 1496 chars]', true], ['behind one that does not', 'First\n  word [Pasted Content 1495 chars]', true],
+    ['with more words behind it', '[Pasted Content 1000 chars] word[Pasted Content 1 chars]', false], ['only half', '[Pasted Content 1000 chars]', false], ['only its first words', 'First word', false],
+    ['with something else before it', 'And [Pasted Content 1506 chars]', false], ['and it is longer than that', '[Pasted Content 1507 chars]', false],
+  ])('shows of a long text how many signs it has: it is there %s', (_how, line, isThere) => {
+    // A sign of two halves is one.
+    const PAGE = `First ${'word '.repeat(299)}w\u{1F600}or\u{1F600}`;
+    expect([Array.from(PAGE).length, codex.holds?.(line, PAGE)]).toStrictEqual([1506, isThere]);
+  });
 });

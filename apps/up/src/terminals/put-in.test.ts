@@ -76,6 +76,22 @@ describe('words that are to be sent', () => {
   });
 });
 
+it('a text of many lines is sent when all of it is there. An agent that shows only how long it is says whether that is this one, and of half a text it says another length. A page has a minute', async () => {
+  const sends = async (text: string, seconds: number): Promise<unknown> => {
+    const did: string[] = [];
+    const now = { line: '' };
+    const agent: Pick<Agent, 'holds' | 'line'> = { line: () => now.line, holds: (seen, wanted) => seen === `[${wanted.length} signs]` };
+    const place = { look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), paste: () => { now.line = '[7 signs]'; setTimeout(() => { now.line = `[${text.length} signs]`; }, seconds * 1000); }, type: () => { did.push(`enter at ${now.line}`); now.line = ''; } };
+    const answer = new Lines().put('one', lineOf(place, agent), text, true);
+    await vi.advanceTimersByTimeAsync(seconds * 1000 - 100);
+    const tooEarly = [...did];
+    await vi.advanceTimersByTimeAsync(60_000);
+    return [tooEarly, did, await answer === null];
+  };
+  const page = 'a row\n'.repeat(1333);
+  expect([await sends('one\ntwo\nthree', 4), await sends(page, 55), await sends(page, 65)]).toStrictEqual([[[], ['enter at [13 signs]'], true], [[], ['enter at [7998 signs]'], true], [[], [], false]]);
+});
+
 describe('a command that the agent does not know', () => {
   const UNKNOWN: NonNullable<Agent['unknown']> = { isKeptBack: ({ rows }, text) => rows[0] === `unknown ${text}`, keys: 'home ', isText: ({ rows }) => rows[1]?.startsWith(' ') === true };
   /** It keeps every command back but one, and says so. */

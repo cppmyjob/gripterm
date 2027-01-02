@@ -11,3 +11,7 @@ export function lineOnScreen({ rows, written }: Seen): string | null {
   const to = rows.findIndex((row, place) => place > from && EDGE.test(row));
   return from === -1 || to === -1 ? null : written.slice(from, to).join('\n').replace(SIGN, '').trim();
 }
+
+/** Of a long text only this stands there: which one it is in this conversation, and how many rows come after the first. */
+const PASTED = /^\[Pasted text #\d+ \+(\d+) lines\]$/u;
+export const holds = (line: string, text: string): boolean => PASTED.exec(line)?.[1] === `${text.split('\n').length - 1}`;

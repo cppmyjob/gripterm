@@ -8,21 +8,26 @@ interface Line {
   readonly enter: () => void;
   /** Whether the agent has kept this back because it knows no such command, what makes a plain text of it, and whether it is one by now. Left out when it keeps nothing back. */
   readonly unknown?: { readonly isKept: (text: string) => Promise<boolean>; readonly asText: () => void; readonly isText: () => Promise<boolean> };
+  /** All of this long text stands there, although only its length is seen. Left out by an agent that shows all of it. */
+  readonly holds?: Agent['holds'];
 }
 
 /** The list may come from a newer program, with an agent that nobody knows here. */
-const NOBODY: Pick<Agent, 'line' | 'unknown'> = { line: () => null };
+const NOBODY: Pick<Agent, 'holds' | 'line' | 'unknown'> = { line: () => null };
 /** The line of this agent, as it stands on its screen. */
-export function lineOf(place: { readonly look: () => Promise<Seen>; readonly paste: (text: string) => void; readonly type: (keys: string) => void }, { line, unknown } = NOBODY): Line {
+export function lineOf(place: { readonly look: () => Promise<Seen>; readonly paste: (text: string) => void; readonly type: (keys: string) => void }, { line, unknown, holds } = NOBODY): Line {
   return {
     look: async () => line(await place.look()), paste: (text) => { place.paste(text); }, enter: () => { place.type('\r'); },
     ...(unknown === undefined ? {} : { unknown: { isKept: async (text) => unknown.isKeptBack(await place.look(), text), asText: () => { place.type(unknown.keys); }, isText: async () => unknown.isText(await place.look()) } }),
+    ...(holds === undefined ? {} : { holds }),
   };
 }
 
 const EVERY_MS = 50;
 /** One that has the computer for itself takes an eighth of a second. Beside many others at work it took more than six. */
 const WITHIN_MS = 20_000;
+/** A page takes one that reads it key by key seven seconds when the computer is free. */
+const FOR_EACH_SIGN_MS = 5;
 /** An agent that draws hides its line for a moment, and a slow computer made more than half a second of that. Only what is hidden for so long has given its place to a question. */
 const HIDDEN_FOR_MS = 3000;
 /** Of a long text a small terminal may show no more than the end. */
@@ -50,15 +55,15 @@ async function drawn({ look }: Line): Promise<string | null> {
 }
 
 /** What the first look finds out that finds anything; null when none of them does in all that time. */
-async function seenIn<Found>(line: Line, finds: (now: string | null) => Promise<Found | null>): Promise<Found | null> {
-  for (const began = Date.now(); Date.now() - began < WITHIN_MS;) {
+async function seenIn<Found>(line: Line, finds: (now: string | null) => Promise<Found | null>, withinMs = WITHIN_MS): Promise<Found | null> {
+  for (const began = Date.now(); Date.now() - began < withinMs;) {
     const found = await finds(await drawn(line));
     if (found !== null) return found;
     await pause(EVERY_MS);
   }
   return null;
 }
-const comesTo = async (line: Line, is: (now: string | null) => Promise<boolean> | boolean): Promise<boolean> => await seenIn(line, async (now) => (await is(now) ? true : null)) === true;
+const comesTo = async (line: Line, is: (now: string | null) => Promise<boolean> | boolean, withinMs = WITHIN_MS): Promise<boolean> => await seenIn(line, async (now) => (await is(now) ? true : null), withinMs) === true;
 
 /** What is typed faster than that is taken for one piece, and Enter in it begins a new line. */
 const BEFORE_ENTER_MS = 250;
@@ -89,8 +94,12 @@ async function leaves(line: Line, text: string): Promise<boolean> {
 /** Sends it only when it is seen there. A question that has come up meanwhile has taken its place, and nothing answers that. */
 async function sendIn(line: Line, before: string, text: string): Promise<string | null> {
   if (before !== '') return 'Something is begun in the line of the agent already. Send it or take it away in its terminal.';
+  const isThere = (now: string | null): boolean => shows(now, text) || (now !== null && line.holds?.(now, text) === true);
   line.paste(text);
-  if (!await comesTo(line, (now) => shows(now, text))) return 'Your words are not seen in the line of the agent, so they were not sent. Have a look at its terminal.';
+  const isSeen = await comesTo(line, isThere, WITHIN_MS + text.length * FOR_EACH_SIGN_MS);
+  // A page of them is taken apart for a moment longer than it takes to be seen.
+  if (isSeen && text.includes('\n')) await pause(BEFORE_ENTER_MS);
+  if (!isSeen || !isThere(await drawn(line))) return 'Your words are not seen in the line of the agent, so they were not sent. Have a look at its terminal.';
   line.enter();
   return await leaves(line, text) ? null : 'Your words stand in the line of the agent and have not left it. Have a look at its terminal.';
 }

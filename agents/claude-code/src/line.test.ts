@@ -27,4 +27,10 @@ describe('the line where one writes to Claude Code', () => {
   ])('is not there when %s', (_when, rows) => {
     expect(seen(...rows)).toBeNull();
   });
+
+  it('shows of a long text only how many rows come after its first one. It is all there when that are as many', () => {
+    const PAGE = Array.from({ length: 18 }, (_row, place) => `row ${place}`).join('\n');
+    const holds = (line: string): boolean | undefined => claudeCode.holds?.(line, PAGE);
+    expect(['[Pasted text #1 +17 lines]', '[Pasted text #12 +17 lines]', '[Pasted text #1 +16 lines]', '[Pasted text #1 +17 lines] and more', 'row 0'].map(holds)).toStrictEqual([true, true, false, false, false]);
+  });
 });

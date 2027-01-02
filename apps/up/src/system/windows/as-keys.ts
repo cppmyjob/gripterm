@@ -5,16 +5,23 @@ const REST_OF_A_KEY = /^(?:\[[\x30-\x3F]*[\x20-\x2F]*[\x40-\x7E]|O[\x40-\x7E]|[^
 const ESCAPE = '\u001B';
 const DOWN = 1;
 const UP = 0;
+const NOTHING = 0;
+const CTRL = 8;
 
 /** How a terminal tells the console of Windows of a key: which one, where it lies, its sign, down or up, what is held with it, how many times. */
-const pressed = (key: string, sign: number): string => [DOWN, UP].map((way) => `\u001B[${key};${sign};${way};0;1_`).join('');
+const pressed = (key: string, sign: number, held = NOTHING): string => [DOWN, UP].map((way) => `\u001B[${key};${sign};${way};${held};1_`).join('');
 /** By its numbers in Windows. */
 const THE_KEY_ESCAPE = pressed('27;1', ESCAPE.charCodeAt(0));
+/** J, with its sign when Ctrl is held: a new row, and the end of nothing. */
+const A_NEW_ROW = pressed('74;36', '\n'.charCodeAt(0), CTRL);
+/** What stands before a text that is pasted. */
+const PASTES = '[200~';
 
 const asEvents = (words: string): string => words.replace(SIGN, (sign) => pressed('0;0', sign.charCodeAt(0)));
 function afterEscape(text: string): string {
   const [key = ''] = REST_OF_A_KEY.exec(text) ?? [];
-  return key + asEvents(text.slice(key.length));
+  const words = asEvents(text.slice(key.length));
+  return key + (key === PASTES ? words.replaceAll(/\r\n?|\n/gu, A_NEW_ROW) : words);
 }
 
 /**
@@ -24,6 +31,10 @@ function afterEscape(text: string): string {
  * that listen for keys throw that away, and the sign is lost without a word. Which keyboard
  * that is changes with the language the person has chosen: a Russian one has no brackets and
  * no quotation marks for code. So every sign goes as an event.
+ *
+ * Nor does every agent hear that a text is pasted. Codex 0.129.0 gets its letters as if they
+ * were typed, and Enter at the end of a row may send that row alone. So a new row in such a
+ * text is an event too, of a key that sends nothing in any of them.
  *
  * Once the console has got one it takes Escape alone for the beginning of the next, and
  * waits for the rest: the key would do nothing any more. From then on that is an event too.
