@@ -88,7 +88,7 @@ describe('a lane', () => {
     const names = (): readonly (string | null)[] => [...root().querySelectorAll('g-lane h3')].map((one) => one.textContent);
     find('g-lane .dots').click();
     await page.whenStable();
-    expect([...root().querySelectorAll('g-menu button')].map((one) => [wordsIn(one), one.ariaDisabled])).toStrictEqual([['Show its file shop.json', 'false'], ['Move up', 'true'], ['Move down', 'false'], ['All columns as wide as usual', 'true'], ['Take it off the board its terminals stay', 'false']]);
+    expect([...root().querySelectorAll('g-menu button')].map((one) => [wordsIn(one), one.ariaDisabled])).toStrictEqual([['Show its file shop.json', 'false'], ['Export\u2026 for somebody else', 'false'], ['Move up', 'true'], ['Move down', 'false'], ['All columns as wide as usual', 'true'], ['Take it off the board its terminals stay', 'false']]);
     await menu('Move down');
     expect(names()).toStrictEqual(['Blog', 'Shop', 'Team']);
     [...root().querySelectorAll<HTMLElement>('g-lane .dots')].at(-1)?.click();

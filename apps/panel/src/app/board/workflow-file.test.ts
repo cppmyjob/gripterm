@@ -86,3 +86,24 @@ it('a workflow goes from the board with its file, and that can be taken back. It
   await key('KeyZ', ALT);
   expect(program.deeds.at(-1)).toStrictEqual({ kind: 'undo' });
 });
+
+it('a workflow is given away from its menu, and it is said there what has come of it', async () => {
+  const words = (): string => find('g-note').textContent;
+  for (const [answer, said] of [[{ path: 'C:\\Desktop\\shop.json' }, 'It lies here: C:\\Desktop\\shop.json'], ['Windows did not open its window for folders. Copy it instead.', 'Windows did not open its window for folders. Copy it instead.'], [{ path: null }, 'Copy it instead.']] as const) {
+    await fromMenu('Export');
+    expect(wordsIn(find('g-menu'))).toBe('Export \u201CShop\u201D Copy for a message Save as a file\u2026');
+    find('g-menu button', 'Save as a file').click();
+    await settles();
+    program.tell('give-away', answer);
+    await settles();
+    expect(words()).toContain(said);
+  }
+  expect(program.questions('give-away')[0]).toStrictEqual({ kind: 'give-away', what: { kind: 'workflow', id: 'shop' } });
+  const copied = vi.fn(async () => { await Promise.resolve(); });
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copied } });
+  await fromMenu('Export');
+  find('g-menu button', 'Copy').click();
+  await settles();
+  await tells({ path: PLACE, text: TEXT });
+  expect([copied.mock.calls, words()]).toStrictEqual([[[TEXT]], expect.stringContaining('Copied. \u201CNew workflow\u201D reads it.')]);
+});

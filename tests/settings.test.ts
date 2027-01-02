@@ -66,6 +66,26 @@ it.each([[10, 80], [32, 100], [14, 200], [32, 200], [18, 120]])('text %d and the
   }
 });
 
+it('in another font the agent fills its place again', async () => {
+  const { page } = window;
+  const inFont = async (name: string): Promise<void> => {
+    await page.keyboard.press('Control+,');
+    await page.locator('g-font-row select').selectOption(name);
+    await page.keyboard.press('Escape');
+  };
+  const usual = ON_A_MAC ? 'Menlo' : 'Cascadia Mono';
+  await window.choose(14, 100);
+  await page.keyboard.press('Alt+1');
+  const before = await columns();
+  await inFont('Courier New');
+  await expect.poll(async () => await columns() === before, SOON).toBe(false);
+  // The library rounds how wide a sign is, and with this font that makes one more of them in a row than were counted here.
+  await expect.poll(async () => Math.abs(await columns() - Math.max(...[...(await window.screen()).matchAll(RULE)].map(([rule]) => rule.length))), SOON).toBeLessThan(2);
+  await inFont(usual);
+  await expect.poll(columns, SOON).toBe(before);
+  await page.keyboard.press('Alt+2');
+});
+
 it('no key reaches the agent while the settings are open, wherever Tab leads', async () => {
   const { page } = window;
   await page.keyboard.press('Control+,');

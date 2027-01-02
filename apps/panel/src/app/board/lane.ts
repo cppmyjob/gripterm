@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import { type Address, needsThePerson } from '@gripterm/core';
 import type { LaneView, WorkflowView } from '@gripterm/protocol';
 import { Doing } from '../look/doing';
+import { Exports } from '../look/exports';
 import { Sizes } from '../settings/sizes';
 import { Draft } from '../terminals/draft';
 import { isFirst } from '../terminals/presses';
@@ -160,6 +161,7 @@ export class Lane {
   private readonly _doing = inject(Doing);
   private readonly _draft = inject(Draft);
   private readonly _menu = inject(Menu);
+  private readonly _exports = inject(Exports);
   private readonly _sizes = inject(Sizes);
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly _width = signal(0);
@@ -219,17 +221,19 @@ export class Lane {
 
   protected ask({ currentTarget }: Event): void {
     const { id } = this.lane();
+    const beside = currentTarget as Element;
     const [all, isKnown] = [this.board.lanes(), Object.keys(this.lane().workflow?.widths ?? {}).length > 0];
     const place = all.findIndex((one) => one.id === id);
     this._menu.ask(this.name(), [
       { words: 'Show its file', more: `${id}.json`, act: () => { this.flows.shown.set(id); } },
+      { words: 'Export\u2026', more: 'for somebody else', act: () => { this._exports.ask({ what: { kind: 'workflow', id }, name: this.name(), beside, tells: (words) => { if (words !== null) this.moves.say(words); } }); } },
       null,
       { words: 'Move up', isOff: place === 0, act: () => { this.board.shift(id, -1); } },
       { words: 'Move down', isOff: place === all.length - 1, act: () => { this.board.shift(id, 1); } },
       { words: 'All columns as wide as usual', isOff: !isKnown, act: () => { void this.moves.pull(this.lane(), Object.fromEntries(Object.keys(this.lane().workflow?.widths ?? {}).map((column) => [column, null]))); } },
       null,
       { words: 'Take it off the board', more: 'its terminals stay', act: () => { void this.flows.takeOff(this.lane()); } },
-    ], currentTarget as Element);
+    ], beside);
   }
 
   protected take(event: PointerEvent, place: number): void {

@@ -103,6 +103,11 @@ export class Moves {
     this._board.wantsKeys.set(naming.card.number);
   }
 
+  /** About something that is no step and cannot be taken back. */
+  public say(words: string): void {
+    this._note.set({ words, canUndo: false, at: Date.now() });
+  }
+
   /** The person goes on with another move, so what they were to write is not waited for any more. */
   public forget(): void {
     if ((this.naming()?.where ?? null) !== null) this._board.move.set(null);
