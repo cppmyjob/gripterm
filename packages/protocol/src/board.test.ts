@@ -39,6 +39,15 @@ describe('the letter about the board', () => {
     expect(readProgramLetter(writeLetter(both))).toStrictEqual({ ok: true, letter: both });
   });
 
+  it('says that a card has gone after a command, as long as that is the last the person has done', () => {
+    const spot = { workflow: 'shop', stage: 'code' };
+    const step = { kind: 'card', name: 'x', own: { number: 1, before: { at: null }, after: { at: spot } }, closed: null, below: [], went: [] } as const;
+    const told = { ...step, told: { command: '/code', at: 4200 } };
+    const all = [[told], [told, step], [step]].map((steps) => boardLetter(deskOf([terminal(1, 'code')], { steps }), 5000));
+    expect(all.map((one) => one.step)).toStrictEqual([{ number: 1, at: spot, command: '/code', id: 4200, agoMs: 800 }, undefined, undefined]);
+    expect(all.map((one) => readProgramLetter(writeLetter(one)))).toStrictEqual(all.map((one) => ({ ok: true, letter: one })));
+  });
+
   it('says nothing of folders and conversations: it may go to another computer', () => {
     expect(JSON.stringify(letter)).not.toMatch(/secret|"c[12]"/u);
   });

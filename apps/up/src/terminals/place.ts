@@ -1,6 +1,7 @@
 import type { News, Seen } from '@gripterm/core';
 import type { ScreenPart, Size } from '@gripterm/protocol';
 import type { Program } from '../programs/ask';
+import { Commands } from './commands';
 import { Feed } from './feed';
 import { LineReader } from './line-reader';
 import { NameReader } from './name-reader';
@@ -28,6 +29,8 @@ interface Options {
   readonly learn: (news: News, words?: string | null) => void;
   /** What the agent asks on its screen just now, while it waits. */
   readonly asks: (words: string | null) => void;
+  /** The agent has this command now: the person has given it, or whoever has written its first words. */
+  readonly gave: (command: string, isFirst: boolean) => void;
   /** What stands on the screen that may be the name of a file, while an agent works or asks. */
   readonly named: (words: readonly string[]) => void;
 }
@@ -44,6 +47,7 @@ export class Place {
   private _run: Run | null = null;
   private _line: LineReader | null = null;
   private _turns: Turns | null = null;
+  private _commands: Commands | null = null;
   private readonly _names: NameReader;
   /** What was put into the line of the agent the last, as long as nothing was typed behind it. */
   private _pasted: string | null = null;
@@ -72,15 +76,18 @@ export class Place {
     this._run?.stop();
     this._line?.stop();
     this._turns?.stop();
+    this._commands?.stop();
     this._screen.dispose();
     this._screen = this._newScreen();
     const { reads } = following;
     const look = async (): Promise<Seen> => await this.look();
     const line = new LineReader(async () => reads.line(await look()), (isBegun) => { this._options.learn({ kind: 'line', isBegun }); });
     const turns = new Turns({ agent: reads, look, tell: this._options.learn, asks: this._options.asks });
+    const commands = new Commands({ agent: reads, look, gave: this._options.gave, learn: this._options.learn });
     this._line = line;
     this._turns = turns;
-    if (following.words !== undefined) void turns.sends(following.words);
+    this._commands = commands;
+    if (following.words !== undefined) void commands.starts(following.words);
     this._screen.onLink((address) => { this._names.link(address); });
     for (const [page, { send }] of this._viewers) this._look(page, send);
     this._run = new Run(program, {
@@ -88,6 +95,7 @@ export class Place {
       start: this._options.start,
       learn: (news) => {
         this._names.hear(news);
+        commands.hear(news);
         const now = turns.hear(news);
         if (now !== null) this._options.learn(now);
       },
@@ -99,6 +107,7 @@ export class Place {
         this._names.moved();
         line.moved();
         turns.moved();
+        commands.moved();
       },
     });
   }
@@ -108,6 +117,7 @@ export class Place {
     // Before the program hears of it: it may answer at once.
     if (isAKey) this._turns?.typed(text);
     if (text === ENTER) this._enters(by);
+    else if (isAKey) this._commands?.typed(text);
     this._pasted = null;
     this._run?.type(text);
     if (isAKey) this._follow(text);
@@ -149,15 +159,17 @@ export class Place {
     this._names.stop();
     this._line?.stop();
     this._turns?.stop();
+    this._commands?.stop();
     this._run?.stop();
     for (const page of [...this._viewers.keys()]) this.unwatch(page);
     this._screen.dispose();
   }
 
-  /** What was put into the line a moment ago goes now. */
+  /** With what was put there from elsewhere in the window, or with what the person has written there. */
   private _enters(by: By): void {
     if (by === 'gripterm') this._turns?.called();
-    if (this._pasted !== null) void this._turns?.sends(this._pasted);
+    if (this._pasted !== null) this._commands?.sends(this._pasted, by === 'gripterm');
+    else if (by === 'person') this._commands?.typed(ENTER);
   }
 
   private _follow(key: string): void {

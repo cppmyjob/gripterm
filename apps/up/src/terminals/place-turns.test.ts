@@ -8,6 +8,8 @@ const nothing = (): void => undefined;
 let news: News[] = [];
 /** The words of the agent that went with them. */
 let words: string[] = [];
+/** The commands that the agent was given. */
+let given: string[] = [];
 let hears: Hears;
 let tell: (one: AgentNews) => void = nothing;
 let isAsking = false;
@@ -18,18 +20,19 @@ const said = (text: string): Said => (isAsking ? { kind: 'choice', words: text }
 function run(begins?: string): void {
   place.run({ file: 'agent', args: [], folder: '/work', env: {} }, {
     follow: (_running, listener) => { tell = listener; return nothing; }, ask: async () => await Promise.resolve(null), ...(begins === undefined ? {} : { words: begins }),
-    reads: { ...SILENT, said: ({ rows }) => said(rows.join(' ').trim()), refuses: ({ rows }) => rows.flatMap((row) => /^Unknown: (\S+)/u.exec(row)?.[1] ?? []) },
+    reads: { ...SILENT, said: ({ rows }) => said(rows.join(' ').trim()), refuses: ({ rows }) => rows.flatMap((row) => /^Unknown: (\S+)/u.exec(row)?.[1] ?? []), line: ({ rows: [first = ''] }) => first.trim() },
   });
   hears.started(77);
 }
 const becomes = (kind: 'idle' | 'waiting' | 'working'): void => { isAsking = kind === 'waiting'; tell({ kind: 'state', state: kind === 'waiting' ? { kind, about: null } : { kind } }); };
 
 beforeEach(() => {
-  [news, words] = [[], []];
+  [news, words, given] = [[], [], []];
   place = new Place({
     size: { cols: 40, rows: 6 }, windowsBuild: null, named: nothing,
     learn: (one, its = null) => { news.push(one); if (its !== null) words.push(its); },
     asks: (its) => { words.push(`asks ${its}`); },
+    gave: (command, isFirst) => { given.push(`${command}${isFirst ? ', first' : ''}`); },
     start: (_program, _size, listens) => { hears = listens; return { write: nothing, resize: nothing, hold: nothing, stop: nothing }; },
   });
   run();
@@ -84,6 +87,27 @@ it('a command that the agent does not know begins no turn. What was sent with it
   run('/start here');
   hears.text('Unknown: /start\r\n');
   await expect.poll(thrown, { timeout: 40_000 }).toStrictEqual(['/review SHOP-1', '/review SHOP-2', '/start here']);
+});
+
+it('a command is given when the agent begins to work on it: one the person has written, one from elsewhere and one it was started with. Its first words on that turn come after that', async () => {
+  becomes('idle');
+  for (const sign of '/plan it') place.type(sign);
+  hears.text('/plan it');
+  place.type('\r');
+  hears.text('\u001B[2J\u001B[H');
+  await new Promise((resolve) => { setTimeout(resolve, 500); });
+  expect(given).toStrictEqual([]);
+  becomes('working');
+  expect(given).toStrictEqual(['/plan']);
+  becomes('idle');
+  place.paste('/code');
+  place.type('\r');
+  await new Promise((resolve) => { setTimeout(resolve, 500); });
+  becomes('working');
+  run('/start here');
+  becomes('idle');
+  becomes('working');
+  expect(given).toStrictEqual(['/plan', '/code', '/start, first']);
 });
 
 it('nothing is told of a turn when another program has come, or the place is closed', async () => {

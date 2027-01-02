@@ -15,7 +15,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   news = [];
   place = new Place({
-    size: { cols: 40, rows: 6 }, windowsBuild: null, learn: (one) => { news.push(one); }, asks: () => undefined, named: () => undefined,
+    size: { cols: 40, rows: 6 }, windowsBuild: null, learn: (one) => { news.push(one); }, asks: () => undefined, gave: () => undefined, named: () => undefined,
     start: (_program, _size, hears) => { program = hears; return { write: () => undefined, resize: () => undefined, hold: () => undefined, stop: () => undefined }; },
   });
   // Where one writes to this agent a sign stands before the line.

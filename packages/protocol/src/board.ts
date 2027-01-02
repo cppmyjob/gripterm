@@ -1,4 +1,4 @@
-import { type Address, type Awaited, type Desk, type Lane, type Spot, type Stage, type StageNow, type Standing, type Waited, type Workflow, type WorkflowChange, type Wrong, boardOf, findSpot, inOrder, spentBy } from '@gripterm/core';
+import { type Address, type Awaited, type Desk, type Lane, type Spot, type Stage, type StageNow, type Standing, type Step, type Waited, type Workflow, type WorkflowChange, type Wrong, boardOf, findSpot, inOrder, spentBy } from '@gripterm/core';
 import { address } from './address';
 import { type Check, count, listOf, oneOf, orMissing, orNull, record, text, whole, word, yesOrNo } from './shape';
 
@@ -72,6 +72,16 @@ export interface CardView {
   readonly closed: ClosedView | null;
 }
 
+/** The card of this terminal, or its line in the card of another one, is at this stage now because its agent was given this command. */
+interface StepView {
+  readonly number: number;
+  readonly at: Spot;
+  readonly command: string;
+  /** Another number each time: a time by the clock of that machine, so it says nothing more. */
+  readonly id: number;
+  readonly agoMs: number;
+}
+
 /** What is on the board of workflows. It has a letter of its own: a terminal changes with every breath of its agent, and its place seldom. */
 export interface BoardLetter {
   readonly kind: 'board';
@@ -80,6 +90,8 @@ export interface BoardLetter {
   readonly cards: readonly CardView[];
   /** The person has done something that they can take back. */
   readonly canUndo: boolean;
+  /** That was to give an agent a command, and its card has gone to the stage that is for it. Left out when it was something else. */
+  readonly step?: StepView | undefined;
 }
 
 export const isSpot = record<Spot>({ workflow: text, stage: text });
@@ -111,6 +123,7 @@ export const isBoardLetter: Check<BoardLetter> = record<BoardLetter>({
   lanes: listOf(record<LaneView>({ id: text, workflow: orNull(workflow), wrong: orNull(record<Wrong>({ why: text, line: orNull(whole) })) })),
   cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, wish: orMissing(record<WishView>({ stage: text, forMs: count, isKnown: yesOrNo })), moved: orMissing(word('after-its-agents', 'by-its-agent')), isSaid: orMissing(yesOrNo), spent: orMissing(listOf(record<SpentView>({ stage: text, ms: count, times: count, waited: listOf(record<Waited>({ who: text, ms: count })) }))), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, lastMs: orMissing(count), isLost: yesOrNo })) })),
   canUndo: yesOrNo,
+  step: orMissing(record<StepView>({ number: count, at: isSpot, command: text, id: count, agoMs: count })),
 });
 
 const stageView = ({ id, name, say, optional, backTo, tooOften, askMe, with: whom }: Stage): StageView => ({ id, name, say, optional, backTo, tooOften, askMe, with: whom });
@@ -133,6 +146,12 @@ function cardView(lanes: readonly Lane[], { stands, closed, ...card }: Wanted, n
 /** Where it was before is still there. */
 const canGoBack = (lanes: readonly Lane[], from: Standing | null): boolean => from !== null && (from.at === null || findSpot(lanes, from.at) !== null);
 
+function stepView(last: Step | undefined, now: number): Pick<BoardLetter, 'step'> {
+  if (last?.kind !== 'card' || last.told === undefined || last.own.after.at === null) return {};
+  const { own: { number, after: { at } }, told: { command, at: id } } = last;
+  return { step: { number, at, command, id, agoMs: Math.max(0, now - id) } };
+}
+
 /** The board as a page may see it, wherever that is: it hears of no folder and of no conversation. */
 export function boardLetter(desk: Desk, now: number): BoardLetter {
   const { lanes, closed, steps } = boardOf(desk);
@@ -141,5 +160,5 @@ export function boardLetter(desk: Desk, now: number): BoardLetter {
     ...desk.terminals.map(({ address: where, stands = { at: null }, movedFrom = null, hasFollowed = false }) => [where.number, { address: where, stands, ...(canGoBack(lanes, movedFrom) ? { moved: hasFollowed ? 'after-its-agents' as const : 'by-its-agent' as const } : {}), closed: null }] as const),
   ]);
   const cards = inOrder(desk).flatMap((number) => { const card = all.get(number); return card === undefined ? [] : [cardView(lanes, card, now)]; });
-  return { kind: 'board', lanes: lanes.map(({ id, workflow: read, wrong }) => ({ id, workflow: read === null ? null : workflowView(read), wrong })), cards, canUndo: steps.length > 0 };
+  return { kind: 'board', lanes: lanes.map(({ id, workflow: read, wrong }) => ({ id, workflow: read === null ? null : workflowView(read), wrong })), cards, canUndo: steps.length > 0, ...stepView(steps.at(-1), now) };
 }

@@ -27,6 +27,12 @@ describe('a command that Claude Code does not know', () => {
   });
 });
 
+it('how the last words of the person begin stands at the left edge of the conversation, also while they wait for the end of a turn. The line, the list of commands and an answer are none of that', () => {
+  const sent = (...rows: readonly string[]): string | null | undefined => claudeCode.sent?.({ rows, written: rows, cursor: null });
+  const LIST = ['  \u276F /review-plan     Reads the plan', '    /review-code     Reads the code'];
+  expect([sent('\u276F /review-code SHOP-1', '', '\u25CF It is done.', '', ...LIST, EDGE, '\u276F\u00A0/rev', EDGE), sent('\u276F go on', '', '\u276F /review-plan   ', '  \u23BF  Queued', ...LINE), sent('> /plan', ...LINE), sent('\u25CF Hello.', ...LINE), sent(EDGE, ' Which one?', '  \u276F 1. Yes')]).toStrictEqual(['/review-code SHOP-1', '/review-plan', '/plan', null, null]);
+});
+
 describe('the last answer of Claude Code', () => {
   it('stands behind the last point, and the time it took is no part of it', () => {
     expect(above('\u276F go on', '', '\u25CF It is done.', '', DONE, '', '\u276F and the cart', '', '\u25CF I have looked', '  at it.', '', '  Shall I move it?', '', DONE)).toStrictEqual(answer('I have looked at it.', 'Shall I move it?'));

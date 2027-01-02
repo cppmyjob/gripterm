@@ -2,7 +2,7 @@ import type { Command } from '../command/command';
 import type { Desk } from '../desk/desk';
 import { bringBack } from '../desk/open';
 import { type Outcome, done } from '../desk/outcome';
-import type { Lane, Standing, Step } from './board';
+import type { Lane, Standing, Step, Told } from './board';
 import { behind, boardOf, closedWith, onBoard, terminalWith, withBoard, withPlaceBefore, withTheirPlace } from './cards';
 import { isSameLane, laneWith, titleOf, withLane, withNames, withOffAgain, withoutLane } from './lanes';
 import { NOT_KNOWN, type WhyNot, standings, wentFrom, whoStays, whyNotBack, withAllBack, withBack } from './went';
@@ -18,6 +18,8 @@ export function withCardStep(before: Desk, after: Desk, number: number, stands: 
   if (was === null || before === after) return after;
   return withStep(after, { kind: 'card', name: was.name, own: wentFrom(before, number, was.stands, stands), closed: was.closed, below: behind(before, number), went: NOT_KNOWN });
 }
+/** And that has come of what they have said to an agent. */
+export const asTold = (desk: Desk, told: Told): Desk => withBoard(desk, { steps: boardOf(desk).steps.map((step, place, all) => (place === all.length - 1 && step.kind === 'card' ? { ...step, told } : step)) });
 
 /** They have changed a workflow, have brought one more, or have taken one off. */
 export const withWorkflowStep = (desk: Desk, step: Omit<Extract<Step, { kind: 'workflow' }>, 'kind' | 'went'>): Desk => withStep(desk, { kind: 'workflow', ...step, went: NOT_KNOWN });

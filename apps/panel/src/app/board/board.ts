@@ -38,6 +38,8 @@ export class Board {
   public readonly kin = signal<number | null>(null);
   /** They carry one now. */
   public readonly isCarrying = signal(false);
+  /** The person has given an agent a command, and its card has gone after that. Null when they have done something else since. */
+  public readonly followed = computed(() => this._letter()?.step ?? null);
   /** So long ago the program has said all this. */
   public readonly passed = computed(() => Math.max(0, this._desk.clock().now - this._heardAt()));
   /** Where it was scrolled to when the person has left it. */

@@ -30,6 +30,8 @@ interface Played {
   /** The person is busy there now, with a key or with the mouse, or is not any more. */
   readonly uses: (isInUse: boolean) => void;
   readonly news: (news: News) => void;
+  /** It has this command now. */
+  readonly has: (command: string, isFirst?: boolean) => void;
 }
 
 interface Whole {
@@ -61,6 +63,7 @@ function played(hears: PlaceHears): { readonly agent: Played; readonly look: () 
     paste: (text) => { screen.line += text; },
     agent: {
       news, sent, typed,
+      has: (command, isFirst = false) => { hears.gave(command, isFirst); },
       is: (...kinds) => { for (const kind of kinds) news({ kind: 'state', state: kind === 'waiting' ? { kind, about: null } : { kind } }); },
       shows: (said, line = '') => { Object.assign(screen, { said, line }); turns.moved(); },
       uses: (isInUse) => { screen.isInUse = isInUse; },
@@ -85,7 +88,7 @@ export async function wholeDesk(conversations: ConstructorParameters<typeof Desk
     },
   });
   /** Nobody hears what is played at a terminal that is not there. */
-  const agent = (number: number): Played => all.get(number) ?? played({ learn: nothing, asks: nothing }).agent;
+  const agent = (number: number): Played => all.get(number) ?? played({ learn: nothing, asks: nothing, gave: nothing }).agent;
   const list = (number: number): string => {
     const terminal = keeper.desk.terminals.find(({ address }) => address.number === number);
     const words = keeper.words.find((one) => one.terminal.number === number)?.words;

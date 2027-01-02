@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { type Address, type Deed, type Spot, inTheMiddle, isSameName } from '@gripterm/core';
 import type { LaneView, TerminalView } from '@gripterm/protocol';
 import { type Answer, Desk } from '../desk/desk';
@@ -40,6 +40,20 @@ export class Moves {
   private readonly _desk = inject(Desk);
   private readonly _board = inject(Board);
   private readonly _note = signal<Note | null>(null);
+  /** The last command of which it was said here. */
+  private _followed = -1;
+
+  constructor() {
+    effect(() => {
+      const followed = this._board.followed();
+      if (followed === null || followed.id === this._followed) return;
+      const { id, number, at, command, agoMs } = followed;
+      this._followed = id;
+      const name = untracked(this._desk.terminals).find(({ address }) => address.number === number)?.name ?? '';
+      const stage = untracked(() => this._board.stageOf({ at }))?.name ?? at.stage;
+      this._note.set({ words: `${name} is at \u201C${stage}\u201D: you have told its agent ${command}`, canUndo: true, at: Date.now() - agoMs });
+    });
+  }
 
   /** Among the others it goes before that one, to the end with null, or stays as it is when nothing is said. Nobody knows yet what something else is that it waits for: that is asked first, and it stands there meanwhile. */
   public async put(card: Card, where: Where): Promise<void> {

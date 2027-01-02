@@ -16,7 +16,7 @@ import { Whereabouts } from './whereabouts';
 export type Answer = Omit<Extract<ProgramLetter, { readonly kind: 'answer' }>, 'id' | 'kind'>;
 
 /** What a place tells about its terminal. */
-export type PlaceHears = Pick<ConstructorParameters<typeof Place>[0], 'asks' | 'learn'>;
+export type PlaceHears = Pick<ConstructorParameters<typeof Place>[0], 'asks' | 'gave' | 'learn'>;
 type Stage = Pick<Place, 'close' | 'isInUse' | 'look' | 'paste' | 'quietMs' | 'resize' | 'run' | 'seen' | 'type' | 'unwatch' | 'watch'>;
 
 interface World {
@@ -314,9 +314,16 @@ export class DeskKeeper {
     const place = this._places.get(key) ?? this._world.place(this._size ?? USUAL_SIZE, {
       learn: (news, words) => { if (news.kind === 'ended') void this._starting.ends(address, news); else this.learn(address, news, words); },
       asks: (words) => { this._words.ask(address, words); this._world.changed(this._desk, this.words); },
+      gave: (command, isFirst) => { this._follow({ kind: 'by-command', terminal: address, command, isFirst }); },
     }, address);
     this._places.set(key, place);
     return place;
+  }
+
+  /** At once, so that everything that is learned next knows where the card stands. */
+  private _follow(deed: Extract<Deed, { kind: 'by-command' }>): void {
+    const outcome = this._over ? null : this._obey(THE_PERSON_HERE, deed);
+    if (outcome?.kind === 'done') this._become(outcome.desk);
   }
 
   private _become(next: Desk): void {

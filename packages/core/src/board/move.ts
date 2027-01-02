@@ -30,7 +30,7 @@ function withTheirs(desk: Desk, number: number): Desk {
   return Object.keys(difference).length === 0 ? desk : withChange(desk, terminal.address, difference);
 }
 
-function moved(desk: Desk, number: number, { stands: before }: OnBoard, stands: Standing): Desk {
+export function moved(desk: Desk, number: number, { stands: before }: OnBoard, stands: Standing): Desk {
   const said = isSameSpot(before, stands) ? desk : withLastWord(desk, number);
   return withTheirs(withTheirPlace(said, number, stands), number);
 }
@@ -64,7 +64,7 @@ function standing(desk: Desk, card: OnBoard, { at: wanted, who }: Placing, now: 
 }
 
 /** The person says at which stage one works that stands below another: its line stands there from now on, and its terminal does not hear of it. Said once more of the stage where it is that gives it the last word again. */
-function placePart(desk: Desk, { terminal: { number }, at }: Placing): Outcome {
+export function placePart(desk: Desk, { terminal: { number }, at }: Pick<Placing, 'at' | 'terminal'>): Outcome {
   const found = findSpot(boardOf(desk).lanes, at);
   if (at !== null && found === null) return refused('This stage is not there any more.');
   const stands: Standing = found === null ? { at: null } : { at: found.at, leads: true, isSaid: true };

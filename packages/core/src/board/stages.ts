@@ -49,12 +49,22 @@ export function partNamed(desk: Desk, terminal: Terminal, name: string): { reado
   return stage === undefined ? { why: noSuch(name.trim(), work.workflow) } : { at: { workflow: work.lane.id, stage: stage.id } };
 }
 
-/** The command a text begins with; empty when it begins with something else. */
-export const commandOf = (text: string): string => /^\s*(\/\S+)/u.exec(text)?.[1] ?? '';
+/** The command a text begins with; empty when it begins with something else. One agent is given it with a slash, and another one with a dollar. */
+export const commandOf = (text: string): string => /^\s*([/$]\S+)/u.exec(text)?.[1] ?? '';
+/** What stands before the colon, null when there is none, and the name itself. */
+function partsIn(command: string): readonly [from: string | null, name: string] {
+  const colon = command.lastIndexOf(':');
+  return colon === -1 ? [null, command.slice(1)] : [command.slice(1, colon), command.slice(colon + 1)];
+}
+/** Whatever it is given with. One that comes with a plugin may have the name of that before its own, and nobody has to write it. */
+export function isSameCommand(one: string, other: string): boolean {
+  const [[from, name], [its, called]] = [partsIn(one), partsIn(other)];
+  return name !== '' && name === called && (from === null || its === null || from === its);
+}
 /** The stage whose words begin with the same command as these. When there are several nobody can say which. */
 function byWords({ stages }: Workflow, words: string): Stage | undefined {
   const command = commandOf(words);
-  const all = command === '' ? [] : stages.filter(({ say }) => commandOf(say) === command);
+  const all = command === '' ? [] : stages.filter(({ say }) => isSameCommand(commandOf(say), command));
   return all.length === 1 ? all[0] : undefined;
 }
 

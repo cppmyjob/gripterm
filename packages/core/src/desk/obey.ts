@@ -1,4 +1,5 @@
 import { comeTo } from '../board/by-agents';
+import { byCommand } from '../board/by-command';
 import { withCards, withTouched, withoutOffer } from '../board/cards';
 import { addWorkflow, changeWorkflow, takeWorkflowOff } from '../board/change';
 import { goOn, withItsCard, withRevived } from '../board/go-on';
@@ -112,8 +113,8 @@ const isAboutTheList = (deed: Deed): deed is AboutTheList => ['dismiss', 'drop-o
 type OfAnAgent = Extract<Deed, { kind: 'answer' | 'at-stage' | 'end' | 'read' | 'write' }>;
 const isOfAnAgent = (deed: Deed): deed is OfAnAgent => ['answer', 'at-stage', 'end', 'read', 'write'].includes(deed.kind);
 
-type AboutACard = Extract<Deed, { kind: 'drop-offer' | 'go-on' | 'let-on' | 'place' | 'put-back' | 'take-off' | 'wait-for' }>;
-const isAboutACard = (deed: Deed): deed is AboutACard => ['drop-offer', 'go-on', 'let-on', 'place', 'put-back', 'take-off', 'wait-for'].includes(deed.kind);
+type AboutACard = Extract<Deed, { kind: 'by-command' | 'drop-offer' | 'go-on' | 'let-on' | 'place' | 'put-back' | 'take-off' | 'wait-for' }>;
+const isAboutACard = (deed: Deed): deed is AboutACard => ['by-command', 'drop-offer', 'go-on', 'let-on', 'place', 'put-back', 'take-off', 'wait-for'].includes(deed.kind);
 type AboutTheBoard = Extract<Deed, { kind: 'add-workflow' | 'change-workflow' | 'take-workflow-off' | 'undo' }>;
 const isAboutTheBoard = (deed: Deed): deed is AboutTheBoard => ['add-workflow', 'change-workflow', 'take-workflow-off', 'undo'].includes(deed.kind);
 
@@ -123,6 +124,7 @@ function obeyOnCard(desk: Desk, by: Author, deed: AboutACard, now: Now): Outcome
     case 'wait-for': return waitFor(desk, deed, now.now);
     case 'let-on': return letOn(desk, deed, now.now);
     case 'put-back': return putBack(desk, deed.terminal);
+    case 'by-command': return byCommand(desk, deed, now.now);
     case 'drop-offer': return done(withUnderstood(withoutOffer(desk, deed.terminal.number), deed.terminal));
     case 'go-on': return goOn(desk, by, deed, now);
     case 'take-off': return takeOff(desk, deed.terminal);

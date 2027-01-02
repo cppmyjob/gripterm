@@ -46,7 +46,7 @@ let named: (readonly string[])[] = [];
 const ask = vi.fn(async () => await Promise.resolve('asked'));
 
 const newPlace = (): Place => new Place({
-  size: SIZE, windowsBuild: null, learn: (one) => { news.push(one); }, asks: () => undefined, named: (words) => { named.push(words); },
+  size: SIZE, windowsBuild: null, learn: (one) => { news.push(one); }, asks: () => undefined, gave: () => undefined, named: (words) => { named.push(words); },
   start: (_program, _size, hears) => { const program = new PretendProgram(hears); programs.push(program); return program; },
 });
 let place = newPlace();

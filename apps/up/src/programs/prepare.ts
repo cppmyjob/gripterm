@@ -7,7 +7,7 @@ import { type FullEnv, changed, pastTheProxy } from './environment';
 import type { Found } from './find-program';
 
 /** Finds on the screen of an agent what somebody has begun to write to it, and what it has said last. */
-export type Reads = Pick<Agent, 'line' | 'refuses' | 'said' | 'sends'>;
+export type Reads = Pick<Agent, 'line' | 'refuses' | 'said' | 'sends' | 'sent'>;
 
 /** A program that can be started, and how to follow the agent in it. */
 export interface Ready {

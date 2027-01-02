@@ -180,6 +180,8 @@ export interface Agent {
   readonly unknown?: { readonly isKeptBack: (seen: Seen, line: string) => boolean; readonly keys: string; readonly isText: (seen: Seen) => boolean };
   /** The commands that its program says it does not know, as far as they stand on its screen, the last one at the end. Nobody has heard these words then, and no turn begins. Left out when its program says nothing of that. */
   readonly refuses?: (seen: Seen) => readonly string[];
+  /** How the last words of the person begin that stand in its conversation on the screen; null when none do. Left out when its line has all of a command when it is sent, also of one that was chosen from a list. */
+  readonly sent?: (seen: Seen) => string | null;
   /** The keys that send what stands in that line. The first one is Enter. */
   readonly sends: readonly string[];
   /** The keys that empty that line, or take a part of it away. Left out when there are none. */

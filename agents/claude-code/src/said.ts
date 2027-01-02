@@ -113,13 +113,22 @@ export const unknownOnScreen = ({ rows }: Seen): readonly string[] => rows.flatM
   return [[name, ...rows.slice(at + 1, next === -1 ? rows.length : next)].map((part) => part.trim()).join('')];
 });
 
+/** The place of the line where one writes; -1 when it is not there. */
+const placeOfTheLine = (rows: readonly string[]): number => rows.findLastIndex((row, place) => PERSON.test(row) && EDGE.test(rows[place - 1] ?? ''));
+
+/** How the last words begin that the person has sent: with the sign at the left edge, also as long as they wait for the end of a turn. */
+export function sentOnScreen({ rows: all }: Seen): string | null {
+  const rows = withoutPanel(all);
+  return rows.slice(0, Math.max(0, placeOfTheLine(rows))).findLast((row) => PERSON.test(row))?.replace(PERSON, '').trim() ?? null;
+}
+
 /** What begins in the right half is said by the program: how hard it tries, or how full the conversation is. */
 const isHint = (row: string, width: number): boolean => row.search(/\S/u) * 2 > width;
 
 /** What Claude Code has said last, or what it asks. */
 export function saidOnScreen({ rows: all }: Seen): Said | null {
   const rows = withoutPanel(all);
-  const line = rows.findLastIndex((row, place) => PERSON.test(row) && EDGE.test(rows[place - 1] ?? ''));
+  const line = placeOfTheLine(rows);
   if (line === -1) return choiceOn(rows);
   const edge = line - 1;
   if (rows.slice(Math.max(0, edge - NEAR), edge).some((row) => SCROLLED.test(row))) return { kind: 'scrolled' };

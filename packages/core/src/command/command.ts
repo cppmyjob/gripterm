@@ -80,6 +80,8 @@ export type Deed =
   | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }
   /** Puts these words into the line where one writes to the agent, and sends them if that is wanted. Those that are sent may wait until the agent can hear them, when it is said what they are. */
   | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean; readonly waits?: ToSend['of'] | undefined }
+  /** The agent there has this command now, and its card goes to the stage that is for it. No page asks for that: the program has seen it. `isFirst` when its terminal was opened with it. */
+  | { readonly kind: 'by-command'; readonly terminal: Address; readonly command: string; readonly isFirst: boolean }
   /** The words that wait there go now, or are not to be sent any more. */
   | { readonly kind: 'send-words-now' | 'take-words-back'; readonly terminal: Address };
 

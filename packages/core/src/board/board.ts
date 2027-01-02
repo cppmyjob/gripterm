@@ -126,10 +126,16 @@ export interface Off {
   readonly below: readonly number[];
 }
 
+/** What the person has said to an agent, and when. */
+export interface Told {
+  readonly command: string;
+  readonly at: number;
+}
+
 /** Something the person has done here, and what it takes to take it back. Everybody who stands otherwise because of it is among those who `went`. */
 export type Step =
   /** With one card, or with the line of one that stands below another: that is its `own` way. `closed` is the card of a closed terminal as it was: it may be gone since, because they have taken it off. `below` stood behind it, the nearest one first. */
-  | { readonly kind: 'card'; readonly name: string; readonly own: Went; readonly closed: ClosedCard | null; readonly below: readonly number[]; readonly went: readonly Went[] }
+  | { readonly kind: 'card'; readonly name: string; readonly own: Went; readonly closed: ClosedCard | null; readonly below: readonly number[]; readonly went: readonly Went[]; readonly told?: Told }
   /** With a workflow: it is another one, it has come, or it has gone from the board. `off` are the cards of closed terminals that have gone with it. */
   | { readonly kind: 'workflow'; readonly id: string; readonly before: Lane | null; readonly after: Lane | null; readonly went: readonly Went[]; readonly off: readonly Off[] }
   /** The terminals they have closed with one press. */
