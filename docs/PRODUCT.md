@@ -29,10 +29,13 @@ gone.
    person follows their work by stages and lets agents move their terminals, the agent of a
    terminal that belongs to no other one also learns how to say at which stage it is. When
    the person or an agent has chosen a model and an effort for it, it is started with these,
-   and its own settings stay as they are. Where the environment names a proxy, that is not
-   used for this computer itself. When it is possible, Gripterm types into the terminal of
-   the one who waits what came of it, or that somebody has written, and says that it is not
-   the person.
+   and its own settings stay as they are. On light paper it is asked for its own light look,
+   for that run alone. Where its program can bring messages to its other sessions, it also
+   gets a small addition for that run. That brings the messages of its agents and what
+   Gripterm itself has to tell the agent, and does nothing else. Where the environment names
+   a proxy, that is not used for this computer itself. Where there is no such addition
+   Gripterm types into the terminal of the one who waits what came of it, or that somebody
+   has written, as soon as that is possible. Both ways it says that it is not the person.
 4. **"Unclear" is an answer.** A wrong state costs more than none: people stop
    looking at a list that lied to them once.
 5. **Nothing is lost in silence.** Closing asks when somebody is in the middle of something.
@@ -47,13 +50,19 @@ gone.
    agent, by the rules the person has chosen for it. By itself the program sets nobody to
    work but two agents of whom one has opened the terminal of the other: with an answer, or
    with a message. Whoever has opened it may write ten times without a word of the person.
-   Then they are asked. Whoever was opened by an agent opens none itself: it asks that one.
+   Then they are asked. Only messages that go by the tools of Gripterm are counted: what the
+   program of an agent carries between its sessions by itself Gripterm neither counts nor
+   sees. Whoever was opened by an agent opens none itself: it asks that one.
    Unless the person has forbidden it for that workflow, the agent of a terminal that
    belongs to no other one may say at which stage it is, and at which one those work that it
    has opened, and its card goes there. To move a card sets nobody to work, unless its agent
    has asked to go there: the words of a stage go to an agent only when the person sends
-   them. Where a stage asks first the person lets the agent go on, and only then does
-   Gripterm tell it so.
+   them. When they give an agent the command of a stage themselves, its card goes to that
+   stage: that is their own step, and they can take it back. Words that they have sent and
+   that the agent cannot hear yet wait: for the end of its turn, for words of the person begun
+   in its line, for its program when that has ended, and for the person when that turn has
+   ended with a question, was broken off, or nobody can see how it has ended. Where a stage
+   asks first the person lets the agent go on, and only then does Gripterm tell it so.
 7. **What is on the screens belongs to the person.** It is not written to disk, not counted
    and not sent to anybody: no question of an agent, no answer, and no message to another
    one. So that a terminal is known again the next day, this is remembered with it: the
@@ -65,12 +74,16 @@ gone.
    agent calls its conversation, and as long as the agent does not call it anything the first
    words of the person. The note outlives a terminal that is closed. It stays with its
    conversation, together with the name and the folder, and is there again when somebody
-   goes on with that. On the disk are also the workflows of the person; at which stage a
+   goes on with that. On the disk are also the workflows and the themes of the person; the
+   tasks they have put down for later, with their name, folder, agent, model, effort, stage,
+   whom they wait for and first words; the remarks they have written in a file and not sent
+   yet; the list of what is done, each with the name, folder, agent, model, effort,
+   conversation, note, stages and times of its card, until they take it out; at which stage a
    terminal stands, how long and how often it was at each, whom the person waits for there
    and how long they have waited for each, and to which stage its agent has asked to go on
    or may go on, and whom it would wait for there. A card may stay of a terminal that was
    closed, with its name, agent, folder, conversation, model, effort, note, place, times and
-   whom the person waits for, until the work is done or they take it off.
+   whom the person waits for, until they say that its work is done, or take it off.
 8. **One command to start, one window to close.** No service, no account, nothing
    to set up first.
 

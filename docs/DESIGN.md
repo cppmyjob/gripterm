@@ -35,9 +35,9 @@ It costs nothing now and cannot be added later:
 - every letter has a version, because machines are not updated together, and every desk
   says which program it comes from;
 - how big things are belongs to the window a person looks into, not to the machine whose
-  terminals are in it: it has a letter of its own and does not travel with the desk. The
-  widths of the columns of the board are the exception: they lie in the file of the workflow
-  and go along with it;
+  terminals are in it: it has a letter of its own and does not travel with the desk. The same
+  holds for the theme. The widths of the columns of the board are the exception: they lie in
+  the file of the workflow and go along with it;
 - states and screens are separate topics, so that one can be shown without the
   other;
 - a command from another machine starts only what a file on this disk describes.
@@ -60,6 +60,9 @@ The parts and the arrows between them are drawn in `harness/map.ts`.
   row that slips away is another file. In the list of terminals only the words below a name
   and a new row from an agent wait, and only as long as the mouse moves: what an agent does
   is seen at once there, so nothing above tells of it.
+- The list shows all terminals, or those of one workflow. The one in front is always among
+  them. Above them stand the names of the workflows, and each says how many there wait for
+  the person, in the warm colour, or how many they have not seen.
 - A terminal that an agent has opened, or that the person has put there, stands below the one
   it belongs to. They are a group with one number, that of the first. The others have one row
   each as long as they need nothing from the person.
@@ -71,6 +74,9 @@ The parts and the arrows between them are drawn in `harness/map.ts`.
   one. Whoever is counted above the list is warm in it too, and nobody else. What the window
   has concluded besides is white. The names of files have the colours git has in an editor,
   and the marks of the agents have cool ones. They call nobody.
+- Which colours the window has a theme says, and anybody may write one. Whatever it says,
+  every word can be read, and the warm colour cannot be taken for another one: the window
+  moves a colour until that is so.
 - Keys are found by their place on the keyboard, so they work in every layout. On a Mac `⌃` and
   `⌘` are held together where Windows has `Alt`: `Option` begins an accent there. The screen
   shows the keys and the names of the system it runs on.

@@ -10,7 +10,7 @@ work of the person. Those two things are what this page is about.
 | A web page in another browser of the person | talk to the program on this computer | listens on 127.0.0.1 only; letters need a key, the right `Host` and the right `Origin` |
 | Another user of the same computer | the same | the key is new at every start and never travels in an address a server sees |
 | Text an agent prints | steer the page or the terminal | it is drawn by a terminal, never as a page; a line or two of it stand in the list as bare words, cut short and without links; the program answers its questions, the page does not |
-| Whoever has written a file: a document, a picture, a repository | run something in the window, start a program, learn who reads it | a document is drawn piece by piece and never as a page, a picture is known by its content and only drawn, neither fetches anything; git starts nothing that a repository names when it only looks |
+| Whoever has written a file: a document, a picture, a theme, a repository | run something in the window, start a program, learn who reads it | a document is drawn piece by piece and never as a page, a picture is known by its content and only drawn, neither fetches anything; a theme can name colours and nothing else; git starts nothing that a repository names when it only looks |
 | The relay, or whoever breaks into it | read screens, type, send old letters again | it carries closed envelopes and has neither the key nor the code that opens them |
 | Another machine | start something here | only what a process file on this disk describes |
 | An agent that a foreign text has talked into something | open terminals, type into others, turn another agent round, break off its work | its door opens a terminal, and answers, writes to and closes only what has to do with it; see below |
@@ -50,8 +50,15 @@ at the other.
 - What stands in the line of an agent it takes for the words of the person. A message is any
   text another agent has made up, so it never comes there. The program types only that there
   is one, and the number of the terminal it is from. The agent fetches the text itself, and
-  gets it as the words of another agent. It can still be talked into something, as by any file
-  it reads. What it may do its own rules say.
+  gets it as the words of another agent. Where the programs of both agents can bring it, the
+  one of the sender brings the text itself, and the other agent is told that it comes from
+  another session and allows nothing. Between sessions that do not ask in the same way the
+  program of the agent holds it, and the person says there whether it may come. An agent can
+  still be talked into something, as by any file it reads. What it may do its own rules say.
+- For that the program gives an agent a small addition for one run. It opens no door of its
+  own: it asks at ours, with the key of its terminal, and learns only what it is to bring.
+  What the program of an agent lets its sessions write to each other without our tools goes
+  past this one. The person sees that in those terminals, and not in the list.
 - Whoever has opened a terminal may write there ten times without a word of the person. The
   next message waits until they allow it or say something to that agent themselves, so that
   two agents cannot go on for ever alone.
@@ -78,8 +85,10 @@ at the other.
 - Words that begin with `!`, or with a command known to change settings, the account or what
   the agent may do, are refused. So is a folder on another computer where the person has
   opened no terminal, before the program looks there.
-- What an agent is told the program types itself, and says that it is not the person. Only
-  the number of a terminal and the word stand there: a name was made up by an agent.
+- What an agent is told the program types itself, or that addition says it to its agent, and
+  it says that it is not the person. Only the number of a terminal and the word stand there: a
+  name was made up by an agent. When the list of what an agent can ask for has changed, the
+  program tells so to one that has asked for that, and nothing else.
 - Where the environment names a proxy, the program adds `127.0.0.1` to `NO_PROXY`. The key
   would go through the proxy otherwise.
 
@@ -116,8 +125,9 @@ a relay has none for them.
 - A path or a reply for an agent is put into its line only when the screen shows that line
   and no question. Enter is pressed only for a reply, for what an opener is told and for
   first words that an agent does not take at its start, also for the words of a stage that
-  the person sends, and for the line that tells an agent it may go on, and only when they
-  are seen there.
+  the person sends, for their remarks in a file when they send them, and for the line that
+  tells an agent it may go on, and only when they are seen there. Of a long paste an agent
+  shows only how long it is, and then that is what has to be seen.
 - Names of files are read off the screens, and only the folders they lead to are kept.
 
 ## Earlier conversations
@@ -166,12 +176,14 @@ the log have them. A test uses made-up data and an account that does not exist.
 
 In its folder in the profile of the person Gripterm keeps the list of terminals, the
 settings, the log, the notes and what the browser of its window needs. There are also the
-workflows; with each terminal its stage, its times, whom the person waits for and what its
-agent has asked for; and the cards of terminals that were closed. Two things from elsewhere
-lie there too. What somebody has written into a file and not saved is kept until it is saved
-or taken back, so that a fall of the program does not cost it. And a picture that is dropped
-on a terminal is copied, because the browser does not say where it lies: the agent gets the
-path of the copy, and after a month that is thrown away.
+workflows and the themes; with each terminal its stage, its times, whom the person waits for
+and what its agent has asked for; the cards of terminals that were closed; the list of what
+is done; the tasks for later with their first words; remarks that are not sent yet; and the
+addition for the program of an agent, beside which that program writes files of its own. Two
+things from elsewhere lie there too. What somebody has written into a file and not saved is
+kept until it is saved or taken back, so that a fall of the program does not cost it. And a
+picture that is dropped on a terminal is copied, because the browser does not say where it
+lies: the agent gets the path of the copy, and after a month that is thrown away.
 
 ## When it goes to the network
 
