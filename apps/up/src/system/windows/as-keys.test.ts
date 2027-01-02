@@ -25,7 +25,7 @@ describe('what a person types on its way into the console of Windows', () => {
   });
 
   it('of a text that is pasted all signs go as keys, and what stands around it does not', () => {
-    const row = '\u001B[74;36;10;1;8;1_\u001B[74;36;10;0;8;1_';
+    const row = '\u001B[13;28;10;1;16;1_\u001B[13;28;10;0;16;1_';
     expect(new Keys().from('\u001B[200~a[1]\r\nb\rc\n\u001B[201~\r')).toBe(`\u001B[200~a${key(0x5B)}1${key(0x5D)}${row}b${row}c${row}\u001B[201~\r`);
   });
 

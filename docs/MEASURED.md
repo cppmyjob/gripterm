@@ -468,9 +468,13 @@ Seen in both versions with `-c mcp_servers.<name>.url="…"` and
   `[Pasted Content 7343 chars]` behind them.
 - **So a short row in another alphabet may be sent alone**: of four Russian rows of one word each, pasted
   with `\r` between them, the first three were three messages, and the last stood in the line. With `\n`
-  they were one, in one row. Rows that begin in plain letters came as they were. J with Ctrl as an event
-  (`ESC[74;36;10;1;8;1_` and the same with `0` for its end) begins a new row in both versions and in
-  Claude Code, wherever it stands.
+  they were one, in one row. Rows that begin in plain letters came as they were. Enter with Shift as an
+  event (`ESC[13;28;10;1;16;1_` and the same with `0` for its end) begins a new row in both versions
+  and in Claude Code, wherever it stands.
+- J with Ctrl (`ESC[74;36;10;1;8;1_`) does that too, as long as the window in front has an English
+  keyboard. With a Russian one 0.129.0 loses it without a word, and the rows stand in one: it asks that
+  keyboard which letter J is (sources, `get_char_for_key` in crossterm). Enter with Ctrl it loses too.
+  0.180.0 and Claude Code hear both. Ctrl+C that somebody types there does nothing in 0.129.0 either.
 - A tab in a paste begins a new row in 0.129.0 and stays a tab in 0.180.0. Claude Code makes four
   spaces of it.
 
