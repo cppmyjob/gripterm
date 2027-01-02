@@ -25,6 +25,18 @@ describe('a text in JSON', () => {
   });
 });
 
+describe('a text as it is written in the settings of some programs', () => {
+  const lenient = (text: string): unknown => { const read = readJson(text, { isLenient: true }); return 'wrong' in read ? read.wrong : read.value; };
+
+  it('has comments in it, and a comma before a bracket or behind the last one', () => {
+    expect(lenient('// mine\n{ /* one\n two */ "a": [1, 2,], // three\n "b": "// no comment", },\n')).toStrictEqual({ a: [1, 2], b: '// no comment' });
+  });
+
+  it('has its mistakes all the same, in the lines where they are', () => {
+    expect([lenient('{\n// one\n"a": 1\n"b": 2}'), lenient('{},\n{}'), lenient('{"a": 1,, "b": 2}')]).toStrictEqual([wrong('A comma is missing before this, or a bracket is.', 4), wrong('Something stands behind the last bracket.', 2), wrong('The name of a field has to stand in quotation marks.', 1)]);
+  });
+});
+
 describe('a mistake is told with its line', () => {
   it('and one of this program costs the text and nothing else', () => {
     expect(wrongOf(new TypeError('x is not there'))).toStrictEqual({ why: 'TypeError: x is not there', line: null });

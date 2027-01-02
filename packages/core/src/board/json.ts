@@ -15,6 +15,8 @@ export interface Wrong {
 /** Whoever goes deeper than that has written no list of stages. */
 const DEEPEST = 50;
 const SPACE = /[ \t\r\n]*/uy;
+/** And what people write between, where that is allowed. */
+const SPACE_AND_WORDS = /(?:[ \t\r\n]|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/uy;
 const WORDS = /"(?:[^"\\\n]|\\.)*"/uy;
 const PLAIN = /true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/uy;
 const NOTHING: ReadonlyMap<string, Located> = new Map();
@@ -31,18 +33,24 @@ export class Unfit extends Error {
 /** Whatever goes wrong while a text is read costs that text and nothing else, also when it is a mistake of this program. */
 export const wrongOf = (error: unknown): Wrong => (error instanceof Unfit ? error.wrong : { why: String(error), line: null });
 
-/** Reads JSON as strictly as everybody does. It knows where everything stands, and so it can always say where a mistake is. */
+/** Comments may stand in it, and a comma before a bracket and behind the last one: so it is written in the settings of some programs, and so somebody copies it. */
+interface How { readonly isLenient?: boolean }
+
+/** Reads JSON as strictly as everybody does, or as they write it in the settings of some programs. It knows where everything stands, and so it can always say where a mistake is. */
 class Reader {
   private readonly _text: string;
+  private readonly _isLenient: boolean;
   private _at = 0;
   private _counted = { at: 0, line: 1 };
 
-  constructor(text: string) {
+  constructor(text: string, { isLenient = false }: How) {
     this._text = text;
+    this._isLenient = isLenient;
   }
 
   public read(): Located {
     const all = this._value(0);
+    if (this._isLenient) this._is(',');
     this._skip();
     if (this._at < this._text.length) throw this._stray('Something stands behind the last bracket.');
     return all;
@@ -73,7 +81,7 @@ class Reader {
   }
 
   private _skip(): void {
-    this._take(SPACE);
+    this._take(this._isLenient ? SPACE_AND_WORDS : SPACE);
   }
 
   /** The next sign, or nothing. When it is this one it is behind us now. */
@@ -121,7 +129,10 @@ class Reader {
     if (this._is(end)) return;
     do {
       const comma = this._at - 1;
-      if (this._is(end)) throw this._broken('There is a comma too many before the bracket.', comma);
+      if (this._is(end)) {
+        if (this._isLenient) return;
+        throw this._broken('There is a comma too many before the bracket.', comma);
+      }
       one();
     } while (this._is(','));
     if (this._is(end)) return;
@@ -153,9 +164,9 @@ class Reader {
 /** The sign Windows likes to put at the beginning of a file. It is no mistake. */
 const MARK = /^\uFEFF/u;
 
-export function readJson(text: string): Located | { readonly wrong: Wrong } {
+export function readJson(text: string, how: How = {}): Located | { readonly wrong: Wrong } {
   try {
-    return new Reader(text.replace(MARK, '')).read();
+    return new Reader(text.replace(MARK, ''), how).read();
   } catch (error) {
     return { wrong: wrongOf(error) };
   }
