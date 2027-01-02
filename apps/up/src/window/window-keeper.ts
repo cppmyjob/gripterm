@@ -1,10 +1,13 @@
+/** Whether a window stands before all others; or the number of the program that draws it, when somebody else has to bring it there. */
+export type Stands = boolean | number;
+
 /** One window, as long as it is open. */
 export interface AppWindow {
   /** Null when it was not allowed to end by itself. */
   readonly onEnd: (listener: (code: number | null) => void) => void;
   readonly close: () => void;
-  /** Brings it before all others, and says whether it stands there now. Left out where only the person may do that. */
-  readonly comes?: () => Promise<boolean>;
+  /** Brings it before all others, and says whether it stands there now. Where only a program may do that which the person has just started it says which one draws the window, and that one is asked. */
+  readonly comes?: () => Promise<Stands>;
   /** The browser would live on without its window, and does not tell when that is closed. Left out where it ends with it. */
   readonly saysNothing?: () => boolean;
 }
@@ -57,8 +60,8 @@ export class WindowKeeper {
     this._gone = setTimeout(() => { this.close(); this._options.closed(); }, GONE_AFTER_MS);
   }
 
-  /** Somebody looks for the window. When there is none to be seen another one opens. Answers whether the one that is there stands before all others now. */
-  public async comes(isThere: boolean): Promise<boolean> {
+  /** Somebody looks for the window. When there is none to be seen another one opens. Answers where the one stands that is there. */
+  public async comes(isThere: boolean): Promise<Stands> {
     if (isThere) return await this._window?.comes?.() ?? false;
     this.close();
     this.start();

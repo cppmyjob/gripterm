@@ -6,6 +6,7 @@ import type { Address, Agent, Deed, Model } from '@gripterm/core';
 import { type DeskLetter, type PageLetter, type ProgramLetter, type Question, readProgramLetter, writeLetter } from '@gripterm/protocol';
 import { WebSocket } from 'ws';
 import { type UpOptions, up } from '../up';
+import type { Stands } from '../window/window-keeper';
 import { clear } from './patience';
 import { SILENT } from './silent';
 
@@ -46,8 +47,8 @@ interface TestWindow {
   readonly address: string;
   readonly end: (code: number) => void;
   closed: boolean;
-  /** It may come before all others when somebody looks for it. */
-  comes: boolean;
+  /** It may come before all others when somebody looks for it, or another program has to bring it there. */
+  comes: Stands;
 }
 
 /** A page, as far as the program can tell. */
@@ -98,7 +99,7 @@ export async function start(over: Partial<UpOptions> = {}): Promise<number> {
     keeperFile: fileURLToPath(new URL('raw-keeper.mjs', import.meta.url)), pageFolder: path.join(home, 'page'),
     openWindow: (address) => {
       const listeners: ((code: number) => void)[] = [];
-      const window = { address, end: (code: number): void => { for (const listener of listeners) listener(code); }, closed: false, comes: false };
+      const window: TestWindow = { address, end: (code: number): void => { for (const listener of listeners) listener(code); }, closed: false, comes: false };
       windows.push(window);
       return { onEnd: (listener) => { listeners.push(listener); }, close: () => { window.closed = true; }, comes: async () => await Promise.resolve(window.comes) };
     },

@@ -33,6 +33,14 @@ it('the second one hears that the window of the first stands before the person n
   expect([await onlyOne(folder, () => undefined, stays), stays.mock.calls, await somebodyStays(folder)]).toStrictEqual([null, [[true]], true]);
 });
 
+it('the second one hears which program draws the window of the first, when that one may not bring it there, and goes when it has done that', async () => {
+  const folder = somewhere();
+  await first(folder, async () => await Promise.resolve(4711));
+  const done: unknown[] = [];
+  await onlyOne(folder, () => undefined, async (stands) => { await new Promise((resolve) => { setTimeout(resolve, 20); }); done.push(stands); });
+  expect(done).toStrictEqual([4711]);
+});
+
 it('the second one waits for a first that is on its way out, and then takes its place', async () => {
   const folder = somewhere();
   let asked = 0;

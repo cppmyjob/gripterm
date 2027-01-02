@@ -27,6 +27,7 @@ const INVENTED: System = {
   findBrowser: vi.fn(),
   startBrowser: vi.fn(),
   holdsProfile: () => false,
+  toFront: vi.fn(),
   dataFolder: (_env, home) => path.join(home, 'invented'),
   takePlace: () => () => undefined,
   // The program of this test runs on a real one, and only that knows how two programs meet.

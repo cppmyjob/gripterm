@@ -60,3 +60,12 @@ it('can be closed from here', async () => {
   window.close();
   expect(await end).not.toBe(0);
 });
+
+it.runIf(ON_WINDOWS)('says which program draws it: only whom the person has just started may bring it to the front, and has to know that', async () => {
+  const window = openWindow({ browser: process.execPath, extra: ['-e', 'setInterval(() => undefined, 1000)', '--'] }, 'x', home);
+  const ended = new Promise((resolve) => { window.onEnd(resolve); });
+  const program = await window.comes?.();
+  expect([typeof program, process.kill(Number(program), 0)]).toStrictEqual(['number', true]);
+  window.close();
+  await ended;
+});

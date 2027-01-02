@@ -9,6 +9,7 @@ it('a Mac has its own places, names and keys', async () => {
   expect([MAC.endings({}), MAC.newKeys().from('\r'), MAC.consoleBuild()]).toStrictEqual([[''], '\r', null]);
   const none = MAC.tortoises({});
   expect([await none.nameFor('git'), await none.login(), await none.open('git', '/work')]).toStrictEqual([null, null, { refused: 'There is no such program for a Mac.' }]);
+  expect(await MAC.toFront(1, {})).toBe(false);
   expect([typeof MAC.folders({}, '').ask, typeof MAC.elsewhere({}).open]).toStrictEqual(['function', 'function']);
 });
 

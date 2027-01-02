@@ -36,6 +36,8 @@ export const MAC: System = {
   findBrowser,
   startBrowser,
   holdsProfile,
+  // There the program of a window brings it itself.
+  toFront: async () => await Promise.resolve(false),
 
   dataFolder: (_env, home) => path.join(home, 'Library/Application Support/Gripterm'),
   takePlace,

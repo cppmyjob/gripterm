@@ -78,6 +78,8 @@ export interface System {
   readonly startBrowser: (start: BrowserStart) => AppWindow;
   /** Some browser has its window open with this folder. */
   readonly holdsProfile: (folder: string) => boolean;
+  /** Brings the window that this program draws before all others, when the person has just started ours. Says whether it stands there now. */
+  readonly toFront: (program: number, env: FullEnv) => Promise<boolean>;
 
   /** Where programs keep their things. */
   readonly dataFolder: (env: Env, home: string) => string;

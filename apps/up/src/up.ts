@@ -52,7 +52,7 @@ import type { Told } from './told';
 import { inWords } from './version';
 import { forgetTheAccount } from './window/browser';
 import { type OpenSettings, openSettings } from './window/open-settings';
-import { type AppWindow, WindowKeeper } from './window/window-keeper';
+import { type AppWindow, type Stands, WindowKeeper } from './window/window-keeper';
 
 const KEY_BYTES = 32;
 
@@ -223,6 +223,9 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   return { keeper, letter, board, running: kept.running, begin: start, also: () => [{ kind: 'errands', errands: errands.now }, remarksLetter()], answer, errands, door, end };
 }
 
+/** The window of the one that runs already stands before the person, or does so now: they have just started this one, and so it may bring it there. */
+const isInFront = async (stands: Stands, env: UpOptions['env']): Promise<boolean> => (typeof stands === 'number' ? await here.toFront(stands, ownEnvironment(env)) : stands);
+
 /**
  * The whole program: the list from the disk, the door for the page, the window and
  * the terminals. Ends with the window, and answers with the code for the system.
@@ -231,8 +234,8 @@ export async function up(options: UpOptions): Promise<number> {
   const data = dataFolder(options.env, options.home);
   const journal = new Journal(data);
   const complain = (words: string): void => { options.say(words); journal.write(words); };
-  let showItself: (() => Promise<boolean>) | null = null;
-  const one = await onlyOne(data, (): Promise<boolean> | undefined => showItself?.(), (isShown) => { if (!isShown) options.say('Gripterm is open already, or it is being updated.'); });
+  let showItself: (() => Promise<Stands>) | null = null;
+  const one = await onlyOne(data, (): Promise<Stands> | undefined => showItself?.(), async (stands) => { if (!await isInFront(stands, options.env)) options.say('Gripterm is open already, or it is being updated.'); });
   if (one === null) return 0;
 
   const visitors = new Map<string, Visitor>();

@@ -13,6 +13,7 @@ import { asWritten, driveOf, isWhole, mayLookAt } from './paths';
 import { recycle } from './recycle';
 import { shortcut } from './shortcut';
 import { Tortoises } from './tortoise';
+import { toFront } from './to-front';
 import { startBrowser } from './window';
 
 const NAME_LENGTH = 16;
@@ -26,6 +27,7 @@ export const WINDOWS: System = {
   findBrowser,
   startBrowser,
   holdsProfile,
+  toFront,
 
   dataFolder: ({ LOCALAPPDATA: local }, home) => (local === undefined ? path.join(home, '.gripterm-up') : path.join(local, 'Gripterm')),
   // Only one can listen under a name.

@@ -34,5 +34,6 @@ export function startBrowser({ browser, args, env, folder }: BrowserStart): AppW
       });
     },
     close: () => { process.kill(); },
+    comes: async () => await Promise.resolve(process.pid ?? false),
   };
 }

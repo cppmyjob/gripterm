@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { USUAL_SETTINGS } from '@gripterm/core';
 import type { PageLetter, ProgramLetter } from '@gripterm/protocol';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { here } from './system/here';
 import { BIG, ROOM, type TestPage, begin, chooses, finish, home, openPage, said, start, stops, windows, withOneTerminal } from './testing/started';
 
 const SOON = { timeout: 40_000 };
@@ -132,6 +133,18 @@ describe('what may go wrong', () => {
     for (const window of windows) window.comes = true;
     await start();
     expect([windows.length, said.length]).toStrictEqual([1, 1]);
+  });
+
+  it('a second program brings the window of the first to the front where only it may do that, and says something only when it cannot', async () => {
+    const front = vi.spyOn(here, 'toFront').mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    void start();
+    await openPage();
+    for (const window of windows) window.comes = 4711;
+    await start();
+    expect([said, front.mock.calls.map(([program]) => program)]).toStrictEqual([[], [4711]]);
+    await start();
+    expect([windows.length, said, front.mock.calls.length]).toStrictEqual([1, ['Gripterm is open already, or it is being updated.'], 2]);
+    front.mockRestore();
   });
 
   it('the list cannot be read: the person hears where it is now', async () => {
