@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { type Address, type Agent, newlyBegun, withLanes } from '@gripterm/core';
-import { type AgentView, type BoardLetter, type DeskLetter, type Version, type WordsView, boardLetter, deskLetter } from '@gripterm/protocol';
+import { type Address, type Agent, boardOf, newlyBegun, withLanes } from '@gripterm/core';
+import { type AgentView, type BoardLetter, type DeskLetter, type Version, type WordsView, boardLetter, deskLetter, doneIn } from '@gripterm/protocol';
 import { boardChanges } from './board/board-changes';
 import { WorkflowFiles } from './board/workflow-files';
 import { Workflows } from './board/workflows';
@@ -40,6 +40,7 @@ import { Conversations } from './storage/conversations';
 import { Drafts } from './storage/drafts';
 import { dataFolder } from './storage/data-folder';
 import { DeskFile } from './storage/desk-file';
+import { DoneFiles } from './storage/done-files';
 import { Memo } from './storage/memo';
 import { onlyOne } from './storage/only-one';
 import { Settled } from './storage/settled';
@@ -112,7 +113,8 @@ interface OpenDesk {
   readonly board: () => BoardLetter;
   /** Those who were running when it was left. */
   readonly running: readonly Address[];
-  readonly workflows: Workflows;
+  /** The files of the workflows are looked at from now on, and it is read what was called done in all the time before. In the end that is much, and nobody waits for it. */
+  readonly begin: () => void;
   /** Nothing is written down any more. */
   readonly end: () => void;
 }
@@ -153,6 +155,7 @@ function filesAround({ keeper, conversations, drafts, models, flows, data }: { r
     ...texts({ reach, home, locale, drafts }), ...copies(data), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, notesOf: (kind) => conversations.notesOf(kind), around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
     models: async (asked) => await models.models(asked),
     workflow: async ({ id }) => await flows.textOf(id),
+    done: async (asked) => await Promise.resolve(doneIn(keeper.desk, asked, Date.now())),
     folders: async ({ paths }) => ({ folders: await Promise.all(paths.map(async (folder) => await listing.list(folder))) }),
     names: async ({ folders }) => ({ folders: await allNames(folders, { git, reach, keepers: new Keepers(home) }) }),
   }) };
@@ -174,7 +177,10 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const desk = withLanes(left, await files.look());
 
   const memo = new Memo('The list of terminals', file, complain);
-  const settled = new Settled(desk, (now) => { memo.write(now); });
+  const doneFiles = new DoneFiles({ folder: data, at: (number) => ({ machine: left.machine.id, number }), journal: (line) => { journal.write(line); } });
+  const done = new Memo('What is done', doneFiles, complain);
+  // First what has gone from the board, and then the board without it: nothing is lost when the power fails between the two.
+  const settled = new Settled(desk, (now) => { done.write(boardOf(now).done); memo.write(now); });
   const conversations = new Conversations(data, complain);
   const linesFor = changes(desk);
   const isOther = boardChanges();
@@ -213,13 +219,9 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     withWhat: new WithWhat({ agents, env, models }), looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },
   });
   const workflows = new Workflows(files, (lanes) => { keeper.lay(lanes); });
-  const end = (): void => {
-    workflows.end();
-    settled.end();
-    memo.end();
-    conversations.end();
-  };
-  return { keeper, letter, board, running, workflows, answer, errands, door, end };
+  const start = (): void => { workflows.begin(); keeper.recall(doneFiles.read()); };
+  const end = (): void => { for (const one of [workflows, settled, memo, done, conversations]) one.end(); };
+  return { keeper, letter, board, running, begin: start, answer, errands, door, end };
 }
 
 /**
@@ -237,7 +239,7 @@ export async function up(options: UpOptions): Promise<number> {
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
   const settings = openSettings(data, told);
-  const { keeper, letter, board, running, workflows, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, { begin: settings.begin, doorAt: () => link.agents });
+  const { keeper, letter, board, running, begin, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, { begin: settings.begin, doorAt: () => link.agents });
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
@@ -273,7 +275,7 @@ export async function up(options: UpOptions): Promise<number> {
   void tidyCopies(data);
   void forgetTheAccount(data).then((gone) => { for (const name of gone) journal.write(`an old folder of the window was thrown away, the browser had signed in there: ${name}`); });
   keeper.raise(startOrder(running, keeper.desk.terminals, settings.inFront()));
-  workflows.begin();
+  begin();
 
   const code = await ended;
   one.goes();

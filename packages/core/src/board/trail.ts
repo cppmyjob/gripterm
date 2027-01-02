@@ -5,7 +5,7 @@ import { boardOf, isSameSpot, withStanding } from './cards';
 import { isSameName } from './workflow';
 
 /** Whoever has left a stage sooner was never there, and whoever is back sooner has never left. Nobody was waited for either that was waited for so short a time. */
-const PASSES_WITHIN_MS = 30_000;
+export const PASSES_WITHIN_MS = 30_000;
 /** All those who do not take part in the workflow are counted as one. Anybody and anything can be waited for, and what is kept is not to grow with that. */
 const SOMEBODY = '';
 

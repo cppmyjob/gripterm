@@ -2,7 +2,7 @@ import type { Command } from '../command/command';
 import type { Desk } from '../desk/desk';
 import { bringBack } from '../desk/open';
 import { type Outcome, done } from '../desk/outcome';
-import type { Lane, Standing, Step, Told } from './board';
+import type { Done, Lane, Standing, Step, Told } from './board';
 import { behind, boardOf, closedWith, onBoard, terminalWith, withBoard, withPlaceBefore, withTheirPlace } from './cards';
 import { isSameLane, laneWith, titleOf, withLane, withNames, withOffAgain, withoutLane } from './lanes';
 import { NOT_KNOWN, type WhyNot, standings, wentFrom, whoStays, whyNotBack, withAllBack, withBack } from './went';
@@ -20,6 +20,11 @@ export function withCardStep(before: Desk, after: Desk, number: number, stands: 
 }
 /** And that has come of what they have said to an agent. */
 export const asTold = (desk: Desk, told: Told): Desk => withBoard(desk, { steps: boardOf(desk).steps.map((step, place, all) => (place === all.length - 1 && step.kind === 'card' ? { ...step, told } : step)) });
+
+/** They have taken this out of the list of what is done. */
+export const withDropStep = (desk: Desk, entry: Done): Desk => withStep(desk, { kind: 'drop-done', entry, went: [] });
+/** What the person has done with the card of this one the last is no step any more: they have taken that back in another way. */
+export const withoutStepOf = (desk: Desk, number: number): Desk => { const { steps } = boardOf(desk); const last = steps.findLastIndex((step) => step.kind === 'card' && step.own.number === number); return last === -1 ? desk : withBoard(desk, { steps: steps.toSpliced(last, 1) }); };
 
 /** They have changed a workflow, have brought one more, or have taken one off. */
 export const withWorkflowStep = (desk: Desk, step: Omit<Extract<Step, { kind: 'workflow' }>, 'kind' | 'went'>): Desk => withStep(desk, { kind: 'workflow', ...step, went: NOT_KNOWN });
@@ -100,5 +105,6 @@ export function undo(desk: Desk): Outcome {
     case 'card': return takeBack(before, last);
     case 'workflow': return asItWas(before, last);
     case 'closing': return openAgain(before, last);
+    case 'drop-done': return done(withBoard(before, { done: [...boardOf(before).done, last.entry] }));
   }
 }

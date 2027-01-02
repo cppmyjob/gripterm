@@ -43,6 +43,8 @@ const QUESTIONS: readonly Question[] = [
   { kind: 'draft', path: 'C:\\shop\\a.ts', draft: null },
   { kind: 'drafts' },
   { kind: 'workflow', id: 'shop' },
+  { kind: 'done', workflow: 'shop', behind: null },
+  { kind: 'done', workflow: 'shop', behind: 7 },
 ];
 const COMMIT = { id: '1a2b', title: 'Change the limit', author: 'Ann', agoMs: 60_000 } as const;
 const HISTORY: History = {
@@ -87,6 +89,7 @@ const ANSWERS: readonly Told[] = [
   { kind: 'save', stamp: null, now: FILE },
   { kind: 'draft' },
   { kind: 'drafts', drafts: [DRAFT] },
+  { kind: 'done', done: [{ address: { machine: 'home', number: 7 }, name: 'the cart', agoMs: 5000, stages: [{ name: 'Plan', ms: 60_000, times: 2 }] }], isMore: true },
 ];
 
 describe('questions about files', () => {

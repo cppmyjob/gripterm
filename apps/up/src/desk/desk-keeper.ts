@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Effect, type Lane, type News, type NotNow, type Terminal, boardOf, find, findLeaving, inVain, keyOf, learn, obey, toClose, toCloseAtOnce, toRemember, withLanes, withNotesOf } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Done, type Effect, type Lane, type News, type NotNow, type Terminal, boardOf, find, findLeaving, inVain, keyOf, learn, obey, toClose, toCloseAtOnce, toRemember, withDoneBefore, withLanes, withNotesOf } from '@gripterm/core';
 import type { ProgramLetter, ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
@@ -50,7 +50,7 @@ const THE_PERSON_HERE: Author = { kind: 'person', at: 'here' };
 /** What the program closes the person has not closed, and does not take back as a step of theirs. */
 const BY_ITSELF: Author = { kind: 'rule', name: 'closes by itself' };
 /** With these a program is to run in a folder that may be gone. */
-const STARTS_ONE: ReadonlySet<Deed['kind']> = new Set(['go-on', 'open']);
+const STARTS_ONE: ReadonlySet<Deed['kind']> = new Set(['go-on', 'open', 'open-again']);
 
 /**
  * Holds the desk. The core decides, this does what was decided: starts and stops
@@ -148,6 +148,11 @@ export class DeskKeeper {
     if (words !== null && desk === this._desk) this._world.changed(desk, this.words);
     this._become(desk);
     this._starting.hears(address, news);
+  }
+
+  /** This was called done before, and has only now been read. */
+  public recall(done: readonly Done[]): void {
+    if (!this._over) this._become(withDoneBefore(this._desk, done));
   }
 
   /** The files of the workflows say this now. */

@@ -15,7 +15,7 @@ const ORDINAL = new Intl.PluralRules('en', { type: 'ordinal' });
 export const nth = (count: number): string => `${count}${ENDINGS[ORDINAL.select(count)]}`;
 
 /** As the list says it, but of one hour and nearly two it is told which. */
-function spelled(ms: number): string {
+export function spelled(ms: number): string {
   const minutes = Math.floor((ms % HOUR) / MINUTE);
   return ms < HOUR || ms >= DAY || minutes === 0 ? howLong(ms) : `${Math.floor(ms / HOUR)} h ${minutes} min`;
 }

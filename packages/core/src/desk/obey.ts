@@ -2,6 +2,7 @@ import { comeTo } from '../board/by-agents';
 import { byCommand } from '../board/by-command';
 import { withCards, withTouched, withoutOffer } from '../board/cards';
 import { addWorkflow, changeWorkflow, takeWorkflowOff } from '../board/change';
+import { callDone, dropDone, openAgain, withoutThoseBack } from '../board/done';
 import { goOn, withItsCard, withRevived } from '../board/go-on';
 import { withHeirs } from '../board/heirs';
 import { letOn, place, putBack, takeOff, waitFor } from '../board/move';
@@ -115,6 +116,8 @@ const isOfAnAgent = (deed: Deed): deed is OfAnAgent => ['answer', 'at-stage', 'e
 
 type AboutACard = Extract<Deed, { kind: 'by-command' | 'drop-offer' | 'go-on' | 'let-on' | 'place' | 'put-back' | 'take-off' | 'wait-for' }>;
 const isAboutACard = (deed: Deed): deed is AboutACard => ['by-command', 'drop-offer', 'go-on', 'let-on', 'place', 'put-back', 'take-off', 'wait-for'].includes(deed.kind);
+type AboutWhatIsDone = Extract<Deed, { kind: 'drop-done' | 'is-done' | 'open-again' }>;
+const isAboutWhatIsDone = (deed: Deed): deed is AboutWhatIsDone => ['drop-done', 'is-done', 'open-again'].includes(deed.kind);
 type AboutTheBoard = Extract<Deed, { kind: 'add-workflow' | 'change-workflow' | 'take-workflow-off' | 'undo' }>;
 const isAboutTheBoard = (deed: Deed): deed is AboutTheBoard => ['add-workflow', 'change-workflow', 'take-workflow-off', 'undo'].includes(deed.kind);
 
@@ -128,6 +131,14 @@ function obeyOnCard(desk: Desk, by: Author, deed: AboutACard, now: Now): Outcome
     case 'drop-offer': return done(withUnderstood(withoutOffer(desk, deed.terminal.number), deed.terminal));
     case 'go-on': return goOn(desk, by, deed, now);
     case 'take-off': return takeOff(desk, deed.terminal);
+  }
+}
+
+function obeyOnWhatIsDone(desk: Desk, by: Author, deed: AboutWhatIsDone, now: Now): Outcome {
+  switch (deed.kind) {
+    case 'is-done': return callDone(desk, deed.terminal, now.now);
+    case 'open-again': return openAgain(desk, by, deed, now);
+    case 'drop-done': return dropDone(desk, deed.terminal);
   }
 }
 
@@ -151,7 +162,7 @@ function arrange(desk: Desk, terminal: Terminal, deed: AboutTheList, now: number
   }
 }
 
-function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutACard | AboutTheBoard | AboutTheList | OfAnAgent | { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
+function obeyFor(desk: Desk, terminal: Terminal, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutACard | AboutTheBoard | AboutTheList | AboutWhatIsDone | OfAnAgent | { kind: 'bring-back' | 'forget-folder' | 'open' | 'seen-folders' }> }, now: Now): Outcome {
   if (isAboutWords(deed)) return obeyWords(desk, terminal, deed);
   switch (deed.kind) {
     case 'close': return done(withoutWaiting({ ...desk, terminals: desk.terminals.filter((other) => other !== terminal) }, terminal.address.number), { kind: 'stop', terminal: terminal.address });
@@ -181,7 +192,7 @@ function obeyAnAgent(desk: Desk, by: Address, deed: Deed, now: number): Outcome 
   }
 }
 
-function obeyThePerson(desk: Desk, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutACard | AboutTheBoard | OfAnAgent | { kind: 'open' }> }, now: Now): Outcome {
+function obeyThePerson(desk: Desk, { by, deed }: { readonly by: Author; readonly deed: Exclude<Deed, AboutACard | AboutTheBoard | AboutWhatIsDone | OfAnAgent | { kind: 'open' }> }, now: Now): Outcome {
   if (deed.kind === 'forget-folder') return done({ ...desk, visited: withoutVisited(desk, deed.folder) });
   if (deed.kind === 'bring-back') return bringBack(desk, deed.terminal);
   const left = findLeaving(desk, deed.terminal);
@@ -196,6 +207,7 @@ function obeyOne(desk: Desk, { by, deed }: Command, now: Now): Outcome {
   if (deed.kind === 'open') return withItsCard(desk, open(desk, by, deed, now), now.now);
   if (by.kind === 'agent' || isOfAnAgent(deed)) return by.kind === 'agent' ? obeyAnAgent(desk, by.terminal, deed, now.now) : refused(NOT_FOR_AN_AGENT);
   if (isAboutACard(deed)) return obeyOnCard(desk, by, deed, now);
+  if (isAboutWhatIsDone(deed)) return obeyOnWhatIsDone(desk, by, deed, now);
   return isAboutTheBoard(deed) ? obeyOnBoard(desk, by, deed, now) : obeyThePerson(desk, { by, deed }, now);
 }
 
@@ -205,5 +217,5 @@ export function obey(desk: Desk, command: Command, now: Now): Outcome {
   if (outcome.kind === 'refused') return outcome;
   const there = withCards(desk, withHeirs(desk, withoutOldQuestions(withGone(desk, outcome.desk))), now.now);
   const after = withTouched(desk, withTrails(desk, withFollowing(withRevived(desk, there)), now.now), now.now);
-  return { ...outcome, desk: withWent(desk, withClosings(desk, after, command)) };
+  return { ...outcome, desk: withoutThoseBack(withWent(desk, withClosings(desk, after, command))) };
 }

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, ElementRef, Injectable, afterRenderEffect, inject, input, signal } from '@angular/core';
 import { givesTheKeyboardBack } from '../look/gives-back';
+import { layBeside } from '../look/lay-beside';
 import { isFirst } from '../terminals/presses';
 
 export interface Item {
@@ -35,9 +36,6 @@ export class Menu {
 /** The largest number that is one key. */
 const LAST_DIGIT = 9;
 const DIGIT = /^\d$/u;
-/** From the edge of the window, and from what it is about. */
-const SPACE = 8;
-const APART = 4;
 
 /** The list itself. It takes the keyboard while it is there, and gives it back. */
 @Component({
@@ -79,7 +77,7 @@ export class MenuList {
     givesTheKeyboardBack();
     // Also when one of its lines has led to another list.
     afterRenderEffect(() => {
-      this._lay(this.asked().beside);
+      layBeside(this._list, this.asked().beside, this.scale());
       this._lines().find((line) => line.ariaDisabled !== 'true')?.focus();
     });
     // This press was for the menu. Whatever lies below it does not hear of it.
@@ -124,14 +122,5 @@ export class MenuList {
 
   private _lines(): readonly HTMLElement[] {
     return [...this._list.querySelectorAll('button')];
-  }
-
-  /** Below what it is about, or above that when there is no room. When there is none on either side it covers that, and all of it is seen. */
-  private _lay({ left, top, bottom }: DOMRect): void {
-    const [{ width, height }, window] = [this._list.getBoundingClientRect(), this._document.documentElement];
-    const [below, above, lowest] = [bottom + APART, top - height - APART, window.clientHeight - height - SPACE];
-    const covering = above >= SPACE ? above : Math.max(SPACE, lowest);
-    this._list.style.left = `${Math.max(SPACE, Math.min(left, window.clientWidth - width - SPACE)) / this.scale()}px`;
-    this._list.style.top = `${(below <= lowest ? below : covering) / this.scale()}px`;
   }
 }

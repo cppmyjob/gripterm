@@ -2,10 +2,11 @@ export type { Agent, AgentNews, Ask, Door, Earlier, EnvChange, Launch, LaunchPla
 export { lastRowsOf, paragraphsOf } from './agent/paragraphs';
 export { type Chosen, type Model, type ModelName, type Worked, type Works, asWorked, asWorks, choose, effortsWith, goneOnWith, worksInWords } from './agent/works';
 export { beginningOf, questionIn, whatRuns } from './agent/last-words';
-export { type Awaited, type Board, type ClosedCard, type Lane, NO_BOARD, type Spot, type Standing, type Stays, type Step, type Waited, type Trail, type Wish, findSpot, laneOf } from './board/board';
+export { type Awaited, type Board, type ClosedCard, type Done, type Lane, NO_BOARD, type Spot, type StageTime, type Standing, type Stays, type Step, type Waited, type Trail, type Wish, findSpot, laneOf } from './board/board';
 export { NOT_YET } from './board/by-agents';
 export { newlyBegun } from './board/begun';
 export { boardOf, inOrder, isSameSpot, withLanes } from './board/cards';
+export { withDoneBefore } from './board/done';
 export { type StageNow, type WorkflowChange, edited, reordered } from './board/edit';
 export type { Wrong } from './board/json';
 export { inFolderOrder } from './board/lanes';

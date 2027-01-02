@@ -157,3 +157,35 @@ it('what somebody does while the bin is at work waits for it, so an undo takes b
   expect([(await undone).refused, (await placed).refused]).toStrictEqual([null, null]);
   await expect.poll(() => [lane(page), cards(page), board(page)?.canUndo], SOON).toStrictEqual([[['shop', ['Plan', 'Code'], null]], '1 plan', true]);
 });
+
+it('what the person calls done goes from the board into the list of its workflow. The next time it is there, with what was done years ago, and can be opened again', async () => {
+  write('{"stages":["Plan","Code"]}');
+  const LONG_AGO = { doneAt: Date.parse('2020-05-05T10:00:00Z'), number: 900, name: 'the first one', agent: 'stand-in', folder: home, conversation: null, stands: { at: { workflow: 'shop', stage: 'code' } }, closedAt: 5, stages: [{ name: 'Code', ms: 60_000, times: 1 }] };
+  mkdirSync(inData('done'), { recursive: true });
+  writeFileSync(inData('done', '2020-05.jsonl'), `${JSON.stringify(LONG_AGO)}\nsomething else\n`);
+  const month = inData('done', `${new Date().toISOString().slice(0, 7)}.jsonl`);
+  const first = start();
+  const { page, terminal } = await withOneTerminal();
+  const does = async (on: TestPage, deed: Parameters<TestPage['ask']>[0]): Promise<unknown> => { const { refused, opened } = await on.ask(deed); return refused ?? opened?.number ?? null; };
+  const count = (on: TestPage): number | undefined => board(on)?.lanes[0]?.done;
+  const list = async (on: TestPage, behind: number | null): Promise<unknown> => { const { told } = await on.question({ kind: 'done', workflow: 'shop', behind }); return told?.kind === 'done' ? [told.done.map(({ name, stages }) => [name, stages]), told.isMore] : null; };
+  await expect.poll(() => count(page), SOON).toBe(0);
+  await page.ask({ kind: 'type', terminal, text: 'x' });
+  await expect.poll(() => states(page), SOON).toStrictEqual(['working']);
+  expect([await does(page, { kind: 'place', terminal, at: { workflow: 'shop', stage: 'code' } }), await does(page, { kind: 'close', terminal }), await does(page, { kind: 'is-done', terminal })]).toStrictEqual([null, null, null]);
+  await expect.poll(() => [cards(page), count(page)], SOON).toStrictEqual(['', 1]);
+  expect([await list(page, null), await list(page, 1)]).toStrictEqual([[[['task', []]], true], [[['the first one', LONG_AGO.stages]], false]]);
+  expect([await does(page, { kind: 'undo' }), readFileSync(month, 'utf8')]).toStrictEqual([null, '']);
+  expect([await does(page, { kind: 'is-done', terminal }), JSON.parse(readFileSync(month, 'utf8'))]).toMatchObject([null, { number: 1, name: 'task', stages: [] }]);
+  windows[0]?.end(0);
+  await first;
+
+  void start();
+  await expect.poll(() => windows.length, SOON).toBe(2);
+  const again = await openPage();
+  await expect.poll(() => count(again), SOON).toBe(1);
+  expect([await does(again, { kind: 'drop-done', terminal: { ...terminal, number: 900 } }), readFileSync(inData('done', '2020-05.jsonl'), 'utf8')]).toStrictEqual([null, 'something else\n']);
+  expect(readFileSync(inData('log.txt'), 'utf8')).toContain('1 of 2 lines of what was done in 2020-05 cannot be read');
+  expect(await does(again, { kind: 'open-again', terminal })).toBe(2);
+  await expect.poll(() => [cards(again), count(again), readFileSync(month, 'utf8')], SOON).toStrictEqual(['2 code', undefined, '']);
+});

@@ -144,6 +144,11 @@ it('an answer says whether that was a step that can be taken back. A program fro
   expect(readProgramLetter(writeLetter({ ...ANSWER, isStep: 'yes' } as unknown as typeof ANSWER))).toStrictEqual({ ok: false, why: 'unreadable' });
 });
 
+it('what a person says of a piece of work that is done arrives as it was written', () => {
+  const letters: readonly PageLetter[] = (['is-done', 'open-again', 'drop-done'] as const).map((kind) => ({ kind: 'command', id: 'a1', deed: { kind, terminal: HOME } }));
+  expect(letters.map((one) => readPageLetter(writeLetter(one)))).toStrictEqual(letters.map((letter) => ({ ok: true, letter })));
+});
+
 it('what a person does on the board arrives as it was written', () => {
   const at = { workflow: 'shop', stage: 'plan' };
   const letters: readonly PageLetter[] = ([

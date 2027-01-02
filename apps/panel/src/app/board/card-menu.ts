@@ -53,7 +53,7 @@ export class CardMenu {
   }
 
   private _deeds(card: Card): readonly Item[] {
-    if (card.terminal === null) return [{ words: 'Take it off the board', act: () => { void this._moves.takeOff(card); } }];
+    if (card.terminal === null) return [...(card.at === null ? [] : [{ words: 'Done', act: (): void => { void this._moves.finish(card); } }]), { words: 'Take it off the board', act: () => { void this._moves.takeOff(card); } }];
     return [
       ...(card.at === null ? [] : [{ words: 'In no workflow', act: (): void => { this._put(card, null); } }]),
       // Above a terminal stands a button for that.

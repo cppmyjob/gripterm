@@ -118,7 +118,7 @@ describe('the menu of a card', () => {
   it('of a closed card has no terminal to close, and takes the card off the board', async () => {
     find('g-card[data-card="9"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     await page.whenStable();
-    expect(menu().slice(-2)).toStrictEqual(['Waits for…', 'Take it off the board']);
+    expect(menu().slice(-3)).toStrictEqual(['Waits for…', 'Done', 'Take it off the board']);
     await choose('Take it off');
     expect(program.deeds).toStrictEqual([{ kind: 'take-off', terminal: at(9) }]);
     await layBoard([]);

@@ -69,6 +69,12 @@ export type Deed =
   | { readonly kind: 'go-on'; readonly terminal: Address; readonly fresh: boolean }
   /** The card of a closed terminal goes from the board. */
   | { readonly kind: 'take-off'; readonly terminal: Address }
+  /** Its work is done: the card of a closed terminal goes from the board into the list of its workflow. */
+  | { readonly kind: 'is-done'; readonly terminal: Address }
+  /** What stands in that list is not done after all. Its card is on the board again, and the same conversation goes on in a new terminal. */
+  | { readonly kind: 'open-again'; readonly terminal: Address }
+  /** It goes out of that list, and nothing is left of it on the disk. */
+  | { readonly kind: 'drop-done'; readonly terminal: Address }
   /** One more workflow stands on the board, as this `text` of a file says. */
   | { readonly kind: 'add-workflow'; readonly text: string }
   /** It goes from the board, and its file to where the system keeps what was thrown away. Its terminals stay. */

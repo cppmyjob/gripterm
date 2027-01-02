@@ -8,6 +8,8 @@ import { ByKeys } from './board/by-keys';
 import { CardMenu } from './board/card-menu';
 import { Carry } from './board/carry';
 import { CarryRow } from './board/carry-row';
+import { DoneList } from './board/done-list';
+import { DoneOnes } from './board/done-ones';
 import { Flows } from './board/flows';
 import { Menu, MenuList } from './board/menu';
 import { Moves } from './board/moves';
@@ -64,8 +66,8 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
 @Component({
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BoardView, CloseQuestion, FileMenuList, FilesPanel, Keys, LeavingOnes, MenuList, NewTerminal, Note, ScreenView, SettingsPanel, Stages, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
-  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Shown, Sight, Sights, Sizes, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
+  imports: [BoardView, CloseQuestion, DoneList, FileMenuList, FilesPanel, Keys, LeavingOnes, MenuList, NewTerminal, Note, ScreenView, SettingsPanel, Stages, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
+  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, DoneOnes, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Shown, Sight, Sights, Sizes, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--list.px]': 'sizes.list().width', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
@@ -81,6 +83,8 @@ export class App {
   protected readonly menu = inject(FileMenu);
   /** What can be done with a card or a workflow. */
   protected readonly aboutCards = inject(Menu);
+  /** What is done in a workflow. */
+  protected readonly done = inject(DoneOnes);
   protected readonly leads = inject(Leads);
   protected readonly notice = inject(Notice);
   protected readonly errands = inject(Errands);

@@ -263,7 +263,7 @@ describe('a closed card', () => {
     await presses(card(9));
     await layBoard([closedCard(9, 'team/code', { isLost: true }), cardWith(3, 'team/plan')], [TEAM, BLOG]);
     await opens('The conversation of "closed 9" is not there any more: its agent has thrown it away.', null);
-    expect([note(), wordsIn(card(9)), root().querySelector('.note button')]).toStrictEqual(['The conversation of "closed 9" is not there any more: its agent has thrown it away.', 'closed 9 First Agent closed now Move Its agent has thrown this conversation away. Begin anew', null]);
+    expect([note(), wordsIn(card(9)), root().querySelector('.note button')]).toStrictEqual(['The conversation of "closed 9" is not there any more: its agent has thrown it away.', 'closed 9 First Agent closed now Done Move Its agent has thrown this conversation away. Begin anew', null]);
     await presses(find('g-board button', 'Begin anew'));
     expect(program.deeds.at(-1)).toStrictEqual({ kind: 'go-on', terminal: at(9), fresh: true });
   });

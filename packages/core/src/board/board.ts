@@ -108,6 +108,21 @@ export interface ClosedCard {
   readonly isLost?: true;
 }
 
+/** So long a piece of work was at one stage altogether, by the name that had when it was done. */
+export interface StageTime {
+  readonly name: string;
+  readonly ms: number;
+  readonly times: number;
+}
+/** A piece of work that the person has called done: its card is not on the board any more, but in the list of its workflow. */
+export interface Done {
+  /** As it was then. */
+  readonly card: ClosedCard;
+  /** When they have said so. */
+  readonly at: number;
+  readonly stages: readonly StageTime[];
+}
+
 /** A card, or the line of one that stands below another, that stands otherwise since a step. */
 export interface Went {
   /** Of its terminal. */
@@ -138,6 +153,8 @@ export type Step =
   | { readonly kind: 'card'; readonly name: string; readonly own: Went; readonly closed: ClosedCard | null; readonly below: readonly number[]; readonly went: readonly Went[]; readonly told?: Told }
   /** With a workflow: it is another one, it has come, or it has gone from the board. `off` are the cards of closed terminals that have gone with it. */
   | { readonly kind: 'workflow'; readonly id: string; readonly before: Lane | null; readonly after: Lane | null; readonly went: readonly Went[]; readonly off: readonly Off[] }
+  /** They have taken it out of the list of what is done. */
+  | { readonly kind: 'drop-done'; readonly entry: Done; readonly went: readonly Went[] }
   /** The terminals they have closed with one press. */
   | { readonly kind: 'closing'; readonly numbers: readonly number[]; readonly name: string; readonly went: readonly Went[] };
 
@@ -148,9 +165,11 @@ export interface Board {
   readonly order: readonly number[];
   /** The last one at the end. They are written down nowhere. */
   readonly steps: readonly Step[];
+  /** What the person has called done. Whoever goes from here goes from the disk too. */
+  readonly done: readonly Done[];
 }
 
-export const NO_BOARD: Board = { lanes: [], closed: [], order: [], steps: [] };
+export const NO_BOARD: Board = { lanes: [], closed: [], order: [], steps: [], done: [] };
 
 /** What a file says now. When nobody can read it the lane stays as it was before. */
 export function laneOf(id: string, text: string, before: Lane | undefined): Lane {

@@ -111,11 +111,21 @@ export class Moves {
 
   /** The conversation of a closed terminal goes on, or a fresh one begins in its place. */
   public async goOn({ address }: Card, fresh: boolean): Promise<void> {
-    this._note.set(null);
-    const { refused, opened } = await this._desk.ask({ kind: 'go-on', terminal: address, fresh });
-    if (refused !== null) this._note.set({ words: refused, canUndo: false, at: Date.now() });
-    // Its card has gone by now, so that cannot lead there.
-    this.opened.set(opened);
+    await this._opens({ kind: 'go-on', terminal: address, fresh });
+  }
+
+  /** The work of a closed terminal is done. */
+  public async finish(card: Card): Promise<void> {
+    await this.does({ kind: 'is-done', terminal: card.address }, () => `${nameOf(card)} is done`);
+  }
+
+  /** It is not done after all. */
+  public async openAgain(terminal: Address): Promise<void> {
+    await this._opens({ kind: 'open-again', terminal });
+  }
+
+  public async dropDone({ address, name }: { readonly address: Address; readonly name: string }): Promise<void> {
+    await this.does({ kind: 'drop-done', terminal: address }, () => `${name} is out of the list`);
   }
 
   /** Its agent goes on to the stage it has asked for, or not yet. Tells whether that is done. */
@@ -183,6 +193,15 @@ export class Moves {
     // What has come of it stands there now, although the mouse is on its way again.
     this._board.rests();
     return answer;
+  }
+
+  /** A conversation that is there goes on in a terminal. */
+  private async _opens(deed: Deed): Promise<void> {
+    this._note.set(null);
+    const { refused, opened } = await this._desk.ask(deed);
+    if (refused !== null) this._note.set({ words: refused, canUndo: false, at: Date.now() });
+    // Its card has gone by now, so that cannot lead there.
+    this.opened.set(opened);
   }
 
   /** The card is there at once. Tells whether it stays there. */

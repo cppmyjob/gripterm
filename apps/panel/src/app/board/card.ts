@@ -44,6 +44,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
         @if (!isAway()) {
           @if (!isUnnamed()) { <g-awaited [card]="card()" /> }
           @if (card().closed?.isLost === false) { <button type="button" class="on-again" title="Its conversation goes on in a new terminal" (click)="isFirst($event) && moves.goOn(card(), false)">Go on</button> }
+          @if (card().closed !== null && card().at !== null) { <button type="button" class="on-again" title="The card goes from the board into the list of what is done" (click)="isFirst($event) && moves.finish(card())">Done</button> }
           <button type="button" class="move" aria-haspopup="menu" [attr.aria-label]="'Move ' + name()" (click)="isFirst($event) && ask($event)">{{ card().at === null && board.lanes().length > 0 ? 'Put on a stage' : 'Move' }}</button>
         }
       </div>
@@ -109,7 +110,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     .gone { border: 1px dashed var(--dim); background: none; }
     .again { border: 1px solid var(--ink); background: none; font-weight: 600; }
     .on-again { min-height: 22px; margin-left: auto; padding: 0 7px; font-size: 12px; }
-    .on-again + .move { margin-left: 0; }
+    .on-again + :is(.on-again, .move) { margin-left: 0; }
     .more { min-width: 26px; padding: 0 4px; font-size: 15px; line-height: 1; }
     .move { min-height: 22px; margin: 0 -5px 0 auto; padding: 0 7px; background: none; color: var(--dim); font-size: 12px; }
     :host(:is(:hover, :focus-within, .on)) .move { background: var(--field); color: var(--ink); }

@@ -7,6 +7,7 @@ header { display: flex; align-items: center; gap: 4px 10px; min-height: 34px; }
 :host(.lifted) { opacity: .4; }
 h3 { flex: none; max-width: 60%; margin: 0; overflow: hidden; font: 600 15px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
 header p { flex: 1; margin: 0; color: var(--dim); font-size: 13px; }
+header p button { min-height: 24px; margin-left: 10px; padding: 0 9px; color: var(--ink); }
 .fold { width: 26px; min-height: 26px; padding: 0; background: none; color: var(--dim); }
 svg { display: block; margin: auto; fill: none; stroke: currentcolor; stroke-width: 1.8; }
 .fold[aria-expanded=false] svg { rotate: -90deg; }

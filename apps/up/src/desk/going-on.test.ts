@@ -18,6 +18,13 @@ it('a conversation is lost when its agent says that it does not have it. One tha
   expect([lost({ kind: 'close', terminal: at(2) }), asked]).toStrictEqual([false, [['there', '/me'], ['gone', '/me']]]);
 });
 
+it('so it is with the conversation of a piece of work that was done', () => {
+  const { closed: cards, ...board } = boardOf(DESK);
+  const desk: Desk = { ...DESK, board: { ...board, closed: [], done: cards.map((card) => ({ card, at: 5, stages: [] })) } };
+  const lost = (number: number): boolean => isLost(desk, { kind: 'open-again', terminal: at(number) }, { agents: [agent({ hasConversation: (id) => id !== 'gone' })], env: {} });
+  expect([1, 2, 3, 7].map(lost)).toStrictEqual([false, true, false, false]);
+});
+
 it('before a closed terminal goes on it is looked at whether its program can run in its folder, and then it starts', async () => {
   const [looked, started]: [unknown[], (string | undefined)[]] = [[], []];
   let cannot: string | null = 'There is no folder "/shop".';

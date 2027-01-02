@@ -11,6 +11,7 @@ import { type Card, type Part, allOf, isAt, nameOf } from './cards';
 import { OTHER, OTHER_NAME, columnFor, holderOf, inCounts, othersIn } from './columns';
 import { Carry } from './carry';
 import { CarryRow } from './carry-row';
+import { DoneOnes } from './done-ones';
 import { oldOnes } from './closed-ones';
 import { EditedLane } from './edited-lane';
 import { Flows, calledAs } from './flows';
@@ -48,7 +49,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
     <header [class.goes]="canGo()" (pointerdown)="lift($event)">
       <button type="button" class="fold" [attr.aria-expanded]="!isFolded()" [attr.aria-label]="(isFolded() ? 'Unfold ' : 'Fold ') + name()" (click)="board.fold(lane().id)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg></button>
       <h3>{{ name() }}</h3>
-      <p>{{ counts() }}</p>
+      <p>{{ counts() }}@if (lane().done !== undefined) { <button type="button" class="quiet" aria-haspopup="dialog" title="What is done here" #list (click)="isFirst($event) && done.ask(lane().id, list)">{{ lane().done === 0 ? 'done earlier' : lane().done + ' done' }}</button> }</p>
       @if (isFolded() && callers()[0]; as first) { <button type="button" class="waiting" (click)="isFirst($event) && enters.emit(first)">{{ callers().length }} {{ callers().length === 1 ? 'waits' : 'wait' }} for you</button> }
       @if (canChange()) { <button type="button" class="quiet" [attr.aria-label]="'Edit ' + name()" title="Change its stages, the words for the agents and who takes part" (click)="isFirst($event) && flows.begin(lane())">Edit</button> }
       <button type="button" class="quiet dots" aria-haspopup="menu" [attr.aria-label]="'More for ' + name()" (click)="isFirst($event) && ask($event)">⋯</button>
@@ -107,6 +108,7 @@ export class Lane {
   protected readonly trails = inject(Trails);
   /** As long as one of the workflows is carried all of them are only as high as their names. */
   protected readonly rows = inject(CarryRow);
+  protected readonly done = inject(DoneOnes);
   protected readonly isFirst = isFirst;
   protected readonly usualAt = usualAt;
   protected readonly backsOf = backsOf;

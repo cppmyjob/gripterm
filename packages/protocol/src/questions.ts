@@ -1,5 +1,6 @@
 import { type Address, LETTERS, type Letters, type LettersName, type Model } from '@gripterm/core';
 import { address } from './address';
+import { type DoneView, isDoneView } from './done';
 import type { Errand } from './errands';
 import { type History, history } from './history';
 import { type Check, count, listOf, oneOf, orMissing, orNull, record, text, word, yesOrNo } from './shape';
@@ -205,6 +206,8 @@ interface Subjects {
   readonly drafts: { readonly ask: object; readonly told: { readonly drafts: readonly Draft[] } };
   /** The file of a workflow as it is written now, and where it lies: somebody may want to give it away, or to mend it. */
   readonly workflow: { readonly ask: { readonly id: string }; readonly told: { readonly path: string; readonly text: string } };
+  /** What is done in this workflow: of late, or what lies behind the one with that number in the list. */
+  readonly done: { readonly ask: { readonly workflow: string; readonly behind: number | null }; readonly told: { readonly done: readonly DoneView[]; readonly isMore: boolean } };
 }
 export type Subject = keyof Subjects;
 export type Question<Kind extends Subject = Subject> = { [One in Kind]: { readonly kind: One } & Subjects[One]['ask'] }[Kind];
@@ -258,6 +261,7 @@ export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'draft'>>({ kind: word('draft'), path: text, draft: orNull(isDraft) }),
   record<Question<'drafts'>>({ kind: word('drafts') }),
   record<Question<'workflow'>>({ kind: word('workflow'), id: text }),
+  record<Question<'done'>>({ kind: word('done'), workflow: text, behind: orNull(count) }),
 );
 
 export const isTold: Check<Told> = oneOf<Told>(
@@ -282,4 +286,5 @@ export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'draft'>>({ kind: word('draft') }),
   record<Told<'drafts'>>({ kind: word('drafts'), drafts: listOf(isDraft) }),
   record<Told<'workflow'>>({ kind: word('workflow'), path: text, text }),
+  record<Told<'done'>>({ kind: word('done'), done: listOf(isDoneView), isMore: yesOrNo }),
 );

@@ -58,6 +58,8 @@
 
 @if (aboutCards.asked(); as asked) { <g-menu [asked]="asked" [scale]="rest()" /> }
 
+@if (done.asked() !== null) { <g-done-list /> }
+
 @if (doing.adjusting()) { <g-settings (done)="doing.adjusting.set(false)" /> }
 
 <footer>

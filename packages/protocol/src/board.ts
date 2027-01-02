@@ -1,5 +1,6 @@
 import { type Address, type Awaited, type Desk, type Lane, type Spot, type Stage, type StageNow, type Standing, type Step, type Waited, type Workflow, type WorkflowChange, type Wrong, boardOf, findSpot, inOrder, spentBy } from '@gripterm/core';
 import { address } from './address';
+import { countsLately } from './done';
 import { type Check, count, listOf, oneOf, orMissing, orNull, record, text, whole, word, yesOrNo } from './shape';
 
 type StageView = Omit<Stage, 'more'>;
@@ -13,6 +14,8 @@ export interface LaneView {
   readonly workflow: WorkflowView | null;
   /** Why nobody can read the file now, and in which line. What stands here is how it was before. */
   readonly wrong: Wrong | null;
+  /** So many pieces of work the person has called done there of late. Left out when there never were any. */
+  readonly done?: number | undefined;
 }
 
 /** Somebody the person waits for, and for how long already. */
@@ -120,7 +123,7 @@ const workflow = record<WorkflowView>({ name: text, agentsMove: yesOrNo, people:
 
 export const isBoardLetter: Check<BoardLetter> = record<BoardLetter>({
   kind: word('board'),
-  lanes: listOf(record<LaneView>({ id: text, workflow: orNull(workflow), wrong: orNull(record<Wrong>({ why: text, line: orNull(whole) })) })),
+  lanes: listOf(record<LaneView>({ id: text, workflow: orNull(workflow), wrong: orNull(record<Wrong>({ why: text, line: orNull(whole) })), done: orMissing(count) })),
   cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, wish: orMissing(record<WishView>({ stage: text, forMs: count, isKnown: yesOrNo })), moved: orMissing(word('after-its-agents', 'by-its-agent')), isSaid: orMissing(yesOrNo), spent: orMissing(listOf(record<SpentView>({ stage: text, ms: count, times: count, waited: listOf(record<Waited>({ who: text, ms: count })) }))), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, lastMs: orMissing(count), isLost: yesOrNo })) })),
   canUndo: yesOrNo,
   step: orMissing(record<StepView>({ number: count, at: isSpot, command: text, id: count, agoMs: count })),
@@ -160,5 +163,7 @@ export function boardLetter(desk: Desk, now: number): BoardLetter {
     ...desk.terminals.map(({ address: where, stands = { at: null }, movedFrom = null, hasFollowed = false }) => [where.number, { address: where, stands, ...(canGoBack(lanes, movedFrom) ? { moved: hasFollowed ? 'after-its-agents' as const : 'by-its-agent' as const } : {}), closed: null }] as const),
   ]);
   const cards = inOrder(desk).flatMap((number) => { const card = all.get(number); return card === undefined ? [] : [cardView(lanes, card, now)]; });
-  return { kind: 'board', lanes: lanes.map(({ id, workflow: read, wrong }) => ({ id, workflow: read === null ? null : workflowView(read), wrong })), cards, canUndo: steps.length > 0, ...stepView(steps.at(-1), now) };
+  const doneOf = countsLately(desk, now);
+  const laneView = ({ id, workflow: read, wrong }: Lane): LaneView => { const done = doneOf(id); return { id, workflow: read === null ? null : workflowView(read), wrong, ...(done === null ? {} : { done }) }; };
+  return { kind: 'board', lanes: lanes.map(laneView), cards, canUndo: steps.length > 0, ...stepView(steps.at(-1), now) };
 }

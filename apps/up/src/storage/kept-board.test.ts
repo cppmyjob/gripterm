@@ -17,7 +17,7 @@ const spot = (stage: string): { workflow: string; stage: string } => ({ workflow
 const terminal = (number: number, over: Partial<Terminal> = {}): Terminal => ({ address: at(number), name: `task ${number}`, agent: 'first', folder: '/work', state: { kind: 'stopped', code: null, why: null }, since: 1, conversation: { id: `c${number}` }, ...over });
 const CLOSED = { name: 'closed', agent: 'first', folder: '/work', stands: { at: spot('code') }, closedAt: 7 };
 function save(terminals: readonly Terminal[], board: Partial<Board> = {}): Desk {
-  const desk: Desk = { machine: { id: machine(), name: 'My computer' }, nextNumber: 9, terminals, board: { lanes: [], closed: [], order: [], steps: [], ...board } };
+  const desk: Desk = { machine: { id: machine(), name: 'My computer' }, nextNumber: 9, terminals, board: { lanes: [], closed: [], order: [], steps: [], done: [], ...board } };
   open().write(desk);
   return desk;
 }
