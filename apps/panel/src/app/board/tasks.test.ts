@@ -152,6 +152,27 @@ describe('a press on a piece of work for later', () => {
     expect([note(), root().querySelector('.unsent')]).toStrictEqual(['SHOP-9 is on the board for later Undo Alt+Z', null]);
   });
 
+  it('makes way for a new terminal: what was changed in it is on its card, and the next words are for the new one', async () => {
+    await opens();
+    await write('name', 'two coupons');
+    await key('KeyN', ALT);
+    expect([find('#new').textContent, field('name'), program.deeds]).toStrictEqual(['New terminal', '', [{ kind: 'put-down', name: 'two coupons', agent: 'second', folder: 'C:\\shop', at: PLAN, card: at(9) }]]);
+    await does();
+    await key('KeyA', ALT);
+    await opens(9, { words: 'my own words' });
+    program.forget();
+    await press('New terminal');
+    expect([find('#new').textContent, field('words'), program.deeds]).toStrictEqual(['New terminal', '', []]);
+  });
+
+  it('holds the window open when something in it was changed, and not when it was only looked at', async () => {
+    const closes = (): boolean => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    await opens();
+    const before = closes();
+    await write('name', 'two coupons');
+    expect([before, closes()]).toStrictEqual([true, false]);
+  });
+
   it('says why when nobody finds it any more', async () => {
     await presses(find('g-card[data-card="9"] .title'));
     await tell('task', 'This card is not there any more.');

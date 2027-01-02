@@ -11,7 +11,7 @@ import { Doing } from '../look/doing';
 import { FocusFirst } from '../look/focus-first';
 import { Sizes } from '../settings/sizes';
 import { Conversations } from './conversations';
-import { Draft } from './draft';
+import { Draft, worksOf } from './draft';
 import { ModelChoice } from './model-choice';
 import { Models } from './models';
 import { Earlier } from './earlier';
@@ -229,6 +229,7 @@ export class NewTerminal {
     this.refused.set(null);
     this.pending.set(true);
     await this.draft.whole();
+    if (this.draft.waitsForModels(this._models.of(agent))) await this._models.settled(agent);
     if (this._gone()) return;
     const words = this.draft.words();
     // What is written there has found that conversation, and is not to be its new name.
@@ -246,9 +247,10 @@ export class NewTerminal {
 
   /** It stands on the board with all that is written here, and waits for whoever begins with it. */
   protected async putDown(): Promise<void> {
-    const [deed, task, words] = [this._down(), this.draft.task(), this.draft.words()];
+    const [down, task, words, chosen] = [this._down(), this.draft.task(), this.draft.words(), this.draft.chosen()];
     this.refused.set(null);
     this.pending.set(true);
+    const deed = this.draft.waitsForModels(this._models.of(down.agent)) ? await this._withItsWorks(down, chosen) : down;
     const { refused, isStep = false } = await this.desk.ask(deed);
     if (refused === null) this._isOver(words);
     if (refused === null) this._moves.tell(`${deed.name} is on the board for later`, isStep);
@@ -296,6 +298,13 @@ export class NewTerminal {
       kind: 'put-down', name: this.typed(), agent: this.picked() ?? '', folder: this.where(), ...(works.model === null && works.effort === null ? {} : { works }), ...(words === undefined ? {} : { words }),
       ...(at === null ? {} : { at: { workflow: at.workflow, stage: at.stage } }), ...(card === null ? {} : { card }),
     };
+  }
+
+  /** They were quicker than the agent, which has not said yet what it offers. They may be somewhere else when it does. */
+  private async _withItsWorks(deed: ReturnType<NewTerminal['_down']>, chosen: ReturnType<Draft['chosen']>): Promise<ReturnType<NewTerminal['_down']>> {
+    await this._models.settled(deed.agent);
+    const works = worksOf(this._models.of(deed.agent), chosen);
+    return works.model === null && works.effort === null ? deed : { ...deed, works };
   }
 
   /** With whom the person has begun at this stage the last time, as long as that agent is on this computer. */

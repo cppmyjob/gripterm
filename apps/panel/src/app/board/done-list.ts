@@ -11,8 +11,10 @@ import { Moves } from './moves';
 import { spelled } from './trails';
 
 const DAY = 86_400_000;
-const dayOf = (at: number): string => new Date(at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const timeOf = ({ at }: DoneOne): string => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** Made once: there may be thousands of them, and each is asked for both every second. */
+const [IN_DAYS, IN_MINUTES] = [new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })];
+const dayOf = (at: number): string => IN_DAYS.format(at);
+const timeOf = ({ at }: DoneOne): string => IN_MINUTES.format(at);
 const inDays = (ms: number): string => { const days = Math.floor(ms / DAY); return `${days} ${days === 1 ? 'day' : 'days'}`; };
 /** "took 5 h 10 min". Empty when nobody knows. */
 function tookOf({ stages }: DoneOne): string {

@@ -25,11 +25,18 @@ export interface ThemesLetter {
   readonly says: string | null;
 }
 
-const inSmall = (theme: Theme): InSmall => { const { window } = lookOf(theme); return Object.fromEntries(IN_SMALL.map((name) => [name, window[name]])) as InSmall; };
+/** Each is worked out once. That takes a while, and somebody may have hundreds of them. */
+const KNOWN = new WeakMap<Theme, Look>();
+function knownLook(theme: Theme): Look {
+  const look = KNOWN.get(theme) ?? lookOf(theme);
+  KNOWN.set(theme, look);
+  return look;
+}
+const inSmall = (theme: Theme): InSmall => { const { window } = knownLook(theme); return Object.fromEntries(IN_SMALL.map((name) => [name, window[name]])) as InSmall; };
 export function themesLetter(chosen: ThemeChoice, own: readonly OwnTheme[]): ThemesLetter {
   const { theme, choice, says } = inUse(chosen, own);
   return {
-    kind: 'themes', choice, says, look: lookOf(theme),
+    kind: 'themes', choice, says, look: knownLook(theme),
     all: [
       ...Object.entries(READY).map(([id, one]): ThemeView => ({ choice: { kind: 'ready', id }, name: one.name, small: inSmall(one), wrong: null })),
       ...own.map(({ id, theme: one, wrong }): ThemeView => ({ choice: { kind: 'own', id }, name: one?.name ?? id, small: one === null ? null : inSmall(one), wrong })),

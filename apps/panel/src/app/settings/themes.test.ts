@@ -1,7 +1,7 @@
 import { READY, USUAL_THEME, ownThemeOf } from '@gripterm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { wordsIn } from '../testing/files-page';
-import { find, lay, openPage, page, program, root } from '../testing/open-page';
+import { find, key, lay, openPage, page, program, root } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
 import { EVENING, EVENING_TEXT, MINE, openThemes, pressThere, sayThemes, settles, tiles } from '../testing/themes';
 
@@ -93,6 +93,15 @@ describe('with the one that is chosen', () => {
     program.tell('theme', 'This theme is not here any more.');
     await settles();
     expect(notes()).toStrictEqual(['This theme is not here any more.']);
+  });
+
+  it('with Escape only the menu goes away, and with the next one the settings. The agent hears none of them', async () => {
+    await openThemes();
+    await pressThere('Export');
+    await key('Escape');
+    expect([root().querySelector('g-menu'), root().querySelector('g-settings') !== null]).toStrictEqual([null, true]);
+    await key('Escape');
+    expect(root().querySelector('g-settings')).toBeNull();
   });
 
   it('the person takes it away, and hears where its file is, or why it stays', async () => {

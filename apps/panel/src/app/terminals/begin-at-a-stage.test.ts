@@ -67,6 +67,24 @@ describe('a new terminal from the board', () => {
     expect(offered()).toStrictEqual(['First Agent', '', '']);
   });
 
+  it('waits for what the agent offers when the person is quicker than that: what they have begun with there before is not forgotten', async () => {
+    program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, begins: [{ workflow: 'team', stage: 'plan', agent: 'second', model: 'big', effort: 'high' }] } });
+    await page.whenStable();
+    for (const [deed, says] of [['open', 'Start'], ['put-down', 'Put it on the board for later']] as const) {
+      program.forget();
+      await plus('Plan');
+      await write('name', 'SHOP-102');
+      await press(says);
+      const before = [...program.deeds];
+      // They may go somewhere else meanwhile, and what lies for later is there all the same.
+      if (deed === 'put-down') await key('Digit1', ALT);
+      await tell('models', { models: [{ id: 'big', full: 'maker-big-5', title: 'Big', efforts: ['low', 'high'] }] });
+      expect([before, program.deeds]).toMatchObject([[], [{ kind: deed, works: { model: { id: 'big', full: 'maker-big-5', title: 'Big' }, effort: 'high' } }]]);
+      if (deed === 'open') await press('Cancel');
+      program.say({ kind: 'settings', settings: { ...USUAL_SETTINGS, begins: [{ workflow: 'team', stage: 'plan', agent: 'first', model: 'big', effort: 'high' }] } });
+    }
+  });
+
   it('the words of a stage are no begun message: with Cancel they are gone, and so is the stage', async () => {
     await plus('Plan');
     await press('Cancel');

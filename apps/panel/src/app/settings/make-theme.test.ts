@@ -49,6 +49,19 @@ describe('a theme of their own', () => {
     expect(written('change-theme').map(({ name }) => name)).toStrictEqual(['Night two']);
   });
 
+  it('is not called like another one: the person hears that at once, and nothing of its colours is lost for it', async () => {
+    await openThemes(USUAL_THEME, [EVENING]);
+    await pressThere('Make your own');
+    await write(field('Name of the theme'), 'my EVENING');
+    expect([find('g-make-theme [role=alert]').textContent, written('add-theme')]).toStrictEqual(['Another one is called \u201Cmy EVENING\u201D already.', []]);
+    await write(swatch('background'), '#301030');
+    await added();
+    await write(swatch('bar'), '#703070');
+    expect([written('add-theme'), written('change-theme')]).toMatchObject([[{ name: 'My theme', background: '#301030' }], [{ name: 'My theme', window: { bar: '#703070' } }]]);
+    await write(field('Name of the theme'), 'Night');
+    expect([written('change-theme').length, root().querySelector('g-make-theme [role=alert]')]).toStrictEqual([1, null]);
+  });
+
   it('nothing is written when nothing was chosen, and the window is as it was', async () => {
     await openThemes(MINE);
     await pressThere('Make your own');

@@ -9,10 +9,22 @@ export interface Beginning extends Spot {
   readonly isUsual?: true;
 }
 
+/** A model and an effort, by the words of an agent. Nothing where that takes what it takes by itself. */
+interface Chosen {
+  readonly model: string;
+  readonly effort: string;
+}
+
 /** A file somebody wants a new agent for, and how the agent reads its path. */
 export interface Handed {
   readonly path: string;
   readonly words: string;
+}
+
+/** What of this there is: the model, and the effort as far as that has it. */
+export function worksOf(models: readonly Model[], { model, effort }: Chosen): Works {
+  const chosen = models.find(({ id }) => id === model);
+  return { model: chosen === undefined ? null : { id: chosen.id, full: chosen.full, title: chosen.title }, effort: effortsWith(models, chosen?.id ?? null).find((one) => one === effort) ?? null };
 }
 
 /**
@@ -47,13 +59,18 @@ export class Draft {
   public readonly task = signal<Address | null>(null);
   public readonly isBegun = computed(() => { const words = this.words().trim(); return words !== '' && words !== this._ready() && words !== this.files().map((file) => file.words).join(' '); });
   /** And what waits while a piece of work is written. */
-  public readonly isAnyBegun = computed(() => this.isBegun() || this._aside()?.isBegun === true);
+  public readonly isAnyBegun = computed(() => this.isBegun() || this._aside()?.isBegun === true || this.isTaskChanged());
+  /** The piece of work is not as it was put down any more, whatever of it the person has changed. */
+  public readonly isTaskChanged = computed(() => this.task() !== null && this._was() !== this.written());
+  public readonly chosen = computed<Chosen>(() => ({ model: this.model(), effort: this.effort() }));
   /** Everything in the form, to see whether the person has changed something. */
   public readonly written = computed(() => JSON.stringify([this.name(), this.folder(), this.agent(), this.model(), this.effort(), this.words(), this.at()]));
   /** The own words of the person; undefined as long as they are what the stage has for the agent. */
   public readonly ownWords = computed(() => { const words = this.words().trim(); return words === this._ofTheStage() ? undefined : words; });
   /** With what it is to be called so far. */
   private readonly _ofTheStage = computed(() => saidOf(this.at()?.say ?? '', this.name()));
+  /** A piece of work as it was put down. */
+  private readonly _was = signal('');
   /** The own words that were put down with a piece of work. */
   private readonly _own = signal<string | null>(null);
   /** And the model and the effort. */
@@ -96,6 +113,7 @@ export class Draft {
     this._own.set(words);
     this._works.set(works);
     this._empty();
+    this._was.set(this.written());
   }
 
   public endTask(): void {
@@ -138,10 +156,13 @@ export class Draft {
   /** What is chosen, as far as there still is such a model, and it has such an effort. As long as nobody knows what there is, it is what was put down. */
   public works(models: readonly Model[]): Works {
     const putDown = this._works();
-    if (models.length === 0 && putDown !== null) return putDown;
-    const chosen = models.find(({ id }) => id === this.model());
-    const effort = effortsWith(models, chosen?.id ?? null).find((one) => one === this.effort()) ?? null;
-    return { model: chosen === undefined ? null : { id: chosen.id, full: chosen.full, title: chosen.title }, effort };
+    return models.length === 0 && putDown !== null ? putDown : worksOf(models, this.chosen());
+  }
+
+  /** Something is chosen, and nobody knows yet whether there is such a thing. */
+  public waitsForModels(models: readonly Model[]): boolean {
+    const { model, effort } = this.chosen();
+    return models.length === 0 && this._works() === null && (model !== '' || effort !== '');
   }
 
   /** The path of the file comes behind what stands there, and the next words behind that. */

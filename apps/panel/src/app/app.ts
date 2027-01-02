@@ -120,7 +120,7 @@ export class App {
   private readonly _deeds: { readonly [Kind in Action['kind']]: (action: Extract<Action, { kind: Kind }>) => void } = {
     board: () => { this.turnBoard(); },
     settings: () => { this.doing.adjusting.update((open) => !open); },
-    new: () => { this.doing.begin('new'); },
+    new: () => { this.handOver.begin(); },
     rename: () => { this.doing.begin('name'); },
     close: () => { this.askToClose(); },
     'close-finished': () => { this._withTheChosen((terminal) => { this.closeFinished(terminal); }); },
@@ -206,7 +206,7 @@ export class App {
   /** The first message nobody sees is there again. A file that was closed meanwhile is opened for that. */
   protected showUnsent({ terminal, isBeside, file }: Unsent): void {
     if (file !== undefined) { this._showFile(file); return; }
-    if (terminal === null) { this.doing.begin('new'); return; }
+    if (terminal === null) { this.handOver.begin(); return; }
     this.choose(terminal.address);
     const { beside } = this._replies.reply();
     if (isBeside && this.sheets.front() === null && beside !== null) this.sheets.open(beside);
@@ -326,7 +326,8 @@ export class App {
   }
 
   private _meaningOf(event: KeyboardEvent): Action | null {
-    if (event.key === 'Escape' && this.doing.adjusting()) return SETTINGS;
+    // A menu that lies over them goes first, and closes itself.
+    if (event.key === 'Escape' && this.doing.adjusting() && this.aboutCards.asked() === null) return SETTINGS;
     if (event.key === 'Escape' && this.shuts()) return SHUT_FILE;
     const action = actionOf(event);
     return action !== null && !this.doing.onBoard() && this._isIdle[action.kind]?.() === true ? null : action;

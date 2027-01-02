@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { type Colour, TERMINAL_NAMES, type TerminalName, type Theme, lookOf, movedIn, textOfTheme, themeName } from '@gripterm/core';
+import { type Colour, TERMINAL_NAMES, type TerminalName, type Theme, isSameName, lookOf, movedIn, textOfTheme, themeName } from '@gripterm/core';
 import { Questions } from '../connection/questions';
 import { FocusFirst } from '../look/focus-first';
 import { Looks } from '../look/looks';
@@ -124,10 +124,13 @@ export class MakeTheme {
     void this.keep();
   }
 
-  /** A theme without a name is called as it was. */
+  /** A theme without a name is called as it was, and so is one that would be called like another one: nobody could tell them apart. */
   protected call(words: string): void {
     const name = themeName(words);
-    if (name !== '') this.theme.update((theme) => ({ ...theme, name }));
+    if (name === '') return;
+    const isTaken = (this._looks.themes()?.all ?? []).some((one) => one.choice.kind === 'own' && one.choice.id !== this._id && isSameName(one.name, name));
+    this.refused.set(isTaken ? `Another one is called \u201C${name}\u201D already.` : null);
+    if (!isTaken) this.theme.update((theme) => ({ ...theme, name }));
   }
 
   /** One after the other: what is changed meanwhile goes with the next one. */

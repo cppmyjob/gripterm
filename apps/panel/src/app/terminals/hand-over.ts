@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, afterNextRender, inject } from '@angular/core';
 import type { Address } from '@gripterm/core';
 import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
@@ -46,6 +46,7 @@ export class HandOver {
   private readonly _doing = inject(Doing);
   private readonly _draft = inject(Draft);
   private readonly _questions = inject(Questions);
+  private readonly _injector = inject(Injector);
 
   /** The path of a file, with the lines the person is in when the keyboard is there and the agent finds the same ones. */
   public asPlace(path: string): string {
@@ -63,10 +64,20 @@ export class HandOver {
     else if (bringsFiles(event)) void this.bring([...event.dataTransfer?.files ?? []]);
   }
 
-  /** The form for a new terminal comes, with this file in the first words. */
+  /** The form for a new terminal comes. One for a piece of work goes before that, with all that was changed in it: the next words are not for that. */
+  public begin(file: { readonly path: string; readonly words: string } | null = null): void {
+    const begins = (): void => {
+      if (file !== null) this._draft.handed.set(file);
+      this._doing.begin('new');
+    };
+    if (this._draft.task() === null) { begins(); return; }
+    this._doing.finish();
+    afterNextRender({ read: begins }, { injector: this._injector });
+  }
+
+  /** With this file in the first words. */
   public toANewOne(path: string, words = asWords(path)): void {
-    this._draft.handed.set({ path, words });
-    this._doing.begin('new');
+    this.begin({ path, words });
   }
 
   /** Files of another program, let go over the terminal. An agent gets a copy of a picture. Of a text it would change the copy, and the person would look at the file. */
