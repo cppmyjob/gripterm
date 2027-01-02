@@ -6,7 +6,7 @@ import { Feed } from './feed';
 import { LineReader } from './line-reader';
 import { NameReader } from './name-reader';
 import { type Following, Run, type Start } from './run';
-import { Screen } from './screen';
+import { type Look, Screen } from './screen';
 import { TAKEN_UP_WITHIN_MS, Turns } from './turns';
 
 type Send = (part: ScreenPart) => void;
@@ -24,6 +24,8 @@ const IS_LOOKED_AT: ReadonlySet<string> = new Set(['\u001B[I', '\u001B[O']);
 interface Options {
   readonly size: Size;
   readonly windowsBuild: number | null;
+  /** Left out where nobody tells a program which colours its terminal has. */
+  readonly look?: Look;
   readonly start: Start;
   /** `words` are those of the agent that go with this news. They are for the eyes of the person only. */
   readonly learn: (news: News, words?: string | null) => void;
@@ -184,6 +186,6 @@ export class Place {
   }
 
   private _newScreen(): Screen {
-    return new Screen(this._size, this._options.windowsBuild);
+    return new Screen(this._size, this._options.windowsBuild, this._options.look);
   }
 }

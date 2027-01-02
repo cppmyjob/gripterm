@@ -81,6 +81,12 @@ describe('the themes of the person', () => {
   });
 });
 
+it('the agents hear whether they draw on light paper, and which colours it has', () => {
+  expect([themes.paper, themes.colours]).toStrictEqual(['dark', null]);
+  themes.choose({ kind: 'ready', id: 'day' });
+  expect([themes.paper, themes.colours]).toStrictEqual(['light', { ink: READY.day.foreground, paper: READY.day.background }]);
+});
+
 describe('a theme from somebody else', () => {
   const add = async (text: string, when?: 'beside' | 'replace'): Promise<unknown> => await themes.knows['add-theme']({ text, called: 'from a file', when });
 

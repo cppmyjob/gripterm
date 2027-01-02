@@ -13,7 +13,7 @@ let home = '';
 let running = new PretendRunning();
 let stop = (): void => undefined;
 async function launched(conversation: string | null = null): Promise<Launch> {
-  const launch = await codex.launch({ name: null, folder: 'C:\\work\\shop', conversation: conversation === null ? null : { id: conversation }, freshId: '', env: { CODEX_HOME: home }, ask: running.ask });
+  const launch = await codex.launch({ name: null, folder: 'C:\\work\\shop', conversation: conversation === null ? null : { id: conversation }, freshId: '', env: { CODEX_HOME: home }, ask: running.ask, paper: 'dark' });
   if ('refused' in launch) throw new Error(launch.refused);
   return launch;
 }

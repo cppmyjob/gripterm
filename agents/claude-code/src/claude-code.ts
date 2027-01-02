@@ -9,6 +9,7 @@ import { saidOnScreen, sentOnScreen, unknownOnScreen } from './said';
 import { LISTING, WITH_THE_VIEW, readListing } from './listing';
 import { models } from './models';
 import { ownList } from './own-list';
+import { drawsFor } from './paper';
 import { plansFolder } from './plans-folder';
 
 /** What a running Claude Code tells the programs it starts about itself. A terminal of ours is not one of them. */
@@ -58,13 +59,14 @@ export const claudeCode: Agent = {
   title: 'Claude Code',
   mark: { letters: 'CC', ground: '#4a4468', ink: '#dcd4f7' },
   command: 'claude',
-  launch: async ({ name, folder, conversation, freshId, env, ask }) => {
+  launch: async ({ name, folder, conversation, freshId, env, ask, paper }) => {
     const goOnWith = conversation !== null && fileOf(conversation.id, env) !== null ? conversation.id : null;
     if (goOnWith !== null && await isOpenSomewhere(goOnWith, ask)) return { refused: 'This conversation is open in another terminal. Close it there first.' };
     const named = nameFor(name, goOnWith === null);
+    const drawn = await drawsFor({ paper, env, folder });
     return {
-      args: [...(goOnWith === null ? ['--session-id', freshId] : ['--resume', goOnWith]), ...named],
-      env: hasChosen(LINKS, env) ? ENV : { ...ENV, [LINKS]: '1' },
+      args: [...(goOnWith === null ? ['--session-id', freshId] : ['--resume', goOnWith]), ...named, ...drawn.args],
+      env: { ...ENV, ...(hasChosen(LINKS, env) ? {} : { [LINKS]: '1' }), ...drawn.env },
       conversation: goOnWith ?? freshId,
       follow: followWith({ env, folder, conversation: goOnWith ?? freshId, isNamed: named.length > 0 }),
     };

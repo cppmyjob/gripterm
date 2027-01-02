@@ -10,6 +10,9 @@ const ESC = '\u001B';
 const CURSOR = 25;
 const UPDATE = 2026;
 const LINK = 8;
+/** With these a program asks for the colour of the letters and of the paper. */
+const INK = 10;
+const PAPER = 11;
 /** Three ways to leave the full screen, from the oldest to the one that is used today. */
 const FULL_SCREEN = { first: 47, second: 1047, third: 1049 };
 /** The ways to report the mouse. Without the right one a click means something else to the program. */
@@ -19,6 +22,19 @@ const NO_REGIONS = { normal: null, alternate: null };
 const LEFT_OUT = [UPDATE, ...Object.values(MOUSE_REPORTS)];
 
 const NOTHING: Seen = { rows: [], written: [], cursor: null };
+
+/** The colours of a terminal, as "#rrggbb". */
+export interface Colours {
+  readonly ink: string;
+  readonly paper: string;
+}
+/** What a program hears that asks for them; null when it is not to hear anything. */
+export interface Look {
+  readonly colours: Colours | null;
+}
+const SAYS_NOTHING: Look = { colours: null };
+/** As a terminal says it: each part twice, because there may be finer ones. */
+const inParts = (colour: string): string => `rgb:${[...colour.matchAll(/[\da-f]{2}/giu)].map(([part]) => `${part}${part}`).join('/')}`;
 
 export interface Picture {
   readonly text: string;
@@ -54,8 +70,10 @@ export class Screen {
   private readonly _readers: ((left: number) => void)[] = [];
   /** Those who look and have not seen anything yet. */
   private readonly _looking = new Set<(seen: Seen) => void>();
+  private readonly _answers: ((text: string) => void)[] = [];
 
-  constructor({ cols, rows }: Size, windowsBuild: number | null) {
+  /** In the `look` of the window stands which colours the terminal has just now. */
+  constructor({ cols, rows }: Size, windowsBuild: number | null, look: Look = SAYS_NOTHING) {
     this._terminal = new headless.Terminal({
       cols,
       rows,
@@ -70,6 +88,13 @@ export class Screen {
     this._terminal.loadAddon(new Unicode11Addon());
     this._terminal.unicode.activeVersion = '11';
     this._watchModes();
+    for (const [question, name] of [[INK, 'ink'], [PAPER, 'paper']] as const) {
+      this._terminal.parser.registerOscHandler(question, (said) => {
+        const now = said === '?' ? look.colours : null;
+        if (now !== null) for (const answer of this._answers) answer(`${ESC}]${question};${inParts(now[name])}${ESC}\\`);
+        return said === '?';
+      });
+    }
   }
 
   /** Characters it was given and has not read yet. */
@@ -153,6 +178,7 @@ export class Screen {
   /** What the program has to hear back from its terminal. */
   public onAnswer(listener: (text: string) => void): void {
     this._terminal.onData(listener);
+    this._answers.push(listener);
   }
 
   public onTitle(listener: (title: string) => void): void {

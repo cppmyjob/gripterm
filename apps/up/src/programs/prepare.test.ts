@@ -35,6 +35,14 @@ describe('before a program is started', () => {
     expect(plans[0]?.freshId).toMatch(/^[\da-f-]{36}$/u);
   });
 
+  it('the agent hears on which paper it will draw: on the one the window has now, and on dark paper where nobody looks', async () => {
+    let paper: LaunchPlan['paper'] = 'light';
+    const one = agent();
+    for (const now of ['light', 'dark'] as const) { paper = now; await prepare(one, WANTED, { env: ENV, find: found, paper: () => paper }); }
+    await prepare(one, WANTED, { env: ENV, find: found });
+    expect(plans.map((plan) => plan.paper)).toStrictEqual(['light', 'dark', 'dark']);
+  });
+
   it('what the agent is to begin with goes behind everything else, to one that takes it at its start', async () => {
     const takes = { beginsWith: (words: string): readonly string[] => ['--', words] };
     const started = async (over: Partial<Agent>, words: { readonly firstWords?: string | null }): Promise<unknown> => {

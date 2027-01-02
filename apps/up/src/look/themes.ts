@@ -1,7 +1,8 @@
-import { type NotNow, type OwnTheme, READY, type Theme, type ThemeChoice, USUAL_THEME, isReady, isSameName, textOfTheme, themeIn, withOther, withTheme } from '@gripterm/core';
+import { type LaunchPlan, type NotNow, type OwnTheme, READY, type Theme, type ThemeChoice, USUAL_THEME, isReady, isSameName, textOfTheme, themeIn, withOther, withTheme } from '@gripterm/core';
 import { type ThemesLetter, themesLetter } from '@gripterm/protocol';
 import type { Knows } from '../files/knows';
 import { LooksAfter } from '../storage/looks-after';
+import type { Colours } from '../terminals/screen';
 import { ThemeFiles } from './theme-files';
 
 interface Around {
@@ -34,6 +35,17 @@ export class Themes {
 
   public get letter(): ThemesLetter {
     return themesLetter(this._around.chosen(), this._own);
+  }
+
+  /** What the agents draw on. */
+  public get paper(): LaunchPlan['paper'] {
+    return this.letter.look.isLight ? 'light' : 'dark';
+  }
+
+  /** What an agent hears that asks for the colours of its terminal. All of them begin with dark paper, so on that nobody says anything. */
+  public get colours(): Colours | null {
+    const { isLight, terminal: { foreground, background } } = this.letter.look;
+    return isLight ? { ink: foreground, paper: background } : null;
   }
 
   /** What a page asks about them. */

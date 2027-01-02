@@ -76,6 +76,8 @@ export interface LaunchPlan {
   /** The environment the program will get, to find where the agent keeps its things. */
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly ask: Ask;
+  /** On this it will draw. It changes nobody's settings for that. */
+  readonly paper: 'dark' | 'light';
 }
 
 /** A conversation an agent has had. */

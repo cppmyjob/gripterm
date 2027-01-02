@@ -161,6 +161,20 @@ describe('what somebody sees who looks for the line to write in', () => {
 });
 
 describe('what the screen says for itself', () => {
+  it('tells the program its colours when it asks, as they are at that moment, and says nothing when nobody is to tell them', async () => {
+    const window: { colours: { readonly ink: string; readonly paper: string } | null } = { colours: { ink: '#1d2a31', paper: '#fcfdfd' } };
+    const screen = new Screen(SIZE, null, window);
+    const answers: string[] = [];
+    screen.onAnswer((text) => { answers.push(text); });
+    // Once closed in the way of today and once in the old one. Whoever sets a colour asks nothing.
+    screen.feed(`${ESC}]10;?${ESC}\\${ESC}]11;?\u0007${ESC}]11;#ffffff\u0007`);
+    await look(screen);
+    window.colours = null;
+    screen.feed(`${ESC}]11;?\u0007`);
+    await look(screen);
+    expect(answers).toStrictEqual([`${ESC}]10;rgb:1d1d/2a2a/3131${ESC}\\`, `${ESC}]11;rgb:fcfc/fdfd/fdfd${ESC}\\`]);
+  });
+
   it('answers the program when it asks who it is talking to', async () => {
     const screen = new Screen(SIZE, null);
     const answers: string[] = [];

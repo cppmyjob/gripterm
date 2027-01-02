@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
-import { type Agent, type Ask, type Launch, type Model, type NotNow, type Terminal, type Works, goneOnWith, nameToTell } from '@gripterm/core';
+import { type Agent, type Ask, type Launch, type LaunchPlan, type Model, type NotNow, type Terminal, type Works, goneOnWith, nameToTell } from '@gripterm/core';
 import { here } from '../system/here';
 import { type Program, ask } from './ask';
 import { type FullEnv, changed, pastTheProxy } from './environment';
@@ -28,6 +28,8 @@ export interface Around {
   readonly find: (command: string) => Promise<Found | null>;
   /** The models an agent has named the last time. Left out where nobody wants to know. */
   readonly known?: (kind: string) => readonly Model[];
+  /** Which paper the window has now. Left out where nobody looks. */
+  readonly paper?: () => LaunchPlan['paper'];
 }
 
 /** The door of Gripterm for the agent of one terminal. */
@@ -88,7 +90,7 @@ export async function prepare(agent: Agent, terminal: Pick<Terminal, 'conversati
   if ('refused' in found) return found;
   const { env } = around;
   const asking = askerOf(found, folder, env);
-  const launch = await agent.launch({ name: nameToTell(terminal), folder, conversation, freshId: randomUUID(), env, ask: asking });
+  const launch = await agent.launch({ name: nameToTell(terminal), folder, conversation, freshId: randomUUID(), env, ask: asking, paper: around.paper?.() ?? 'dark' });
   if ('refused' in launch) return launch;
   const words = firstWords === null ? [] : agent.beginsWith?.(firstWords) ?? [];
   const door = throughTheDoor(agent, way, env);

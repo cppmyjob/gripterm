@@ -170,7 +170,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const { env: given, agents, version, windowsBuild, folder, machineName, keeperFile } = options;
   const env = ownEnvironment(given);
   const models: Models = new Models({ agents, around: { env, find: lookIn(env) }, folder: data });
-  const around = { env, find: lookIn(env), known: (kind: string) => models.known(kind) };
+  const around = { env, find: lookIn(env), known: (kind: string) => models.known(kind), paper: () => themes.paper };
   const views = await viewsOf(agents, around.find);
   const kept = new KeptDesk({ folder: data, machineName, journal, complain });
   // They are on the desk from the first moment. Nobody is running yet, so nothing may be written down before those who were are started again.
@@ -191,7 +191,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     prepare: async (agent, terminal, hasDoor) => await prepare(agent, terminal, around, door.wayFor(terminal.address, hasDoor)),
     cannotStart: async (agent, wanted) => await cannotStart(agent, wanted, around),
     isLost: (now, deed) => isLost(now, deed, { agents, env }),
-    place: (size, tells, whose) => new Place({ size, windowsBuild, ...tells, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
+    place: (size, tells, whose) => new Place({ size, windowsBuild, look: themes, ...tells, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
     conversations,
     save: (now) => { kept.write(now); },
     haveLeft: (sent) => { remarks.drop(sent); tell(remarksLetter()); },

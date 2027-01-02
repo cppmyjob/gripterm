@@ -20,7 +20,7 @@ function remember(id: string): void {
 }
 
 const plan = (conversation: string | null): LaunchPlan => ({
-  name: null, folder: '/work', conversation: conversation === null ? null : { id: conversation }, freshId: 'fresh', env: { CODEX_HOME: home }, ask: async () => await Promise.resolve(null),
+  name: null, folder: '/work', conversation: conversation === null ? null : { id: conversation }, freshId: 'fresh', env: { CODEX_HOME: home }, ask: async () => await Promise.resolve(null), paper: 'dark',
 });
 async function launched(conversation: string | null = null): Promise<Launch> {
   const launch: Launch | NotNow = await codex.launch(plan(conversation));

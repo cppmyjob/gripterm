@@ -274,6 +274,16 @@ Seen with `--mcp-config=<json>`: `type: http` on 127.0.0.1, a key in a header th
 - With the call of a tool it sends its number (`claudecode/toolUseId`). The line with that number is
   in the file 70 to 80 ms later, and names the model of just this turn, also after `/model`.
 
+### For which paper it draws, 2027-01-02
+
+- `--settings={"theme":"light"}` holds for one run and counts for more than what the person has chosen:
+  the strip behind their words is `#f0f0f0` then, and `#e8e8e8` with `light-daltonized`. Without it the
+  strip is `#323232`. Their `settings.json` stays the same, byte for byte.
+- `auto` is dark here: its question for the colour of the paper comes back from the console of Windows
+  without an answer. With `COLORFGBG=0;15` it is light, and with `15;0` dark. Without `auto` nobody asks
+  that name.
+- A `theme` in `.claude.json`, where it stood in earlier versions, still counts when no settings name one.
+
 ## Codex 0.129.0 and 0.180.0, Windows 11, 2026-12-27
 
 Where no version is named it was seen with 0.129.0. Both pass the exam. 0.129.0 offers the

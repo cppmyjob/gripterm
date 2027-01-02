@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output, signal, untracked } from '@angular/core';
 import { type Theme, copyOf, freeThemeName, themeIn } from '@gripterm/core';
 import type { ThemeView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Questions } from '../connection/questions';
+import { Desk } from '../desk/desk';
 import { bringsFiles } from '../files/carried';
 import { Exports } from '../look/exports';
 import { Looks } from '../look/looks';
@@ -45,6 +46,7 @@ export interface Making {
           @if (now.choice.kind === 'own') { <button type="button" class="quiet" [title]="'Its file goes to the ' + binName()" (click)="isFirst($event) && drop(now)">Take it away</button> }
         </div>
       }
+      @if (hasTurned()) { <p class="note" role="status">The agents that run go on as they have begun. Each draws for the new paper when it is started the next time.</p> }
       @if (said(); as words) { <p class="note" role="status">{{ words }}</p> }
       @if (others.isOpen()) { <g-bring-themes /> } @else {
         <div class="deeds"><p>Somebody has given you one? Drop its file here. Schemes of Windows Terminal work as they are.</p><button type="button" (click)="isFirst($event) && others.isOpen.set(true)">Import…</button></div>
@@ -86,7 +88,12 @@ export class Themes {
   protected readonly broken = computed(() => this._all().filter(({ wrong }) => wrong !== null));
   protected readonly chosen = computed(() => { const choice = this.looks.themes()?.choice; return this._all().find(({ choice: { kind, id } }) => kind === choice?.kind && id === choice.id) ?? null; });
 
+  /** Somebody runs who has begun on dark paper, and now it is light, or the other way round. */
+  protected readonly hasTurned = computed(() => this.looks.now().isLight !== this._wasLight && this._desk.terminals().some(({ state }) => state.kind !== 'stopped'));
+
   private readonly _all = computed(() => this.looks.themes()?.all ?? []);
+  private readonly _desk = inject(Desk);
+  private readonly _wasLight = untracked(inject(Looks).now).isLight;
   private readonly _connection = inject(CONNECTION);
   private readonly _questions = inject(Questions);
   private readonly _exports = inject(Exports);

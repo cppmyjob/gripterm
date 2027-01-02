@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 const plan = (conversation: string | null, printed: string | null = '[]'): LaunchPlan => ({
-  name: null, folder: '/work', conversation: conversation === null ? null : { id: conversation }, freshId: 'fresh', env: { CLAUDE_CONFIG_DIR: home }, ask: async () => await Promise.resolve(printed),
+  name: null, folder: '/work', conversation: conversation === null ? null : { id: conversation }, freshId: 'fresh', env: { CLAUDE_CONFIG_DIR: home }, ask: async () => await Promise.resolve(printed), paper: 'dark',
 });
 function launched(answer: Launch | NotNow): Launch {
   if ('refused' in answer) throw new Error(answer.refused);
@@ -42,6 +42,29 @@ describe('a new conversation', () => {
     ['the number is not a number', '../../projects/C--work-shop/x'],
   ])('is started when %s', async (_when, id) => {
     expect(launched(await claudeCode.launch(plan(id))).args).toStrictEqual(['--session-id', 'fresh']);
+  });
+});
+
+describe('on light paper', () => {
+  const write = (file: string, settings: object): void => {
+    mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
+    writeFileSync(path.join(home, file), JSON.stringify(settings));
+  };
+  const begins = async (paper: LaunchPlan['paper']): Promise<unknown> => { const { args, env } = launched(await claudeCode.launch({ ...plan(null), folder: path.join(home, 'shop'), paper })); return [args.slice(2), env.COLORFGBG ?? null]; };
+  const asked = (theme: string): unknown => [[`--settings={"theme":"${theme}"}`], null];
+
+  it.each<[string, Readonly<Record<string, object>>, unknown]>([
+    ['nobody has chosen a look', {}, asked('light')],
+    ['a dark one was chosen for colours that somebody tells apart badly', { 'settings.json': { theme: 'dark-daltonized' } }, asked('light-daltonized')],
+    ['a dark one in the sixteen colours was chosen for this project', { 'settings.json': { theme: 'light' }, 'shop/.claude/settings.json': { theme: 'dark-ansi' } }, asked('light-ansi')],
+    ['a dark one was chosen long ago', { '.claude.json': { theme: 'dark' } }, asked('light')],
+    ['a light one was chosen', { 'settings.json': { theme: 'light-daltonized' } }, [[], null]],
+    ['one of their own was chosen, and nobody knows for what paper', { 'settings.json': { theme: 'custom:mine' } }, [[], null]],
+    ['it is to go by the paper, and is told of that', { '.claude.json': { theme: 'auto' } }, [[], '0;15']],
+  ])('a light look is asked for in this run, and none when somebody has one: %s', async (_what, files, is) => {
+    for (const [file, settings] of Object.entries(files)) write(file, settings);
+    expect(await begins('light')).toStrictEqual(is);
+    expect(await begins('dark')).toStrictEqual([[], null]);
   });
 });
 

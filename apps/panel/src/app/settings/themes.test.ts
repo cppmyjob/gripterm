@@ -27,6 +27,16 @@ describe('the themes in the settings', () => {
     expect(tiles()).toContain('Day*');
   });
 
+  it('say what the agents make of it when the paper turns from dark to light. Nobody has to hear that when none of them runs', async () => {
+    await openThemes(USUAL_THEME);
+    await sayThemes({ kind: 'ready', id: 'graphite' });
+    expect(notes()).toStrictEqual([]);
+    await sayThemes({ kind: 'ready', id: 'day' });
+    expect(notes()).toStrictEqual(['The agents that run go on as they have begun. Each draws for the new paper when it is started the next time.']);
+    await lay([terminal(1, { kind: 'stopped', code: 0, why: null })]);
+    expect(notes()).toStrictEqual([]);
+  });
+
   it('say what is wrong with one. The last that could be read is there still, and one that nobody could ever read is no small window', async () => {
     await openThemes(MINE, [ownThemeOf('evening', '{\n"background": "red"}', EVENING), ownThemeOf('noon', '')]);
     expect(tiles().slice(READY_ONES.length)).toStrictEqual(['My evening*', 'Make your own']);
