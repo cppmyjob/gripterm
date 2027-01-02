@@ -36,7 +36,7 @@ const MOST_SIGNS = 500;
     :host { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px 8px 14px; border-top: 1px solid var(--field); background: var(--side); }
     p { flex: none; max-width: 40%; margin: 0; overflow: hidden; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
     strong { margin-right: 6px; color: var(--ink); }
-    .calls { color: var(--wait); }
+    .calls { color: var(--calls); }
     [role=alert], [role=status] { flex: 1 0 100%; max-width: none; color: var(--ink); white-space: normal; user-select: text; }
     form { display: flex; flex: 1; gap: 8px; min-width: 240px; }
     input { flex: 1; min-width: 80px; }

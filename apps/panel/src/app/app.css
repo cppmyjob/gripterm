@@ -7,14 +7,15 @@ header, footer, g-board { max-width: calc(100vw / var(--rest)); }
 header { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; background: var(--bar); color: var(--on-bar); white-space: nowrap; }
 header span { margin-right: auto; overflow: hidden; text-overflow: ellipsis; }
 header button { flex: none; }
-.waiting { border-color: transparent; background: var(--wait); color: var(--base); }
-.waiting:hover { background: var(--wait); filter: brightness(1.08); }
+.waiting { border-color: transparent; background: var(--calls); color: var(--base); }
+.waiting:hover { background: var(--calls); filter: brightness(1.08); }
 .waiting kbd { border-color: var(--base); color: inherit; }
 .settings { background: none; color: inherit; }
 .settings kbd { border-color: currentcolor; color: inherit; }
-.board[aria-pressed=true] { background: var(--veil-hot); }
-.unsaved, .unsent { background: var(--field); }
-header .busy { margin: 0 2px 0 4px; padding: 2px 8px; border-radius: 10px; background: var(--field); font-size: 12px; }
+.board[aria-pressed=true] { background: var(--bar-hot); }
+/* These lie on the bar, and have a paper of their own. */
+.unsaved, .unsent { background: var(--field); color: var(--ink); }
+header .busy { margin: 0 2px 0 4px; padding: 2px 8px; border-radius: 10px; background: var(--field); color: var(--ink); font-size: 12px; }
 g-settings { position: fixed; z-index: 2; top: 48px; right: 12px; }
 
 .gone { grid-area: gone; margin: 0; padding: 10px 16px; background: var(--field); }

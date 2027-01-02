@@ -1,8 +1,10 @@
+import { GRIPTERM, type Look, lookOf } from '@gripterm/core';
 import { SCROLLBACK, type ScreenPart, type Size } from '@gripterm/protocol';
 import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { type IFunctionIdentifier, Terminal } from '@xterm/xterm';
-import { THEME } from '../look/theme';
+import { lettersWith } from '../look/letters';
+import { inATerminal } from '../look/theme';
 import { isForTheWindow, isMain, onAMac } from '../look/this-system';
 import { letterOf } from './keys';
 import { type Follower, Pointing } from './pointing';
@@ -42,11 +44,11 @@ interface Listeners extends Follower {
   readonly whose: () => object | null;
 }
 
-export const newTerminal = (): Terminal => new Terminal({
+export const newTerminal = (look = lookOf(GRIPTERM), letters = lettersWith()): Terminal => new Terminal({
   allowProposedApi: true,
   scrollback: SCROLLBACK,
-  fontFamily: '"Signs", "Cascadia Mono", Consolas, Menlo, monospace',
-  theme: THEME,
+  fontFamily: letters,
+  theme: inATerminal(look),
   minimumContrastRatio: 4.5,
   macOptionClickForcesSelection: true,
 });
@@ -110,6 +112,13 @@ export class Paper {
   public writeIn(pixels: number): void {
     this._terminal.options.fontSize = pixels;
     this._knowsItsText = true;
+    this._settle();
+  }
+
+  /** So it looks from now on. The letters of another font may be wider, and then there is another room. */
+  public dress(look: Look, letters: string): void {
+    this._terminal.options.theme = inATerminal(look);
+    this._terminal.options.fontFamily = letters;
     this._settle();
   }
 

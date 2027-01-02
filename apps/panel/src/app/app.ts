@@ -59,6 +59,7 @@ import { TerminalList } from './terminals/terminal-list';
 import { type Unsent, UnsentOnes } from './terminals/unsent';
 import { WritesOnBar } from './terminals/writes-on-bar';
 import type { WrittenDown } from './terminals/writing-down';
+import { Looks } from './look/looks';
 import { Keys } from './look/this-system';
 
 const SETTINGS: Action = { kind: 'settings' };
@@ -69,7 +70,7 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BoardView, CloseQuestion, DoneList, FileMenuList, FilesPanel, Keys, LeavingOnes, MenuList, NewTerminal, Note, Noting, ScreenView, SettingsPanel, Stages, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
-  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, DoneOnes, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Remarks, Replies, Rounds, Sheets, Shown, Sight, Sights, Sizes, Tasks, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
+  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, DoneOnes, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Looks, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Remarks, Replies, Rounds, Sheets, Shown, Sight, Sights, Sizes, Tasks, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--list.px]': 'sizes.list().width', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },

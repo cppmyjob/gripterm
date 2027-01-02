@@ -1,5 +1,7 @@
+import { READY, lookOf } from '@gripterm/core';
+import { themesLetter } from '@gripterm/protocol';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { lay, openPage, page } from '../testing/open-page';
+import { lay, openPage, page, program } from '../testing/open-page';
 import { marked, terminal } from '../testing/pretend-connection';
 
 const USUAL = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><rect width='32'/></svg>";
@@ -32,10 +34,11 @@ it('the icon and the title of the window say how many wait, and are the usual on
 });
 
 it('the number stands in the colours that the window has', async () => {
-  const { style } = document.documentElement;
-  style.setProperty('--wait', '#123456');
-  style.setProperty('--base', '#abcdef');
   await lay(many(1));
-  expect(["r='11.5' fill='%23123456'/>", "font-size='20' fill='%23abcdef'>"].map((one) => icon.getAttribute('href')?.includes(one))).toStrictEqual([true, true]);
-  for (const name of ['--wait', '--base']) style.removeProperty(name);
+  for (const id of ['day', 'contrast'] as const) {
+    program.say(themesLetter({ kind: 'ready', id }, []));
+    await page.whenStable();
+    const { calls, base } = lookOf(READY[id]).window;
+    expect([`r='11.5' fill='%23${calls.slice(1)}'/>`, `font-size='20' fill='%23${base.slice(1)}'>`].map((one) => icon.getAttribute('href')?.includes(one))).toStrictEqual([true, true]);
+  }
 });

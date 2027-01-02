@@ -1,3 +1,4 @@
+import { READY, lookOf } from '@gripterm/core';
 import type { Size } from '@gripterm/protocol';
 import { FitAddon } from '@xterm/addon-fit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -311,4 +312,18 @@ describe('room', () => {
 
 it('looks for a sign that its own font draws too small in another one first', () => {
   expect(terminal.options.fontFamily).toBe('"Signs", "Cascadia Mono", Consolas, Menlo, monospace');
+});
+
+it('has the colours of the window and its font, and tells the room anew when the letters of another font are wider', () => {
+  vi.useFakeTimers();
+  const room = vi.spyOn(FitAddon.prototype, 'proposeDimensions').mockReturnValue({ cols: 90, rows: 30 });
+  paper.writeIn(14);
+  vi.advanceTimersByTime(200);
+  room.mockReturnValue({ cols: 80, rows: 30 });
+  paper.dress(lookOf(READY.day), '"Hack"');
+  vi.advanceTimersByTime(200);
+  const { background, red, magenta, brightMagenta, cursorAccent, selectionBackground } = terminal.options.theme ?? {};
+  const { terminal: day } = lookOf(READY.day);
+  expect([background, red, magenta, brightMagenta, cursorAccent, selectionBackground]).toStrictEqual([day.background, day.red, day.purple, day.brightPurple, day.background, day.selection]);
+  expect([terminal.options.fontFamily, rooms]).toStrictEqual(['"Hack"', [{ cols: 90, rows: 30 }, { cols: 80, rows: 30 }]]);
 });

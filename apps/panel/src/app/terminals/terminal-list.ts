@@ -141,8 +141,8 @@ interface Offers {
     .marked .state { color: var(--ink); font-weight: 600; }
     .marked::before { border: 2px solid var(--ink) !important; background: var(--ink) !important; }
     /* As many as are counted above the list. */
-    .calls .state { color: var(--wait); font-weight: 600; }
-    .calls::before { border-color: var(--wait) !important; background: var(--wait) !important; }
+    .calls .state { color: var(--calls); font-weight: 600; }
+    .calls::before { border-color: var(--calls) !important; background: var(--calls) !important; }
     .new { display: flex; justify-content: space-between; align-items: center; margin: 12px 14px 14px; }
   `,
   host: { '(dragover)': 'over($event)', '(drop)': 'put($event)', '(pointermove)': 'move()', '(pointerleave)': 'leave()' },

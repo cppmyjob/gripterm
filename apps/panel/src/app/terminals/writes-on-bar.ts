@@ -14,7 +14,7 @@ import { isFirst } from './presses';
     <button type="button" (mousedown)="$event.preventDefault()" (click)="isFirst($event) && answer(false)">Do not send it</button>
   `,
   styles: `
-    :host { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-left: 4px solid var(--wait); background: var(--side); }
+    :host { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-left: 4px solid var(--calls); background: var(--side); }
     p { display: -webkit-box; flex: 1 1 260px; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
   `,
 })

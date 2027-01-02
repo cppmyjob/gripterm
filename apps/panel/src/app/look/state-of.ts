@@ -25,8 +25,8 @@ import { FINISHED, inOneRow, inWords } from '../terminals/words';
     :host(.marked) { color: var(--ink); font-weight: 600; }
     :host(.marked) i { border: 2px solid var(--ink); background: var(--ink); }
     /* As many as are counted above the list. */
-    :host(.calls) { color: var(--wait); font-weight: 600; }
-    :host(.calls) i { border: 2px solid var(--wait); background: var(--wait); }
+    :host(.calls) { color: var(--calls); font-weight: 600; }
+    :host(.calls) i { border: 2px solid var(--calls); background: var(--calls); }
   `,
   host: { '[attr.data-state]': 'terminal().turn === null ? terminal().state.kind : "idle"', '[class.marked]': 'isMarked()', '[class.calls]': 'calls()', '[class.finished]': 'says().word === FINISHED', '[attr.title]': 'isShort() ? says().word : null' },
 })

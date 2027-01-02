@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, afterRenderEffect, computed, inject
 import { LETTERS, type LettersName, lastPart, samePath } from '@gripterm/core';
 import { Attention } from '../look/attention';
 import { Doing } from '../look/doing';
+import { Looks } from '../look/looks';
 import { WhichFile } from '../look/which-file';
 import { HandOver } from '../terminals/hand-over';
 import { Leads } from '../terminals/leads';
@@ -47,7 +48,7 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
         }
       } @else if (ready()) {
         @for (one of [keyOf(sheet)]; track one) {
-          <g-editor #editor (focusin)="attention.text = editor" [path]="one" [text]="text(sheet)" [remarks]="remarks.here()" (looked)="remarks.look($event.id, $event.beside)" [against]="sheets.mode() === 'changes' ? against(sheet) : null" [locked]="locked(sheet)" [isOwn]="sheet.draft !== null" [top]="sheets.topOf(one)" [goal]="sheets.goal()" (arrived)="sheets.arrive()" [follower]="follower" (written)="sheets.write(one, $event)" (began)="attention.arrive()" (moved)="sheets.stay(one, $event)" />
+          <g-editor #editor (focusin)="attention.text = editor" [path]="one" [text]="text(sheet)" [isLight]="looks.now().isLight" [remarks]="remarks.here()" (looked)="remarks.look($event.id, $event.beside)" [against]="sheets.mode() === 'changes' ? against(sheet) : null" [locked]="locked(sheet)" [isOwn]="sheet.draft !== null" [top]="sheets.topOf(one)" [goal]="sheets.goal()" (arrived)="sheets.arrive()" [follower]="follower" (written)="sheets.write(one, $event)" (began)="attention.arrive()" (moved)="sheets.stay(one, $event)" />
         }
       } @else {
         <p class="say sheet" tabindex="0">{{ sheet.trouble ?? 'Reading…' }}</p>
@@ -121,12 +122,13 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
     .left ul { flex: 1 0 100%; margin: 0; padding-left: 20px; overflow-wrap: anywhere; user-select: text; }
     q { color: var(--dim); }
     label, select { color: var(--dim); font-size: 12px; }
-    select { height: 24px; border: 1px solid var(--field); border-radius: 4px; background: var(--side); }
+    select { height: 24px; border: 1px solid var(--edge); border-radius: 4px; background: var(--side); }
   `,
   host: { '(keydown.escape)': 'leave($event)', '(keydown.alt.arrowLeft)': 'step($event)', '(keydown.control.meta.arrowLeft)': 'step($event)' },
 })
 export class FileView {
   protected readonly sheets = inject(Sheets);
+  protected readonly looks = inject(Looks);
   protected readonly attention = inject(Attention);
   protected readonly doing = inject(Doing);
   protected readonly menu = inject(FileMenu);

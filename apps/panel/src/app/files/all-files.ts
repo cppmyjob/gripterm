@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { lastPart } from '@gripterm/core';
 import { Questions } from '../connection/questions';
 import { FocusFirst } from '../look/focus-first';
+import { Looks } from '../look/looks';
 import { carry } from './carried';
 import { FileMenu } from './file-menu';
 import { FileRow } from './file-row';
@@ -48,7 +49,7 @@ import { binName, isMain, onAMac } from '../look/this-system';
             } @else {
               <button type="button" [attr.data-path]="branch.path" [title]="branch.path" [attr.aria-expanded]="branch.isFolder ? branch.isOpen : null" [attr.aria-current]="branch.path === sheets.path()"
                 (click)="press(branch)" (dblclick)="!branch.isFolder && sheets.widen(true)" (contextmenu)="ask(branch, $event)" (keydown)="pressed(branch, $event)">
-                @if (branch.isFolder) { <span class="sign" aria-hidden="true">›</span> } @else { <span class="icon" aria-hidden="true" [style.color]="icon(branch).colour">{{ icon(branch).sign }}</span> }
+                @if (branch.isFolder) { <span class="sign" aria-hidden="true">›</span> } @else { <span class="icon" aria-hidden="true" [style.color]="looks.onPaper(icon(branch).colour)">{{ icon(branch).sign }}</span> }
                 <span class="name">{{ branch.name }}</span>
                 @if (sheets.unsaved().includes(branch.path)) { <span title="Not saved yet">●</span> }
                 @if (!branch.isIgnored && branch.mark !== null) { <abbr [title]="branch.isFolder ? 'Something in it has changed' : marks[branch.mark].words">{{ branch.isFolder ? '●' : marks[branch.mark].letter }}</abbr> }
@@ -99,6 +100,7 @@ export class AllFiles {
   protected readonly sheets = inject(Sheets);
   protected readonly tree = inject(Tree);
   protected readonly menu = inject(FileMenu);
+  protected readonly looks = inject(Looks);
   protected readonly binName = binName;
   protected readonly work = inject(FolderWork);
   protected readonly marks = MARKS;

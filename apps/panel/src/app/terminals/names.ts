@@ -53,7 +53,7 @@ function toldOf(terminals: readonly TerminalView[]): Pick<Name, 'calls' | 'says'
     button[aria-pressed=true] { border-left-color: var(--ink); background: var(--pick); }
     .title { flex: 1; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     .says { flex: none; font-size: 12.5px; }
-    .calls { color: var(--wait); font-weight: 600; }
+    .calls { color: var(--calls); font-weight: 600; }
     .count { min-width: 22px; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
   `,
 })

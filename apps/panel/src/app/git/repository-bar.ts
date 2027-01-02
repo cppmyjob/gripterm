@@ -56,7 +56,7 @@ const SILENT = 'Nothing was heard for a while. It may wait for the server, or fo
     .branch { font-family: var(--mono); }
     .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
     .buttons button { min-height: 26px; padding: 0 10px; font-size: 12.5px; }
-    select { height: 26px; border: 1px solid var(--field); border-radius: 4px; background: var(--side); color: var(--ink); font-size: 12px; }
+    select { height: 26px; border: 1px solid var(--edge); border-radius: 4px; background: var(--side); color: var(--ink); font-size: 12px; }
     .errand { display: flex; align-items: flex-start; gap: 8px; margin: 6px 12px 2px; padding: 6px 8px 6px 10px; border-radius: 6px; background: var(--field); }
     .errand p { flex: 1; margin: 3px 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
     .errand button { flex: none; min-height: 26px; }

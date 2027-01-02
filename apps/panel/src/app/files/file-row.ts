@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { lastPart } from '@gripterm/core';
 import type { Mark, RecentFile } from '@gripterm/protocol';
+import { Looks } from '../look/looks';
 import { carry } from './carried';
 import { iconOf } from './icons';
 import { MARKS } from './marks';
@@ -11,7 +12,7 @@ import { MARKS } from './marks';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button type="button" [attr.data-path]="path()" [attr.aria-current]="current()" [attr.data-mark]="mark()" [title]="path()" (click)="choose.emit()" (dblclick)="widen.emit()" (contextmenu)="menu.emit($event)">
-      <span class="icon" aria-hidden="true" [style.color]="icon().colour">{{ icon().sign }}</span>
+      <span class="icon" aria-hidden="true" [style.color]="looks.onPaper(icon().colour)">{{ icon().sign }}</span>
       <span class="name">{{ name() }}</span>
       @if (unsaved()) { <span class="unsaved" title="Not saved yet">●</span> }
       <span class="where">{{ where() }}</span>
@@ -56,6 +57,7 @@ export class FileRow {
   /** What else can be done with it. */
   public readonly menu = output<MouseEvent>();
 
+  protected readonly looks = inject(Looks);
   protected readonly carry = carry;
   protected readonly name = computed(() => lastPart(this.path()));
   protected readonly icon = computed(() => iconOf(this.name()));

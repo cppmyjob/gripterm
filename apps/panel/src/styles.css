@@ -1,38 +1,11 @@
 @import "@xterm/xterm/css/xterm.css";
 
-/* One colour of the whole window is warm, and it means: this one waits for you. All colours stand here, and the page calls them by these names. */
+/* Which colours the window has a theme says: the program writes them into the page, and look/looks.ts changes them while it is open. Their names, and what each is for, stand in packages/core/src/look/names.ts. One of them is warm, and it means: this one waits for you. */
 :root {
-  /* The paper, what lies on it, and what is chosen there. */
-  --base: #10191e; --side: #19262e; --field: #243641; --pick: #2d424f; --bar: #2e6f8e; --on-bar: #fff;
-  --ink: #e3ecf0; --dim: #9fb4be; --wait: #ff7a6a; --work: #82c4e0; --idle: #b8c8d0;
-  /* A little lighter than whatever lies below. */
-  --veil: #ffffff1c; --veil-thin: #ffffff10; --veil-hot: #ffffff33;
-  /* And what lies over everything throws a shade. */
-  --shade: #0009; --shade-light: #0008; --shade-deep: #000b; --shade-carried: #000c;
-  /* Lines that only part something, and edges by which somebody knows what they can write in, press or carry. */
-  --line: #263741; --line-part: #2a3c47; --line-column: #30434f; --edge: #56707f; --edge-field: #60788a; --edge-hold: #6d8796;
-  /* The diagram of a workflow: a stage, one where the card was, the way from one to the next, and the column of the person. */
-  --stage: #3a5261; --been: #7f9aa8; --way: #87a0ad; --own: #212e35; --own-veil: #ffffff08;
-  /* A card, one that the mouse is on, one that waits for the person, and the line that stands for one somewhere else. */
-  --card: #2f4350; --card-hot: #5a7585; --call-edge: #b65b50; --stub: #4b6473;
-  /* A line with a mistake in it. */
-  --bad: #6b3a35;
-  /* What has come and gone, and the colours of git as an editor has them. They are no call to anybody. */
-  --plus: #7fc79a; --minus: #e79a93;
-  --git-new: #73c991; --git-added: #81b88b; --git-changed: #e2c08d; --git-clash: #e4676b; --git-ignored: #8c8c8c;
-  /* A text in the editor: where the person is, what they have marked or looked for, and what is changed in it. */
-  --here: #ffffff0d; --marked: #2e6f8e99; --hit: #e2c27a44; --hit-now: #e2c27a88;
-  --come-line: #2f6b4a40; --come: #3f8f6266; --gone-line: #8a3a3433; --gone: #a5483f55;
-  /* And the words of a program in it. */
-  --c-word: #8fc7e8; --c-text: #c9d98f; --c-number: #e2c27a; --c-note: #8ba0aa; --c-does: #f0d9a8; --c-kind: #a9d8c2; --c-field: #bcd3de;
-  /* A file whose icon has no colour of its own. */
-  --file: #d4d7d6;
   --text: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --mono: "Signs", "Cascadia Mono", Consolas, Menlo, monospace;
-  color-scheme: dark;
 }
 
-/* The font of the terminals draws the numero sign so small that nobody can read it. This one is as wide and can be read. */
+/* The font of the terminals, --mono, is chosen by the person too. Most draw the numero sign so small that nobody can read it. This one is as wide and can be read. */
 @font-face { font-family: "Signs"; src: local("Consolas"); unicode-range: U+2116; }
 @font-face { font-family: "Signs"; src: local("Consolas Bold"); font-weight: 700; unicode-range: U+2116; }
 
@@ -51,6 +24,7 @@ button:hover { background: var(--pick); }
 button:disabled { color: var(--dim); cursor: default; }
 button.main { background: var(--bar); color: var(--on-bar); }
 button.main:hover:not(:disabled) { filter: brightness(1.12); }
+button.main kbd { border-color: currentcolor; color: inherit; }
 button.quiet { background: none; color: var(--dim); }
 button.quiet:hover { background: var(--field); color: var(--ink); }
 

@@ -25,7 +25,7 @@ const NOBODY = { visit: (): null => null, find: async (): Promise<readonly []> =
 let files = 0;
 function open(over: Partial<EditorOptions> = {}): EditorView {
   files += 1;
-  editor = new Editor({ place, path: `C:\\${files}.txt`, name: 'a.txt', text: 'one\ntwo\n', against: null, locked: false, isOwn: false, top: 1, follower: NOBODY, written: (text) => { wrote.push(text); }, moved: () => undefined, remarks: [], looked: () => undefined, ...over });
+  editor = new Editor({ place, path: `C:\\${files}.txt`, name: 'a.txt', text: 'one\ntwo\n', against: null, locked: false, isOwn: false, top: 1, follower: NOBODY, written: (text) => { wrote.push(text); }, moved: () => undefined, remarks: [], looked: () => undefined, isLight: false, ...over });
   const view = EditorView.findFromDOM(place);
   if (view === null) throw new Error('There is no editor.');
   return view;
@@ -156,4 +156,13 @@ it('the colours come a little later, and not when the file is closed meanwhile',
   editor = null;
   await languageOf('a.py')?.load();
   expect(place.childElementCount).toBe(0);
+});
+
+it('draws by itself for dark paper or for light, and the person stays where they are when that changes', () => {
+  const view = open({ isLight: true });
+  const isDark = (): boolean => view.state.facet(EditorView.darkTheme);
+  const before = isDark();
+  editor?.goTo(2);
+  editor?.dress(false);
+  expect([before, isDark(), lineOf(view)]).toStrictEqual([false, true, 2]);
 });

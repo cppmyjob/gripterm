@@ -3,9 +3,10 @@ import { type Address, keyOf, sameAddress } from '@gripterm/core';
 import type { ScreenPart } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
+import { Looks } from '../look/looks';
 import { Sizes } from '../settings/sizes';
 import { Leads } from './leads';
-import { Paper } from './paper';
+import { Paper, newTerminal } from './paper';
 
 const NOBODY_LOOKS = '\u001B[O';
 
@@ -30,6 +31,7 @@ export class ScreenView {
   private readonly _connection = inject(CONNECTION);
   private readonly _desk = inject(Desk);
   private readonly _sizes = inject(Sizes);
+  private readonly _looks = inject(Looks);
   private readonly _leads = inject(Leads);
   private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly _paper = signal<Paper | null>(null);
@@ -56,6 +58,7 @@ export class ScreenView {
       const text = this._sizes.now()?.terminalText;
       if (text !== undefined) this._paper()?.writeIn(text);
     });
+    effect(() => { this._paper()?.dress(this._looks.now(), this._looks.letters()); });
     // A program that comes back knows nothing about this page.
     effect(() => {
       if (!this._connection.open()) return;
@@ -86,7 +89,7 @@ export class ScreenView {
       find: async (words) => await this._leads.find(words),
       over: (pointed) => { void this._leads.point(pointed); },
       pressed: (pointed, at) => { void this._leads.follow(pointed, at); },
-    });
+    }, newTerminal(this._looks.now(), this._looks.letters()));
   }
 
   private _show(address: Address | null): void {

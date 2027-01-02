@@ -30,6 +30,8 @@ export class FileEditor {
   public readonly follower = input.required<Follower>();
   /** What the person has noted in it. */
   public readonly remarks = input<readonly Placed[]>([]);
+  /** The window has light paper. */
+  public readonly isLight = input(false);
   /** They want to see this one. */
   public readonly looked = output<{ readonly id: number; readonly beside: DOMRect }>();
   public readonly written = output<string>();
@@ -54,6 +56,7 @@ export class FileEditor {
     });
     // After the text, in which they lie.
     effect(() => { this._editor()?.note(this.remarks()); });
+    effect(() => { this._editor()?.dress(this.isLight()); });
     effect(() => {
       const [goal, editor] = [this.goal(), this._editor()];
       if (goal === null || editor === null) return;
@@ -88,6 +91,7 @@ export class FileEditor {
       moved: (top: number) => { if (!this._gone) this.moved.emit(top); },
       remarks: this.remarks(),
       looked: (id: number, beside: DOMRect) => { this.looked.emit({ id, beside }); },
+      isLight: this.isLight(),
     }))));
     this.began.emit();
   }

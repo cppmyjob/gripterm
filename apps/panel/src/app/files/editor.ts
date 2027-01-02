@@ -23,7 +23,9 @@ const LOOK = EditorView.theme({
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--here)' },
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: 'var(--marked) !important' },
   '.cm-searchMatch': { backgroundColor: 'var(--hit)' },
-  '.cm-searchMatch-selected': { backgroundColor: 'var(--hit-now)' },
+  '.cm-searchMatch-selected': { backgroundColor: 'var(--hit-now)', color: 'var(--base)' },
+  // Whatever it is in a program, on that it is read in the colour of the paper.
+  '.cm-searchMatch-selected span': { color: 'var(--base)' },
   '.cm-panels': { backgroundColor: 'var(--side)', color: 'var(--ink)' },
   '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--field)' },
   '.cm-panel.cm-search': { padding: '8px 28px 8px 10px', fontFamily: 'var(--text)' },
@@ -35,13 +37,14 @@ const LOOK = EditorView.theme({
   '.cm-changedText': { background: 'var(--come) !important' },
   '.cm-deletedChunk': { backgroundColor: 'var(--gone-line) !important' },
   '.cm-deletedText, .cm-deletedLine del': { background: 'var(--gone) !important', textDecoration: 'none' },
+  '.cm-deletedChunk .cm-chunkButtons button': { color: 'var(--ink)' },
   '.cm-changeGutter .cm-changedLineGutter': { backgroundColor: 'var(--plus)' },
   '.cm-changeGutter .cm-deletedLineGutter': { backgroundColor: 'var(--minus)' },
   '.cm-collapsedLines': { background: 'var(--side)', color: 'var(--dim)' },
   '.cm-lead': { textDecoration: 'underline' },
   '.cm-remark': { backgroundColor: 'var(--field)', borderBottom: '2px solid var(--work)' },
   '.cm-remarks .cm-gutterElement': { display: 'flex', gap: '2px', paddingLeft: '4px' },
-}, { dark: true });
+});
 
 const INKS = HighlightStyle.define([
   { tag: [tags.keyword, tags.modifier, tags.operatorKeyword], color: 'var(--c-word)' },
@@ -120,6 +123,8 @@ export interface EditorOptions {
   readonly remarks: readonly Placed[];
   /** They want to see one of these. */
   readonly looked: (id: number, beside: DOMRect) => void;
+  /** The paper is light. What the library draws by itself is of another colour then. */
+  readonly isLight: boolean;
 }
 
 /** Where a text is written: the library, told how to behave in this window. It is large, so it is fetched when the first file is opened. */
@@ -131,6 +136,7 @@ export class Editor {
   private readonly _path: string;
   private readonly _against = new Compartment();
   private readonly _lock = new Compartment();
+  private readonly _paper = new Compartment();
   private _other: string | null;
   private _locked: boolean;
   /** It is given a text and does not write it. */
@@ -138,7 +144,7 @@ export class Editor {
   private _isOwn: boolean;
   private _over = false;
 
-  constructor({ place, path, name, text, against, locked, isOwn, top, follower, written, moved, remarks, looked }: EditorOptions) {
+  constructor({ place, path, name, text, against, locked, isOwn, top, follower, written, moved, remarks, looked, isLight }: EditorOptions) {
     const language = new Compartment();
     this._path = path;
     this._other = against;
@@ -146,7 +152,7 @@ export class Editor {
     this._isOwn = isOwn;
     const extensions = [
       remarked(remarks, looked), lineNumbers(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(), highlightActiveLine(), search({ top: true }), EditorView.lineWrapping, leading(follower),
-      this._lock.of(lock(locked)), EditorState.tabSize.of(TAB_SIZE), indentUnit.of(indentOf(text)), LOOK, syntaxHighlighting(INKS), language.of([]), this._against.of(comparison(against, locked)),
+      this._lock.of(lock(locked)), this._paper.of(EditorView.darkTheme.of(!isLight)), EditorState.tabSize.of(TAB_SIZE), indentUnit.of(indentOf(text)), LOOK, syntaxHighlighting(INKS), language.of([]), this._against.of(comparison(against, locked)),
       EditorView.contentAttributes.of({ 'aria-label': name, spellcheck: 'false' }),
       // It would go back a piece of the text for this key. Beside a file it leads back to the file before, and that is not the editor's to do.
       keymap.of([{ key: 'Alt-ArrowLeft', run: () => true }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
@@ -190,6 +196,11 @@ export class Editor {
   /** From now on these are noted in it. */
   public note(all: readonly Placed[]): void {
     this._view.dispatch({ effects: withRemarks.of(all) });
+  }
+
+  /** The window has another paper from now on. */
+  public dress(isLight: boolean): void {
+    this._view.dispatch({ effects: this._paper.reconfigure(EditorView.darkTheme.of(!isLight)) });
   }
 
   /** What they have marked, for a word about it. */
