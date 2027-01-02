@@ -18,6 +18,12 @@ async function ask<Result>({ url, key }: Way, method: string, params: object): P
   return response.status === OK ? ((await response.json()) as { readonly result: Result }).result : response.status;
 }
 
+/** Asks what to do as the addition to the program of an agent does that brings messages, in a conversation that is called so. */
+export async function nextOrder({ url, key }: Way, session: string): Promise<unknown> {
+  const response = await fetch(`${url}/carrier`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ first: session, id: session, done: null }) });
+  return response.status === OK ? await response.json() : response.status;
+}
+
 /** Uses a tool as the program of an agent does, and brings back what the agent reads; or the number of the refusal. */
 export async function call(way: Way, name: string, args: object): Promise<string> {
   const said = await ask<{ readonly content: readonly { readonly text: string }[] }>(way, 'tools/call', { name, arguments: args });

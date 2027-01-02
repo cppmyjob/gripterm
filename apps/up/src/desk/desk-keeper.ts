@@ -17,7 +17,7 @@ export type Answer = Omit<Extract<ProgramLetter, { readonly kind: 'answer' }>, '
 
 /** What a place tells about its terminal. */
 export type PlaceHears = Pick<ConstructorParameters<typeof Place>[0], 'asks' | 'gave' | 'learn'>;
-type Stage = Pick<Place, 'close' | 'isInUse' | 'look' | 'paste' | 'quietMs' | 'resize' | 'run' | 'seen' | 'type' | 'unwatch' | 'watch'>;
+type Stage = Pick<Place, 'called' | 'close' | 'isInUse' | 'look' | 'paste' | 'quietMs' | 'resize' | 'run' | 'seen' | 'type' | 'unwatch' | 'watch'>;
 
 interface World {
   readonly agents: readonly Agent[];
@@ -169,6 +169,11 @@ export class DeskKeeper {
     this._become(terminal === null ? left : learn(left, terminal, { kind: 'looked', isComing: true }, Date.now()));
     this._closings.look(this._desk);
     this._closeWanted();
+  }
+
+  /** Something is sent to its agent that does not come by its line. */
+  public called(address: Address): void {
+    this._places.get(keyOf(address))?.called();
   }
 
   /** The person has it before them, on whichever page. */

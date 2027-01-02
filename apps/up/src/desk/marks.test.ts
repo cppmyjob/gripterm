@@ -35,6 +35,21 @@ const goes = ({ keeper }: World): void => { keeper.view('page', null); };
 beforeEach(() => { vi.useFakeTimers({ now: 1_000_000 }); });
 afterEach(() => { vi.useRealTimers(); });
 
+it('the same words as the last time are an answer when somebody has said something since, also by the way of its own program. When it has begun by itself they are only the old ones', async () => {
+  const lines = [];
+  for (const isCalled of [true, false]) {
+    const world = await wholeDesk();
+    await turn(world, answer('It is done.'));
+    comes(world);
+    goes(world);
+    const seen = world.list(1);
+    if (isCalled) world.keeper.called(ONE);
+    await turn(world, answer('It is done.'), { isAsked: false });
+    lines.push([seen, world.list(1)]);
+  }
+  expect(lines).toStrictEqual([['idle', 'unseen: It is done.'], ['idle', 'unseen']]);
+});
+
 describe('an end that came while the screen was scrolled up', () => {
   it.each<[string, Said, number]>([
     ['an error, after ten seconds', refused('go on'), 10], ['nothing, after ten seconds', NOTHING, 10], ['an error, after two seconds', refused('go on'), 2], ['nothing, after two seconds', NOTHING, 2],

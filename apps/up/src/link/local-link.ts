@@ -10,6 +10,9 @@ const THIS_COMPUTER = '127.0.0.1';
 const LETTERS = '/letters';
 /** Another door, on the same address: for the agents that run here. */
 const AGENTS = '/agents';
+/** And behind it, for the addition to the program of an agent that brings messages. */
+export const CARRIER = `${AGENTS}/carrier`;
+const FOR_AGENTS: ReadonlySet<string | undefined> = new Set([AGENTS, CARRIER]);
 /** The first word of the page, before its key. */
 const GREETING = 'gripterm';
 /** The largest text that is opened fits, also in letters that take more room here than on the disk. */
@@ -103,7 +106,7 @@ export class LocalLink {
   }
 
   private _hear(request: IncomingMessage, response: ServerResponse): void {
-    if (request.url === AGENTS && request.headers.host === this._host && this._agents !== null) this._agents(request, response);
+    if (FOR_AGENTS.has(request.url) && request.headers.host === this._host && this._agents !== null) this._agents(request, response);
     else this._give(request, response);
   }
 

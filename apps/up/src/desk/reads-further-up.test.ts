@@ -14,7 +14,7 @@ const keep = (desk = WAITS): DeskKeeper => new DeskKeeper(desk, {
   keepWorkflows: () => null, isLost: () => false,
   agents: [AGENT], conversations: FORGETS, save: nothing, changed: nothing,
   prepare: async () => await Promise.resolve({ refused: 'not used here' }), cannotStart: async () => await Promise.resolve(null),
-  place: () => ({ isInUse: false, quietMs: 10_000, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), paste: (text) => { did.push(text); line = text; }, resize: nothing, run: nothing, seen: nothing, type: () => { line = ''; }, unwatch: nothing, watch: nothing }),
+  place: () => ({ called: () => undefined, isInUse: false, quietMs: 10_000, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), paste: (text) => { did.push(text); line = text; }, resize: nothing, run: nothing, seen: nothing, type: () => { line = ''; }, unwatch: nothing, watch: nothing }),
 });
 beforeEach(() => { vi.useFakeTimers(); [did, line] = [[], '']; });
 afterEach(() => { vi.useRealTimers(); });

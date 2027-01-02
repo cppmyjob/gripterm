@@ -27,6 +27,7 @@ class PretendPlace {
 
   public run(program: { args: readonly string[] }): void { this.did.push(`run ${program.args.join(' ')}`); }
   public type(text: string): void { this.did.push(`type ${text}`); }
+  public called(): void { this.did.push('called'); }
   public paste(text: string): void { this.did.push(`paste ${text}`); line = text; }
   public async look(): Promise<Seen> { return await Promise.resolve({ rows: line === null ? [] : [line], written: [], cursor: null }); }
   public resize({ cols, rows }: Size): void { this.did.push(`size ${cols}x${rows}`); }
@@ -61,8 +62,7 @@ const keep = (desk = emptyDesk()): DeskKeeper => new DeskKeeper(desk, {
   cannotStart: async () => await Promise.resolve(cannot),
   place: (size, hears, whose) => { const place = new PretendPlace(size, hears, whose); places.push(place); return place; },
   conversations: FORGETS,
-  save: (one) => { saved.push(one); },
-  changed: (one) => { desks.push(one); },
+  save: (one) => { saved.push(one); }, changed: (one) => { desks.push(one); },
 });
 let keeper = keep();
 beforeEach(() => { places = []; desks = []; saved = []; ready = usual; cannot = null; line = ''; looking = Promise.resolve(); keeper = keep(); });

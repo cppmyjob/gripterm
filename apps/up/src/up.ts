@@ -279,6 +279,7 @@ export async function up(options: UpOptions): Promise<number> {
 
   const code = await ended;
   one.goes();
+  door.close();
   keeper.close();
   endOfDesk();
   settings.end();

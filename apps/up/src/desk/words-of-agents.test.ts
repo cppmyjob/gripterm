@@ -25,7 +25,7 @@ beforeEach(async () => {
     agents: [AGENT],
     prepare: async () => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: async () => await Promise.resolve(null), reads: SILENT, hasWords: false, hasDoor: false, works: null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
     cannotStart: async () => await Promise.resolve(null),
-    place: (_size, hears) => { place = hears; return { isInUse: false, quietMs: Infinity, run: nothing, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), type: nothing, paste: nothing, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing }; },
+    place: (_size, hears) => { place = hears; return { called: () => undefined, isInUse: false, quietMs: Infinity, run: nothing, close: nothing, look: async () => await Promise.resolve({ rows: [], written: [], cursor: null }), type: nothing, paste: nothing, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing }; },
     conversations: FORGETS,
     save: (desk) => { saved.push(desk); },
     changed: (desk, all) => { reasons.push(desk.terminals[0]?.reason?.kind); told.push(all.map((one) => one.words)); },

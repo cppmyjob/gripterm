@@ -44,7 +44,7 @@ interface Whole {
   readonly list: (number: number) => string;
 }
 
-function played(hears: PlaceHears): { readonly agent: Played; readonly look: () => Promise<Seen>; readonly paste: (text: string) => void; readonly isInUse: () => boolean; readonly run: (program: unknown, following: Following) => void; readonly stop: () => void } {
+function played(hears: PlaceHears): { readonly agent: Played; readonly look: () => Promise<Seen>; readonly paste: (text: string) => void; readonly isInUse: () => boolean; readonly run: (program: unknown, following: Following) => void; readonly stop: () => void; readonly called: () => void } {
   const screen: { said: Said | null; line: string; isInUse: boolean } = { said: { kind: 'nothing' }, line: '', isInUse: false };
   const watch = (): Turns => new Turns({ agent: { said: () => screen.said, line: () => screen.line, sends: SILENT.sends }, look, tell: hears.learn, asks: hears.asks });
   let turns = watch();
@@ -59,6 +59,7 @@ function played(hears: PlaceHears): { readonly agent: Played; readonly look: () 
   return {
     run: (_program, { follow }) => { turns.stop(); turns = watch(); follow(NOWHERE, news); },
     stop: () => { turns.stop(); },
+    called: () => { turns.called(); },
     isInUse: () => screen.isInUse,
     // The reader of this agent gets its line as the only row.
     look: async () => await Promise.resolve({ rows: [screen.line], written: [], cursor: null }),
@@ -86,9 +87,9 @@ export async function wholeDesk(conversations: ConstructorParameters<typeof Desk
     prepare: async (_agent, { firstWords = null }) => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: nobody, reads: SILENT, hasWords: firstWords !== null, hasDoor: false, works: null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
     cannotStart: nobody,
     place: (_size, hears, { number }) => {
-      const { agent, look: itsScreen, paste, isInUse, run, stop } = played(hears);
+      const { agent, look: itsScreen, paste, isInUse, run, stop, called } = played(hears);
       all.set(number, agent);
-      return { get isInUse() { return isInUse(); }, quietMs: Infinity, run, close: stop, look: itsScreen, type: agent.typed, paste, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing };
+      return { get isInUse() { return isInUse(); }, called, quietMs: Infinity, run, close: stop, look: itsScreen, type: agent.typed, paste, resize: nothing, watch: nothing, unwatch: nothing, seen: nothing };
     },
   });
   /** Nobody hears what is played at a terminal that is not there. */

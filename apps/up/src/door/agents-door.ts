@@ -1,24 +1,16 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Address } from '@gripterm/core';
 import { shape } from '@gripterm/protocol';
+import { NO_LETTER, OK, ONLY_LETTERS, knock, letterIn, withCare } from './knock';
 import { Streams } from './streams';
 import { type Standing, type Tool, instructionsFor, toolsFor } from './tools';
 
-/** Far more than the longest words somebody may give to a new agent. */
-const LONGEST = 1_048_576;
 /** Two versions of the protocol are spoken. The newer one is asked for by its name, and with the older one a talk begins. */
 const NEWER = '2026-07-28';
 const OLDER = '2025-06-18';
 
-const OK = 200;
 const HEARD = 202;
-const NO_LETTER = 400;
-const WHO_ARE_YOU = 401;
-const NOT_YOU = 403;
 const NOT_HERE = 404;
-const ONLY_LETTERS = 405;
-const TOO_LONG = 413;
-const FALLEN = 500;
 const NO_SUCH_METHOD = -32_601;
 const NOT_LIKE_THIS = -32_602;
 
@@ -105,26 +97,6 @@ function numberIn(to: string | undefined): number | null | undefined {
   return number === null || number === undefined ? number : Number(number);
 }
 
-/** All of what somebody says, or null when it is more than there can be to say. */
-async function wordsOf(request: IncomingMessage): Promise<string | null> {
-  const pieces: Buffer[] = [];
-  let length = 0;
-  for await (const piece of request as AsyncIterable<Buffer>) {
-    length += piece.length;
-    if (length <= LONGEST) pieces.push(piece);
-  }
-  return length > LONGEST ? null : Buffer.concat(pieces).toString();
-}
-
-function letterIn(words: string): Letter | null {
-  try {
-    const letter: unknown = JSON.parse(words);
-    return isLetter(letter) ? letter : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The door for the agents that run here. It is no door of the page: it opens with the key
  * of a terminal, to no browser, and only a few things can be asked for.
@@ -151,22 +123,16 @@ export class AgentsDoor {
     this._streams.leaves(terminal);
   }
 
-  /** Whatever goes wrong here ends with this letter and not with the program: a caller may hang up in the middle of a word. */
   public async hear(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    try {
-      await this._hear(request, response);
-    } catch {
-      response.writeHead(FALLEN).end();
-    }
+    await withCare(response, async () => { await this._hear(request, response); });
   }
 
   private async _hear(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const words = await wordsOf(request);
-    const by = this._whose((request.headers.authorization ?? '').replace(/^Bearer /u, ''));
-    const letter = by === null ? null : letterIn(words ?? '');
-    const status = this._statusOf(request, { words, by, letter });
-    if (status !== OK || by === null || letter === null) { response.writeHead(status, status === ONLY_LETTERS ? { Allow: 'POST' } : {}).end(); return; }
-    if (wantsToHear(letter)) this._streams.opens(by, { id: letter.id ?? '', response });
+    const heard = await knock(request, this._whose);
+    if ('status' in heard) { response.writeHead(heard.status, heard.status === ONLY_LETTERS ? { Allow: 'POST' } : {}).end(); return; }
+    const [{ by }, letter] = [heard, letterIn(heard.words, isLetter)];
+    if (letter?.id === undefined) response.writeHead(letter === null ? NO_LETTER : HEARD).end();
+    else if (wantsToHear(letter)) this._streams.opens(by, { id: letter.id, response });
     else await this._reply(by, letter, response);
   }
 
@@ -178,16 +144,6 @@ export class AgentsDoor {
     const tools = this._toolsFor(by);
     this._streams.gives(by, tools.map(({ name }) => name));
     return { result: { ...FRESH, tools } };
-  }
-
-  /** The program of an agent names no page it comes from. A browser always does. */
-  private _statusOf({ method, headers }: IncomingMessage, { words, by, letter }: { readonly words: string | null; readonly by: Address | null; readonly letter: Letter | null }): number {
-    if (headers.origin !== undefined) return NOT_YOU;
-    if (by === null) return WHO_ARE_YOU;
-    if (method !== 'POST') return ONLY_LETTERS;
-    if (words === null) return TOO_LONG;
-    if (letter === null) return NO_LETTER;
-    return letter.id === undefined ? HEARD : OK;
   }
 
   private async _reply(by: Address, letter: Letter, response: ServerResponse): Promise<void> {

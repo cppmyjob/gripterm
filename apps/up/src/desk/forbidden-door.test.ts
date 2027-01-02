@@ -33,7 +33,7 @@ function around(shows: string): Around {
     },
     place: (_size, { learn }) => {
       places.push((news) => { learn(news, null); });
-      return { isInUse: false, quietMs: Infinity, close: nothing, look: async () => await Promise.resolve({ rows: [shows], written: [], cursor: null }), paste: nothing, resize: nothing, run: nothing, seen: nothing, type: nothing, unwatch: nothing, watch: nothing };
+      return { called: () => undefined, isInUse: false, quietMs: Infinity, close: nothing, look: async () => await Promise.resolve({ rows: [shows], written: [], cursor: null }), paste: nothing, resize: nothing, run: nothing, seen: nothing, type: nothing, unwatch: nothing, watch: nothing };
     },
   });
   const settled = async (): Promise<void> => { await new Promise((resolve) => { setTimeout(resolve, 0); }); };

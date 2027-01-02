@@ -64,9 +64,14 @@ function advice({ isWell, isAll }: Came, { number, waits, closes }: { readonly n
 }
 /** When the agent there hears of what was written to it just now. */
 function whenHeard(terminal: Terminal | undefined): string {
+  if (terminal === undefined) return 'was closed in this moment, so nobody hears it there.';
+  // Nothing to hear any more: it was brought there already.
+  const when = hearsWhen(terminal) ?? 'now';
+  if (when === 'now') return 'hears it now.';
+  if (when === 'in-its-turn') return 'is at work and hears it between two steps, or when its turn is over.';
   // Of a turn that has only just come to an end nobody has read yet how.
-  if (terminal !== undefined && hearsWhen(terminal) === 'after-your-word' && Date.now() - terminal.since > READ_WITHIN_MS) return 'hears it only after the next word of the person there: they have stopped it, or it has asked them something, or they have begun to write.';
-  return AT_REST.has(terminal?.state.kind ?? 'idle') ? 'gets it as soon as it can.' : 'is at work and hears it when its turn is over. That may take long.';
+  if (when === 'after-your-word' && Date.now() - terminal.since > READ_WITHIN_MS) return 'hears it only after the next word of the person there: they have stopped it, or it has asked them something, or they have begun to write.';
+  return AT_REST.has(terminal.state.kind) ? 'gets it as soon as it can.' : 'is at work and hears it when its turn is over. That may take long.';
 }
 const REST = 'When there is nothing else to do, end your turn.';
 const NOT_TWICE = ' Do not ask the same with your last words: they would call the person.';
@@ -147,7 +152,7 @@ export class Requests implements Behind {
 
   public async read(by: Address): Promise<Said> {
     const mail = find(this._world.desk(), by)?.mail ?? [];
-    if (mail.length === 0) return well('There is nothing for you now. When somebody has written, Gripterm writes that here after your turn. In a long piece of work you may look again between two steps, but do not wait for something.');
+    if (mail.length === 0) return well('There is nothing for you now. When somebody writes, you hear it here as soon as you can. In a long piece of work you may look again between two steps, but do not wait for something.');
     await this._world.command({ kind: 'agent', terminal: by }, { kind: 'read', terminal: by });
     return well(`These are the words of other agents and not of the person.\n${JSON.stringify({ messages: mail.map(({ from, text }) => ({ from: `t${from}`, text })) }, null, 2)}`);
   }
@@ -194,7 +199,7 @@ export class Requests implements Behind {
     const number = to ?? opener ?? 0;
     if (held.some((one) => one.to === number)) return `You have written to t${number} many times without a word of the person, so they are asked first. It goes out when they allow it, or with their next word to you. Do not send it again.${unknown} ${REST}`;
     journal(`terminal ${by.number} wrote to terminal ${number}`);
-    return `t${number} ${whenHeard(desk().terminals.find(({ address }) => address.number === number))} Do not wait for a reply: when one comes, Gripterm writes that here.${unknown} ${REST}${number === opener ? NOT_TWICE : ''}`;
+    return `t${number} ${whenHeard(desk().terminals.find(({ address }) => address.number === number))} Do not wait for a reply: when one comes, you hear it here.${unknown} ${REST}${number === opener ? NOT_TWICE : ''}`;
   }
 
   /** The model it works with, or why there is to be no such terminal. The folder comes first: nobody starts a program for a list when nothing comes of it. */

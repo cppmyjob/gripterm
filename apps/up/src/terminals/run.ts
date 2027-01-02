@@ -61,6 +61,11 @@ export class Run {
   public type(text: string): void {
     if (this._over) return;
     this._program.write(text);
+    this.touched();
+  }
+
+  /** Somebody has done something that it may answer to. */
+  public touched(): void {
     for (const listener of this._typed) listener();
   }
 

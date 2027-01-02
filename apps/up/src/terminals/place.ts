@@ -130,6 +130,12 @@ export class Place {
     this._pasted = text;
   }
 
+  /** Something that nobody types is sent to the agent. So the turn it begins is none of the person, and what it does now is looked at soon. */
+  public called(): void {
+    this._turns?.called();
+    this._run?.touched();
+  }
+
   /** What stands on the screen now. */
   public async look(): Promise<Seen> {
     return await new Promise((resolve) => { this._screen.look(resolve); });
