@@ -49,7 +49,13 @@ describe.each([{ agent: CLAUDE, name: 'one', number: 2 }, { agent: CODEX, name: 
   const works = async (): Promise<void> => { await vi.waitUntil(async () => await window.kind(name) === 'working', SOON); };
   const rests = async (): Promise<void> => { await vi.waitUntil(async () => await window.kind(name) === 'idle', SOON); };
   const says = async (words: string): Promise<void> => { await expect.poll(async () => await offer().locator('[role=status]').allInnerTexts(), SOON).toStrictEqual([words]); };
-  const heard = async (words: string, from: number): Promise<void> => { await hears({ agents, window, name }, words, from); };
+  /** A model hears this now, and does not answer before it is seen that its agent works: otherwise the rest before that turn could be taken for the one after it. */
+  const isSaid = async (words: string, from: number, goesOn: () => void): Promise<void> => {
+    await hears({ agents, window, name }, words, from);
+    await works();
+    goesOn();
+    await rests();
+  };
 
   it('go when its turn is over, once and as the person has changed them', async () => {
     const goesOn = agents.holds();
@@ -63,10 +69,10 @@ describe.each([{ agent: CLAUDE, name: 'one', number: 2 }, { agent: CODEX, name: 
     await offer().locator('input').fill('Try it out with two coupons');
     await offer().locator('button.main').click();
     await says('It hears this when its turn is over.');
+    const goesOnAgain = agents.holds();
     goesOn();
-    await heard('Try it out with two coupons', before);
+    await isSaid('Try it out with two coupons', before, goesOnAgain);
     await expect.poll(async () => await offer().allInnerTexts(), SOON).toStrictEqual([]);
-    await rests();
     expect(agents.heard().slice(before).filter((one) => one.includes('Try it out'))).toHaveLength(1);
   });
 
@@ -80,9 +86,9 @@ describe.each([{ agent: CLAUDE, name: 'one', number: 2 }, { agent: CODEX, name: 
     goesOn();
     await says('It has asked something. Send this now?');
     expect(agents.heard().slice(before).some((one) => one.includes('And now the texts'))).toBe(false);
+    const goesOnAgain = agents.holds();
     await offer().locator('button.main').click();
-    await heard('And now the texts', before);
-    await rests();
+    await isSaid('And now the texts', before, goesOnAgain);
   });
 
   it('wait for the person too when they have stopped it, and go after the next thing they have said there', async () => {
@@ -98,8 +104,8 @@ describe.each([{ agent: CLAUDE, name: 'one', number: 2 }, { agent: CODEX, name: 
     await hands.write(`order:answer for:${name} message:4`);
     await works();
     expect(agents.heard().slice(before).some((one) => one.includes('the pictures'))).toBe(false);
+    const goesOn = agents.holds();
     await window.page.keyboard.press('Alt+a');
-    await heard('And at last the pictures', before);
-    await rests();
+    await isSaid('And at last the pictures', before, goesOn);
   });
 });

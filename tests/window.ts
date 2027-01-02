@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, type Page, chromium } from 'playwright-core';
+import { afterEach } from 'vitest';
 import { keysHere } from './this-system.ts';
 import { onDesktop } from './unseen-desktop.ts';
 
@@ -13,6 +14,8 @@ const PAUSE_MS = 50;
 const ANSWERS_WITHIN_MS = 2000;
 const CONNECTS_WITHIN_MS = 10_000;
 const STEP_OF_THE_REST = 10;
+/** So much of its end tells how the agents have come to where they are. */
+const LINES_OF_THE_LOG = 40;
 
 interface Where {
   /** The data folder of the program. Never the one of the person. */
@@ -79,6 +82,8 @@ async function inTime<What>(what: Promise<What>): Promise<What> {
  * do in it is done here through the browser.
  */
 export class OpenedWindow {
+  /** All that are open now. */
+  private static readonly _all = new Set<OpenedWindow>();
   /** What the program wrote into its console. */
   public said = '';
   /** When the window was gone. */
@@ -100,11 +105,17 @@ export class OpenedWindow {
     const press = page.keyboard.press.bind(page.keyboard);
     page.keyboard.press = async (keys, options) => { await press(keysHere(keys), options); };
     this._ended = new Promise((resolve) => { program.once('exit', resolve); });
+    OpenedWindow._all.add(this);
     for (const output of [program.stdout, program.stderr]) output?.on('data', (text: Buffer) => { this.said += text.toString(); });
   }
 
   public get pid(): number {
     return this._program.pid ?? 0;
+  }
+
+  /** What a person would see in each of them now. */
+  public static async allOfThem(): Promise<string> {
+    return (await Promise.all([...OpenedWindow._all].map(async (one) => await one._looks()))).join('\n');
   }
 
   public static async open({ data, folder, env, command, desktop }: Where): Promise<OpenedWindow> {
@@ -224,13 +235,23 @@ export class OpenedWindow {
 
   /** Whatever has happened, nothing stays behind: a window outlives a program that was killed. */
   public async end(): Promise<void> {
+    OpenedWindow._all.delete(this);
     if (this._program.exitCode === null) this._program.kill();
     await this._ended;
     // It may be going at this very moment.
     await this._closeBrowser().catch(() => undefined);
   }
 
+  private async _looks(): Promise<string> {
+    const parts = async (name: string): Promise<string> => JSON.stringify(await this.page.locator(name).allInnerTexts());
+    const log = readFileSync(path.join(this._data, 'log.txt'), 'utf8').trimEnd().split('\n').slice(-LINES_OF_THE_LOG).join('\n');
+    return `The list: ${await parts('g-terminal-list li')}. The cards: ${await parts('g-board g-card')}. The terminal in front:\n${await this.screen()}\nThe end of the log:\n${log}`;
+  }
+
   private async _closeBrowser(): Promise<void> {
     if (this._browser.isConnected()) await (await this._browser.newBrowserCDPSession()).send('Browser.close');
   }
 }
+
+// Nobody can look at the computers of GitHub. So a trial that has failed says itself what stands there.
+afterEach(async ({ task }) => { if (task.result?.state === 'fail') throw new Error(await OpenedWindow.allOfThem()); });

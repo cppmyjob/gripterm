@@ -37,7 +37,7 @@ export interface Agents {
   /** What the models were asked, word for word. */
   readonly heard: () => readonly string[];
   /**
-   * From now on no model answers, or none whose conversation begins like this, until somebody calls what comes back or the
+   * What a model is asked from now on it does not answer, or only when its conversation begins otherwise, until somebody calls what comes back or the
    * test is over. A turn that is looked at has to last until it was seen, and a busy computer takes longer for that than the models do.
    */
   readonly holds: (whose?: RegExp) => () => void;
@@ -67,9 +67,10 @@ export async function realAgents(home: string, folders: readonly string[], claud
   const think = async (text: string, { begins, hasResult }: { readonly begins: string; readonly hasResult: boolean }): Promise<{ readonly order: string; readonly name: string }> => {
     // After a No the next order comes together with the news of it.
     heard.push(text);
+    const isHeldBy = [...held].filter(({ whose }) => whose.test(begins));
     const said = hasResult && !text.includes('order:') ? { order: 'answer', name: 'the one who was allowed' } : orderIn(text);
     await pause(THINKS_MS);
-    for (const { whose, until } of held) if (whose.test(begins)) await until;
+    for (const { until } of isHeldBy) await until;
     spokeAt = Date.now();
     asked += 1;
     return said;
