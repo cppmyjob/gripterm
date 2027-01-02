@@ -58,9 +58,11 @@ describe.each([{ agent: CLAUDE, name: 'one', number: 2 }, { agent: CODEX, name: 
   };
 
   it('go when its turn is over, once and as the person has changed them', async () => {
-    const goesOn = agents.holds();
+    const [goesOn, begun] = [agents.holds(), agents.heard().length];
     await tells('plan', `order:answer for:${name} message:1`);
     await works();
+    // An agent may say that it works before it has asked its model. What is held later would hold this one too, and for ever.
+    await hears({ agents, window, name }, 'message:1', begun);
     const before = agents.heard().length;
     await tells('review', 'Try it out');
     await says('It hears this when its turn is over.');
@@ -101,10 +103,13 @@ describe.each([{ agent: CLAUDE, name: 'one', number: 2 }, { agent: CODEX, name: 
     const hands = handsOf(window, agent, name);
     await hands.interrupt();
     await rests();
+    const answers = agents.holds();
     await hands.write(`order:answer for:${name} message:4`);
     await works();
+    await hears({ agents, window, name }, 'message:4', before);
     expect(agents.heard().slice(before).some((one) => one.includes('the pictures'))).toBe(false);
     const goesOn = agents.holds();
+    answers();
     await window.page.keyboard.press('Alt+a');
     await isSaid('And at last the pictures', before, goesOn);
   });
