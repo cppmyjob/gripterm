@@ -107,3 +107,17 @@ it('words that have waited and are not taken by the line wait on, and it is know
   await seconds(5);
   expect([await Promise.all(all), there(world)]).toStrictEqual([[null, 'These words are on their way to the agent already.'], [['/code'], null, null]]);
 });
+
+it('what was noted in a file is done with when its message has left the line of the agent: at once, or after the turn it has waited for. Until then it is kept', async () => {
+  const NOTES = { kind: 'put', terminal: ONE, text: 'Notes\n1. Line 3:\nWhy?', send: true, waits: 'remarks', remarks: { path: '/plan.md', ids: [1], words: '' } } as const;
+  const [free, busy] = [await wholeDesk(), await atWork()];
+  const put = async ({ keeper }: World): Promise<string | null> => { const answered = keeper.command(PERSON, NOTES); await seconds(1); return (await answered).refused; };
+  expect([await put(free), free.left, free.agent(1).sent]).toStrictEqual([null, [NOTES.remarks], [NOTES.text]]);
+  free.agent(1).shows(answer('It is done.'), 'half a word');
+  expect([await put(free), free.left]).toStrictEqual(['Something is begun in the line of the agent already. Send it or take it away in its terminal.', [NOTES.remarks]]);
+  // The words of the stage wait there already, and they have no notes in them.
+  await busy.keeper.command(PERSON, { kind: 'take-words-back', terminal: ONE });
+  expect([await put(busy), busy.left, there(busy)]).toStrictEqual([null, [], [[], NOTES.text, 'its-turn']]);
+  await ends(busy, answer('It is done.'));
+  expect([busy.left, there(busy)]).toStrictEqual([[NOTES.remarks], [[NOTES.text], null, null]]);
+});

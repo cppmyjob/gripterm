@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Seen } from '@gripterm/core';
 import type { Question } from '@gripterm/protocol';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { at, changed, closeShops, copy, openShops, others, set, standsAt } from './testing/shops';
-import { begin, finish, home, openPage, opened, start, windows, withOneTerminal } from './testing/started';
+import { STAND_IN, begin, finish, home, openPage, opened, start, windows, withOneTerminal } from './testing/started';
 import { PATIENT } from './testing/patience';
 
 vi.setConfig(PATIENT);
@@ -134,5 +135,21 @@ describe('files, asked for by letters', () => {
     await page.question({ kind: 'draft', path: draft.path, draft });
     page.leave();
     expect((await (await openPage()).question({ kind: 'drafts' })).told).toStrictEqual({ kind: 'drafts', drafts: [draft] });
+  });
+
+  it('what the person has noted in them is there for every page, and goes when its agent has the message', async () => {
+    // It shows only that something long stands in its line.
+    const line = ({ rows }: Seen): string => (rows.join('').split('got').length === 2 ? 'all of it' : '');
+    void start({ agents: [{ ...STAND_IN, line, holds: () => true }] });
+    const { page, terminal } = await withOneTerminal();
+    const plan = path.join(home, 'plan.md');
+    const noted = { path: plan, remarks: [{ id: 1, from: 1, to: 1, lines: ['# Plan'], quote: 'Plan', skips: 0, words: 'Which one?' }] };
+    expect((await page.question({ kind: 'remark', ...noted })).refused).toBeNull();
+    const now = ({ heard }: typeof page): unknown => heard.findLast((letter) => letter.kind === 'remarks')?.files;
+    const other = await openPage();
+    await expect.poll(() => [now(page), now(other)], SOON).toStrictEqual([[noted], [noted]]);
+    await expect.poll(() => page.desk()?.terminals[0]?.state.kind, SOON).toBe('idle');
+    expect((await page.ask({ kind: 'put', terminal, text: 'Notes on plan.md, 1 place.\n\nWhich one?', send: true, waits: 'remarks', remarks: { path: plan, ids: [1], words: '' } })).refused).toBeNull();
+    await expect.poll(() => [now(page), now(other)], SOON).toStrictEqual([[], []]);
   });
 });

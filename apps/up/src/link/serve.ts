@@ -29,12 +29,12 @@ interface Around {
   readonly folders: Folders;
   /** About the files of this computer. Only this door hears such questions: a relay has none for them. */
   readonly answer: (question: Question) => Promise<Answered>;
-  /** What is under way with the servers of the repositories. */
-  readonly errands: () => ProgramLetter;
+  /** What a page hears beside the desk: what is under way with the servers of the repositories, and what the person has noted in their files. */
+  readonly also: () => readonly ProgramLetter[];
 }
 
 /** One page and the program behind it: its letters become commands, and what happens becomes letters. */
-export function serve(visitor: Visitor, { keeper, letter: desk, board }: Desk, { settings, folders, answer, errands }: Around): void {
+export function serve(visitor: Visitor, { keeper, letter: desk, board }: Desk, { settings, folders, answer, also }: Around): void {
   const does: { readonly [Kind in PageLetter['kind']]: (letter: Extract<PageLetter, { kind: Kind }>) => void } = {
     command: ({ id, deed }) => { void keeper.command(THE_PERSON_HERE, deed).then((done) => { visitor.send({ kind: 'answer', id, ...done }); }); },
     turn: ({ setting, way }) => { settings.turn(setting, way); },
@@ -67,5 +67,5 @@ export function serve(visitor: Visitor, { keeper, letter: desk, board }: Desk, {
   visitor.send(board());
   visitor.send(desk());
   visitor.send({ kind: 'words', words: keeper.words });
-  visitor.send(errands());
+  for (const letter of also()) visitor.send(letter);
 }

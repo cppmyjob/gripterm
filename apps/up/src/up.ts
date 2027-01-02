@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { type Address, type Agent, newlyBegun, withLanes } from '@gripterm/core';
-import { type AgentView, type BoardLetter, type DeskLetter, type Version, type WordsView, boardLetter, deskLetter, doneIn, taskOn } from '@gripterm/protocol';
+import { type AgentView, type BoardLetter, type DeskLetter, type ProgramLetter, type Version, type WordsView, boardLetter, deskLetter, doneIn, taskOn } from '@gripterm/protocol';
 import { boardChanges } from './board/board-changes';
 import { WorkflowFiles } from './board/workflow-files';
 import { Workflows } from './board/workflows';
@@ -39,6 +39,7 @@ import { cannotStart, prepare } from './programs/prepare';
 import { Conversations } from './storage/conversations';
 import { Drafts } from './storage/drafts';
 import { KeptDesk } from './storage/kept-desk';
+import { Remarks } from './storage/remarks';
 import { dataFolder } from './storage/data-folder';
 import { onlyOne } from './storage/only-one';
 import { here } from './system/here';
@@ -101,6 +102,8 @@ async function gitOf(env: FullEnv): Promise<string | null> {
 
 interface OpenDesk {
   readonly keeper: DeskKeeper;
+  /** What a page hears when it comes, beside the desk and the board. */
+  readonly also: () => readonly ProgramLetter[];
   /** Answers what a page asks about the files of this computer. */
   readonly answer: ReturnType<typeof answersFrom>;
   readonly errands: Errands;
@@ -126,7 +129,7 @@ function longName(folder: string): string {
 }
 
 /** The files of this computer, as they are seen from the terminals. */
-function filesAround({ keeper, conversations, drafts, models, flows, data }: { readonly keeper: DeskKeeper; readonly conversations: Conversations; readonly drafts: Drafts; readonly models: Models; readonly flows: WorkflowFiles; readonly data: string }, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
+function filesAround({ keeper, conversations, drafts, remark, models, flows, data }: { readonly keeper: DeskKeeper; readonly conversations: Conversations; readonly drafts: Drafts; readonly remark: Knows['remark']; readonly models: Models; readonly flows: WorkflowFiles; readonly data: string }, { env: given, home, agents, programs, tortoises }: UpOptions, { tell, journal }: Told): Pick<OpenDesk, 'answer' | 'errands'> & { readonly works: Works; readonly reach: Reach } {
   const env = ownEnvironment(given);
   const { locale } = Intl.DateTimeFormat().resolvedOptions();
   const reach = new Reach(() => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? [])]));
@@ -150,7 +153,7 @@ function filesAround({ keeper, conversations, drafts, models, flows, data }: { r
   const roots = (): readonly string[] => keeper.desk.terminals.flatMap(({ folder, places }) => [folder, ...(places?.added ?? []), ...(places?.found ?? [])]);
   return { works, reach, errands, answer: answersFrom({
     ...texts({ reach, home, locale, drafts }), ...copies(data), ...committed({ git, reach, locale }), ...buttons({ errands, about, reach, home, tortoises }), ...works.knows, ...deeds({ reach, env, roots }), elsewhere, ...earlier({ agents, notesOf: (kind) => conversations.notesOf(kind), around: { env, find: lookIn(env) }, desk: () => keeper.desk }),
-    models: async (asked) => await models.models(asked),
+    remark, models: async (asked) => await models.models(asked),
     workflow: async ({ id }) => await flows.textOf(id),
     done: async (asked) => await Promise.resolve(doneIn(keeper.desk, asked, Date.now())),
     task: async ({ number }) => await Promise.resolve(taskOn(keeper.desk, number)),
@@ -172,6 +175,8 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const desk = withLanes(kept.desk, await files.look());
 
   const conversations = new Conversations(data, complain);
+  const remarks = new Remarks(data, complain);
+  const remarksLetter = (): ProgramLetter => ({ kind: 'remarks', files: remarks.all });
   const linesFor = changes(desk);
   const isOther = boardChanges();
   let was = desk;
@@ -186,6 +191,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
     place: (size, tells, whose) => new Place({ size, windowsBuild, ...tells, named: (words) => { void works.hear(whose, words); }, start: (program, born, hears) => new KeptProgram(keeperFile, program, born, hears) }),
     conversations,
     save: (now) => { kept.write(now); },
+    haveLeft: (sent) => { remarks.drop(sent); tell(remarksLetter()); },
     keepWorkflows: (before, after) => {
       const why = files.keep(before, after);
       if (why !== null) workflows.lookNow();
@@ -203,7 +209,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
       door.changed();
     },
   });
-  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), models, flows: files, data }, options, { journal, complain, tell });
+  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), remark: async ({ path: file, remarks: all }) => { remarks.become({ path: file, remarks: all }); tell(remarksLetter()); return await Promise.resolve({}); }, models, flows: files, data }, options, { journal, complain, tell });
   const door: Door = new Door({
     keeper, url: doorAt, version: version.number, agents: () => views.filter(({ found }) => found).map(({ kind }) => kind),
     withWhat: new WithWhat({ agents, env, models }), looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); },
@@ -211,7 +217,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const workflows = new Workflows(files, (lanes) => { keeper.lay(lanes); });
   const start = (): void => { workflows.begin(); keeper.recall(kept.done()); };
   const end = (): void => { for (const one of [workflows, kept, conversations]) one.end(); };
-  return { keeper, letter, board, running: kept.running, begin: start, answer, errands, door, end };
+  return { keeper, letter, board, running: kept.running, begin: start, also: () => [{ kind: 'errands', errands: errands.now }, remarksLetter()], answer, errands, door, end };
 }
 
 /**
@@ -229,7 +235,7 @@ export async function up(options: UpOptions): Promise<number> {
   const visitors = new Map<string, Visitor>();
   const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
   const settings = openSettings(data, told);
-  const { keeper, letter, board, running, begin, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, { begin: settings.begin, doorAt: () => link.agents });
+  const { keeper, letter, board, running, begin, also, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, { begin: settings.begin, doorAt: () => link.agents });
   const key = randomBytes(KEY_BYTES).toString('hex');
   const link = new LocalLink(readPage(options.pageFolder), key, (visitor) => {
     visitors.set(visitor.id, visitor);
@@ -238,7 +244,7 @@ export async function up(options: UpOptions): Promise<number> {
       if (visitors.size === 0) window.left();
       journal.write('a page has gone');
     });
-    serve(visitor, { keeper, letter, board }, { settings, folders: options.folders, answer, errands: () => ({ kind: 'errands', errands: errands.now }) });
+    serve(visitor, { keeper, letter, board }, { settings, folders: options.folders, answer, also });
     window.connected();
   }, (request, response) => { door.hear(request, response); });
   await link.open();

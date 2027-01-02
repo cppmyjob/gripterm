@@ -10,6 +10,7 @@ const SIZE = { cols: 80, rows: 24 };
 const USUAL: ProgramLetter = { kind: 'settings', settings: USUAL_SETTINGS };
 const DESK: DeskLetter = { kind: 'desk', version: { number: '0.1.0', commit: 'abc1234' }, machine: { id: 'home', name: 'Home' }, system: 'windows', windowsBuild: null, folder: '/', agents: [], terminals: [], visited: [], leaving: [] };
 const BOARD: BoardLetter = { kind: 'board', lanes: [], cards: [{ address: TERMINAL, at: null, isGone: false, awaits: [], offers: false, closed: null }], canUndo: false };
+const REMARKS: ProgramLetter = { kind: 'remarks', files: [] };
 const ERRANDS: ProgramLetter = { kind: 'errands', errands: [{ folder: '/work', what: 'push', state: 'runs', words: 'Writing objects' }] };
 
 it('letters become commands of the person here, and what happens becomes letters', async () => {
@@ -31,9 +32,9 @@ it('letters become commands of the person here, and what happens becomes letters
   const folders = { ask: async (near: string) => { did.push(['browse', near]); return await Promise.resolve({ folder: '/other', refused: null }); }, close: () => { did.push(['nobody chooses']); } };
   const settings = { letter: (): ProgramLetter => USUAL, turn: (...all: readonly unknown[]) => { did.push(['turn', ...all]); }, arrange: (files: unknown) => { did.push(['arrange', files]); }, arrangeList: (list: unknown) => { did.push(['list', list]); }, arrangeBoard: (board: unknown) => { did.push(['board', board]); }, openMarkdown: (how: unknown) => { did.push(['markdown', how]); }, bringToFront: (terminal: unknown) => { did.push(['in front', terminal]); } };
   const answer = async (question: Question): Promise<Answered> => { did.push(['asks', question]); return await Promise.resolve({ refused: 'not now', told: null }); };
-  serve({ id: 'page', send: (letter) => { sent.push(letter); }, onLetter: (listener) => { write = listener; }, onLeave: (listener) => { leave = listener; } }, { keeper: keeper as unknown as DeskKeeper, letter: () => DESK, board: () => BOARD }, { settings, folders, answer, errands: () => ERRANDS });
+  serve({ id: 'page', send: (letter) => { sent.push(letter); }, onLetter: (listener) => { write = listener; }, onLeave: (listener) => { leave = listener; } }, { keeper: keeper as unknown as DeskKeeper, letter: () => DESK, board: () => BOARD }, { settings, folders, answer, also: () => [ERRANDS, REMARKS] });
   // How big things are comes first: the page measures its room for a terminal by it. Then where everybody stands, and then who is there.
-  expect(sent).toStrictEqual([USUAL, BOARD, DESK, { kind: 'words', words: [{ terminal: TERMINAL, words: 'Shall I?' }] }, ERRANDS]);
+  expect(sent).toStrictEqual([USUAL, BOARD, DESK, { kind: 'words', words: [{ terminal: TERMINAL, words: 'Shall I?' }] }, ERRANDS, REMARKS]);
 
   const deed: Deed = { kind: 'close', terminal: TERMINAL };
   write({ kind: 'command', id: 'a', deed });

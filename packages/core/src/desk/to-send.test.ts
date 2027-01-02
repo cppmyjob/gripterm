@@ -93,6 +93,27 @@ describe('words of the person for an agent', () => {
   });
 });
 
+describe('a message about places in a file', () => {
+  const ABOUT = { path: '/work/plan.md', ids: [1, 2], words: 'Look at this.' };
+  const NOTES = { ...SEND, text: 'Look at this.\n\n1. Line 3:\n> later\nWhen?', waits: 'remarks', remarks: ABOUT } as const;
+  const put = (outcome: Outcome): unknown => (outcome.kind === 'refused' ? outcome.why : outcome.effects);
+
+  it('has many lines, and goes with those remarks: at once, or when its agent can hear it', () => {
+    const sent = [{ kind: 'put', terminal: at(1), text: NOTES.text, send: true, remarks: ABOUT }];
+    expect(put(command(deskOf(terminal()), NOTES))).toStrictEqual(sent);
+    const waiting = does(deskOf(terminal({ state: { kind: 'working' } })), NOTES);
+    expect(one(waiting).toSend).toStrictEqual({ text: NOTES.text, of: 'remarks', remarks: ABOUT });
+    const leaves: News = { kind: 'words-leave', text: NOTES.text };
+    const [asked, stays] = [hears(waiting, over('question'), RESTS), hears(waiting, over('words'), RESTS, leaves, { kind: 'words-stay', text: NOTES.text, why: 'Its line is full.' })];
+    expect([put(command(asked, { kind: 'send-words-now', terminal: at(1) })), one(stays).toSend]).toStrictEqual([sent, { text: NOTES.text, of: 'remarks', remarks: ABOUT, refused: 'Its line is full.' }]);
+  });
+
+  it('has up to 8000 signs, and it is said how many are too many. A sign that is a key goes into no line', () => {
+    const answers = ['x'.repeat(8000), 'x'.repeat(8012), ' \n ', 'go\u001B', 'a\tb'].map((text) => put(command(deskOf(terminal()), { ...NOTES, text })));
+    expect(answers).toStrictEqual([[expect.objectContaining({ kind: 'put' })], 'These notes have 12 signs too many for one message. Make them shorter, or send some of them first.', ...Array.from({ length: 3 }, () => 'These notes have signs in them that are keys. Take them away.')]);
+  });
+});
+
 describe('words that wait for an agent', () => {
   const place = (stage: string): Deed => ({ kind: 'place', terminal: at(1), at: { workflow: 'shop', stage } });
   const moves = (desk: Desk): Desk => does(desk, { kind: 'at-stage', terminal: at(1), stage: 'Review' }, AGENT);

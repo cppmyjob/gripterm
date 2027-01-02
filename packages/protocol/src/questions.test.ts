@@ -9,6 +9,7 @@ const FILE = { path: 'C:\\shop\\a.ts', text: 'a\n', stamp: '1', letters: LETTERS
 const PICTURE = { type: 'image/png', data: 'AAAA', stamp: '2' } as const;
 
 const HERE = { machine: 'home', number: 1 };
+const REMARK = { id: 1, from: 3, to: 4, lines: ['a', 'b'], quote: 'a b', skips: 0, words: 'Why?' } as const;
 const QUESTIONS: readonly Question[] = [
   { kind: 'work', terminal: HERE, anew: true, touched: null, opened: [] },
   { kind: 'work', terminal: HERE, anew: false, touched: 'C:\\shop\\a.ts', opened: ['C:\\shop\\vendor'], commits: true },
@@ -41,6 +42,8 @@ const QUESTIONS: readonly Question[] = [
   { kind: 'save', ...DRAFT, stamp: null },
   { kind: 'draft', path: 'C:\\shop\\a.ts', draft: DRAFT },
   { kind: 'draft', path: 'C:\\shop\\a.ts', draft: null },
+  { kind: 'remark', path: 'C:\\shop\\a.ts', remarks: [REMARK] },
+  { kind: 'remark', path: 'C:\\shop\\a.ts', remarks: [] },
   { kind: 'drafts' },
   { kind: 'workflow', id: 'shop' },
   { kind: 'task', number: 7 },
@@ -89,6 +92,7 @@ const ANSWERS: readonly Told[] = [
   { kind: 'save', stamp: '3', now: null },
   { kind: 'save', stamp: null, now: FILE },
   { kind: 'draft' },
+  { kind: 'remark' },
   { kind: 'drafts', drafts: [DRAFT] },
   { kind: 'task', name: 'SHOP-9', agent: 'first', folder: '/work', works: null, words: null },
   { kind: 'task', name: 'SHOP-9', agent: 'first', folder: '/work', works: { model: { id: 'big', full: 'maker-big-5', title: 'Big' }, effort: null }, words: 'look at it' },
@@ -120,6 +124,7 @@ describe('questions about files', () => {
     ['nobody knows what it asks', { kind: 'everything' }, { kind: 'drafts' }],
     ['it does not say which file', { kind: 'file', known: null, letters: null }, { kind: 'file', path: 'a', known: null, letters: null }],
     ['there are no such letters', { kind: 'file', path: 'a', known: null, letters: 'runes' }, { kind: 'file', path: 'a', known: null, letters: 'koi8-r' }],
+    ['a remark without its lines', { kind: 'remark', path: 'a', remarks: [{ ...REMARK, lines: undefined }] }, { kind: 'remark', path: 'a', remarks: [REMARK] }],
     ['a draft without its text', { kind: 'draft', path: 'a', draft: { path: 'a', stamp: null, letters: LETTERS } }, { kind: 'draft', path: 'a', draft: { path: 'a', text: '', stamp: null, letters: LETTERS, insists: true } }],
     ['nobody insists in a half-hearted way', { kind: 'save', path: 'a', text: '', stamp: null, letters: LETTERS, insists: false }, { kind: 'save', path: 'a', text: '', stamp: null, letters: { ...LETTERS, ends: '\r\n' } }],
   ])('a question is not taken when %s, and is when it says that rightly', (_when, wrong, right) => {

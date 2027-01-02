@@ -1,4 +1,5 @@
 import type { Address } from '../terminal/address';
+import type { SentRemarks } from '../terminal/terminal';
 import type { Desk } from './desk';
 
 /** What has to be done in the world. The program does it and decides nothing. */
@@ -9,7 +10,7 @@ export type Effect =
   | { readonly kind: 'close-later'; readonly terminal: Address; readonly afterMs: number }
   | { readonly kind: 'stay'; readonly terminal: Address }
   | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }
-  | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean };
+  | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean; readonly remarks?: SentRemarks | undefined };
 
 export type Outcome =
   | { readonly kind: 'done'; readonly desk: Desk; readonly effects: readonly Effect[]; readonly opened: Address | null;

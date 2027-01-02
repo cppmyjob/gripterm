@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Desk, type News, type Running, type Said, type Seen, type TerminalState, reasonShown } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Desk, type News, type Running, type Said, type Seen, type SentRemarks, type TerminalState, reasonShown } from '@gripterm/core';
 import { DeskKeeper, type PlaceHears } from '../desk/desk-keeper';
 import type { Following } from '../terminals/run';
 import { Turns } from '../terminals/turns';
@@ -38,6 +38,8 @@ interface Whole {
   readonly keeper: DeskKeeper;
   readonly saved: readonly Desk[];
   readonly agent: (number: number) => Played;
+  /** What was noted in files and has gone into the line of an agent, and out of it. */
+  readonly left: readonly SentRemarks[];
   /** What stands in the list, in the words of the core. */
   readonly list: (number: number) => string;
 }
@@ -74,11 +76,13 @@ function played(hears: PlaceHears): { readonly agent: Played; readonly look: () 
 /** The keeper of the desk with the real watcher of turns, and one terminal whose agent rests. Only the screens are made up. */
 export async function wholeDesk(conversations: ConstructorParameters<typeof DeskKeeper>[1]['conversations'] = FORGETS): Promise<Whole> {
   const saved: Desk[] = [];
+  const left: SentRemarks[] = [];
   const all = new Map<number, Played>();
   const keeper = new DeskKeeper(NOBODY, {
     keepWorkflows: () => null, isLost: () => false,
     agents: [FIRST], conversations, changed: nothing,
     save: (desk) => { saved.push(desk); },
+    haveLeft: (remarks) => { left.push(remarks); },
     prepare: async (_agent, { firstWords = null }) => await Promise.resolve({ program: { file: 'x', args: [], folder: '/', env: {} }, ask: nobody, reads: SILENT, hasWords: firstWords !== null, hasDoor: false, works: null, launch: { args: [], env: {}, conversation: null, follow: () => nothing } }),
     cannotStart: nobody,
     place: (_size, hears, { number }) => {
@@ -97,5 +101,5 @@ export async function wholeDesk(conversations: ConstructorParameters<typeof Desk
   await keeper.command(PERSON, { kind: 'open', name: '', agent: 'first', folder: '/' });
   await wait();
   agent(1).is('idle');
-  return { keeper, saved, agent, list };
+  return { keeper, saved, left, agent, list };
 }

@@ -51,11 +51,20 @@ export interface Held {
   readonly at?: Spot | undefined;
 }
 
+/** Which remarks a message has in it, and what the person says about all of them together. They are kept until the message has left the line of the agent. */
+export interface SentRemarks {
+  /** The file they are about. */
+  readonly path: string;
+  readonly ids: readonly number[];
+  readonly words: string;
+}
+
 /** What the person has sent to the agent here from somewhere else in the window, and it could not hear yet. */
 export interface ToSend {
   readonly text: string;
-  /** What they are: the words of a stage, what is still to be done there, or something written below a file. */
-  readonly of: 'file' | 'not-yet' | 'stage';
+  /** What they are: the words of a stage, what is still to be done there, something written below a file, or remarks about places in it. */
+  readonly of: 'file' | 'not-yet' | 'remarks' | 'stage';
+  readonly remarks?: SentRemarks | undefined;
   /** How the turn has ended that they have waited for, when they do not go by themselves then. `unread` as long as nobody knows. */
   readonly end?: 'asked' | 'out-of-sight' | 'refused' | 'stopped' | 'unread' | undefined;
   /** They go into the line of the agent just now. */

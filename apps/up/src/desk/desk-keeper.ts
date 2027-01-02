@@ -1,4 +1,4 @@
-import { type Address, type Agent, type Author, type Deed, type Desk, type Done, type Effect, type Lane, type News, type NotNow, type Terminal, boardOf, find, findLeaving, inVain, keyOf, learn, obey, toClose, toCloseAtOnce, toRemember, withDoneBefore, withLanes, withNotesOf } from '@gripterm/core';
+import { type Address, type Agent, type Author, type Deed, type Desk, type Done, type Effect, type Lane, type News, type NotNow, type SentRemarks, type Terminal, boardOf, find, findLeaving, inVain, keyOf, learn, obey, toClose, toCloseAtOnce, toRemember, withDoneBefore, withLanes, withNotesOf } from '@gripterm/core';
 import type { ProgramLetter, ScreenPart, Size, WordsView } from '@gripterm/protocol';
 import type { Ready } from '../programs/prepare';
 import type { Conversations } from '../storage/conversations';
@@ -34,6 +34,8 @@ interface World {
   readonly keepWorkflows: (before: readonly Lane[], after: readonly Lane[]) => string | null;
   /** Before that the files of those that go are thrown away: that may take a while. */
   readonly throwAway?: (before: readonly Lane[], after: readonly Lane[]) => Promise<string | null>;
+  /** A message with these has left the line of its agent. */
+  readonly haveLeft?: (remarks: SentRemarks) => void;
   /** `words` are the last ones of its agents, as far as they stand in the list. They go nowhere but to a page. */
   readonly changed: (desk: Desk, words: readonly WordsView[]) => void;
 }
@@ -261,7 +263,7 @@ export class DeskKeeper {
 
   /** The terminal may be gone by now. */
   private async _doWith(effect: Extract<Effect, { kind: 'put' | 'start' }>, terminal?: Terminal): Promise<string | null> {
-    if (terminal && effect.kind === 'put') return await (effect.send ? this._send(terminal.address, effect.text) : this._put(terminal.address, effect.text, false));
+    if (terminal && effect.kind === 'put') return await (effect.send ? this._send(terminal.address, effect.text, effect.remarks) : this._put(terminal.address, effect.text, false));
     if (terminal && effect.kind === 'start') void this._starting.start(terminal);
     return null;
   }
@@ -302,9 +304,12 @@ export class DeskKeeper {
   }
 
   /** What waits there may be these words. Nobody sends them once more while they are on their way, and what has come of them is known. */
-  private async _send(address: Address, text: string): Promise<string | null> {
+  private async _send(address: Address, text: string, about?: SentRemarks): Promise<string | null> {
+    const { toSend = null } = this._find(address) ?? {};
+    const remarks = about ?? (toSend?.text === text ? toSend.remarks : undefined);
     this.learn(address, { kind: 'words-leave', text });
     const refused = await this._put(address, text, true);
+    if (refused === null && remarks !== undefined) this._world.haveLeft?.(remarks);
     this.learn(address, refused === null ? { kind: 'words-sent', text } : { kind: 'words-stay', text, why: refused });
     return refused;
   }

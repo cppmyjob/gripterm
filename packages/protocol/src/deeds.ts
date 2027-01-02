@@ -1,10 +1,11 @@
 import type { Deed, Works } from '@gripterm/core';
 import { address } from './address';
 import { isSpot, isWorkflowChange } from './board';
+import { isSentRemarks } from './remarks';
 import { type Check, count, listOf, oneOf, orMissing, orNull, record, text, word, yesOrNo } from './shape';
 
 /** Words of the person for an agent. */
-export const whatTheyAre = word('file', 'not-yet', 'stage');
+export const whatTheyAre = word('file', 'not-yet', 'remarks', 'stage');
 export const isWorks = record<Works>({ model: orNull(record<NonNullable<Works['model']>>({ id: text, full: text, title: text })), effort: orNull(text) });
 /** What a page may want done. Whether that is allowed the core decides. */
 export const deed: Check<Deed> = oneOf<Deed>(
@@ -39,6 +40,6 @@ export const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'take-workflow-off' }>>({ kind: word('take-workflow-off'), workflow: text }),
   record<Extract<Deed, { kind: 'change-workflow' }>>({ kind: word('change-workflow'), workflow: text, change: isWorkflowChange }),
   record<Extract<Deed, { kind: 'type' }>>({ kind: word('type'), terminal: address, text }),
-  record<Extract<Deed, { kind: 'put' }>>({ kind: word('put'), terminal: address, text, send: yesOrNo, waits: orMissing(whatTheyAre) }),
+  record<Extract<Deed, { kind: 'put' }>>({ kind: word('put'), terminal: address, text, send: yesOrNo, waits: orMissing(whatTheyAre), remarks: orMissing(isSentRemarks) }),
   record<Extract<Deed, { kind: 'send-words-now' | 'take-words-back' }>>({ kind: word('send-words-now', 'take-words-back'), terminal: address }),
 );

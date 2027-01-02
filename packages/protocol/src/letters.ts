@@ -1,9 +1,10 @@
-import { type Address, type Arrangement, type Begun, type BoardArrangement, type ComesFirst, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, LIST_WIDTH, LONGEST_LINE, type ListArrangement, type Machine, type Monogram, type Owed, type Reason, type Settings, type Terminal, type TerminalState, type ToSend, type Way, asksToWrite, callsSince, closingOf, comesFirst, commandOf, finishedIn, hasNotHeard, hearsWhen, isAtWork, isUnder, nameOf, turnOf, visitedOn, waitsForIts, whyCome, worksInWords } from '@gripterm/core';
+import { type Address, type Arrangement, type Begun, type BoardArrangement, type ComesFirst, DIALS, type Deed, type Desk, FILES_WIDTH, LEAVES_AFTER_MS, LIST_WIDTH, LONGEST_LINE, type ListArrangement, type Machine, type Monogram, type Owed, type Reason, type SentRemarks, type Settings, type Terminal, type TerminalState, type ToSend, type Way, asksToWrite, callsSince, closingOf, comesFirst, commandOf, finishedIn, hasNotHeard, hearsWhen, isAtWork, isUnder, nameOf, turnOf, visitedOn, waitsForIts, whyCome, worksInWords } from '@gripterm/core';
 import { address } from './address';
 import { type AwaitedView, type BoardLetter, awaitedView, isAwaited, isBoardLetter } from './board';
 import { deed, whatTheyAre } from './deeds';
 import { type ErrandsLetter, errandsLetter } from './errands';
 import { type Question, type Told, isQuestion, isTold } from './questions';
+import { type RemarksLetter, isRemarksLetter, isSentRemarks } from './remarks';
 import { type Check, between, count, listOf, oneOf, orMissing, orNull, record, text, whole, word, yesOrNo } from './shape';
 
 /** Machines are not updated together, so every letter says which version it speaks. */
@@ -119,6 +120,8 @@ export interface ToSendView {
   readonly of: ToSend['of'];
   readonly waitsFor: ComesFirst | null;
   readonly refused?: string | undefined;
+  /** The remarks that are in them. Left out when they have none. */
+  readonly remarks?: SentRemarks | undefined;
 }
 
 /** How a message begins, and the number of the terminal it is from. */
@@ -217,6 +220,7 @@ export type ProgramLetter =
   | { readonly kind: 'told'; readonly id: string; readonly refused: string | null; readonly told: Told | null }
   /** What is under way with the servers, and how the last of it has ended. */
   | ErrandsLetter
+  | RemarksLetter
   /** All last words that stand in the list now. Not with the desk, so that somebody can be shown the one without the other. */
   | { readonly kind: 'words'; readonly words: readonly WordsView[] }
   /** There is something new about the files of this terminal. Whoever wants to know asks. */
@@ -274,7 +278,7 @@ const part: Check<ScreenPart> = oneOf<ScreenPart>(
 const reason: Check<ReasonView> = record<ReasonView>({ kind: word('asks', 'command-cut-off', 'cut-off', 'ready', 'unseen', 'writes-on'), stage: orMissing(text), isUrgent: orMissing(yesOrNo), isEarlier: yesOrNo, forMs: count });
 
 const waitsFor: Check<ComesFirst> = word('asked', 'its-start', 'its-turn', 'not-taken', 'out-of-sight', 'refused', 'stopped', 'your-answer', 'your-line');
-const toSend: Check<ToSendView> = record<ToSendView>({ words: text, of: whatTheyAre, waitsFor: orNull(waitsFor), refused: orMissing(text) });
+const toSend: Check<ToSendView> = record<ToSendView>({ words: text, of: whatTheyAre, waitsFor: orNull(waitsFor), refused: orMissing(text), remarks: orMissing(isSentRemarks) });
 
 const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<DeskLetter>({
@@ -295,6 +299,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   record<Extract<ProgramLetter, { kind: 'browsed' }>>({ kind: word('browsed'), id: text, folder: orNull(text), refused: orNull(text) }),
   record<Extract<ProgramLetter, { kind: 'told' }>>({ kind: word('told'), id: text, refused: orNull(text), told: orNull(isTold) }),
   errandsLetter,
+  isRemarksLetter,
   record<Extract<ProgramLetter, { kind: 'words' }>>({ kind: word('words'), words: listOf(record<WordsView>({ terminal: address, words: text })) }),
   record<Extract<ProgramLetter, { kind: 'stirred' }>>({ kind: word('stirred'), terminal: address }),
   record<Extract<ProgramLetter, { kind: 'screen' }>>({ kind: word('screen'), terminal: address, part }),
@@ -337,8 +342,8 @@ const unheardBy = (desk: Desk, terminal: Terminal): Pick<TerminalView, 'knowsBoa
 function sentTo(terminal: Terminal): Pick<TerminalView, 'toSend'> {
   const { toSend: sent = null } = terminal;
   if (sent === null) return {};
-  const { text: words, of, isLeaving = false, refused } = sent;
-  return { toSend: { words, of, waitsFor: isLeaving ? null : comesFirst(terminal), ...(refused === undefined ? {} : { refused }) } };
+  const { text: words, of, isLeaving = false, refused, remarks } = sent;
+  return { toSend: { words, of, waitsFor: isLeaving ? null : comesFirst(terminal), ...(refused === undefined ? {} : { refused }), ...(remarks === undefined ? {} : { remarks }) } };
 }
 /** What others have to do with its work: it may be a part of theirs, or wait for them. Only what is so is said. */
 const workIn = (desk: Desk, terminal: Terminal): Pick<TerminalView, 'isAtWork' | 'waitsForIts'> => ({ ...(isUnder(desk.terminals, terminal) && isAtWork(desk.terminals, terminal) ? { isAtWork: true } : {}), ...(waitsForIts(desk, terminal) ? { waitsForIts: true } : {}) });

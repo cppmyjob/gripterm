@@ -4,7 +4,7 @@ import type { Knows } from '../files/knows';
 import { answersFrom } from './answers';
 
 const nobody = async (): Promise<{ readonly refused: string }> => await Promise.resolve({ refused: 'Nobody asks that here.' });
-const knows: Knows = { earlier: nobody, models: nobody, folders: nobody, names: nobody, make: nobody, rename: nobody, recycle: nobody, copy: nobody, elsewhere: nobody, work: nobody, done: nobody, task: nobody, before: nobody, commit: nobody, change: nobody, errand: nobody, sure: nobody, cancel: nobody, server: nobody, tool: nobody, find: nobody, file: nobody, picture: nobody, save: nobody, draft: nobody, drafts: nobody, workflow: nobody };
+const knows: Knows = { earlier: nobody, models: nobody, folders: nobody, names: nobody, make: nobody, rename: nobody, recycle: nobody, copy: nobody, elsewhere: nobody, work: nobody, done: nobody, task: nobody, remark: nobody, before: nobody, commit: nobody, change: nobody, errand: nobody, sure: nobody, cancel: nobody, server: nobody, tool: nobody, find: nobody, file: nobody, picture: nobody, save: nobody, draft: nobody, drafts: nobody, workflow: nobody };
 
 it('a question is answered by whoever knows it, and the answer says which one it was', async () => {
   const asked: unknown[] = [];

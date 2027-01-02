@@ -43,16 +43,28 @@ export function comesFirst(terminal: Terminal): ComesFirst | null {
 /** They go when the agent can hear them. One at a time waits for that: nobody would know any more what comes when. */
 const wait = (desk: Desk, { address, toSend = null }: Terminal, words: ToSend): Outcome => (toSend === null ? done(change(desk, address, { toSend: words })) : refused('Your last words still wait. Take them back first.'));
 
+/** A whole page goes at once, and more of it belongs into a file. */
+const LONGEST_MESSAGE = 8000;
+/** Why this is no line of text that could stand there, or no message of many lines; null when it is one. A sign that is a key would do something there. */
+function whyNoText({ text, send, remarks }: Extract<Deed, { kind: 'put' }>): string | null {
+  if (remarks !== undefined) {
+    const more = text.length - LONGEST_MESSAGE;
+    if (more > 0) return `These notes have ${more} signs too many for one message. Make them shorter, or send some of them first.`;
+    return /^\s*$|[^\P{Cc}\n]/u.test(text) ? 'These notes have signs in them that are keys. Take them away.' : null;
+  }
+  if (/^\s*$|\p{Cc}/u.test(text)) return 'Only a line of text can be put there.';
+  return send && text.length > LONGEST_LINE ? `At most ${LONGEST_LINE} signs can be sent from here. Write longer ones in the terminal.` : null;
+}
+
 /** Whoever says what the words are means that they may wait. Without that they go now, or not at all. */
-function put(desk: Desk, terminal: Terminal, { text, send, waits }: Extract<Deed, { kind: 'put' }>): Outcome {
+function put(desk: Desk, terminal: Terminal, deed: Extract<Deed, { kind: 'put' }>): Outcome {
+  const { text, send, waits, remarks } = deed;
   const { address } = terminal;
   const of = send ? waits : undefined;
-  const why = of === undefined ? whyNotNow(terminal, send) : null;
+  const why = (of === undefined ? whyNotNow(terminal, send) : null) ?? whyNoText(deed);
   if (why !== null) return refused(why);
-  // A sign that is a key would do something there.
-  if (/^\s*$|\p{Cc}/u.test(text)) return refused('Only a line of text can be put there.');
-  if (send && text.length > LONGEST_LINE) return refused(`At most ${LONGEST_LINE} signs can be sent from here. Write longer ones in the terminal.`);
-  return of === undefined || standsBefore(terminal) === null ? done(desk, { kind: 'put', terminal: address, text, send }) : wait(desk, terminal, { text, of });
+  const about = remarks === undefined ? {} : { remarks };
+  return of === undefined || standsBefore(terminal) === null ? done(desk, { kind: 'put', terminal: address, text, send, ...about }) : wait(desk, terminal, { text, of, ...about });
 }
 
 /** What waits there goes now, whatever has come of the turn it has waited for. */
@@ -60,7 +72,8 @@ function sendNow(desk: Desk, terminal: Terminal): Outcome {
   const { address, toSend = null } = terminal;
   if (toSend === null) return refused(NONE_WAIT);
   const why = toSend.isLeaving === true ? ON_THEIR_WAY : whyNotNow(terminal, true);
-  return why === null ? done(desk, { kind: 'put', terminal: address, text: toSend.text, send: true }) : refused(why);
+  const { text, remarks } = toSend;
+  return why === null ? done(desk, { kind: 'put', terminal: address, text, send: true, ...(remarks === undefined ? {} : { remarks }) }) : refused(why);
 }
 
 /** As long as they have not begun to go. */
@@ -90,8 +103,8 @@ export type NewsOfWords =
   | { readonly kind: 'words-stay'; readonly text: string; readonly why: string };
 export function learnWords(desk: Desk, { address, toSend }: Terminal, news: NewsOfWords): Desk {
   if (toSend?.text !== news.text) return desk;
-  const { text, of, end } = toSend;
-  const waiting: ToSend = { text, of, ...(end === undefined ? {} : { end }) };
+  const { text, of, remarks, end } = toSend;
+  const waiting: ToSend = { text, of, ...(remarks === undefined ? {} : { remarks }), ...(end === undefined ? {} : { end }) };
   switch (news.kind) {
     case 'words-leave': return change(desk, address, { toSend: { ...waiting, isLeaving: true } });
     case 'words-sent': return change(desk, address, { toSend: null });

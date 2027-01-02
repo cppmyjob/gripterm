@@ -2,7 +2,7 @@ import type { Works } from '../agent/works';
 import type { Spot } from '../board/board';
 import type { WorkflowChange } from '../board/edit';
 import type { Address } from '../terminal/address';
-import type { ToSend } from '../terminal/terminal';
+import type { SentRemarks, ToSend } from '../terminal/terminal';
 
 /**
  * Who wants it. Every command has an author from the first day: later a rule and
@@ -86,8 +86,8 @@ export type Deed =
   /** What the person has done on the board the last is taken back. */
   | { readonly kind: 'undo' }
   | { readonly kind: 'type'; readonly terminal: Address; readonly text: string }
-  /** Puts these words into the line where one writes to the agent, and sends them if that is wanted. Those that are sent may wait until the agent can hear them, when it is said what they are. */
-  | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean; readonly waits?: ToSend['of'] | undefined }
+  /** Puts these words into the line where one writes to the agent, and sends them if that is wanted. Those that are sent may wait until the agent can hear them, when it is said what they are. With `remarks` it is a message of many lines, and has these in it. */
+  | { readonly kind: 'put'; readonly terminal: Address; readonly text: string; readonly send: boolean; readonly waits?: ToSend['of'] | undefined; readonly remarks?: SentRemarks | undefined }
   /** The agent there has this command now, and its card goes to the stage that is for it. No page asks for that: the program has seen it. `isFirst` when its terminal was opened with it. */
   | { readonly kind: 'by-command'; readonly terminal: Address; readonly command: string; readonly isFirst: boolean }
   /** The words that wait there go now, or are not to be sent any more. */
