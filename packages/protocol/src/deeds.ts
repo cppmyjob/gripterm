@@ -5,10 +5,10 @@ import { type Check, count, listOf, oneOf, orMissing, orNull, record, text, word
 
 /** Words of the person for an agent. */
 export const whatTheyAre = word('file', 'not-yet', 'stage');
-const works = record<Works>({ model: orNull(record<NonNullable<Works['model']>>({ id: text, full: text, title: text })), effort: orNull(text) });
+export const isWorks = record<Works>({ model: orNull(record<NonNullable<Works['model']>>({ id: text, full: text, title: text })), effort: orNull(text) });
 /** What a page may want done. Whether that is allowed the core decides. */
 export const deed: Check<Deed> = oneOf<Deed>(
-  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text, conversation: orMissing(record<{ readonly id: string; readonly called: string }>({ id: text, called: text })), works: orMissing(works), words: orMissing(text), under: orMissing(address), at: orMissing(isSpot), answers: orMissing(listOf(text)), closes: orMissing(yesOrNo) }),
+  record<Extract<Deed, { kind: 'open' }>>({ kind: word('open'), name: text, agent: text, folder: text, conversation: orMissing(record<{ readonly id: string; readonly called: string }>({ id: text, called: text })), works: orMissing(isWorks), words: orMissing(text), under: orMissing(address), at: orMissing(isSpot), answers: orMissing(listOf(text)), closes: orMissing(yesOrNo), card: orMissing(address) }),
   record<Extract<Deed, { kind: 'forget-folder' }>>({ kind: word('forget-folder'), folder: text }),
   record<Extract<Deed, { kind: 'close' }>>({ kind: word('close'), terminal: address }),
   record<Extract<Deed, { kind: 'let-go' }>>({ kind: word('let-go'), terminal: address }),
@@ -30,6 +30,7 @@ export const deed: Check<Deed> = oneOf<Deed>(
   record<Extract<Deed, { kind: 'put-back' }>>({ kind: word('put-back'), terminal: address }),
   record<Extract<Deed, { kind: 'go-on' }>>({ kind: word('go-on'), terminal: address, fresh: yesOrNo }),
   record<Extract<Deed, { kind: 'take-off' }>>({ kind: word('take-off'), terminal: address }),
+  record<Extract<Deed, { kind: 'put-down' }>>({ kind: word('put-down'), name: text, agent: text, folder: text, works: orMissing(isWorks), words: orMissing(text), at: orMissing(isSpot), card: orMissing(address) }),
   record<Extract<Deed, { kind: 'is-done' }>>({ kind: word('is-done'), terminal: address }),
   record<Extract<Deed, { kind: 'open-again' }>>({ kind: word('open-again'), terminal: address }),
   record<Extract<Deed, { kind: 'drop-done' }>>({ kind: word('drop-done'), terminal: address }),

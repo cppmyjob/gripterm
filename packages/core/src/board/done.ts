@@ -41,6 +41,7 @@ export function callDone(desk: Desk, terminal: Address, now: number): Outcome {
   const { machine, number } = terminal;
   const card = machine === desk.machine.id ? closedWith(desk, number) : undefined;
   if (card === undefined) return refused(terminalWith(desk, number) === undefined ? NOT_HERE : 'Its terminal is open. Close it first.');
+  if (card.later !== undefined) return refused('Nobody has begun with it yet. Take it off the board when there is nothing to do.');
   if (findSpot(boardOf(desk).lanes, card.stands.at) === null) return refused('It stands at no stage, so there is no list it could go to. Take it off the board.');
   const after = withDone(withoutClosed(desk, number), [...boardOf(desk).done, { card, at: now, stages: stagesOf(desk, card) }]);
   return done(withCardStep(desk, after, number, card.stands));

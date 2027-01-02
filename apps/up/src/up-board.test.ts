@@ -189,3 +189,27 @@ it('what the person calls done goes from the board into the list of its workflow
   expect(await does(again, { kind: 'open-again', terminal })).toBe(2);
   await expect.poll(() => [cards(again), count(again), readFileSync(month, 'utf8')], SOON).toStrictEqual(['2 code', undefined, '']);
 });
+
+it('a piece of work for later lies on the board without a terminal, also the next time. Its agent begins with what was written then, and when it is closed the card stays', async () => {
+  write('{"stages":[{"name":"Plan","say":"/plan {name}"},"Code"]}');
+  const first = start();
+  const { page, terminal } = await withOneTerminal();
+  const later = (on: TestPage): unknown => board(on)?.cards.flatMap(({ address, at, closed }) => (closed?.begins === undefined ? [] : [[address.number, at?.stage, closed.name, closed.begins]]));
+  const put = { kind: 'put-down', name: 'SHOP-9', agent: 'stand-in', folder: home, at: { workflow: 'shop', stage: 'plan' } } as const;
+  await expect.poll(() => lane(page), SOON).toHaveLength(1);
+  expect([await page.ask(put), await page.ask({ ...put, name: 'the prices', words: 'look at them' })]).toMatchObject([{ refused: null, opened: null, isStep: true }, { refused: null }]);
+  await expect.poll(() => [later(page), page.desk()?.terminals.length], SOON).toStrictEqual([[[2, 'plan', 'SHOP-9', '/plan SHOP-9'], [3, 'plan', 'the prices', 'look at them']], 1]);
+  expect([(await page.question({ kind: 'task', number: 3 })).told, (await page.question({ kind: 'task', number: terminal.number })).refused]).toStrictEqual([{ kind: 'task', name: 'the prices', agent: 'stand-in', folder: home, works: null, words: 'look at them' }, 'This card is not there any more: somebody has begun with it, or has taken it off the board.']);
+  windows[0]?.end(0);
+  await first;
+
+  void start();
+  await expect.poll(() => windows.length, SOON).toBe(2);
+  const again = await openPage();
+  await expect.poll(() => later(again), SOON).toStrictEqual([[2, 'plan', 'SHOP-9', '/plan SHOP-9'], [3, 'plan', 'the prices', 'look at them']]);
+  const { opened } = await again.ask({ kind: 'go-on', terminal: { ...terminal, number: 2 }, fresh: false });
+  expect(opened?.number).toBe(4);
+  await expect.poll(() => [cards(again), again.desk()?.terminals.at(-1)?.name], SOON).toStrictEqual(['1 -, 4 plan, 3* plan', 'SHOP-9']);
+  if (opened !== null) await again.ask({ kind: 'close', terminal: opened });
+  await expect.poll(() => cards(again), SOON).toBe('1 -, 4* plan, 3* plan');
+});

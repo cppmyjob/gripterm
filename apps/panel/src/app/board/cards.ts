@@ -25,10 +25,10 @@ interface Below {
   readonly at: Spot | null;
 }
 
-/** A terminal that stands in the list by itself, or first in its group; or what is left of one that was closed. */
+/** A terminal that stands in the list by itself, or first in its group; or what is left of one that was closed; or a piece of work for later. */
 export interface Card extends Stand {
   readonly address: Address;
-  /** Null when it is closed. */
+  /** Null when it is closed, or when nobody has opened it yet. */
   readonly terminal: TerminalView | null;
   readonly closed: CardView['closed'];
   /** Its number in the list, by which the keys know it. */
@@ -120,6 +120,10 @@ export function lanesIn(lanes: readonly LaneView[], order: readonly string[]): r
   return [...known, ...lanes.filter((lane) => !known.includes(lane))];
 }
 
+/** Nobody has begun with it yet: it is a piece of work without a terminal. */
+export const isForLater = ({ closed }: Pick<Card, 'closed'>): boolean => closed?.begins !== undefined;
+/** What is left of a closed terminal belongs to the stage where that was closed. */
+export const isOnlyClosed = (card: Pick<Card, 'closed'>): boolean => card.closed !== null && !isForLater(card);
 /** The name of a card, whether its terminal is there or not. */
 export const nameOf = ({ terminal, closed }: Pick<Card, 'closed' | 'terminal'>): string => terminal?.name ?? closed?.name ?? '';
 /** Its terminal, and all those below it, wherever their lines stand. */

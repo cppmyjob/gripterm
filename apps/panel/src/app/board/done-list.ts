@@ -50,6 +50,7 @@ const whereOf = ({ stages }: DoneOne): string => stages.map(({ name, ms, times }
     section.open { padding-bottom: 8px; background: var(--field); }
     .one { display: grid; grid-template-columns: minmax(0, 1fr) auto 48px; gap: 14px; align-items: baseline; width: 100%; min-height: 28px; padding: 4px 14px; border-radius: 0; background: none; font: 400 13px/1.35 var(--text); text-align: left; }
     .one:hover { background: var(--pick); }
+    .one:focus-visible { outline-offset: -2px; }
     b { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
     span, time { color: var(--dim); font-size: 12.5px; white-space: nowrap; }
     time { font-variant-numeric: tabular-nums; text-align: right; }

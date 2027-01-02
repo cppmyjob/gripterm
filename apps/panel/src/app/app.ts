@@ -18,6 +18,7 @@ import { Offers } from './board/offers';
 import { Sights } from './board/sights';
 import { Trails } from './board/trails';
 import { Stages } from './board/stages';
+import { Tasks } from './board/tasks';
 import { CONNECTION } from './connection/connection';
 import { Questions } from './connection/questions';
 import { Desk } from './desk/desk';
@@ -67,7 +68,7 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BoardView, CloseQuestion, DoneList, FileMenuList, FilesPanel, Keys, LeavingOnes, MenuList, NewTerminal, Note, ScreenView, SettingsPanel, Stages, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
-  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, DoneOnes, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Shown, Sight, Sights, Sizes, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
+  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, DoneOnes, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Shown, Sight, Sights, Sizes, Tasks, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--list.px]': 'sizes.list().width', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
@@ -348,6 +349,6 @@ export class App {
 
   private _isLost(): boolean {
     const isBusy = this.desk.terminals().some((one) => one.begun || one.toSend !== undefined || one.hears !== null || one.asks !== null || inTheMiddle(one.state));
-    return this.connection.open() && (isBusy || this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._offers.isBegun() || this._draft.isBegun());
+    return this.connection.open() && (isBusy || this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._offers.isBegun() || this._draft.isAnyBegun());
   }
 }

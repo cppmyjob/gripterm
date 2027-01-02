@@ -43,6 +43,7 @@ const QUESTIONS: readonly Question[] = [
   { kind: 'draft', path: 'C:\\shop\\a.ts', draft: null },
   { kind: 'drafts' },
   { kind: 'workflow', id: 'shop' },
+  { kind: 'task', number: 7 },
   { kind: 'done', workflow: 'shop', behind: null },
   { kind: 'done', workflow: 'shop', behind: 7 },
 ];
@@ -89,6 +90,8 @@ const ANSWERS: readonly Told[] = [
   { kind: 'save', stamp: null, now: FILE },
   { kind: 'draft' },
   { kind: 'drafts', drafts: [DRAFT] },
+  { kind: 'task', name: 'SHOP-9', agent: 'first', folder: '/work', works: null, words: null },
+  { kind: 'task', name: 'SHOP-9', agent: 'first', folder: '/work', works: { model: { id: 'big', full: 'maker-big-5', title: 'Big' }, effort: null }, words: 'look at it' },
   { kind: 'done', done: [{ address: { machine: 'home', number: 7 }, name: 'the cart', agoMs: 5000, stages: [{ name: 'Plan', ms: 60_000, times: 2 }] }], isMore: true },
 ];
 

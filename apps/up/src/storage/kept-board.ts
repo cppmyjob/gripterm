@@ -45,12 +45,14 @@ function standsAsKept(stands: Standing): Standing {
 }
 export const cardAsKept = ({ address, name, written, agent, folder, conversation, works, note = null, stands, closedAt, lastAt }: ClosedCard): KeptCard => ({ number: address.number, name, written, agent, folder, conversation: conversation?.id ?? null, works, ...(note === null ? {} : { note }), stands: standsAsKept(stands), closedAt, ...(lastAt === undefined ? {} : { lastAt }) });
 
+/** What nobody has begun yet lies in a file of its own: a program before 0.1.11 would take it for a closed terminal. */
 export function boardAsKept(desk: Desk): KeptBoard {
-  const { closed, order } = boardOf(desk);
+  const { closed: all, order } = boardOf(desk);
+  const closed = all.filter(({ later }) => later === undefined);
   return { ...(closed.length === 0 ? {} : { closed: closed.map(cardAsKept) }), ...(order.length === 0 ? {} : { order }) };
 }
 /** Where a terminal stands, and that nobody has said a word there. */
-export const placeAsKept = ({ stands, isSilent = false }: Terminal): object => ({ ...(stands === undefined || (stands.at === null && stands.awaits === undefined) ? {} : { stands: standsAsKept(stands) }), ...(isSilent ? { silent: true } : {}) });
+export const placeAsKept = ({ stands, isSilent = false, wasTask }: Terminal): object => ({ ...(stands === undefined || (stands.at === null && stands.awaits === undefined) ? {} : { stands: standsAsKept(stands) }), ...(isSilent ? { silent: true } : {}), ...(wasTask === true ? { task: true } : {}) });
 
 export function cardAgain({ number, conversation, works, ...rest }: KeptCard, at: (number: number) => Address): ClosedCard {
   return { ...rest, address: at(number), conversation: conversation === null ? null : { id: conversation }, works: works === undefined ? undefined : worksAgain(works) };
@@ -74,13 +76,13 @@ function readAll<Thing>(value: unknown, isOne: shape.Check<Thing>): { readonly a
 
 /** Reads the board out of a list of terminals, piece by piece: what is wrong with it costs that piece and not the list. */
 export function placesAgain(kept: { readonly terminals: readonly { readonly number: number }[]; readonly closed?: unknown; readonly order?: unknown }, at: (number: number) => Address): PlacesAgain {
-  const terminals = new Map(kept.terminals.map((one: { readonly number: number; readonly stands?: unknown; readonly silent?: unknown }) => [one.number, one]));
+  const terminals = new Map(kept.terminals.map((one: { readonly number: number; readonly stands?: unknown; readonly silent?: unknown; readonly task?: unknown }) => [one.number, one]));
   const [closed, order] = [readAll(kept.closed, isCard), readAll(kept.order, count)];
   const isWrong = (stands: unknown): boolean => stands !== undefined && !isStanding(stands);
   return {
     of: (number) => {
-      const { stands, silent } = terminals.get(number) ?? {};
-      return { ...(isStanding(stands) ? { stands } : {}), ...(silent === true ? { isSilent: true } : {}) };
+      const { stands, silent, task } = terminals.get(number) ?? {};
+      return { ...(isStanding(stands) ? { stands } : {}), ...(silent === true ? { isSilent: true } : {}), ...(task === true ? { wasTask: true } : {}) };
     },
     board: { ...NO_BOARD, closed: closed.all.map((one) => cardAgain(one, at)), order: order.all },
     isBroken: closed.isBroken || order.isBroken || [...terminals.values()].some(({ stands }) => isWrong(stands)),

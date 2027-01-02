@@ -4,6 +4,7 @@ import { type DoneView, isDoneView } from './done';
 import type { Errand } from './errands';
 import { type History, history } from './history';
 import { type Check, count, listOf, oneOf, orMissing, orNull, record, text, word, yesOrNo } from './shape';
+import { type TaskView, taskFields } from './task';
 
 /** A text as somebody reads and writes it: its lines end with \n, whatever they end with on the disk. Its path is whole and written as its machine writes it. */
 export interface TextFile {
@@ -206,6 +207,8 @@ interface Subjects {
   readonly drafts: { readonly ask: object; readonly told: { readonly drafts: readonly Draft[] } };
   /** The file of a workflow as it is written now, and where it lies: somebody may want to give it away, or to mend it. */
   readonly workflow: { readonly ask: { readonly id: string }; readonly told: { readonly path: string; readonly text: string } };
+  /** What was written down for the piece of work with this number that nobody has begun yet. */
+  readonly task: { readonly ask: { readonly number: number }; readonly told: TaskView };
   /** What is done in this workflow: of late, or what lies behind the one with that number in the list. */
   readonly done: { readonly ask: { readonly workflow: string; readonly behind: number | null }; readonly told: { readonly done: readonly DoneView[]; readonly isMore: boolean } };
 }
@@ -261,6 +264,7 @@ export const isQuestion: Check<Question> = oneOf<Question>(
   record<Question<'draft'>>({ kind: word('draft'), path: text, draft: orNull(isDraft) }),
   record<Question<'drafts'>>({ kind: word('drafts') }),
   record<Question<'workflow'>>({ kind: word('workflow'), id: text }),
+  record<Question<'task'>>({ kind: word('task'), number: count }),
   record<Question<'done'>>({ kind: word('done'), workflow: text, behind: orNull(count) }),
 );
 
@@ -286,5 +290,6 @@ export const isTold: Check<Told> = oneOf<Told>(
   record<Told<'draft'>>({ kind: word('draft') }),
   record<Told<'drafts'>>({ kind: word('drafts'), drafts: listOf(isDraft) }),
   record<Told<'workflow'>>({ kind: word('workflow'), path: text, text }),
+  record<Told<'task'>>({ kind: word('task'), ...taskFields }),
   record<Told<'done'>>({ kind: word('done'), done: listOf(isDoneView), isMore: yesOrNo }),
 );

@@ -15,6 +15,7 @@ export { spentBy } from './board/trail';
 export { type Left, type ReadWorkflow, readWorkflow } from './board/read';
 export { turnOf } from './board/turn';
 export { commandOf, hasNotHeard, partNamed, stagesFor, whyNoStage } from './board/stages';
+export { firstWordsOf, taskWith } from './board/tasks';
 export { saidOf } from './board/words';
 export { type Stage, type Workflow, LONGEST_LINE, asFile, isSameName } from './board/workflow';
 export type { Author, Command, Deed } from './command/command';

@@ -1,5 +1,5 @@
 import type { Desk } from '../desk/desk';
-import type { Lane, Off, Standing, Step } from './board';
+import type { ClosedCard, Lane, Off, Standing, Step } from './board';
 import { asTheirs, behind, boardOf, isOfALine, ofItsOwn, withBoard, withPlaceBefore, withTheirPlace, withoutItsOwn } from './cards';
 import { calledInTrail, isInTrail } from './trail';
 import { standings } from './went';
@@ -74,11 +74,12 @@ function outOf(id: string, stands: Standing): Standing {
   const there = isThere(id)(stands) ? asTheirs(stands, null) : stands;
   return isThere(id)({ at: ofItsOwn(there).own ?? null }) ? withoutItsOwn(there) : there;
 }
-/** The workflow is taken off the board. Its terminals are in no workflow then, as if somebody had carried them there, and what is left of closed ones goes with it. */
+/** The workflow is taken off the board. Its terminals, and what nobody has begun yet, are in no workflow then, as if somebody had carried them there; and what is left of closed ones goes with it. */
 export function withoutLane(desk: Desk, id: string): { readonly desk: Desk; readonly off: readonly Off[] } {
   const { closed } = boardOf(desk);
-  const off = closed.filter(({ stands }) => isThere(id)(stands)).map((card) => ({ card, below: behind(desk, card.address.number) }));
-  const without = withBoard(desk, { closed: closed.filter(({ stands }) => !isThere(id)(stands)) });
+  const goes = ({ stands, later }: ClosedCard): boolean => later === undefined && isThere(id)(stands);
+  const off = closed.filter(goes).map((card) => ({ card, below: behind(desk, card.address.number) }));
+  const without = withBoard(desk, { closed: closed.filter((card) => !goes(card)) });
   return { desk: withLane(withAll(without, (stands) => outOf(id, stands)), id, null), off };
 }
 

@@ -9,7 +9,7 @@ import { howLong, namesOf, toHear, wordsFor } from '../terminals/words';
 import { Awaited } from './awaited';
 import { Board } from './board';
 import { CardMenu } from './card-menu';
-import { type Card, callsOf, nameOf } from './cards';
+import { type Card, callsOf, isForLater, isOnlyClosed, nameOf } from './cards';
 import { Carry } from './carry';
 import { Moves } from './moves';
 import { Naming } from './naming';
@@ -17,6 +17,7 @@ import { Offer } from './offer';
 import { Offers } from './offers';
 import { PartLine } from './part';
 import { Sights } from './sights';
+import { Tasks } from './tasks';
 import { Trails } from './trails';
 import { WishOf } from './wish';
 
@@ -37,14 +38,14 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     </button>
     @if (!isQuiet()) {
       <div class="line">
-        @if (card().terminal; as terminal) { <g-state-of [terminal]="terminal" [isAskedBelow]="words() !== null" /> } @else { <span class="over"><i aria-hidden="true"></i>closed <time>{{ closedFor() }}</time></span> }
+        @if (card().terminal; as terminal) { <g-state-of [terminal]="terminal" [isAskedBelow]="words() !== null" /> } @else if (isForLater()) { <span class="over">for later</span> } @else { <span class="over"><i aria-hidden="true"></i>closed <time>{{ closedFor() }}</time></span> }
         @if (card().isGone) { <span class="chip gone" title="The file of its workflow does not have that stage any more. When it is there again the card goes back to it">its stage is gone</span> }
         @if (note(); as own) { <span class="chip">{{ own }}</span> }
         @if (trails.comesAgain(card()); as again) { <span class="chip again" title="So often it has come to this stage. Maybe the work goes round in circles">{{ again }}</span> }
         @if (!isAway()) {
           @if (!isUnnamed()) { <g-awaited [card]="card()" /> }
-          @if (card().closed?.isLost === false) { <button type="button" class="on-again" title="Its conversation goes on in a new terminal" (click)="isFirst($event) && moves.goOn(card(), false)">Go on</button> }
-          @if (card().closed !== null && card().at !== null) { <button type="button" class="on-again" title="The card goes from the board into the list of what is done" (click)="isFirst($event) && moves.finish(card())">Done</button> }
+          @if (isForLater()) { <button type="button" class="on-again" title="A terminal begins with what is written here" (click)="isFirst($event) && moves.goOn(card(), false)">Start</button> } @else if (card().closed?.isLost === false) { <button type="button" class="on-again" title="Its conversation goes on in a new terminal" (click)="isFirst($event) && moves.goOn(card(), false)">Go on</button> }
+          @if (isOnlyClosed(card()) && card().at !== null) { <button type="button" class="on-again" title="The card goes from the board into the list of what is done" (click)="isFirst($event) && moves.finish(card())">Done</button> }
           <button type="button" class="move" aria-haspopup="menu" [attr.aria-label]="'Move ' + name()" (click)="isFirst($event) && ask($event)">{{ card().at === null && board.lanes().length > 0 ? 'Put on a stage' : 'Move' }}</button>
         }
       </div>
@@ -58,7 +59,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     @if (isAway()) {
       <div class="line">
         @if (!isUnnamed()) { <g-awaited [card]="card()" /> }
-        @if (card().terminal === null) { <span class="over">closed</span> }
+        @if (card().terminal === null) { <span class="over">{{ isForLater() ? 'for later' : 'closed' }}</span> }
         <button type="button" class="move more" aria-haspopup="menu" [attr.aria-label]="'Move ' + name() + ', and more'" (click)="isFirst($event) && ask($event)">⋯</button>
       </div>
     }
@@ -93,6 +94,8 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     :host(.closed) { background: none; }
     :host(.closed) .title b { color: var(--idle); }
     :host(.closed) g-agent-mark { opacity: .6; }
+    /* It has never had one. */
+    :host(.later) { border-style: dashed; }
     /* Somebody else has the turn: it is small, and says more as soon as something happens in it. */
     :host(.away) { padding: 5px 8px 4px; }
     :host(.away:not(.calls)) .title b { color: var(--idle); font-weight: 500; }
@@ -125,7 +128,7 @@ const hasOwnMeaning = (target: EventTarget | null): boolean => target instanceof
     section button { min-height: 26px; }
   `,
   host: {
-    '[attr.data-card]': 'card().number', '[class.on]': 'isChosen()', '[class.closed]': 'card().terminal === null', '[class.away]': 'isAway()', '[class.calls]': 'calls()', '[class.lifted]': 'isLifted()', '[class.kin]': 'board.kin() === card().number && card().apart.length > 0',
+    '[attr.data-card]': 'card().number', '[class.on]': 'isChosen()', '[class.closed]': 'card().terminal === null', '[class.later]': 'isForLater()', '[class.away]': 'isAway()', '[class.calls]': 'calls()', '[class.lifted]': 'isLifted()', '[class.kin]': 'board.kin() === card().number && card().apart.length > 0',
     '(pointerenter)': 'board.points(this, card().number)', '(pointerleave)': 'board.leaves(this)',
     '(pointerdown)': 'begins($event)', '(click)': 'press($event)', '(contextmenu)': 'ask($event)', '(focusin)': 'board.chosen.set(card().number)', '(keydown.escape)': 'keep()',
   },
@@ -153,7 +156,8 @@ export class CardView {
   protected readonly name = computed(() => nameOf(this.card()));
   protected readonly agent = computed(() => this.card().terminal?.agent ?? this.card().closed?.agent ?? '');
   protected readonly note = computed(() => { const { terminal, closed } = this.card(); return terminal === null ? closed?.note ?? null : terminal.note; });
-  protected readonly words = computed(() => { const { address, terminal } = this.card(); return terminal === null ? null : this._desk.words().get(`${address.machine}/${address.number}`) ?? null; });
+  /** What its agent has asked or said, or what it is to hear first. */
+  protected readonly words = computed(() => { const { address, terminal, closed } = this.card(); const begins = closed?.begins ?? ''; return terminal === null ? (begins === '' ? null : begins) : this._desk.words().get(`${address.machine}/${address.number}`) ?? null; });
   /** The person lets it go on, and its agent has not heard so yet. */
   protected readonly waitsToGo = computed(() => { const { terminal } = this.card(); return terminal?.mayGo === true ? toHear({ ...terminal, mail: [], owed: [] }, this.board.passed()) : null; });
   protected readonly closedFor = computed(() => howLong((this.card().closed?.forMs ?? 0) + this.board.passed()));
@@ -161,17 +165,20 @@ export class CardView {
   protected readonly isLifted = computed(() => this._carry.ghost()?.card.number === this.card().number);
   protected readonly isChosen = computed(() => this.board.outlined()?.number === this.card().number);
   protected readonly calls = computed(() => callsOf(this.card()));
-  protected readonly hint = computed(() => (this.card().terminal === null ? 'Its terminal is closed. Press it to go on with the same conversation' : 'Press it to go into its terminal. Carry it to another stage, or to whoever has the turn'));
+  protected readonly isForLater = computed(() => isForLater(this.card()));
+  protected readonly isOnlyClosed = isOnlyClosed;
+  protected readonly hint = computed(() => (this.isForLater() ? 'Nobody has begun with it yet. Press it to see and to change what is written for it' : this.card().terminal === null ? 'Its terminal is closed. Press it to go on with the same conversation' : 'Press it to go into its terminal. Carry it to another stage, or to whoever has the turn'));
   protected readonly label = computed(() => {
     const { terminal, at, awaits } = this.card();
     const lane = this.board.lanes().find(({ id }) => id === at?.workflow);
     const stage = lane?.workflow?.stages.find(({ id }) => id === at?.stage);
-    return `${this.name()}, ${awaits.length === 0 || this.isUnnamed() ? '' : `waits for ${namesOf(awaits)}, `}${terminal === null ? 'closed' : wordsFor(terminal.state)}, ${stage === undefined ? 'in no workflow' : `at ${stage.name}`}`;
+    return `${this.name()}, ${awaits.length === 0 || this.isUnnamed() ? '' : `waits for ${namesOf(awaits)}, `}${terminal === null ? (this.isForLater() ? 'for later' : 'closed') : wordsFor(terminal.state)}, ${stage === undefined ? 'in no workflow' : `at ${stage.name}`}`;
   });
 
   private readonly _desk = inject(Desk);
   private readonly _menu = inject(CardMenu);
   private readonly _carry = inject(Carry);
+  private readonly _tasks = inject(Tasks);
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
@@ -200,7 +207,8 @@ export class CardView {
     // A key on its name makes a click that no mouse has made.
     const isMeant = (event.detail === 0 || this._carry.wasPressed(this.card())) && !hasOwnMeaning(event.target) && isFirst(event);
     if (!isMeant) return;
-    if (this.card().terminal === null) void this.moves.goOn(this.card(), false);
+    if (this.isForLater()) void this._tasks.open(this.card());
+    else if (this.card().terminal === null) void this.moves.goOn(this.card(), false);
     else this.enters.emit(this.card().address);
   }
 

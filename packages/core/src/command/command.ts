@@ -14,8 +14,8 @@ export type Author =
   | { readonly kind: 'agent'; readonly terminal: Address };
 
 export type Deed =
-  /** With an earlier conversation of this agent, and how the person has read it is called, or with a fresh one. `works` is the model somebody has chosen, `words` are what the agent begins with, it stands in the group of `under`, and its card at this stage. For an agent null is a stage that nobody knows. It says which `answers` it waits for, and whether it `closes` by itself when its work is done. */
-  | { readonly kind: 'open'; readonly name: string; readonly agent: string; readonly folder: string; readonly conversation?: { readonly id: string; readonly called: string } | undefined; readonly works?: Works | undefined; readonly words?: string | undefined; readonly under?: Address | undefined; readonly at?: Spot | null | undefined; readonly answers?: readonly string[] | undefined; readonly closes?: boolean | undefined }
+  /** With an earlier conversation of this agent, and how the person has read it is called, or with a fresh one. `works` is the model somebody has chosen, `words` are what the agent begins with, it stands in the group of `under`, and its card at this stage. For an agent null is a stage that nobody knows. It says which `answers` it waits for, and whether it `closes` by itself when its work is done. The person may begin with a `card` that has lain on the board for later: then the terminal has that. */
+  | { readonly kind: 'open'; readonly name: string; readonly agent: string; readonly folder: string; readonly conversation?: { readonly id: string; readonly called: string } | undefined; readonly works?: Works | undefined; readonly words?: string | undefined; readonly under?: Address | undefined; readonly at?: Spot | null | undefined; readonly answers?: readonly string[] | undefined; readonly closes?: boolean | undefined; readonly card?: Address | undefined }
   /** Takes it off the list of folders that is offered for a new terminal. Nothing happens to the folder. */
   | { readonly kind: 'forget-folder'; readonly folder: string }
   /** Ends its program at once. */
@@ -65,10 +65,12 @@ export type Deed =
   | { readonly kind: 'wait-for'; readonly terminal: Address; readonly who: string; readonly isOver: boolean }
   /** The words of the stage its card has come to are not for its agent. */
   | { readonly kind: 'drop-offer'; readonly terminal: Address }
-  /** The conversation of a closed terminal goes on in a new one, which has its card from now on; or a `fresh` one begins there. */
+  /** The conversation of a closed terminal goes on in a new one, which has its card from now on; or a `fresh` one begins there. With a piece of work for later it begins. */
   | { readonly kind: 'go-on'; readonly terminal: Address; readonly fresh: boolean }
   /** The card of a closed terminal goes from the board. */
   | { readonly kind: 'take-off'; readonly terminal: Address }
+  /** A piece of work lies on the board for later, at this stage or in no workflow, with everything a terminal needs to begin with it. Without `words` its agent is to hear what the stage has for it. With `card` it is the one that lies there, written anew. */
+  | { readonly kind: 'put-down'; readonly name: string; readonly agent: string; readonly folder: string; readonly works?: Works | undefined; readonly words?: string | undefined; readonly at?: Spot | undefined; readonly card?: Address | undefined }
   /** Its work is done: the card of a closed terminal goes from the board into the list of its workflow. */
   | { readonly kind: 'is-done'; readonly terminal: Address }
   /** What stands in that list is not done after all. Its card is on the board again, and the same conversation goes on in a new terminal. */

@@ -1,6 +1,6 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, type WritableSignal, computed, signal } from '@angular/core';
 import { type Address, type Begun, type Model, type Spot, type Works, effortsWith, saidOf } from '@gripterm/core';
-import type { EarlierView } from '@gripterm/protocol';
+import type { EarlierView, TaskView } from '@gripterm/protocol';
 
 /** The stage of a workflow where a new terminal is to stand, and the words that has for an agent. */
 export interface Beginning extends Spot {
@@ -43,9 +43,27 @@ export class Draft {
   public readonly files = signal<readonly Handed[]>([]);
   /** Another one, and the form does not know of it yet. */
   public readonly handed = signal<Handed | null>(null);
+  /** The piece of work from the board that is written anew here; null for a terminal that is only begun here. */
+  public readonly task = signal<Address | null>(null);
   public readonly isBegun = computed(() => { const words = this.words().trim(); return words !== '' && words !== this._ready() && words !== this.files().map((file) => file.words).join(' '); });
-  /** What its stage has for the agent, with what it is to be called so far. */
-  private readonly _ready = computed(() => saidOf(this.at()?.say ?? '', this.name()));
+  /** And what waits while a piece of work is written. */
+  public readonly isAnyBegun = computed(() => this.isBegun() || this._aside()?.isBegun === true);
+  /** Everything in the form, to see whether the person has changed something. */
+  public readonly written = computed(() => JSON.stringify([this.name(), this.folder(), this.agent(), this.model(), this.effort(), this.words(), this.at()]));
+  /** The own words of the person; undefined as long as they are what the stage has for the agent. */
+  public readonly ownWords = computed(() => { const words = this.words().trim(); return words === this._ofTheStage() ? undefined : words; });
+  /** With what it is to be called so far. */
+  private readonly _ofTheStage = computed(() => saidOf(this.at()?.say ?? '', this.name()));
+  /** The own words that were put down with a piece of work. */
+  private readonly _own = signal<string | null>(null);
+  /** And the model and the effort. */
+  private readonly _works = signal<Works | null>(null);
+  /** What the agent is to begin with as long as the person changes nothing. */
+  private readonly _ready = computed(() => this._own() ?? this._ofTheStage());
+  /** What was begun here before the person has opened a piece of work, as it stood there. */
+  private readonly _aside = signal<{ readonly values: readonly unknown[]; readonly isBegun: boolean } | null>(null);
+  /** All that somebody can write in the form. */
+  private readonly _all = [this.agent, this.folder, this.name, this.conversation, this.model, this.effort, this.under, this.isUnder, this.at, this.words, this.files, this._own, this._works] as unknown as readonly WritableSignal<unknown>[];
   /** Pictures that were let go here, until their copies are made. */
   private _coming: Promise<unknown> = Promise.resolve();
 
@@ -60,6 +78,32 @@ export class Draft {
     this.under.set(under);
     this.isUnder.set(false);
     this._empty();
+  }
+
+  /** What was put down for later stands here, and what was begun here waits until the person is done with that. */
+  public openTask(address: Address, { name, agent, folder, works, words }: TaskView, at: Beginning | null): void {
+    this.endTask();
+    this._aside.set({ values: this._all.map((one) => one()), isBegun: this.isBegun() });
+    this.task.set(address);
+    this.chooseAgent(agent);
+    this.model.set(works?.model?.id ?? '');
+    this.effort.set(works?.effort ?? '');
+    this.folder.set(folder);
+    this.name.set(name);
+    this.under.set(null);
+    this.isUnder.set(false);
+    this.at.set(at);
+    this._own.set(words);
+    this._works.set(works);
+    this._empty();
+  }
+
+  public endTask(): void {
+    const aside = this._aside();
+    if (aside === null) return;
+    for (const [place, one] of this._all.entries()) one.set(aside.values[place]);
+    this.task.set(null);
+    this._aside.set(null);
   }
 
   /** It is to be called so. The words of its stage have that name in them as long as they are just those. */
@@ -91,8 +135,10 @@ export class Draft {
     this.effort.set('');
   }
 
-  /** What is chosen, as far as there still is such a model, and it has such an effort. */
+  /** What is chosen, as far as there still is such a model, and it has such an effort. As long as nobody knows what there is, it is what was put down. */
   public works(models: readonly Model[]): Works {
+    const putDown = this._works();
+    if (models.length === 0 && putDown !== null) return putDown;
     const chosen = models.find(({ id }) => id === this.model());
     const effort = effortsWith(models, chosen?.id ?? null).find((one) => one === this.effort()) ?? null;
     return { model: chosen === undefined ? null : { id: chosen.id, full: chosen.full, title: chosen.title }, effort };

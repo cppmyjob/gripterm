@@ -16,10 +16,10 @@ import { isSameName } from './workflow';
 /** The card of this terminal, when that is one of this machine. */
 const cardAt = (desk: Desk, { machine, number }: Address): OnBoard | null => (machine === desk.machine.id ? onBoard(desk, number) : null);
 
-/** A closed one is in no workflow only when it was closed there. */
+/** A closed one is in no workflow only when it was closed there. What is for later can lie anywhere. */
 function whyNotThere({ closed, stands }: OnBoard, wanted: Spot | null, found: Found | null): string | null {
   if (wanted !== null && found === null) return 'This stage is not there any more.';
-  return wanted === null && closed !== null && stands.at !== null ? 'Its terminal is closed. Take the card off the board, or go on with it first.' : null;
+  return wanted === null && closed !== null && closed.later === undefined && stands.at !== null ? 'Its terminal is closed. Take the card off the board, or go on with it first.' : null;
 }
 
 /** It was put there by the person, so they have a use for its terminal: that does not close by itself any more. */

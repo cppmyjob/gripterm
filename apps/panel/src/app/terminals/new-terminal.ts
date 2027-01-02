@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, output, signal } from '@angular/core';
-import { type Address, type Begun, type Spot, type Works, begunAt, sameAddress, samePath } from '@gripterm/core';
+import { type Address, type Begun, type Deed, type Spot, type Works, begunAt, sameAddress, samePath } from '@gripterm/core';
 import type { EarlierView, VisitedView } from '@gripterm/protocol';
 import { Board } from '../board/board';
+import { isForLater } from '../board/cards';
+import { Moves } from '../board/moves';
 import { Desk } from '../desk/desk';
 import { Sheets } from '../files/sheets';
 import { Attention } from '../look/attention';
@@ -32,7 +34,7 @@ const REST_MS = 150;
   providers: [Earlier],
   template: `
     <form aria-labelledby="new" (submit)="$event.preventDefault(); start()" (keydown)="walk($event)">
-      <h2 id="new">New terminal</h2>
+      <h2 id="new">{{ draft.task() === null ? 'New terminal' : 'For later' }}</h2>
       @if (draft.stands() !== null) { <p class="at">{{ stage() }} <button type="button" class="quiet" title="It is to stand in no workflow" aria-label="Not at this stage" (click)="draft.leaveStage()">×</button></p> }
       <label for="folder">Folder</label>
       <div class="folder">
@@ -64,11 +66,12 @@ const REST_MS = 150;
       @if (refused() !== null) { <p role="alert">{{ refused() }}</p> }
       <footer>
         <button type="submit" class="main" [disabled]="picked() === null || pending()">Start</button>
-        @if (canLeave()) { <button type="button" (click)="done.emit()">Cancel <kbd>Esc</kbd></button> }
+        @if (canWait()) { <button type="button" title="A card with all this stands there, and no terminal is opened" [disabled]="picked() === null || pending()" (click)="putDown()">{{ draft.task() === null ? 'Put it on the board for later' : 'Put it back on the board' }}</button> }
+        @if (canLeave()) { <button type="button" (click)="leave()">Cancel <kbd>Esc</kbd></button> }
       </footer>
     </form>
   `,
-  host: { '(keydown.escape)': 'canLeave() && done.emit()' },
+  host: { '(keydown.escape)': 'canLeave() && leave()' },
 })
 export class NewTerminal {
   /** There is something to go back to. */
@@ -78,8 +81,8 @@ export class NewTerminal {
   protected readonly desk = inject(Desk);
   protected readonly draft = inject(Draft);
   protected readonly earlier = inject(Earlier);
-  /** The person comes back to words they have begun, and goes on there. */
-  protected readonly isBegun = this.draft.isBegun();
+  /** The person comes back to words they have begun, or to those of a piece of work, and goes on there. */
+  protected readonly isBegun = this.draft.task() !== null || this.draft.isBegun();
   /** The field where the keyboard is. The arrows go through its list. */
   protected readonly at = signal<'folder' | 'name' | 'words'>('name');
   /** The one it can stand below, as long as that is there. At a stage it can only when that is one of the same work. */
@@ -114,6 +117,9 @@ export class NewTerminal {
   /** The conversation to go on with; null for a new one, and any change above it brings that back. When the form has come back it is known before the list is. */
   protected readonly taken = computed<EarlierView | null>(() => { const chosen = this.draft.conversation(); return this.fitting().find(({ id }) => id === chosen?.id) ?? chosen; });
 
+  /** It can lie on the board until somebody begins with it. What goes on, or works for another one, is begun already. */
+  protected readonly canWait = computed(() => this.taken() === null && !this.draft.isUnder());
+
   /** Where it is to stand, as the board calls that. */
   protected readonly stage = computed(() => {
     const at = this.draft.stands();
@@ -125,6 +131,7 @@ export class NewTerminal {
   protected readonly isUnsaved = computed(() => this.draft.files().some((file) => this.draft.words().includes(file.words) && this._sheets.unsaved().includes(file.path)));
 
   private readonly _board = inject(Board);
+  private readonly _moves = inject(Moves);
   private readonly _models = inject(Models);
   private readonly _sheets = inject(Sheets);
   private readonly _sizes = inject(Sizes);
@@ -132,12 +139,15 @@ export class NewTerminal {
   private readonly _doing = inject(Doing);
   private readonly _place = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly _gone = signal(false);
+  /** The piece of work as it was put down, until the person is done with it here. */
+  private _was: string | null = null;
 
   constructor() {
     // Taken once: the agent in front may move to another folder, and the person is writing here.
     const inFront = this.desk.chosen();
     this._beginAmongThose();
-    this.draft.open({ agent: inFront?.agent ?? null, folder: inFront?.folder ?? this.desk.letter()?.folder ?? '', under: this.desk.group()[0]?.address ?? null, begun: this._begunBefore() });
+    if (this.draft.task() !== null) this._was = this.draft.written();
+    else this.draft.open({ agent: inFront?.agent ?? null, folder: inFront?.folder ?? this.desk.letter()?.folder ?? '', under: this.desk.group()[0]?.address ?? null, begun: this._begunBefore() });
     // The keyboard comes here when the person leaves the files beside this form, or the board that has lain over it.
     afterRenderEffect(() => {
       if (!this._attention.amongFiles() && !this._doing.onBoard() && !this._place.contains(this._place.ownerDocument.activeElement)) this._place.querySelector<HTMLElement>(this.isBegun ? 'textarea' : 'input[name=name]')?.focus();
@@ -156,6 +166,7 @@ export class NewTerminal {
     });
     inject(DestroyRef).onDestroy(() => {
       this._gone.set(true);
+      this._endTask();
       // The next one begins nowhere, unless this one is still to be sent.
       if (!this.draft.isBegun()) this.draft.leaveStage();
       this.desk.stopBrowsing();
@@ -223,7 +234,7 @@ export class NewTerminal {
     // What is written there has found that conversation, and is not to be its new name.
     const talk = taken === null ? { name: this.typed() } : { name: '', conversation: { id: taken.id, called: taken.called } };
     const { refused, opened } = await this.desk.ask({ kind: 'open', agent, folder: this.where(), ...talk, ...this._more(words) });
-    if (refused === null) this.draft.started(words);
+    if (refused === null) this._isOver(words);
     // The person has gone on to something else, or the first terminal has taken the place of this form.
     if (this._gone()) return;
     this.pending.set(false);
@@ -233,12 +244,58 @@ export class NewTerminal {
     this.done.emit();
   }
 
+  /** It stands on the board with all that is written here, and waits for whoever begins with it. */
+  protected async putDown(): Promise<void> {
+    const [deed, task, words] = [this._down(), this.draft.task(), this.draft.words()];
+    this.refused.set(null);
+    this.pending.set(true);
+    const { refused, isStep = false } = await this.desk.ask(deed);
+    if (refused === null) this._isOver(words);
+    if (refused === null) this._moves.tell(`${deed.name} is on the board for later`, isStep);
+    if (this._gone()) return;
+    this.pending.set(false);
+    this.refused.set(refused);
+    if (refused !== null) return;
+    this.draft.name.set('');
+    const number = task?.number ?? Math.max(...this._board.cards().filter(isForLater).map((one) => one.number));
+    this._board.chosen.set(number);
+    this._board.wantsKeys.set(number);
+    this.done.emit();
+  }
+
+  /** What was begun for a new one is there again the next time. A piece of work stays as it was. */
+  protected leave(): void {
+    this._was = null;
+    this.done.emit();
+  }
+
   /** In the list of one workflow a new one comes to the first stage of it. Nobody has said that, so its agent hears nothing of it: the card offers the words. */
   private _beginAmongThose(): void {
     if (this.isBegun || this.draft.at() !== null) return;
     const { id, workflow } = this._board.lanes().find((lane) => lane.id === this.desk.workflow()) ?? {};
     const [first] = workflow?.stages ?? [];
     if (id !== undefined && first !== undefined) this.draft.beginAt({ workflow: id, stage: first.id, say: '', isUsual: true });
+  }
+
+  /** The program has it, and nobody has to write it once more. */
+  private _isOver(words: string): void {
+    this._was = null;
+    if (this.draft.task() === null) this.draft.started(words);
+  }
+
+  /** The person has gone on to something else. What they have written about a piece of work until then is on its card. */
+  private _endTask(): void {
+    const [isChanged, deed] = [this._was !== null && this._was !== this.draft.written(), this._down()];
+    this.draft.endTask();
+    if (isChanged) void this._moves.does(deed, () => `${deed.name} is on the board for later`);
+  }
+
+  private _down(): Extract<Deed, { kind: 'put-down' }> {
+    const [at, card, words, works] = [this.draft.stands(), this.draft.task(), this.draft.ownWords(), this.draft.works(this._models.of(this.picked()))];
+    return {
+      kind: 'put-down', name: this.typed(), agent: this.picked() ?? '', folder: this.where(), ...(works.model === null && works.effort === null ? {} : { works }), ...(words === undefined ? {} : { words }),
+      ...(at === null ? {} : { at: { workflow: at.workflow, stage: at.stage } }), ...(card === null ? {} : { card }),
+    };
   }
 
   /** With whom the person has begun at this stage the last time, as long as that agent is on this computer. */
@@ -256,11 +313,11 @@ export class NewTerminal {
   }
 
   /** What most of them do without. */
-  private _more(words: string): { readonly words?: string; readonly under?: Address; readonly at?: Spot; readonly works?: Works } {
+  private _more(words: string): { readonly words?: string; readonly under?: Address; readonly at?: Spot; readonly works?: Works; readonly card?: Address } {
     const above = this.draft.isUnder() ? this.above() : null;
     const works = this.draft.works(this._models.of(this.picked()));
-    const at = this.draft.stands();
-    return { ...(works.model === null && works.effort === null ? {} : { works }), ...(words.trim() === '' ? {} : { words }), ...(above === null ? {} : { under: above.address }), ...(at === null ? {} : { at: { workflow: at.workflow, stage: at.stage } }) };
+    const [at, card] = [this.draft.stands(), this.draft.task()];
+    return { ...(card === null ? {} : { card }), ...(works.model === null && works.effort === null ? {} : { works }), ...(words.trim() === '' ? {} : { words }), ...(above === null ? {} : { under: above.address }), ...(at === null ? {} : { at: { workflow: at.workflow, stage: at.stage } }) };
   }
 
   private _walkFolders(step: number): void {

@@ -4,7 +4,7 @@ import type { LaneView } from '@gripterm/protocol';
 import { keysOf } from '../look/this-system';
 import { howLong } from '../terminals/words';
 import { Board } from './board';
-import { type Card, callsOf, isAt, nameOf } from './cards';
+import { type Card, callsOf, isAt, isForLater, nameOf } from './cards';
 import { type Item, Menu } from './menu';
 import { Moves } from './moves';
 
@@ -53,12 +53,12 @@ export class CardMenu {
   }
 
   private _deeds(card: Card): readonly Item[] {
-    if (card.terminal === null) return [...(card.at === null ? [] : [{ words: 'Done', act: (): void => { void this._moves.finish(card); } }]), { words: 'Take it off the board', act: () => { void this._moves.takeOff(card); } }];
-    return [
-      ...(card.at === null ? [] : [{ words: 'In no workflow', act: (): void => { this._put(card, null); } }]),
-      // Above a terminal stands a button for that.
-      ...(this._board.isWanted() ? [{ words: 'Close the terminal', more: keysOf('Alt+X'), act: (): void => { this._moves.close(card); } }] : []),
-    ];
+    const nowhere = card.at === null ? [] : [{ words: 'In no workflow', act: (): void => { this._put(card, null); } }];
+    const off = { words: 'Take it off the board', act: (): void => { void this._moves.takeOff(card); } };
+    if (isForLater(card)) return [{ words: 'Start', act: () => { void this._moves.goOn(card, false); } }, ...nowhere, off];
+    if (card.terminal === null) return [...(card.at === null ? [] : [{ words: 'Done', act: (): void => { void this._moves.finish(card); } }]), off];
+    // Above a terminal stands a button for that.
+    return [...nowhere, ...(this._board.isWanted() ? [{ words: 'Close the terminal', more: keysOf('Alt+X'), act: (): void => { this._moves.close(card); } }] : [])];
   }
 
   private _put(card: Card, at: Spot | null): void {

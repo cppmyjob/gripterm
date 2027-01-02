@@ -2,7 +2,7 @@ import type { Command } from '../command/command';
 import type { Desk } from '../desk/desk';
 import { bringBack } from '../desk/open';
 import { type Outcome, done } from '../desk/outcome';
-import type { Done, Lane, Standing, Step, Told } from './board';
+import type { ClosedCard, Done, Lane, Standing, Step, Told } from './board';
 import { behind, boardOf, closedWith, onBoard, terminalWith, withBoard, withPlaceBefore, withTheirPlace } from './cards';
 import { isSameLane, laneWith, titleOf, withLane, withNames, withOffAgain, withoutLane } from './lanes';
 import { NOT_KNOWN, type WhyNot, standings, wentFrom, whoStays, whyNotBack, withAllBack, withBack } from './went';
@@ -21,6 +21,8 @@ export function withCardStep(before: Desk, after: Desk, number: number, stands: 
 /** And that has come of what they have said to an agent. */
 export const asTold = (desk: Desk, told: Told): Desk => withBoard(desk, { steps: boardOf(desk).steps.map((step, place, all) => (place === all.length - 1 && step.kind === 'card' ? { ...step, told } : step)) });
 
+/** They have put this on the board for later, where nothing was or where it has lain as it was `before`. */
+export const withPutDown = (desk: Desk, before: ClosedCard | null, after: ClosedCard): Desk => withStep(desk, { kind: 'put-down', before, after, went: [] });
 /** They have taken this out of the list of what is done. */
 export const withDropStep = (desk: Desk, entry: Done): Desk => withStep(desk, { kind: 'drop-done', entry, went: [] });
 /** What the person has done with the card of this one the last is no step any more: they have taken that back in another way. */
@@ -106,5 +108,6 @@ export function undo(desk: Desk): Outcome {
     case 'workflow': return asItWas(before, last);
     case 'closing': return openAgain(before, last);
     case 'drop-done': return done(withBoard(before, { done: [...boardOf(before).done, last.entry] }));
+    case 'put-down': return done(withBoard(before, { closed: boardOf(before).closed.flatMap((one) => { const isIt = one.address.number === last.after.address.number; return isIt ? last.before ?? [] : one; }) }));
   }
 }

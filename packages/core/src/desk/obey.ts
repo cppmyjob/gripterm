@@ -8,6 +8,7 @@ import { withHeirs } from '../board/heirs';
 import { letOn, place, putBack, takeOff, waitFor } from '../board/move';
 import { withFollowing } from '../board/parts';
 import { undo, withClosings } from '../board/steps';
+import { beginTask, putDown, taskWith, withItsTask } from '../board/tasks';
 import { withTrails } from '../board/trail';
 import { withWent, withoutWishes } from '../board/went';
 import type { Author, Command, Deed } from '../command/command';
@@ -118,8 +119,8 @@ type AboutACard = Extract<Deed, { kind: 'by-command' | 'drop-offer' | 'go-on' | 
 const isAboutACard = (deed: Deed): deed is AboutACard => ['by-command', 'drop-offer', 'go-on', 'let-on', 'place', 'put-back', 'take-off', 'wait-for'].includes(deed.kind);
 type AboutWhatIsDone = Extract<Deed, { kind: 'drop-done' | 'is-done' | 'open-again' }>;
 const isAboutWhatIsDone = (deed: Deed): deed is AboutWhatIsDone => ['drop-done', 'is-done', 'open-again'].includes(deed.kind);
-type AboutTheBoard = Extract<Deed, { kind: 'add-workflow' | 'change-workflow' | 'take-workflow-off' | 'undo' }>;
-const isAboutTheBoard = (deed: Deed): deed is AboutTheBoard => ['add-workflow', 'change-workflow', 'take-workflow-off', 'undo'].includes(deed.kind);
+type AboutTheBoard = Extract<Deed, { kind: 'add-workflow' | 'change-workflow' | 'put-down' | 'take-workflow-off' | 'undo' }>;
+const isAboutTheBoard = (deed: Deed): deed is AboutTheBoard => ['add-workflow', 'change-workflow', 'put-down', 'take-workflow-off', 'undo'].includes(deed.kind);
 
 function obeyOnCard(desk: Desk, by: Author, deed: AboutACard, now: Now): Outcome {
   switch (deed.kind) {
@@ -129,7 +130,7 @@ function obeyOnCard(desk: Desk, by: Author, deed: AboutACard, now: Now): Outcome
     case 'put-back': return putBack(desk, deed.terminal);
     case 'by-command': return byCommand(desk, deed, now.now);
     case 'drop-offer': return done(withUnderstood(withoutOffer(desk, deed.terminal.number), deed.terminal));
-    case 'go-on': return goOn(desk, by, deed, now);
+    case 'go-on': { const task = taskWith(desk, deed.terminal); return task === undefined ? goOn(desk, by, deed, now) : beginTask(desk, by, task, now); }
     case 'take-off': return takeOff(desk, deed.terminal);
   }
 }
@@ -147,6 +148,7 @@ function obeyOnBoard(desk: Desk, by: Author, deed: AboutTheBoard, now: Now): Out
     case 'add-workflow': return addWorkflow(desk, by, deed.text);
     case 'take-workflow-off': return takeWorkflowOff(desk, by, deed.workflow);
     case 'change-workflow': return changeWorkflow(desk, by, deed, now.now);
+    case 'put-down': return putDown(desk, by, deed, now);
     case 'undo': return undo(desk);
   }
 }
@@ -204,7 +206,7 @@ function obeyThePerson(desk: Desk, { by, deed }: { readonly by: Author; readonly
 }
 
 function obeyOne(desk: Desk, { by, deed }: Command, now: Now): Outcome {
-  if (deed.kind === 'open') return withItsCard(desk, open(desk, by, deed, now), now.now);
+  if (deed.kind === 'open') return withItsCard(desk, withItsTask(desk, open(desk, by, deed, now), deed.card, now.now), now.now);
   if (by.kind === 'agent' || isOfAnAgent(deed)) return by.kind === 'agent' ? obeyAnAgent(desk, by.terminal, deed, now.now) : refused(NOT_FOR_AN_AGENT);
   if (isAboutACard(deed)) return obeyOnCard(desk, by, deed, now);
   if (isAboutWhatIsDone(deed)) return obeyOnWhatIsDone(desk, by, deed, now);

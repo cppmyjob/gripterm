@@ -3,7 +3,7 @@ import { type Address, type Deed, type Spot, inTheMiddle, isSameName } from '@gr
 import type { LaneView, TerminalView } from '@gripterm/protocol';
 import { type Answer, Desk } from '../desk/desk';
 import { Board } from './board';
-import { type Card, type Move, isAt, nameOf } from './cards';
+import { type Card, type Move, isAt, isOnlyClosed, nameOf } from './cards';
 import { OTHER } from './columns';
 
 /** Long enough to see that it was the wrong one. */
@@ -109,7 +109,7 @@ export class Moves {
     this.naming.set(null);
   }
 
-  /** The conversation of a closed terminal goes on, or a fresh one begins in its place. */
+  /** The conversation of a closed terminal goes on, or a fresh one begins in its place. What was for later begins. */
   public async goOn({ address }: Card, fresh: boolean): Promise<void> {
     await this._opens({ kind: 'go-on', terminal: address, fresh });
   }
@@ -139,6 +139,11 @@ export class Moves {
   public async putBack(card: Card): Promise<void> {
     await this.does({ kind: 'put-back', terminal: card.address }, () => `${nameOf(card)} is where it was`);
     this._board.wantsKeys.set(card.number);
+  }
+
+  /** Something else has come of what they have done, or nothing. */
+  public tell(words: string, canUndo: boolean): void {
+    this._note.set({ words, canUndo, at: Date.now() });
   }
 
   /** They have closed a terminal beside the board. That is the last step now, and the button of the note would take it back. */
@@ -210,7 +215,7 @@ export class Moves {
     const { at, before, who } = where;
     const move = { number, ...where };
     // A closed one goes into no workflow only by leaving the board, and the program says so.
-    if (at !== null || card.closed === null) this._board.move.set(move);
+    if (at !== null || !isOnlyClosed(card)) this._board.move.set(move);
     const isDone = await this.does({ kind: 'place', terminal: card.address, at, ...(before === undefined ? {} : { before: before === null ? null : { machine, number: before } }), ...(who === undefined ? {} : { who }) }, () => {
       const said = this._whatHappens(card, where);
       return said === '' ? null : `${nameOf(card)} ${said}`;

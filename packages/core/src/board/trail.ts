@@ -66,8 +66,8 @@ export function trailFrom(lanes: readonly Lane[], before: Standing | undefined, 
   return waited === trail.waited ? trail : { ...trail, waited };
 }
 
-/** Where everybody stands who has a card. That of one that stands below another is a part of it. */
-const standingsIn = (desk: Desk): ReadonlyMap<number, Standing> => new Map([...mainsOf(desk.terminals), ...boardOf(desk).closed].flatMap(({ address, stands }) => (stands === undefined ? [] : [[address.number, stands] as const])));
+/** Where everybody stands who has a card. That of one that stands below another is a part of it, and nobody has worked yet on what is for later. */
+const standingsIn = (desk: Desk): ReadonlyMap<number, Standing> => new Map([...mainsOf(desk.terminals), ...boardOf(desk).closed.filter(({ later }) => later === undefined)].flatMap(({ address, stands }) => (stands === undefined ? [] : [[address.number, stands] as const])));
 
 /**
  * How long a card was where, and how often, is counted in this one place, after everything that

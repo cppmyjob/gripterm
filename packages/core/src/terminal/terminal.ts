@@ -76,6 +76,8 @@ export interface Terminal {
   readonly hasFollowed?: boolean;
   /** Nobody has said a word there since it was opened, in no conversation. Left out when somebody has, and by every program before 0.1.10. */
   readonly isSilent?: boolean;
+  /** It was a piece of work on the board before it was opened. So its card stays there when it is closed, also when nobody has said a word. */
+  readonly wasTask?: true;
   /** Null, or left out, when nobody has written a name. Then the terminal is called as its agent calls the conversation. */
   readonly written?: Written | null;
   /** Those with the same number stand in one group, below the first of them. Left out by whoever has never been in one. */

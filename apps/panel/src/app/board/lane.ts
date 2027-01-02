@@ -7,7 +7,7 @@ import { Draft } from '../terminals/draft';
 import { isFirst } from '../terminals/presses';
 import { Board } from './board';
 import { CardView } from './card';
-import { type Card, type Part, allOf, isAt, nameOf } from './cards';
+import { type Card, type Part, allOf, isAt, isOnlyClosed, nameOf } from './cards';
 import { OTHER, OTHER_NAME, columnFor, holderOf, inCounts, othersIn } from './columns';
 import { Carry } from './carry';
 import { CarryRow } from './carry-row';
@@ -144,8 +144,8 @@ export class Lane {
   protected readonly tracks = computed(() => tracksOf(this.columns(), { ...this.lane().workflow?.widths, ...this._pulled() }));
   protected readonly isStacked = computed(() => this._width() > 0 && this._width() < leastWidth(this.columns()));
   protected readonly counts = computed(() => {
-    const closed = this.cards().filter(({ terminal }) => terminal === null).length;
-    return `${many(this.cards().length - closed, 'terminal')}${closed === 0 ? '' : `, ${closed} closed`}`;
+    const [open, closed] = [this.cards().filter(({ terminal }) => terminal !== null).length, this.cards().filter(isOnlyClosed).length];
+    return `${many(open, 'terminal')}${closed === 0 ? '' : `, ${closed} closed`}`;
   });
   /** Those here who need the person, also below others. */
   protected readonly callers = computed(() => this.cards().flatMap((card) => allOf(card)).filter((one) => needsThePerson(one)).map(({ address }) => address));

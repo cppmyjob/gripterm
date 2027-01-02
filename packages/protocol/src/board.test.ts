@@ -144,8 +144,22 @@ it('an answer says whether that was a step that can be taken back. A program fro
   expect(readProgramLetter(writeLetter({ ...ANSWER, isStep: 'yes' } as unknown as typeof ANSWER))).toStrictEqual({ ok: false, why: 'unreadable' });
 });
 
+it('a piece of work for later says what its agent is to hear first, as much of it as anybody reads, and no folder', () => {
+  const card = (number: number, later?: { readonly words?: string }): Board['closed'][number] => ({ address: { machine: 'home', number }, name: `task ${number}`, agent: 'first', folder: 'C:\\secret', conversation: null, stands: { at: { workflow: 'shop', stage: 'plan' } }, closedAt: 5, ...(later === undefined ? {} : { later }) });
+  const letter = boardLetter(deskOf([], { lanes: [laneOf('shop', '{"stages":[{"name":"Plan","say":"/plan {name}"}]}', undefined)], closed: [card(1, {}), card(2, { words: 'x'.repeat(500) }), card(3, { words: '' }), card(4)] }), 10);
+  expect(letter.cards.map((one) => one.closed?.begins)).toStrictEqual(['/plan task 1', 'x'.repeat(300), '', undefined]);
+  expect([JSON.stringify(letter).includes('secret'), readProgramLetter(writeLetter(letter))]).toStrictEqual([false, { ok: true, letter }]);
+});
+
 it('what a person says of a piece of work that is done arrives as it was written', () => {
   const letters: readonly PageLetter[] = (['is-done', 'open-again', 'drop-done'] as const).map((kind) => ({ kind: 'command', id: 'a1', deed: { kind, terminal: HOME } }));
+  expect(letters.map((one) => readPageLetter(writeLetter(one)))).toStrictEqual(letters.map((letter) => ({ ok: true, letter })));
+});
+
+it('what a person puts down for later arrives as it was written', () => {
+  const PUT = { kind: 'put-down', name: 'SHOP-9', agent: 'first', folder: '/work' } as const;
+  const deeds = [PUT, { ...PUT, works: { model: null, effort: 'high' }, words: '', at: { workflow: 'shop', stage: 'plan' }, card: HOME }, { kind: 'open', name: '', agent: 'first', folder: '/work', card: HOME } as const];
+  const letters: readonly PageLetter[] = deeds.map((deed) => ({ kind: 'command', id: 'a1', deed }));
   expect(letters.map((one) => readPageLetter(writeLetter(one)))).toStrictEqual(letters.map((letter) => ({ ok: true, letter })));
 });
 

@@ -1,4 +1,4 @@
-import { type Address, type Awaited, type Desk, type Lane, type Spot, type Stage, type StageNow, type Standing, type Step, type Waited, type Workflow, type WorkflowChange, type Wrong, boardOf, findSpot, inOrder, spentBy } from '@gripterm/core';
+import { type Address, type Awaited, type ClosedCard, type Desk, type Lane, type Spot, type Stage, type StageNow, type Standing, type Step, type Waited, type Workflow, type WorkflowChange, type Wrong, boardOf, findSpot, firstWordsOf, inOrder, spentBy } from '@gripterm/core';
 import { address } from './address';
 import { countsLately } from './done';
 import { type Check, count, listOf, oneOf, orMissing, orNull, record, text, whole, word, yesOrNo } from './shape';
@@ -41,7 +41,7 @@ export interface SpentView {
   readonly waited: readonly Waited[];
 }
 
-/** What is left of a terminal that was closed. */
+/** What is left of a terminal that was closed, or what was put down for one that nobody has opened yet. */
 interface ClosedView {
   readonly name: string;
   readonly agent: string;
@@ -51,6 +51,8 @@ interface ClosedView {
   readonly lastMs?: number | undefined;
   /** Its agent does not have the conversation any more. */
   readonly isLost: boolean;
+  /** Nobody has begun with it yet, and these words its agent would hear first. Empty when that is to wait for the person. Left out for what was a terminal. */
+  readonly begins?: string | undefined;
 }
 
 export interface CardView {
@@ -124,7 +126,7 @@ const workflow = record<WorkflowView>({ name: text, agentsMove: yesOrNo, people:
 export const isBoardLetter: Check<BoardLetter> = record<BoardLetter>({
   kind: word('board'),
   lanes: listOf(record<LaneView>({ id: text, workflow: orNull(workflow), wrong: orNull(record<Wrong>({ why: text, line: orNull(whole) })), done: orMissing(count) })),
-  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, wish: orMissing(record<WishView>({ stage: text, forMs: count, isKnown: yesOrNo })), moved: orMissing(word('after-its-agents', 'by-its-agent')), isSaid: orMissing(yesOrNo), spent: orMissing(listOf(record<SpentView>({ stage: text, ms: count, times: count, waited: listOf(record<Waited>({ who: text, ms: count })) }))), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, lastMs: orMissing(count), isLost: yesOrNo })) })),
+  cards: listOf(record<CardView>({ address, at: orNull(isSpot), isGone: yesOrNo, awaits: listOf(isAwaited), offers: yesOrNo, wish: orMissing(record<WishView>({ stage: text, forMs: count, isKnown: yesOrNo })), moved: orMissing(word('after-its-agents', 'by-its-agent')), isSaid: orMissing(yesOrNo), spent: orMissing(listOf(record<SpentView>({ stage: text, ms: count, times: count, waited: listOf(record<Waited>({ who: text, ms: count })) }))), closed: orNull(record<ClosedView>({ name: text, agent: text, note: orNull(text), forMs: count, lastMs: orMissing(count), isLost: yesOrNo, begins: orMissing(text) })) })),
   canUndo: yesOrNo,
   step: orMissing(record<StepView>({ number: count, at: isSpot, command: text, id: count, agoMs: count })),
 });
@@ -149,6 +151,13 @@ function cardView(lanes: readonly Lane[], { stands, closed, ...card }: Wanted, n
 /** Where it was before is still there. */
 const canGoBack = (lanes: readonly Lane[], from: Standing | null): boolean => from !== null && (from.at === null || findSpot(lanes, from.at) !== null);
 
+/** As much of the words as anybody reads on a card. */
+const MOST_OF_THE_WORDS = 300;
+function closedView(desk: Desk, card: ClosedCard, now: number): ClosedView {
+  const { name, agent, note = null, closedAt, lastAt, isLost = false, later } = card;
+  return { name, agent, note, forMs: Math.max(0, now - closedAt), ...(lastAt === undefined ? {} : { lastMs: Math.max(0, now - lastAt) }), isLost, ...(later === undefined ? {} : { begins: firstWordsOf(desk, card).slice(0, MOST_OF_THE_WORDS) }) };
+}
+
 function stepView(last: Step | undefined, now: number): Pick<BoardLetter, 'step'> {
   if (last?.kind !== 'card' || last.told === undefined || last.own.after.at === null) return {};
   const { own: { number, after: { at } }, told: { command, at: id } } = last;
@@ -159,7 +168,7 @@ function stepView(last: Step | undefined, now: number): Pick<BoardLetter, 'step'
 export function boardLetter(desk: Desk, now: number): BoardLetter {
   const { lanes, closed, steps } = boardOf(desk);
   const all = new Map<number, Wanted>([
-    ...closed.map(({ address: { machine, number }, name, agent, note = null, closedAt, lastAt, stands, isLost = false }) => [number, { address: { machine, number }, stands, closed: { name, agent, note, forMs: Math.max(0, now - closedAt), ...(lastAt === undefined ? {} : { lastMs: Math.max(0, now - lastAt) }), isLost } }] as const),
+    ...closed.map((card) => [card.address.number, { address: card.address, stands: card.stands, closed: closedView(desk, card, now) }] as const),
     ...desk.terminals.map(({ address: where, stands = { at: null }, movedFrom = null, hasFollowed = false }) => [where.number, { address: where, stands, ...(canGoBack(lanes, movedFrom) ? { moved: hasFollowed ? 'after-its-agents' as const : 'by-its-agent' as const } : {}), closed: null }] as const),
   ]);
   const cards = inOrder(desk).flatMap((number) => { const card = all.get(number); return card === undefined ? [] : [cardView(lanes, card, now)]; });

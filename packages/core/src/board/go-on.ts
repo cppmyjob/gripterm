@@ -18,17 +18,20 @@ function renumbered(step: Step, was: number, is: number): Step {
   switch (one.kind) {
     case 'card': return { ...one, below: one.below.map(now), closed: one.own.number === is ? null : one.closed };
     case 'closing': return { ...one, numbers: one.numbers.map(now) };
-    case 'drop-done': return one;
+    case 'drop-done':
+    case 'put-down': return one;
     case 'workflow': return { ...one, off: one.off.map((off) => ({ ...off, below: off.below.map(now) })) };
   }
 }
 
 /** This terminal has the card of the closed one from now on: it stands where that stood, or where it was opened, and waits for the same ones. */
-function takenOver(desk: Desk, card: ClosedCard, { address }: Terminal, stands = card.stands): Desk {
+export function takenOver(desk: Desk, card: ClosedCard, { address }: Terminal, stands = card.stands): Desk {
   const [was, is] = [card.address.number, address.number];
   const order = inOrder(desk).filter((number) => number !== is).map((number) => (number === was ? is : number));
   const after = withoutClosed(change(desk, address, { stands }), was);
-  return withBoard(after, { order, steps: boardOf(after).steps.map((step) => renumbered(step, was, is)) });
+  // Nobody takes back that it was put down for later when somebody has begun with it.
+  const steps = boardOf(after).steps.filter((step) => step.kind !== 'put-down' || step.after.address.number !== was);
+  return withBoard(after, { order, steps: steps.map((step) => renumbered(step, was, is)) });
 }
 
 /** As it was closed: with its name, its model and what the person has noted. In a fresh conversation somebody has said something too, before that one. */

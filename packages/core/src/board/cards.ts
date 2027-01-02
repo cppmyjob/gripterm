@@ -146,10 +146,10 @@ export function behind(desk: Desk, number: number): readonly number[] {
 /** Nobody has put it anywhere, and nobody is waited for there. */
 export const standsNowhere = ({ stands }: Pick<Terminal, 'stands'>): boolean => stands === undefined || (stands.at === null && stands.awaits === undefined);
 
-/** It is no part of another one, or the person has said themselves where it stands, and somebody has said something there: then there is something to go on with. */
+/** It is no part of another one, or the person has said themselves where it stands, and somebody has said something there: then there is something to go on with. What was on the board before its terminal stays there. */
 function leavesCard(desk: Desk, terminal: Terminal): boolean {
-  const { stands, isSilent = false } = terminal;
-  return !standsNowhere(terminal) && !isSilent && stands?.isLent === undefined && !isUnder(desk.terminals, terminal);
+  const { stands, isSilent = false, wasTask = false } = terminal;
+  return stands?.isLent === undefined && !isUnder(desk.terminals, terminal) && (wasTask || (!standsNowhere(terminal) && !isSilent));
 }
 
 const asClosed = ({ address, name, written, agent, folder, conversation, works, note, stands = NOWHERE }: Terminal, closedAt: number): ClosedCard => ({ address, name, written, agent, folder, conversation, works, note, stands: withoutWish(stands), closedAt });

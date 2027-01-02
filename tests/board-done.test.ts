@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { hears } from './hearing.ts';
 import { PATIENT, SOON } from './patience.ts';
 import { type Agents, CODEX, answerFor, handsOf, realAgents } from './real-agents.ts';
 import { BoardHands, leaveOnDisk } from './the-board.ts';
@@ -9,7 +10,7 @@ import { OpenedWindow } from './window.ts';
 
 vi.setConfig(PATIENT);
 
-/** From the last stage into the list of what is done, and out of it the next day. */
+/** From the last stage into the list of what is done and out of it the next day; and work that waits on the board until somebody begins with it. */
 const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'gripterm-done-')));
 const at = (way: string): string => path.join(root, way);
 let agents: Agents;
@@ -72,4 +73,31 @@ it('the next day it is still there. Opened again its card is where it was, and t
   await expect.poll(async () => await window.screen(), SOON).toContain(answerFor('cart'));
   await page.keyboard.press('Alt+a');
   await expect.poll(async () => [await board.cells(), await count()], SOON).toStrictEqual([['shop/pr: 3', 'shop/demo: 2*'], []]);
+});
+
+it('a piece of work for later lies on the board without a terminal, also the day after. Then its agent begins with what its stage has for it', async () => {
+  const { page } = window;
+  const later = async (): Promise<readonly string[]> => (await page.locator('g-card.later').allInnerTexts()).map((words) => words.replaceAll(/\s+/gu, ' '));
+  const plan = JSON.parse(readFileSync(at('data/workflows/shop.json'), 'utf8')) as { stages: { name: string; say?: string }[] };
+  plan.stages[0] = { name: 'Plan', say: 'order:answer for:{name} message:7' };
+  writeFileSync(at('data/workflows/shop.json'), JSON.stringify(plan));
+  await expect.poll(async () => await page.locator('g-lane [data-stage="plan"] .box').first().getAttribute('title'), SOON).toContain('order:answer');
+  await page.locator('g-lane [aria-label="New terminal at Plan"]').click();
+  await page.locator('g-new-terminal label', { hasText: 'Codex' }).click();
+  await page.locator('g-new-terminal [name=name]').fill('coupons');
+  await expect.poll(async () => await page.locator('g-new-terminal textarea').inputValue(), SOON).toBe('order:answer for:coupons message:7');
+  await page.locator('g-new-terminal button', { hasText: 'Put it on the board for later' }).click();
+  await expect.poll(later, SOON).toStrictEqual(['coupons Cx for later Start Move order:answer for:coupons message:7']);
+  expect(await window.names()).toStrictEqual(['the cart']);
+  await window.close();
+  await window.end();
+  await open();
+  await expect.poll(async () => await window.page.locator('g-card.later').count(), SOON).toBe(1);
+  const from = agents.heard().length;
+  await window.page.locator('g-card.later button', { hasText: 'Start' }).click();
+  await isInFront('coupons');
+  await hears({ agents, window, name: 'coupons' }, 'for:coupons message:7', from);
+  await expect.poll(async () => await window.screen(), SOON).toContain(answerFor('coupons'));
+  await window.page.keyboard.press('Alt+a');
+  await expect.poll(async () => await board.cells(), SOON).toStrictEqual(['shop/plan: 5', 'shop/pr: 3', 'shop/demo: 2*']);
 });

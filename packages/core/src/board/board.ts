@@ -90,7 +90,7 @@ export interface Standing {
   readonly trail?: Trail;
 }
 
-/** What stays of a terminal that was closed. */
+/** What stays of a terminal that was closed; or, with `later`, a piece of work that nobody has begun yet. */
 export interface ClosedCard {
   readonly address: Address;
   readonly name: string;
@@ -106,6 +106,8 @@ export interface ClosedCard {
   readonly lastAt?: number | undefined;
   /** Its agent does not have the conversation any more. That is known only since the person has wanted to go on with it, and is written down nowhere. */
   readonly isLost?: true;
+  /** There was no terminal yet, and everything is known for one. `words` are the own ones of the person for its agent; without them it is to hear what the stage has for it where the card stands then. Left out for what was a terminal. */
+  readonly later?: { readonly words?: string | undefined } | undefined;
 }
 
 /** So long a piece of work was at one stage altogether, by the name that had when it was done. */
@@ -153,6 +155,8 @@ export type Step =
   | { readonly kind: 'card'; readonly name: string; readonly own: Went; readonly closed: ClosedCard | null; readonly below: readonly number[]; readonly went: readonly Went[]; readonly told?: Told }
   /** With a workflow: it is another one, it has come, or it has gone from the board. `off` are the cards of closed terminals that have gone with it. */
   | { readonly kind: 'workflow'; readonly id: string; readonly before: Lane | null; readonly after: Lane | null; readonly went: readonly Went[]; readonly off: readonly Off[] }
+  /** They have put a piece of work on the board for later, or have written anew what it begins with. */
+  | { readonly kind: 'put-down'; readonly before: ClosedCard | null; readonly after: ClosedCard; readonly went: readonly Went[] }
   /** They have taken it out of the list of what is done. */
   | { readonly kind: 'drop-done'; readonly entry: Done; readonly went: readonly Went[] }
   /** The terminals they have closed with one press. */

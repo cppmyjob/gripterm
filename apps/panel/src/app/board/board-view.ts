@@ -8,6 +8,7 @@ import { Board } from './board';
 import { Bringing } from './bringing';
 import { ByKeys } from './by-keys';
 import { CardView } from './card';
+import { isOnlyClosed } from './cards';
 import { inCounts } from './columns';
 import { Carry } from './carry';
 import { CarryRow } from './carry-row';
@@ -97,7 +98,7 @@ export class BoardView {
   protected readonly loose = computed(() => this.board.cards().filter(({ at }) => at === null));
   protected readonly counts = computed(() => `${many(this._desk.terminals().length, 'terminal')}, ${many(this.board.lanes().length, 'workflow')}`);
   /** A card would go into no workflow that is let go now. A closed one cannot. */
-  protected readonly isHot = computed(() => this.carry.target()?.at === null && this.carry.ghost()?.card.closed === null);
+  protected readonly isHot = computed(() => { const ghost = this.carry.ghost(); return this.carry.target()?.at === null && ghost !== null && !isOnlyClosed(ghost.card); });
   protected readonly hint = computed(() => (this.loose().length > 0 && this.board.lanes().some(({ workflow }) => workflow !== null) ? 'Drag one to a stage' : ''));
 
   /** "PM 2, QA": whom the person waits for. */
