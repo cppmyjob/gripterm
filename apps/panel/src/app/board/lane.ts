@@ -10,6 +10,7 @@ import { CardView } from './card';
 import { type Card, type Part, allOf, isAt, nameOf } from './cards';
 import { OTHER, OTHER_NAME, columnFor, holderOf, inCounts, othersIn } from './columns';
 import { Carry } from './carry';
+import { CarryRow } from './carry-row';
 import { EditedLane } from './edited-lane';
 import { Flows, calledAs } from './flows';
 import { Menu } from './menu';
@@ -43,7 +44,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
   imports: [CardView, EditedLane, PartLine],
   template: `
     @if (isChanged()) { <g-edited-lane [lane]="lane()" /> } @else {
-    <header>
+    <header [class.goes]="canGo()" (pointerdown)="lift($event)">
       <button type="button" class="fold" [attr.aria-expanded]="!isFolded()" [attr.aria-label]="(isFolded() ? 'Unfold ' : 'Fold ') + name()" (click)="board.fold(lane().id)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg></button>
       <h3>{{ name() }}</h3>
       <p>{{ counts() }}</p>
@@ -92,7 +93,7 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
     }
   `,
   styleUrl: './lane.css',
-  host: { role: 'region', '[attr.aria-label]': 'name()', '[attr.data-lane]': 'lane().id' },
+  host: { role: 'region', '[attr.aria-label]': 'name()', '[attr.data-lane]': 'lane().id', '[class.small]': 'rows.ghost()?.kind === "lane"', '[class.lifted]': 'rows.ghost()?.kind === "lane" && rows.ghost()?.id === lane().id' },
 })
 export class Lane {
   public readonly lane = input.required<LaneView>();
@@ -102,6 +103,8 @@ export class Lane {
   protected readonly moves = inject(Moves);
   protected readonly flows = inject(Flows);
   protected readonly trails = inject(Trails);
+  /** As long as one of the workflows is carried all of them are only as high as their names. */
+  protected readonly rows = inject(CarryRow);
   protected readonly isFirst = isFirst;
   protected readonly usualAt = usualAt;
   protected readonly backsOf = backsOf;
@@ -114,6 +117,8 @@ export class Lane {
   protected readonly canChange = computed(() => this.lane().workflow !== null && this.lane().wrong === null);
   protected readonly isChanged = computed(() => this.canChange() && this.board.changing() === this.lane().id);
   protected readonly isFolded = computed(() => this.board.folded().has(this.lane().id));
+  /** There is another place for it. */
+  protected readonly canGo = computed(() => this.board.lanes().length > 1);
   protected readonly cards = computed(() => this.board.cards().filter(({ at }) => at?.workflow === this.lane().id));
   /** Those who have a column beside that of the person. */
   protected readonly others = computed(() => { const { workflow } = this.lane(); return workflow === null ? [] : othersIn(workflow, this.cards()); });
@@ -187,6 +192,13 @@ export class Lane {
 
   protected toldOf({ name, say, optional, askMe }: WorkflowView['stages'][number]): string {
     return `${name}${say === '' ? '' : `: ${say}`}${optional ? '. It may be skipped' : ''}${askMe ? '. No agent goes on from here without you' : ''}`;
+  }
+
+  /** By the line with its name, and not by what can be pressed there. */
+  protected lift(event: PointerEvent): void {
+    const board = this._host.closest<HTMLElement>('.rolls');
+    if (board === null || !this.canGo() || (event.target instanceof Element && event.target.closest('button') !== null)) return;
+    this.rows.begin(event, { kind: 'lane', id: this.lane().id, name: this.name(), all: () => [...board.querySelectorAll<HTMLElement>('g-lane')], idOf: ({ dataset }) => dataset.lane ?? '', goes: (before) => { this.board.put(this.lane().id, before); } }, board);
   }
 
   /** The usual form, and the stage with its words stand there already. */

@@ -1,10 +1,6 @@
+import type { Point } from '../look/hand';
 import type { Spot } from '@gripterm/core';
 
-/** On the screen, as the mouse has it. */
-export interface Point {
-  readonly x: number;
-  readonly y: number;
-}
 type Box = Pick<DOMRect, 'height' | 'left' | 'top' | 'width'>;
 
 /** Where a card would go that is let go now. */

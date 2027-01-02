@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, inject, input, signal } from '@angular/core';
-import { type WorkflowChange, isSameName } from '@gripterm/core';
+import { type WorkflowChange, isSameName, reordered } from '@gripterm/core';
 import type { LaneView, WorkflowView } from '@gripterm/protocol';
 import { isFirst } from '../terminals/presses';
 import { Board } from './board';
+import { CarryRow } from './carry-row';
 import { Field, type Written } from './field';
 import { Flows, calledAs } from './flows';
 import { nth } from './trails';
@@ -16,6 +17,9 @@ const NEW_STAGE = 'New stage';
 /** From which time on somebody can be marked who comes to a stage again. */
 const OFTEN = { least: 2, most: 6 };
 const TIMES = Array.from({ length: OFTEN.most - OFTEN.least + 1 }, (_, more) => OFTEN.least + more);
+
+/** These have a use of their own, and nobody carries the row by them. */
+const HAS_A_USE = 'button, input, label, select, g-field';
 
 const NAMES = new Intl.ListFormat('en');
 
@@ -50,7 +54,7 @@ function freeName(names: readonly string[], all: readonly string[]): string {
         <button type="button" class="join" title="Somebody else takes part: a tester, DevOps…" (click)="isFirst($event) && join()">+ Person</button>
       </div>
       @for (stage of flow().stages; track stage.id; let place = $index) {
-        <div class="step" [attr.data-row]="stage.id" [style.grid-row]="place + 2">
+        <div class="step" [attr.data-row]="stage.id" [class.lifted]="rows.ghost()?.kind === 'stage' && rows.ghost()?.id === stage.id" [style.grid-row]="place + 2" (pointerdown)="lift($event, stage)">
           <div class="stage" [class.optional]="stage.optional" [class.asks-first]="stage.askMe" [class.last]="$last">
             <div class="box">
               <span class="num">{{ place + 1 }}</span>
@@ -94,6 +98,7 @@ function freeName(names: readonly string[], all: readonly string[]): string {
 export class EditedLane {
   public readonly lane = input.required<LaneView>();
 
+  protected readonly rows = inject(CarryRow);
   protected readonly isFirst = isFirst;
   protected readonly nth = nth;
   protected readonly backsOf = backsOf;
@@ -174,8 +179,15 @@ export class EditedLane {
   /** The button goes along with its row, and the keyboard with it. */
   protected async shift(stage: string, by: -1 | 1): Promise<void> {
     const ids = this.flow().stages.map(({ id }) => id);
-    await this.does({ what: 'move-stage', stage, before: ids[ids.indexOf(stage) + (by === 1 ? 2 : -1)] ?? null });
+    await this._move(stage, ids[ids.indexOf(stage) + (by === 1 ? 2 : -1)] ?? null);
     this._shifted.set({ stage, by });
+  }
+
+  /** By its number or by an empty place of its row. In the fields somebody writes and marks a text. */
+  protected lift(event: PointerEvent, { id, name }: StageView): void {
+    const board = this._host.closest<HTMLElement>('.rolls');
+    if (board === null || this.flow().stages.length < 2 || (event.target instanceof Element && event.target.closest(HAS_A_USE) !== null)) return;
+    this.rows.begin(event, { kind: 'stage', id, name, all: () => [...this._host.querySelectorAll<HTMLElement>('.step')], idOf: ({ dataset }) => dataset.row ?? '', goes: (before) => { void this._move(id, before); } }, board);
   }
 
   protected askToDrop(stage: StageView): void {
@@ -200,5 +212,13 @@ export class EditedLane {
   /** Also one that only the file can have. */
   protected timesFor({ tooOften }: StageView): readonly number[] {
     return tooOften === null || TIMES.includes(tooOften) ? TIMES : [...TIMES, tooOften];
+  }
+
+  /** Before that one, or behind all others. Whoever went back to a stage that comes after it now goes back nowhere, and that is said. */
+  private async _move(stage: string, before: string | null): Promise<void> {
+    const { stages } = this.flow();
+    const nameOf = (id: string | null): string => `\u201C${stages.find((one) => one.id === id)?.name}\u201D`;
+    const lost = reordered(stages, stage, before).flatMap(({ id, backTo }) => { const was = stages.find((one) => one.id === id)?.backTo ?? null; return was === backTo ? [] : [`${nameOf(id)} does not go back to ${nameOf(was)} any more: that comes after it now`]; });
+    await this.does({ what: 'move-stage', stage, before }, lost.length === 0 ? null : lost.join('. '));
   }
 }

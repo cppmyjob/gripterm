@@ -1,5 +1,7 @@
 /* It stands in its lane, which has the ground and the space around it already. */
 :host { margin: 0; padding: 0; background: none; }
+/* Another workflow is carried. What is begun here stays as it is. */
+:host-context(.small) > :not(header) { display: none; }
 header { flex-wrap: wrap; padding-left: 14px; }
 header p { flex: 1 1 170px; }
 header .main { margin-left: auto; }
@@ -19,9 +21,9 @@ input[type=checkbox] { flex: none; width: 15px; height: 15px; margin: 0; accent-
 .stage:not(.last)::after { display: none; }
 .box { position: relative; container-type: normal; align-items: center; gap: 4px; overflow: visible; padding: 3px 3px 3px 9px; }
 .box g-field { flex: 1; }
-.shift { flex: none; width: 22px; min-height: 24px; padding: 0; background: none; color: var(--idle); }
+.shift { flex: none; width: 24px; min-height: 26px; padding: 0; background: var(--veil-thin); color: var(--ink); font-size: 15px; font-weight: 600; }
 .shift:hover:not(:disabled) { background: var(--pick); }
-.shift:disabled { color: var(--edge); }
+.shift:disabled { background: none; color: var(--edge); }
 .between { position: absolute; z-index: 2; top: calc(100% - 7px); left: 14px; width: 21px; min-height: 21px; padding: 0; border-radius: 50%; font-size: 14px; line-height: 1; opacity: .75; }
 .between:is(:hover, :focus-visible) { opacity: 1; }
 .plus { min-height: 26px; margin: 2px 0 0 14px; padding: 0 9px; border: 1px dashed var(--edge); background: none; color: var(--dim); font-size: 12.5px; font-weight: 400; }
@@ -38,6 +40,11 @@ select { height: 26px; max-width: 190px; padding: 0 4px; border: 1px solid var(-
 .with { display: flex; align-items: flex-start; gap: 5px; }
 .with input[type=checkbox] { margin-top: 5px; }
 .with g-field { flex: 1; }
+
+/* A stage is carried by its number, or by an empty place of its row. */
+.step { cursor: grab; }
+.step :is(button, input, label, select, g-field) { cursor: auto; }
+.step.lifted { opacity: .4; }
 
 /* Too narrow for columns: each stage has its words and its people below it. */
 .table.stacked { grid-template-rows: auto repeat(var(--stages), auto); }

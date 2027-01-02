@@ -5,7 +5,7 @@ export { beginningOf, questionIn, whatRuns } from './agent/last-words';
 export { type Awaited, type Board, type ClosedCard, type Lane, NO_BOARD, type Spot, type Standing, type Stays, type Waited, type Trail, type Wish, findSpot, laneOf } from './board/board';
 export { NOT_YET } from './board/by-agents';
 export { boardOf, inOrder, isSameSpot, withLanes } from './board/cards';
-export { type StageNow, type WorkflowChange, edited } from './board/edit';
+export { type StageNow, type WorkflowChange, edited, reordered } from './board/edit';
 export type { Wrong } from './board/json';
 export { inFolderOrder } from './board/lanes';
 export { isAtWork, waitsForIts } from './board/parts';

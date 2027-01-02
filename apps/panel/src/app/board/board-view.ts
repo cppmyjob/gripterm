@@ -10,6 +10,7 @@ import { ByKeys } from './by-keys';
 import { CardView } from './card';
 import { inCounts } from './columns';
 import { Carry } from './carry';
+import { CarryRow } from './carry-row';
 import { Flows } from './flows';
 import { glides } from './glide';
 import { Lane } from './lane';
@@ -39,6 +40,8 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
       </section>
     </div>
     @if (shown(); as lane) { <g-workflow-file [lane]="lane" /> }
+    @if (rows.gap(); as gap) { <i class="gap row" [style.left.px]="gap.left / scale()" [style.top.px]="gap.top / scale()" [style.width.px]="gap.width / scale()"></i> }
+    @if (rows.ghost(); as ghost) { <b class="held" aria-hidden="true" [style.left.px]="ghost.at.x / scale()" [style.top.px]="ghost.at.y / scale()">{{ ghost.name }}</b> }
     @if (carry.target()?.gap; as gap) { <i class="gap" [style.left.px]="gap.left / scale()" [style.top.px]="gap.top / scale()" [style.width.px]="gap.width / scale()" [style.height.px]="gap.height / scale()"></i> }
     @if (carry.ghost(); as ghost) { <g-card class="ghost" aria-hidden="true" [card]="ghost.card" [style.left.px]="ghost.left / scale()" [style.top.px]="ghost.top / scale()" [style.width.px]="ghost.width / scale()" /> }
     <g-note />
@@ -62,7 +65,10 @@ const many = (count: number, one: string): string => `${count} ${one}${count ===
     .nobody { grid-column: 1 / -1; padding: 6px 0; color: var(--dim); font-size: 13px; }
     .gap { position: fixed; z-index: 1; border-radius: 2px; background: var(--ink); pointer-events: none; }
     .ghost { position: fixed; z-index: 2; margin: 0; cursor: grabbing; pointer-events: none; rotate: 1.5deg; box-shadow: 0 16px 34px var(--shade-carried); }
-    :host(:has(.ghost)) { cursor: grabbing; }
+    .row { height: 3px; }
+    /* A workflow or a stage: its name beside the mouse. */
+    .held { position: fixed; z-index: 2; max-width: 320px; margin: -15px 0 0 12px; padding: 5px 12px; overflow: hidden; border: 1px solid var(--bar); border-radius: 8px; background: var(--side); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; box-shadow: 0 16px 34px var(--shade-carried); }
+    :host(:has(.ghost, .held)) { cursor: grabbing; }
     g-note { position: absolute; right: 16px; bottom: 14px; max-width: calc(100% - 32px); }
   `,
   host: {
@@ -76,6 +82,7 @@ export class BoardView {
   protected readonly board = inject(Board);
   protected readonly moves = inject(Moves);
   protected readonly carry = inject(Carry);
+  protected readonly rows = inject(CarryRow);
   protected readonly menu = inject(Menu);
   protected readonly keys = inject(ByKeys);
   protected readonly bringing = inject(Bringing);
@@ -118,6 +125,7 @@ export class BoardView {
     // Whatever was begun there has come to an end when they are somewhere else.
     inject(DestroyRef).onDestroy(() => {
       this.carry.drop();
+      this.rows.drop();
       this.keys.letGo();
       this.menu.asked.set(null);
       this.moves.asking.set(null);

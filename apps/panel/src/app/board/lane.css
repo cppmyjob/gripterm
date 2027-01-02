@@ -1,5 +1,10 @@
 :host { display: block; isolation: isolate; margin-bottom: 12px; padding: 6px 12px 8px 10px; border-radius: 10px; background: var(--side); }
 header { display: flex; align-items: center; gap: 4px 10px; min-height: 34px; }
+/* It is carried by this line, up or down among the others. They are only as high as their names then, and nothing that is begun in them is lost. */
+.goes { cursor: grab; }
+:host(.small) { margin-bottom: 8px; cursor: grabbing; }
+:host(.small) > :not(header, g-edited-lane) { display: none; }
+:host(.lifted) { opacity: .4; }
 h3 { flex: none; max-width: 60%; margin: 0; overflow: hidden; font: 600 15px/1.3 var(--text); text-overflow: ellipsis; white-space: nowrap; }
 header p { flex: 1; margin: 0; color: var(--dim); font-size: 13px; }
 .fold { width: 26px; min-height: 26px; padding: 0; background: none; color: var(--dim); }

@@ -96,6 +96,13 @@ export class Board {
     if (to >= 0 && to < order.length) this._arrange({ order: order.toSpliced(from, 1).toSpliced(to, 0, lane) });
   }
 
+  /** The lane stands above that one, or below all others. */
+  public put(lane: string, before: string | null): void {
+    const others = this.lanes().map(({ id }) => id).filter((id) => id !== lane);
+    const place = before === null ? -1 : others.indexOf(before);
+    this._arrange({ order: others.toSpliced(place === -1 ? others.length : place, 0, lane) });
+  }
+
   /** The lane stands above all others. */
   public lead(lane: string): void {
     this._arrange({ order: [lane, ...this.lanes().map(({ id }) => id).filter((id) => id !== lane)] });

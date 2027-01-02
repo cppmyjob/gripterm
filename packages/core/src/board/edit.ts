@@ -47,14 +47,18 @@ const withStage = (workflow: Workflow, id: string, difference: (stage: Stage) =>
 const fresh = (name: string): Stage => ({ id: '', name, say: '', optional: false, backTo: null, tooOften: null, askMe: false, with: {}, more: {} });
 
 /** Before that one, or at the end when it is not there. */
-function inserted(stages: readonly Stage[], stage: Stage, before: string | null): readonly Stage[] {
+function inserted<One extends Pick<Stage, 'id'>>(stages: readonly One[], stage: One, before: string | null): readonly One[] {
   const place = stages.findIndex(({ id }) => id === before);
   return stages.toSpliced(place === -1 ? stages.length : place, 0, stage);
 }
 
-function movedStage(workflow: Workflow, { stage: id, before }: Of<'move-stage'>): Workflow {
-  const stage = workflow.stages.find((one) => one.id === id);
-  return stage === undefined || before === id ? workflow : { ...workflow, stages: inserted(workflow.stages.filter((one) => one !== stage), stage, before) };
+/** The stages in another order: this one goes before that one, or to the end. Whoever has gone back to a stage that comes behind it now goes back to none. */
+export function reordered<One extends Pick<Stage, 'backTo' | 'id'>>(stages: readonly One[], id: string, before: string | null): readonly One[] {
+  const stage = stages.find((one) => one.id === id);
+  if (stage === undefined || before === id) return stages;
+  const all = inserted(stages.filter((one) => one !== stage), stage, before);
+  const goesBack = (among: readonly One[], { id: own, backTo }: One): boolean => among.findIndex((other) => other.id === backTo) < among.findIndex((other) => other.id === own);
+  return all.map((one) => (one.backTo !== null && goesBack(stages, one) && !goesBack(all, one) ? { ...one, backTo: null } : one));
 }
 
 /** Nothing goes back to it any more. */
@@ -81,7 +85,7 @@ function changed(workflow: Workflow, change: WorkflowChange): Workflow {
     case 'agents-move': return { ...workflow, agentsMove: change.isOn };
     case 'add-stage': return { ...workflow, stages: inserted(workflow.stages, fresh(change.name), change.before) };
     case 'stage': return withStage(workflow, change.stage, () => onlyKnown(change.now));
-    case 'move-stage': return movedStage(workflow, change);
+    case 'move-stage': return { ...workflow, stages: reordered(workflow.stages, change.stage, change.before) };
     case 'drop-stage': return withoutStage(workflow, change.stage);
   }
 }
