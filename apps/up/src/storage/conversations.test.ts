@@ -82,7 +82,9 @@ describe('what is remembered of a conversation', () => {
     writeFileSync(inTheWay, 'not a folder');
     const all = open();
     all.keep(LEFT);
-    vi.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(55_000);
+    expect(complaints).toStrictEqual([]);
+    vi.advanceTimersByTime(60_000);
     expect(complaints).toStrictEqual([expect.stringContaining('What was noted about a conversation could not be written: ')]);
     expect(all.notesOf('first')(WHOLE)).toBe('waits for Ben');
     expect([noteOf(), complaints.at(-1)]).toStrictEqual([null, expect.stringContaining('What was noted about a conversation could not be read: ')]);
@@ -95,7 +97,14 @@ describe('what is remembered of a conversation', () => {
     all.keep({ ...LEFT, note: 'done' });
     rmSync(inTheWay);
     all.end();
-    expect([noteOf(), vi.getTimerCount()]).toStrictEqual(['done', 0]);
+    complaints = [];
+    expect([noteOf(), vi.getTimerCount(), complaints]).toStrictEqual(['done', 0, []]);
+    // What cannot be written then is said at once.
+    rmSync(inTheWay, { recursive: true });
+    writeFileSync(inTheWay, 'not a folder');
+    all.keep(LEFT);
+    all.end();
+    expect(complaints).toStrictEqual([expect.stringContaining('What was noted about a conversation could not be written: ')]);
     vi.useRealTimers();
   });
 });

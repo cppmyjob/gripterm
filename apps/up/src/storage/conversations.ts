@@ -29,8 +29,9 @@ const WHICH: ReadonlySet<string> = new Set(['agent', 'conversation', 'name', 'fo
 const stemOf = (conversation: string): string => encodeURIComponent(conversation).replaceAll('.', '%2E').replaceAll('*', '%2A');
 const IS_ONE = /^([^.]+)\.json$/u;
 
-/** Somebody may hold the file for a moment. */
+/** Somebody may hold the file for a moment, and the person need not hear of that. */
 const AGAIN_AFTER_MS = 5000;
+const COMPLAINS_AFTER_MS = 60_000;
 
 /** Remembers what was noted about conversations: each in a small file of its own, and as many as there are. */
 export class Conversations {
@@ -39,6 +40,8 @@ export class Conversations {
   /** What the disk has refused. It is tried again, and counts more than what lies there. */
   private readonly _late = new Map<string, Memory>();
   private _again: ReturnType<typeof setTimeout> | undefined;
+  /** Since when there is something that it has refused. */
+  private _lateSince: number | null = null;
   private _isSaid = false;
 
   constructor(folder: string, complain: (words: string) => void) {
@@ -63,24 +66,32 @@ export class Conversations {
 
   /** Nobody tries again after this. */
   public end(): void {
-    this._writeAll();
+    this._writeAll(true);
     clearTimeout(this._again);
   }
 
   /** A disk that refuses must not cost the terminal, and it is asked again. */
-  private _writeAll(): void {
+  private _writeAll(isLast = false): void {
     clearTimeout(this._again);
+    let why: unknown = null;
     for (const [key, memory] of this._late) {
       try {
         this._write(memory);
         this._late.delete(key);
-        this._isSaid = false;
       } catch (error) {
-        if (!this._isSaid) this._complain(`What was noted about a conversation could not be written: ${String(error)}`);
-        this._isSaid = true;
+        why = error;
       }
     }
-    if (this._late.size > 0) this._again = setTimeout(() => { this._writeAll(); }, AGAIN_AFTER_MS);
+    if (why === null) [this._lateSince, this._isSaid] = [null, false];
+    else this._waits(why, isLast);
+  }
+
+  private _waits(why: unknown, isLast: boolean): void {
+    this._lateSince ??= Date.now();
+    const isLong = isLast || Date.now() - this._lateSince >= COMPLAINS_AFTER_MS;
+    if (isLong && !this._isSaid) this._complain(`What was noted about a conversation could not be written: ${String(why)}`);
+    this._isSaid ||= isLong;
+    this._again = setTimeout(() => { this._writeAll(); }, AGAIN_AFTER_MS);
   }
 
   private _write({ note, ...which }: Memory): void {

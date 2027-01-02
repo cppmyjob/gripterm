@@ -229,6 +229,8 @@ export type ProgramLetter =
   | ThemesLetter
   /** All last words that stand in the list now. Not with the desk, so that somebody can be shown the one without the other. */
   | { readonly kind: 'words'; readonly words: readonly WordsView[] }
+  /** What the program keeps could not be read or written, and the person has to know. */
+  | { readonly kind: 'trouble'; readonly words: string }
   /** There is something new about the files of this terminal. Whoever wants to know asks. */
   | { readonly kind: 'stirred'; readonly terminal: Address }
   | { readonly kind: 'screen'; readonly terminal: Address; readonly part: ScreenPart };
@@ -309,6 +311,7 @@ const programLetter: Check<ProgramLetter> = oneOf<ProgramLetter>(
   isRemarksLetter,
   isThemesLetter,
   record<Extract<ProgramLetter, { kind: 'words' }>>({ kind: word('words'), words: listOf(record<WordsView>({ terminal: address, words: text })) }),
+  record<Extract<ProgramLetter, { kind: 'trouble' }>>({ kind: word('trouble'), words: text }),
   record<Extract<ProgramLetter, { kind: 'stirred' }>>({ kind: word('stirred'), terminal: address }),
   record<Extract<ProgramLetter, { kind: 'screen' }>>({ kind: word('screen'), terminal: address, part }),
 );

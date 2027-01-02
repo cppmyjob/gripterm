@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import type { shape } from '@gripterm/protocol';
+import { Memo } from './memo';
 import { patiently, readKept, unreadable, writeWhole } from './whole-file';
 
 /** Windows does not tell large letters from small ones in a path. */
@@ -16,7 +17,7 @@ interface How<Thing> {
   readonly folder: string;
   readonly isOne: shape.Check<Thing>;
   readonly complain: (words: string) => void;
-  /** What is said of one that nobody can read, and when the disk does not take one. */
+  /** What it is called when nobody can read one, and when the disk does not take one. */
   readonly words: { readonly unread: string; readonly unwritten: string };
 }
 
@@ -30,7 +31,8 @@ export class ByFile<Thing extends { readonly path: string }> {
   private readonly _all: Map<string, Thing>;
   /** Those that nobody could open. They are on the disk still, and nobody knows what they are about. */
   private readonly _closed = new Set<string>();
-  private _isSaid = false;
+  /** Each is tried again by itself: somebody else may hold the file of one for a while. */
+  private readonly _memos = new Map<string, Memo<Thing | null>>();
 
   constructor(how: How<Thing>) {
     this._how = how;
@@ -48,15 +50,20 @@ export class ByFile<Thing extends { readonly path: string }> {
   public keep(thing: Thing): void {
     const key = keyOf(thing.path);
     this._all.set(key, thing);
-    this._onDisk(() => {
-      if (this._closed.has(nameOf(key))) this._putAside(nameOf(key));
-      writeWhole(path.join(this._how.folder, nameOf(key)), JSON.stringify(thing), { atOnce: true });
-    });
+    this._memoOf(key).write(thing);
   }
 
   public forget(file: string): void {
     const key = keyOf(file);
-    if (this._all.delete(key)) this._onDisk(() => { rmSync(path.join(this._how.folder, nameOf(key)), { force: true }); });
+    if (this._all.delete(key)) this._memoOf(key).write(null);
+  }
+
+  /** Nobody tries again after this. */
+  public end(): void {
+    for (const [key, memo] of this._memos) {
+      if (memo.isLate) memo.write(this._all.get(key) ?? null);
+      memo.end();
+    }
   }
 
   private _read(): readonly Thing[] {
@@ -91,15 +98,18 @@ export class ByFile<Thing extends { readonly path: string }> {
     this._closed.delete(name);
   }
 
-  /** A disk that refuses must not cost more than what is on it. */
-  private _onDisk(change: () => void): void {
+  private _memoOf(key: string): Memo<Thing | null> {
     const { complain, words } = this._how;
-    try {
-      change();
-      this._isSaid = false;
-    } catch (error) {
-      if (!this._isSaid) complain(`${words.unwritten} is not on the disk, and would be lost with the program: ${String(error)}`);
-      this._isSaid = true;
-    }
+    const memo = this._memos.get(key) ?? new Memo<Thing | null>(words.unwritten, { write: (thing) => { this._write(nameOf(key), thing); } }, complain);
+    this._memos.set(key, memo);
+    return memo;
+  }
+
+  /** Null when nothing is left of it. */
+  private _write(name: string, thing: Thing | null): void {
+    const file = path.join(this._how.folder, name);
+    if (thing === null) { rmSync(file, { force: true }); return; }
+    if (this._closed.has(name)) this._putAside(name);
+    writeWhole(file, JSON.stringify(thing), { atOnce: true });
   }
 }

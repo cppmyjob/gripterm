@@ -137,6 +137,16 @@ describe('files, asked for by letters', () => {
     expect((await (await openPage()).question({ kind: 'drafts' })).told).toStrictEqual({ kind: 'drafts', drafts: [draft] });
   });
 
+  it('a window says what nobody could read before there was one: the program may have been started without a console', async () => {
+    mkdirSync(path.join(home, 'data', 'remarks'), { recursive: true });
+    writeFileSync(path.join(home, 'data', 'remarks', `${'a'.repeat(32)}.json`), '{ half');
+    void start();
+    const troubles = ({ heard }: Awaited<ReturnType<typeof openPage>>): unknown => heard.filter(({ kind }) => kind === 'trouble');
+    const pages = [await openPage(), await openPage()] as const;
+    await expect.poll(() => pages[1].desk(), SOON).toBeDefined();
+    expect(pages.map(troubles)).toStrictEqual([[{ kind: 'trouble', words: expect.stringMatching(/^The notes about a file could not be read\. It was put aside: /u) as unknown }], []]);
+  });
+
   it('what the person has noted in them is there for every page, and goes when its agent has the message', async () => {
     // It shows only that something long stands in its line.
     const line = ({ rows }: Seen): string => (rows.join('').split('got').length === 2 ? 'all of it' : '');

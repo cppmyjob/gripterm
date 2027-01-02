@@ -64,6 +64,7 @@ const FROM_A_PROGRAM: readonly ProgramLetter[] = [
   { kind: 'settings', settings: { terminalText: 10, rest: 200, files: { open: true, width: 320 }, markdown: 'text', inFront: HOME, list: { width: 640 }, theme: { kind: 'own', id: 'evening' }, font: 'Hack' } },
   { kind: 'browsed', id: 'a6', folder: '/other', refused: null },
   { kind: 'browsed', id: 'a7', folder: null, refused: 'no' },
+  { kind: 'trouble', words: 'The notes about a file could not be read.' },
   { kind: 'stirred', terminal: HOME },
   { kind: 'words', words: [{ terminal: HOME, words: 'Shall I move it?' }] },
   { kind: 'errands', errands: [{ folder: 'C:\\shop', what: 'push', state: 'waits', words: 'Connecting' }, { folder: 'C:\\api', what: 'pull', state: 'asks', words: '' }] },

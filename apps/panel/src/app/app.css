@@ -34,7 +34,7 @@ g-stages { grid-row: 2; }
 g-screen-view { grid-row: 3; margin: 8px 0 8px 12px; overflow: hidden; }
 g-stopped-bar, g-writes-on-bar { grid-row: 4; }
 /* Also over a file that has the whole width. */
-.notice { z-index: 2; grid-area: terminal; align-self: start; margin: var(--below-heads, 54px) 12px 0; padding: 8px 12px; border-left: 3px solid var(--ink); background: var(--field); user-select: text; }
+.notice { z-index: 2; grid-area: terminal; align-self: start; margin: var(--below-heads, 54px) 12px 0; padding: 8px 12px; border-left: 3px solid var(--ink); background: var(--field); overflow-wrap: anywhere; white-space: pre-line; user-select: text; }
 g-files { grid-area: files; isolation: isolate; }
 /* The terminal stays as it is under the file. Another size would make its program draw itself anew. */
 g-files.wide { grid-column: terminal / files; z-index: 1; }

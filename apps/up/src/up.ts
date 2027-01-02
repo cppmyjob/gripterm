@@ -49,7 +49,7 @@ import { here } from './system/here';
 import type { Elsewhere, Folders, Tortoises } from './system/system';
 import { KeptProgram } from './terminals/kept-program';
 import { Place } from './terminals/place';
-import type { Told } from './told';
+import { type Told, Troubles } from './told';
 import { inWords } from './version';
 import { forgetTheAccount } from './window/browser';
 import { type OpenSettings, openSettings } from './window/open-settings';
@@ -181,8 +181,7 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
   const files = new WorkflowFiles(data);
   const desk = withLanes(kept.desk, await files.look());
 
-  const conversations = new Conversations(data, complain);
-  const remarks = new Remarks(data, complain);
+  const [conversations, remarks, drafts] = [new Conversations(data, complain), new Remarks(data, complain), new Drafts(data, complain)];
   const remarksLetter = (): ProgramLetter => ({ kind: 'remarks', files: remarks.all });
   const linesFor = changes(desk);
   const isOther = boardChanges();
@@ -216,14 +215,14 @@ async function openDesk(options: UpOptions, data: string, { journal, complain, t
       door.changed();
     },
   });
-  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts: new Drafts(data, complain), remark: async ({ path: file, remarks: all }) => { remarks.become({ path: file, remarks: all }); tell(remarksLetter()); return await Promise.resolve({}); }, models, themes, flows: files, data }, options, { journal, complain, tell });
+  const { works, reach, answer, errands } = filesAround({ keeper, conversations, drafts, remark: async ({ path: file, remarks: all }) => { remarks.become({ path: file, remarks: all }); tell(remarksLetter()); return await Promise.resolve({}); }, models, themes, flows: files, data }, options, { journal, complain, tell });
   const door: Door = new Door({
     keeper, url: doorAt, version: version.number, agents: () => views.filter(({ found }) => found).map(({ kind }) => kind),
     withWhat: new WithWhat({ agents, env, models }), looksAt: async (wanted) => await reach.allows(wanted), journal: (line) => { journal.write(line); }, brings: (kind) => additions.has(kind),
   });
   const workflows = new Workflows(files, (lanes) => { keeper.lay(lanes); });
   const start = (): void => { workflows.begin(); themes.begin(); keeper.recall(kept.done()); };
-  const end = (): void => { for (const one of [workflows, themes, kept, conversations]) one.end(); };
+  const end = (): void => { for (const one of [workflows, themes, kept, conversations, remarks, drafts]) one.end(); };
   return { keeper, letter, board, running: kept.running, begin: start, also: () => [{ kind: 'errands', errands: errands.now }, remarksLetter()], answer, errands, door, end };
 }
 
@@ -237,13 +236,14 @@ const isInFront = async (stands: Stands, env: UpOptions['env']): Promise<boolean
 export async function up(options: UpOptions): Promise<number> {
   const data = dataFolder(options.env, options.home);
   const journal = new Journal(data);
-  const complain = (words: string): void => { options.say(words); journal.write(words); };
+  const visitors = new Map<string, Visitor>();
+  const tell = (letter: ProgramLetter): void => { for (const visitor of visitors.values()) visitor.send(letter); };
+  const troubles = new Troubles({ say: options.say, journal, tell, isSomebodyThere: () => visitors.size > 0 });
+  const told: Told = { journal, tell, complain: (words) => { troubles.tell(words); } };
   let showItself: (() => Promise<Stands>) | null = null;
   const one = await onlyOne(data, (): Promise<Stands> | undefined => showItself?.(), async (stands) => { if (!await isInFront(stands, options.env)) options.say('Gripterm is open already, or it is being updated.'); });
   if (one === null) return 0;
 
-  const visitors = new Map<string, Visitor>();
-  const told: Told = { journal, complain, tell: (letter) => { for (const visitor of visitors.values()) visitor.send(letter); } };
   const settings = openSettings(data, told);
   const themes = await Themes.open({ data, chosen: settings.theme, choose: settings.chooseTheme, changed: told.tell, toTheBin: async (file) => await here.recycle(file, ownEnvironment(options.env)) });
   const { keeper, letter, board, running, begin, also, answer, errands, door, end: endOfDesk } = await openDesk(options, data, told, { begin: settings.begin, doorAt: () => link.agents, themes });
@@ -255,7 +255,7 @@ export async function up(options: UpOptions): Promise<number> {
       if (visitors.size === 0) window.left();
       journal.write('a page has gone');
     });
-    serve(visitor, { keeper, letter, board }, { settings: { ...settings, chooseTheme: (theme) => { themes.choose(theme); } }, look: () => themes.letter, folders: options.folders, answer, also });
+    serve(visitor, { keeper, letter, board }, { settings: { ...settings, chooseTheme: (theme) => { themes.choose(theme); } }, look: () => themes.letter, folders: options.folders, answer, also: () => [...also(), ...troubles.unheard()] });
     window.connected();
   }, (request, response) => { door.hear(request, response); });
   await link.open();
@@ -267,11 +267,11 @@ export async function up(options: UpOptions): Promise<number> {
       return options.openWindow(`${link.address}/#${key}`, data);
     },
     closed: () => { journal.write('the window is closed'); end(0); },
-    failed: (why) => { complain(why); end(1); },
+    failed: (why) => { told.complain(why); end(1); },
   });
   showItself = async () => await window.comes(visitors.size > 0);
   options.onStop((code, why) => {
-    if (why !== undefined) complain(`Gripterm has to stop: ${why}`);
+    if (why !== undefined) told.complain(`Gripterm has to stop: ${why}`);
     end(code);
   });
   journal.write(`${inWords(options.version)} started, ${keeper.desk.terminals.length} terminals on the list`);
