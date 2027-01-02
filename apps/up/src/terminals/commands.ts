@@ -4,8 +4,8 @@ import { Refusals } from './refusals';
 const EVERY_MS = 50;
 /** A busy computer takes its time until a text has left the line. */
 const LEAVES_WITHIN_MS = 20_000;
-/** The slowest agent has shown after 1.2 s that it works on what was sent. What begins later has begun by itself. */
-const BEGINS_WITHIN_MS = 5000;
+/** So long an agent may take until it works on what has left its line. The slowest has taken 1.2 s, and a busy computer may take many times that. Whatever begins by itself in half a minute has hardly to do with a command of the same name. */
+const BEGINS_WITHIN_MS = 30_000;
 /** An agent that draws may hide its line for a moment. */
 const TWICE = 2;
 const DRAWN_AFTER_MS = 100;

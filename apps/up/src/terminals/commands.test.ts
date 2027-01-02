@@ -115,12 +115,14 @@ describe('a command', () => {
     expect(one.did).toStrictEqual(['unknown: /nothing']);
   });
 
-  it('is not given when nothing begins within five seconds: what begins later has begun by itself', async () => {
-    const one = agent();
-    await types(one, '/clear');
-    await one.wait(5000);
-    one.commands.hear(state('working'));
-    expect(one.did).toStrictEqual([]);
+  it('is given also when its agent is slow to begin. What begins after half a minute has begun by itself', async () => {
+    const [slow, other] = [agent(), agent()];
+    for (const one of [slow, other]) await types(one, '/plan');
+    for (const one of [slow, other]) {
+      await one.wait(20_000);
+      one.commands.hear(state('working'));
+    }
+    expect([slow.did, other.did]).toStrictEqual([['/plan'], []]);
   });
 
   it('may stand at the beginning, however long it takes until the agent is there; and nothing is heard of a program that is gone', async () => {

@@ -36,6 +36,15 @@ describe('the line where one writes to Codex', () => {
     expect(codex.clears).toMatch(/^\u007F{100}$/u);
   });
 
+  it('has the words above it that were sent the last, also as long as they wait for the end of a turn. The list of commands and what stands in the line are none of them', () => {
+    const sent = (cursor: number | null, ...rows: readonly string[]): string | null | undefined => codex.sent?.({ rows, written: rows, cursor });
+    const QUEUED = ['\u2022 Messages to be submitted after next tool call', '  \u21B3 $review-code SHOP-2', ''];
+    expect([
+      sent(4, '\u203A $review-plan  ', '', '\u2022 It is done.', '', '\u203A $rev', '', '  review-code  [Skill] Reads the code'), sent(6, '\u203A order it', '', '\u2022 Working', ...QUEUED, '\u203A', '', FOOT),
+      sent(0, '\u203A Explain this codebase', '', FOOT), sent(null, '\u203A do it', '', '\u203A 1. Yes, proceed (y)'),
+    ]).toStrictEqual(['$review-plan', '$review-code SHOP-2', null, null]);
+  });
+
   it('is not there before the cursor has come to it', () => {
     expect(seen(0, '', '\u203A ~Explain this codebase~')).toBeNull();
   });

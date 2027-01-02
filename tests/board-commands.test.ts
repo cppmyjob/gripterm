@@ -64,10 +64,8 @@ describe.each([{ agent: CLAUDE, name: 'one', other: 'two: Demo', sign: '/', ente
   it('may be chosen from the list of its program', async () => {
     await window.page.keyboard.type(`${sign}think-f`, { delay: 45 });
     await vi.waitUntil(async () => (await window.screen()).includes('think-first'), SOON);
-    for (let press = 0; press < enters; press += 1) {
-      await window.page.keyboard.press('Enter');
-      await new Promise((resolve) => { setTimeout(resolve, 600); });
-    }
+    // Nobody waits until the first press has been drawn.
+    for (let press = 0; press < enters; press += 1) await window.page.keyboard.press('Enter');
     await stands('Plan');
     expect(await note()).toStrictEqual([`${name} is at \u201CPlan\u201D: you have told its agent ${sign}think-first`]);
     await rests();
