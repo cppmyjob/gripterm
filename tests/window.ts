@@ -245,7 +245,7 @@ export class OpenedWindow {
   private async _looks(): Promise<string> {
     const parts = async (name: string): Promise<string> => JSON.stringify(await this.page.locator(name).allInnerTexts());
     const log = readFileSync(path.join(this._data, 'log.txt'), 'utf8').trimEnd().split('\n').slice(-LINES_OF_THE_LOG).join('\n');
-    return `The list: ${await parts('g-terminal-list li')}. The cards: ${await parts('g-board g-card')}. The terminal in front:\n${await this.screen()}\nThe end of the log:\n${log}`;
+    return `The list: ${await parts('g-terminal-list li')}. The cards: ${await parts('g-board g-card')}. It says: ${await parts('[role=alert], [role=status]')}. The terminal in front:\n${await this.screen()}\nThe end of the log:\n${log}`;
   }
 
   private async _closeBrowser(): Promise<void> {

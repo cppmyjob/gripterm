@@ -74,15 +74,17 @@ it('in another font the agent fills its place again', async () => {
     await page.keyboard.press('Escape');
   };
   const usual = ON_A_MAC ? 'Menlo' : 'Cascadia Mono';
+  // On a Mac it is as wide as the usual one, so only its name tells that it is there.
+  const hasIt = async (): Promise<boolean> => await page.evaluate("getComputedStyle(document.querySelector('.xterm-rows')).fontFamily.includes('Courier New')");
   await window.choose(14, 100);
   await page.keyboard.press('Alt+1');
   const before = await columns();
   await inFont('Courier New');
-  await expect.poll(async () => await columns() === before, SOON).toBe(false);
+  await expect.poll(hasIt, SOON).toBe(true);
   // The library rounds how wide a sign is, and with this font that makes one more of them in a row than were counted here.
   await expect.poll(async () => Math.abs(await columns() - Math.max(...[...(await window.screen()).matchAll(RULE)].map(([rule]) => rule.length))), SOON).toBeLessThan(2);
   await inFont(usual);
-  await expect.poll(columns, SOON).toBe(before);
+  await expect.poll(async () => [await hasIt(), await columns()], SOON).toStrictEqual([false, before]);
   await page.keyboard.press('Alt+2');
 });
 
