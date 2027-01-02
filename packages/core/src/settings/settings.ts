@@ -21,6 +21,8 @@ export interface Arrangement {
 export interface ListArrangement {
   /** In pixels. */
   readonly width: number;
+  /** Only the terminals of one workflow stand in it: of that where the one in front is. Left out as long as the person has not chosen any. */
+  readonly byWorkflow?: boolean | undefined;
 }
 
 /** What of the board belongs to a window: whether it is open there, which of its lanes are folded, and in which order they stand. */

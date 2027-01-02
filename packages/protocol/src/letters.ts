@@ -236,7 +236,7 @@ const within = ({ least, most }: { readonly least: number; readonly most: number
 const files = record<Arrangement>({ open: yesOrNo, width: within(FILES_WIDTH) });
 const markdown = word('read', 'text');
 const board = record<BoardArrangement>({ open: yesOrNo, folded: listOf(text), order: listOf(text) });
-const list = record<ListArrangement>({ width: within(LIST_WIDTH) });
+const list = record<ListArrangement>({ width: within(LIST_WIDTH), byWorkflow: orMissing(yesOrNo) });
 const begins = listOf(record<Begun>({ workflow: text, stage: text, agent: text, model: orMissing(text), effort: orMissing(text) }));
 /** Every setting is there and stands where a person can turn it. */
 export const isSettings = record<Settings>({ terminalText: within(DIALS.terminalText), rest: within(DIALS.rest), files, markdown, board: orMissing(board), list: orMissing(list), begins: orMissing(begins), inFront: orMissing(address) });

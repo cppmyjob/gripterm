@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, type ElementRef, computed, inject, linkedSignal, output, signal, viewChildren } from '@angular/core';
-import { type Address, LIST_WIDTH, groupOf, isUnder, keyOf, movedTo, needsThePerson, reasonShown, sameAddress } from '@gripterm/core';
+import { type Address, LIST_WIDTH, beforeAt, groupOf, isUnder, keyOf, movedTo, needsThePerson, reasonShown, sameAddress } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 import { Board } from '../board/board';
 import { Desk } from '../desk/desk';
 import { Edge } from '../look/edge';
 import { Sizes } from '../settings/sizes';
 import { IntoSight } from './into-sight';
+import { Names } from './names';
 import { isFirst } from './presses';
 import { FINISHED, inOneRow, inWords, startedWith, toHear, whenItHears } from './words';
 import { WHERE_IT_WAITS, waitingInTheList } from './waits';
@@ -31,10 +32,11 @@ interface Offers {
 @Component({
   selector: 'g-terminal-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Edge, IntoSight, Keys],
+  imports: [Edge, IntoSight, Keys, Names],
   template: `
     <g-edge label="How wide the list is" [width]="sizes.list().width" [limits]="limits" [isRight]="true" (pulled)="sizes.pullList($event)" (letGo)="sizes.arrangeList({})" />
     <h2 id="terminals">Terminals</h2>
+    <g-names (choose)="choose.emit($event)" (givesBack)="givesBack.emit()" />
     <ol aria-labelledby="terminals">
       @for (terminal of listed(); track keyOf(terminal.address); let place = $index) {
         @let number = desk.mains().indexOf(terminal) + 1;
@@ -94,8 +96,8 @@ interface Offers {
     .row:hover { background: var(--field); }
     .row[aria-current=true] { background: none; }
     li:has(> .row[aria-current=true]) { border-left-color: var(--ink); background: var(--pick); }
-    /* It stands below the words it is about, and is as wide as its own. */
-    .offer { display: block; min-height: 26px; margin: -3px 12px 10px 38px; padding: 0 9px; background: var(--veil); font-size: 12.5px; }
+    /* It stands below the words it is about, and is as wide as its own. In a narrow list its key has no room beside them, and falls out of sight. */
+    .offer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; min-height: 26px; height: 26px; margin: -3px 12px 10px 38px; padding: 0 9px; overflow: hidden; background: var(--veil); font-size: 12.5px; line-height: 24px; }
     .offer:hover { background: var(--veil-hot); }
     .under .offer { margin: 0 12px 8px 68px; }
     .gather .offer { margin: 2px 12px 10px 38px; background: none; color: var(--dim); }
@@ -167,10 +169,10 @@ export class TerminalList {
   protected readonly startedWith = startedWith;
   protected readonly keysOf = keysOf;
   protected readonly FINISHED = FINISHED;
-  /** The rows. A new one that an agent has opened comes into the middle of them, so it waits like the words below. */
-  protected readonly listed = linkedSignal<{ readonly all: readonly TerminalView[]; readonly waits: boolean }, readonly TerminalView[]>({
-    source: () => ({ all: this.desk.terminals(), waits: this._isMoving() }),
-    computation: ({ all, waits }, before) => (waits && before !== undefined ? all.filter((one) => one.openedBy === null || before.value.some(({ address }) => sameAddress(address, one.address))) : all),
+  /** The rows. A new one that an agent has opened comes into the middle of them, so it waits like the words below, as long as it is the list of the same workflow. */
+  protected readonly listed = linkedSignal<{ readonly all: readonly TerminalView[]; readonly of: string | null | undefined; readonly waits: boolean }, readonly TerminalView[]>({
+    source: () => ({ all: this.desk.shown(), of: this.desk.workflow(), waits: this._isMoving() }),
+    computation: ({ all, of, waits }, before) => (waits && before !== undefined && before.source.of === of ? all.filter((one) => one.openedBy === null || before.value.some(({ address }) => sameAddress(address, one.address))) : all),
   });
   /** The words below the names. They push the rows aside, so they wait while the mouse is on its way to one of them. */
   protected readonly below = linkedSignal<{ readonly words: ReadonlyMap<string, string>; readonly waits: boolean }, ReadonlyMap<string, string>>({
@@ -267,9 +269,9 @@ export class TerminalList {
 
   protected put(event: DragEvent): void {
     event.preventDefault();
-    const [terminal, place] = [this._lifted(), this.gap()];
+    const [[one], place] = [this._block(), this.gap()];
     this.letGo();
-    if (terminal !== null && place !== null) void this.desk.ask({ kind: 'move', terminal, before: this.listed()[place]?.address ?? null });
+    if (one !== undefined && place !== null) void this.desk.ask({ kind: 'move', terminal: one.address, before: beforeAt(this.desk.terminals(), one, place, this.listed()) });
   }
 
   protected letGo(): void {

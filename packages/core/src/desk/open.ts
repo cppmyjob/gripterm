@@ -112,11 +112,13 @@ function openForAnAgent(desk: Desk, by: Address, deed: Opening, around: Now): Ou
   return start(after, { ...terminal, ...partOf(desk, above, deed.at, asked.words), hadPerson: false, ...(asked.expected.length === 0 ? {} : { answers: asked.expected, expects: asked.expected }), ...(deed.closes === true ? { closes: 'done' as const } : {}) }, { above: find(after, by) ?? above, origin: { by: 'agent', number: by.number, name: above.name } });
 }
 
-/** Where its card stands from the first moment, or its line when it is to stand below another one. Nowhere when nobody has said that. */
-function beginsAt(desk: Desk, { at, under }: Opening): Pick<Terminal, 'stands'> | { readonly refused: string } {
+/** Where its card stands from the first moment, or its line when it is to stand below another one. Nowhere when nobody has said that. An agent that begins with nothing is offered the words of its stage, as with a card that somebody puts there. */
+function beginsAt(desk: Desk, { at, under }: Opening, words: string): Pick<Terminal, 'stands'> | { readonly refused: string } {
   if (at === undefined) return {};
   const found = findSpot(boardOf(desk).lanes, at);
-  return found === null ? { refused: 'This stage is not there any more.' } : { stands: { at: found.at, ...(under === undefined ? {} : { leads: true, isSaid: true }) } };
+  if (found === null) return { refused: 'This stage is not there any more.' };
+  if (under !== undefined) return { stands: { at: found.at, leads: true, isSaid: true } };
+  return { stands: { at: found.at, ...(words === '' && found.stage.say !== '' ? { offers: true } : {}) } };
 }
 
 function openForThePerson(desk: Desk, deed: Opening, { now }: Now): Outcome {
@@ -124,7 +126,7 @@ function openForThePerson(desk: Desk, deed: Opening, { now }: Now): Outcome {
   if ('refused' in first) return refused(first.refused);
   const there = deed.conversation === undefined ? undefined : holderOf(desk, deed.agent, deed.conversation.id);
   if (there !== undefined) return leadTo(desk, there, first.words);
-  const begins = beginsAt(desk, deed);
+  const begins = beginsAt(desk, deed, first.words);
   if ('refused' in begins) return refused(begins.refused);
   const above = deed.under === undefined ? undefined : find(desk, deed.under);
   return start(desk, { ...newTerminal(desk, { ...deed, ...first }, { taken: desk.terminals, now }), ...begins }, above === undefined ? undefined : { above, origin: { by: 'person' } });

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CONNECTION } from '../connection/connection';
 import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
+import { Shown } from '../desk/shown';
+import { Sizes } from '../settings/sizes';
 import { WhichFile } from '../look/which-file';
 import { addBrowserParts } from '../testing/browser-parts';
 import { PATIENTLY } from '../testing/patience';
@@ -14,7 +16,7 @@ let view: ComponentFixture<DocumentView>;
 beforeEach(() => {
   addBrowserParts();
   program = new PretendConnection();
-  TestBed.configureTestingModule({ providers: [Desk, Questions, WhichFile, { provide: CONNECTION, useValue: program }] });
+  TestBed.configureTestingModule({ providers: [Desk, Questions, Shown, Sizes, WhichFile, { provide: CONNECTION, useValue: program }] });
   view = TestBed.createComponent(DocumentView);
   view.componentRef.setInput('path', 'C:\\plan.md');
 });

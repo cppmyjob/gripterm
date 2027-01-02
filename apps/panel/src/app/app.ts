@@ -19,6 +19,7 @@ import { Stages } from './board/stages';
 import { CONNECTION } from './connection/connection';
 import { Questions } from './connection/questions';
 import { Desk } from './desk/desk';
+import { Shown } from './desk/shown';
 import { bringsFiles, carried, carries } from './files/carried';
 import { FileMenu, FileMenuList } from './files/file-menu';
 import { FilesPanel } from './files/files-panel';
@@ -64,7 +65,7 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BoardView, CloseQuestion, FileMenuList, FilesPanel, Keys, LeavingOnes, MenuList, NewTerminal, Note, ScreenView, SettingsPanel, Stages, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
-  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Sight, Sights, Sizes, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
+  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Shown, Sight, Sights, Sizes, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--list.px]': 'sizes.list().width', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },

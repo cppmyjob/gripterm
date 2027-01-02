@@ -40,6 +40,7 @@ const FROM_A_PAGE: readonly PageLetter[] = [
   { kind: 'turn', setting: 'rest', way: 'down' },
   { kind: 'arrange', files: { open: true, width: 700 } },
   { kind: 'arrange-list', list: { width: 400 } },
+  { kind: 'arrange-list', list: { width: 400, byWorkflow: true } },
   { kind: 'markdown', opens: 'read' },
   { kind: 'browse', id: 'a6', folder: '/work' },
   { kind: 'unbrowse' },

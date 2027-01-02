@@ -3,6 +3,8 @@ import type { TerminalView } from '@gripterm/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
+import { Shown } from '../desk/shown';
+import { Sizes } from '../settings/sizes';
 import { PretendConnection, terminal } from '../testing/pretend-connection';
 import { TerminalHead } from './terminal-head';
 import type { WrittenDown } from './writing-down';
@@ -13,7 +15,7 @@ afterEach(() => { head.destroy(); });
 
 /** Somebody writes about a terminal, and has begun in this field. */
 async function begin(where: 'name' | 'note', over: Partial<TerminalView> = {}): Promise<void> {
-  TestBed.configureTestingModule({ providers: [Desk, { provide: CONNECTION, useValue: new PretendConnection() }] });
+  TestBed.configureTestingModule({ providers: [Desk, Shown, Sizes, { provide: CONNECTION, useValue: new PretendConnection() }] });
   head = TestBed.createComponent(TerminalHead);
   heard = [];
   head.componentInstance.written.subscribe((written) => { heard.push(written); });

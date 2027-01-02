@@ -65,6 +65,11 @@ describe('a new terminal that begins at a stage', () => {
     expect([stands(after, 10), after.terminals.at(-1)?.stands]).toStrictEqual(['plan', { at: { workflow: 'shop', stage: 'plan' }, trail: { since: 5000 } }]);
   });
 
+  it('is offered the words of that stage when it begins with none, like a card that somebody puts there. Not every stage has some, and one that stands below another has no card', () => {
+    const begins = (over: object): string | null => stands(does(DESK, { ...opens('plan'), words: '', ...over } as Deed), 10);
+    expect([begins({}), begins({ words: ' ' }), begins({ at: { workflow: 'shop', stage: 'code' } }), begins({ under: at(1) })]).toStrictEqual(['plan?', 'plan?', 'code', 'plan']);
+  });
+
   it('is not opened at one that is gone meanwhile', () => {
     expect(command(DESK, opens('test'))).toStrictEqual({ kind: 'refused', why: 'This stage is not there any more.' });
   });

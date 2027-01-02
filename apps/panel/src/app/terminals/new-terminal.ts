@@ -33,7 +33,7 @@ const REST_MS = 150;
   template: `
     <form aria-labelledby="new" (submit)="$event.preventDefault(); start()" (keydown)="walk($event)">
       <h2 id="new">New terminal</h2>
-      @if (draft.at() !== null) { <p class="at">{{ stage() }} <button type="button" class="quiet" title="It is to stand in no workflow" aria-label="Not at this stage" (click)="draft.leaveStage()">×</button></p> }
+      @if (draft.stands() !== null) { <p class="at">{{ stage() }} <button type="button" class="quiet" title="It is to stand in no workflow" aria-label="Not at this stage" (click)="draft.leaveStage()">×</button></p> }
       <label for="folder">Folder</label>
       <div class="folder">
         <input id="folder" name="folder" #folder autocomplete="off" spellcheck="false" [value]="place()" (input)="write(folder.value)" (focus)="at.set('folder')">
@@ -84,7 +84,7 @@ export class NewTerminal {
   protected readonly at = signal<'folder' | 'name' | 'words'>('name');
   /** The one it can stand below, as long as that is there. At a stage it can only when that is one of the same work. */
   protected readonly above = computed(() => {
-    const [under, at] = [this.draft.under(), this.draft.at()];
+    const [under, at] = [this.draft.under(), this.draft.stands()];
     const first = this.desk.terminals().find(({ address }) => under !== null && sameAddress(address, under)) ?? null;
     return at === null || first === null || this._board.find(first.address.number)?.at?.workflow === at.workflow ? first : null;
   });
@@ -116,7 +116,7 @@ export class NewTerminal {
 
   /** Where it is to stand, as the board calls that. */
   protected readonly stage = computed(() => {
-    const at = this.draft.at();
+    const at = this.draft.stands();
     const name = this._board.stageOf({ at })?.name;
     return name === undefined ? 'Its stage is gone' : `At \u201C${name}\u201D of ${this._board.lanes().find(({ id }) => id === at?.workflow)?.workflow?.name}`;
   });
@@ -136,6 +136,7 @@ export class NewTerminal {
   constructor() {
     // Taken once: the agent in front may move to another folder, and the person is writing here.
     const inFront = this.desk.chosen();
+    this._beginAmongThose();
     this.draft.open({ agent: inFront?.agent ?? null, folder: inFront?.folder ?? this.desk.letter()?.folder ?? '', under: this.desk.group()[0]?.address ?? null, begun: this._begunBefore() });
     // The keyboard comes here when the person leaves the files beside this form, or the board that has lain over it.
     afterRenderEffect(() => {
@@ -232,6 +233,14 @@ export class NewTerminal {
     this.done.emit();
   }
 
+  /** In the list of one workflow a new one comes to the first stage of it. Nobody has said that, so its agent hears nothing of it: the card offers the words. */
+  private _beginAmongThose(): void {
+    if (this.isBegun || this.draft.at() !== null) return;
+    const { id, workflow } = this._board.lanes().find((lane) => lane.id === this.desk.workflow()) ?? {};
+    const [first] = workflow?.stages ?? [];
+    if (id !== undefined && first !== undefined) this.draft.beginAt({ workflow: id, stage: first.id, say: '', isUsual: true });
+  }
+
   /** With whom the person has begun at this stage the last time, as long as that agent is on this computer. */
   private _begunBefore(): Begun | undefined {
     const at = this.draft.at();
@@ -250,7 +259,7 @@ export class NewTerminal {
   private _more(words: string): { readonly words?: string; readonly under?: Address; readonly at?: Spot; readonly works?: Works } {
     const above = this.draft.isUnder() ? this.above() : null;
     const works = this.draft.works(this._models.of(this.picked()));
-    const at = this.draft.at();
+    const at = this.draft.stands();
     return { ...(works.model === null && works.effort === null ? {} : { works }), ...(words.trim() === '' ? {} : { words }), ...(above === null ? {} : { under: above.address }), ...(at === null ? {} : { at: { workflow: at.workflow, stage: at.stage } }) };
   }
 

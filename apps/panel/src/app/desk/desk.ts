@@ -3,6 +3,7 @@ import { type Address, type Deed, LEAVES_AFTER_MS, groupOf, keyOf, mainsOf, need
 import type { AgentView, DeskLetter, FolderChoice, LeavingView, ProgramLetter, TerminalView } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { system } from '../look/this-system';
+import { Shown, besides } from './shown';
 
 const TICK_MS = 1000;
 /** What the key sends when nothing is held with it. */
@@ -37,6 +38,10 @@ export class Desk {
     return this.terminals().find(({ address }) => wanted !== null && sameAddress(address, wanted)) ?? null;
   });
 
+  /** The workflow whose terminals alone stand in the list, null when it is those in none, and undefined when it is everybody. */
+  public readonly workflow = computed(() => this._shown.of(this.terminals(), this.chosen()));
+  /** Who stands in the list. The one in front always does. */
+  public readonly shown = computed(() => this._shown.among(this.terminals(), this.chosen()));
   /** Everybody in the group of the one in front, from the top. */
   public readonly group = computed(() => { const terminal = this.chosen(); return terminal === null ? [] : groupOf(this.terminals(), terminal); });
   /** Those of them who have done their work and can be closed. */
@@ -52,6 +57,7 @@ export class Desk {
   /** Grows whenever they go on with the terminal in front, from somewhere else in the window. Nobody has chosen anything then. */
   public readonly returns = computed(() => this._returns());
 
+  private readonly _shown = inject(Shown);
   private readonly _connection = inject(CONNECTION);
   private readonly _letter = signal<DeskLetter | null>(null);
   private readonly _words = signal<ReadonlyMap<string, string>>(new Map());
@@ -113,10 +119,15 @@ export class Desk {
     if (next !== undefined) this.choose(next.address);
   }
 
-  /** The terminal in front goes a step up or down the list. */
+  /** In which workflow this one is, or the one it stands below; null for none. */
+  public workflowOf(terminal: TerminalView): string | null {
+    return this._shown.workflowOf(this.terminals(), terminal);
+  }
+
+  /** The terminal in front goes a step up or down among those who stand in the list now. */
   public step(way: 'down' | 'up'): void {
     const terminal = this.chosen()?.address;
-    const step = terminal === undefined ? null : stepFrom(this.terminals(), terminal, way);
+    const step = terminal === undefined ? null : stepFrom(this.terminals(), terminal, way, this.shown());
     if (terminal !== undefined && step !== null) void this.ask({ kind: 'move', terminal, ...step });
   }
 
@@ -179,14 +190,14 @@ export class Desk {
   }
 
   private _lay(letter: DeskLetter): void {
-    const [gone, before] = [this.chosen(), this.terminals().findIndex((terminal) => terminal === this.chosen())];
+    const [gone, shown, all] = [this.chosen(), this.shown(), this.terminals()];
     this._heardAt.set(Date.now());
     this._now.set(Date.now());
     system.set(letter.system);
     this._letter.set(letter);
     if (this.chosen() !== null) return;
-    // It was closed, or this is the first letter: its neighbour comes to the front.
-    const next = this._homeOf(gone, letter) ?? letter.terminals[Math.max(0, before)] ?? letter.terminals.at(-1);
+    // It was closed, or this is the first letter: its neighbour comes to the front, and one from the same list as long as there is any.
+    const next = this._homeOf(gone, letter) ?? besides(shown, gone, letter.terminals) ?? besides(all, gone, letter.terminals) ?? letter.terminals[0];
     this._wanted.set(next?.address ?? null);
   }
 

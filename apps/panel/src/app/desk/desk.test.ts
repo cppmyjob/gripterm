@@ -4,13 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONNECTION } from '../connection/connection';
 import { PretendConnection, deskWith, marked, terminal } from '../testing/pretend-connection';
 import { Desk } from './desk';
+import { Shown } from './shown';
+import { Sizes } from '../settings/sizes';
 
 let program = new PretendConnection();
 let desk: Desk;
 beforeEach(() => {
   vi.useFakeTimers();
   program = new PretendConnection();
-  TestBed.configureTestingModule({ providers: [Desk, { provide: CONNECTION, useValue: program }] });
+  TestBed.configureTestingModule({ providers: [Desk, Shown, Sizes, { provide: CONNECTION, useValue: program }] });
   desk = TestBed.inject(Desk);
 });
 afterEach(() => { vi.useRealTimers(); });

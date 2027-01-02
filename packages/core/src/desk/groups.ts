@@ -56,21 +56,31 @@ function movedInGroup<One extends Grouped>(listed: readonly One[], one: One, bef
 /** The list when this one goes to stand above that one, or at the end; null when it cannot stand there. */
 export const movedTo = <One extends Grouped>(listed: readonly One[], one: One, before: Address | null): readonly One[] | null => (isUnder(listed, one) ? movedInGroup(listed, one, before) : movedWithGroup(listed, one, before));
 
-/** Those it can change places with, and who stands behind the last of them. The first of a group goes over whole groups, the others stay in theirs. */
-function rowsOf(listed: readonly Grouped[], one: Grouped): { readonly rows: readonly Grouped[]; readonly behind: Grouped | undefined } {
-  if (!isUnder(listed, one)) return { rows: mainsOf(listed), behind: undefined };
-  const own = groupOf(listed, one);
-  return { rows: own.slice(1), behind: listed[listed.indexOf(own.at(-1) ?? one) + 1] };
+/** Whoever stands in the whole list behind the last of these and all of its group; null at the end of it. */
+function behindLast(listed: readonly Grouped[], rows: readonly Grouped[]): Address | null {
+  const last = rows.at(-1);
+  const end = last === undefined ? undefined : groupOf(listed, last).at(-1);
+  return end === undefined ? null : listed[indexOf(listed, end.address) + 1]?.address ?? null;
 }
 
-/** Where somebody comes to stand after a step up or down, by who is after them then; null when there is no such step. */
-export function stepFrom(listed: readonly Grouped[], from: Address, way: 'down' | 'up'): { readonly before: Address | null } | null {
+/**
+ * Before whom somebody is to stand who goes into this gap of the rows that are `shown`, counted
+ * from the top; null at the end of the list. Others may stand between them that nobody sees now:
+ * behind the last row is right behind that one, and behind a group right behind the group.
+ */
+export function beforeAt(listed: readonly Grouped[], one: Grouped, gap: number, shown: readonly Grouped[]): Address | null {
+  const [rows, next] = [isUnder(listed, one) ? groupOf(listed, one) : shown, shown[gap]];
+  return next !== undefined && indexOf(rows, next.address) !== -1 ? next.address : behindLast(listed, rows);
+}
+
+/** Where somebody comes to stand after a step up or down among those who are shown, by who is after them then; null when there is no such step. The first of a group goes over whole groups, the others stay in theirs. */
+export function stepFrom(listed: readonly Grouped[], from: Address, way: 'down' | 'up', shown = listed): { readonly before: Address | null } | null {
   const one = listed[indexOf(listed, from)];
   if (one === undefined) return null;
-  const { rows, behind } = rowsOf(listed, one);
-  const place = rows.indexOf(one);
+  const rows = isUnder(listed, one) ? groupOf(listed, one).slice(1) : mainsOf(shown);
+  const place = indexOf(rows, from);
   if (place === (way === 'up' ? 0 : rows.length - 1)) return null;
-  return { before: (rows[way === 'up' ? place - 1 : place + 2] ?? behind)?.address ?? null };
+  return { before: rows[way === 'up' ? place - 1 : place + 2]?.address ?? behindLast(listed, rows) };
 }
 
 /** The list with somebody in it again who has left: in their own group, as long as there is one, above all who stood below them, and else above the nearest of those. Never in the middle of another group. */

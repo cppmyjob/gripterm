@@ -23,7 +23,7 @@ export { type ComesFirst, comesFirst } from './desk/to-send';
 export { type NewsOfTurns, reasonForTomorrow } from './desk/turns';
 export { toCloseAtOnce } from './desk/ending';
 export { closingOf, finishedIn, toClose } from './desk/finished';
-export { type Grouped, groupOf, isUnder, mainsOf, movedTo, stepFrom } from './desk/groups';
+export { type Grouped, beforeAt, groupOf, isUnder, mainsOf, movedTo, stepFrom } from './desk/groups';
 export { LEAVES_AFTER_MS, type Leaving, findLeaving } from './desk/leaving';
 export { type Memory, toRemember, withNotesOf } from './desk/left-behind';
 export { asName, isOfTheFolder, nameToTell } from './desk/names';

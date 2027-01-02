@@ -160,3 +160,32 @@ describe('who waits', () => {
     expect(await window.screen()).toContain('fix the cart');
   });
 });
+
+describe('the names above the list', () => {
+  const names = async (): Promise<readonly string[]> => await window.page.evaluate("[...document.querySelectorAll('g-names button')].map((one) => (one.ariaPressed === 'true' ? '> ' : '') + one.querySelector('.title').textContent + ' ' + one.querySelector('.count').textContent)");
+  const pick = async (name: string): Promise<void> => { await window.page.locator('g-names button', { hasText: name }).click(); };
+  const listed = async (): Promise<readonly string[]> => await window.page.evaluate("[...document.querySelectorAll('g-terminal-list li')].map((row) => row.querySelector('.place').textContent + ' ' + row.querySelector('.name').textContent)");
+
+  it('leave the terminals of one workflow in the list, with their numbers, and the person writes to one of them. A number, a card and the last one that is closed lead to others', async () => {
+    const { page } = window;
+    // The one they have worked with there the last.
+    for (const number of ['1', '8']) await page.keyboard.press(`Alt+${number}`);
+    expect(await names()).toStrictEqual(['> All 9', 'Shop 6', 'Blog post 1', 'In no workflow 2']);
+    await pick('Shop');
+    await isIn('one');
+    expect([await names(), await listed()]).toStrictEqual([['All 9', '> Shop 6', 'Blog post 1', 'In no workflow 2'], ['1 one', '2 two', '3 three', '4 four', '5 five', '6 six']]);
+    await page.keyboard.press('Alt+7');
+    await expect.poll(listed, SOON).toStrictEqual(['7 seven']);
+    await toTheBoard();
+    await board.pressOn(8);
+    await expect.poll(listed, SOON).toStrictEqual(['8 eight', '9 nine']);
+    // It is the only one of its workflow.
+    await pick('Blog post');
+    await page.keyboard.press('Alt+x');
+    await expect.poll(async () => [await listed(), await names()], SOON).toStrictEqual([['7 eight', '8 nine'], ['All 8', 'Shop 6', '> In no workflow 2']]);
+    await page.keyboard.press('Alt+z');
+    await expect.poll(async () => [await listed(), await names()], SOON).toStrictEqual([['7 seven'], ['All 9', 'Shop 6', '> Blog post 1', 'In no workflow 2']]);
+    await pick('All');
+    await expect.poll(async () => (await listed()).length, SOON).toBe(9);
+  });
+});

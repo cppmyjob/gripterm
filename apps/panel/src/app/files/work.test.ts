@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONNECTION } from '../connection/connection';
 import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
+import { Shown } from '../desk/shown';
 import { Sizes } from '../settings/sizes';
 import { SHOP, at, folder, recent } from '../testing/files';
 import { PretendConnection, deskWith, terminal } from '../testing/pretend-connection';
@@ -15,7 +16,7 @@ let work: FolderWork;
 beforeEach(() => {
   vi.useFakeTimers();
   program = new PretendConnection();
-  TestBed.configureTestingModule({ providers: [Desk, FolderWork, Questions, Sizes, { provide: CONNECTION, useValue: program }] });
+  TestBed.configureTestingModule({ providers: [Desk, FolderWork, Questions, Shown, Sizes, { provide: CONNECTION, useValue: program }] });
   work = TestBed.inject(FolderWork);
   program.say(deskWith([terminal(1), terminal(2)]));
   TestBed.tick();

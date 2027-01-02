@@ -5,6 +5,8 @@ import type { EarlierView } from '@gripterm/protocol';
 /** The stage of a workflow where a new terminal is to stand, and the words that has for an agent. */
 export interface Beginning extends Spot {
   readonly say: string;
+  /** Nobody has said that: the list shows the terminals of this workflow alone. Left out when somebody has. */
+  readonly isUsual?: true;
 }
 
 /** A file somebody wants a new agent for, and how the agent reads its path. */
@@ -33,6 +35,8 @@ export class Draft {
   public readonly isUnder = signal(false);
   /** The stage it begins at; null for no workflow. */
   public readonly at = signal<Beginning | null>(null);
+  /** Where it will stand. A conversation that is there already has its place, and only the person puts it elsewhere. */
+  public readonly stands = computed(() => (this.at()?.isUsual === true && this.conversation() !== null ? null : this.at()));
   /** What the agent is to begin with. */
   public readonly words = signal('');
   /** The files that stand in the words. Their paths alone are no message yet. */

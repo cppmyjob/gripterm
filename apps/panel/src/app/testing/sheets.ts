@@ -4,6 +4,7 @@ import type { TextFile } from '@gripterm/protocol';
 import { CONNECTION } from '../connection/connection';
 import { Questions } from '../connection/questions';
 import { Desk } from '../desk/desk';
+import { Shown } from '../desk/shown';
 import { Sheets } from '../files/sheets';
 import { FolderWork } from '../files/work';
 import { Sizes } from '../settings/sizes';
@@ -34,7 +35,7 @@ export async function opened(path: string, text: string, before: string | null =
 /** The clock belongs to the test. */
 export function beginSheets(): void {
   program = new PretendConnection();
-  TestBed.configureTestingModule({ providers: [Desk, FolderWork, Questions, Sheets, Sizes, { provide: CONNECTION, useValue: program }] });
+  TestBed.configureTestingModule({ providers: [Desk, FolderWork, Questions, Sheets, Shown, Sizes, { provide: CONNECTION, useValue: program }] });
   sheets = TestBed.inject(Sheets);
   desk = TestBed.inject(Desk);
   look(true);

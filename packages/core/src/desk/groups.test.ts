@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Address } from '../terminal/address';
-import { type Grouped, backIn, groupOf, isUnder, mainsOf, movedTo, stepFrom, withUnder } from './groups';
+import { type Grouped, backIn, beforeAt, groupOf, isUnder, mainsOf, movedTo, stepFrom, withUnder } from './groups';
 
 /** A list in one line: `1 1a 1b 2 3 3a`. Those with one number stand in one group, and `1` alone with nobody below it has none. */
 const NAMES = ['1', '1a', '1b', '2', '3', '3a', '4', '1c'];
@@ -85,6 +85,27 @@ describe('a step with the keys', () => {
 
   it('goes to the end of the list with the last group, and nowhere from outside of the list', () => {
     expect([stepped('1a', 'down', '2 1 1a 1b'), stepFrom(listed('1 2'), at('4'), 'up')]).toStrictEqual(['2 1 1b 1a', null]);
+  });
+});
+
+describe('when only some of the list are shown', () => {
+  const all = listed(LIST);
+  const some = (names: string): readonly Grouped[] => all.filter(({ address }) => names.split(' ').includes(NAMES[address.number - 1] ?? ''));
+  const after = (name: string, before: Address | null): string | null => read(movedTo(all, one(all, name), before));
+
+  it.each<[string, string, 'down' | 'up', string, string | null]>([
+    ['a step down goes over the next one that is seen', '1', 'down', '1 1a 1b 3 3a 4', '2 3 3a 1 1a 1b 4'], ['to right behind the last one that is seen', '1', 'down', '1 1a 1b 3 3a', '2 3 3a 1 1a 1b 4'], ['up over the one before', '4', 'up', '1 1a 1b 4', '4 1 1a 1b 2 3 3a'],
+    ['the last one has no step down, whoever stands below it', '3', 'down', '1 1a 1b 3 3a', null], ['in a group it is the same as always', '1a', 'down', '1 1a 1b 4', '1 1b 1a 2 3 3a 4'],
+  ])('%s', (_what, name, way, shown, there) => {
+    const step = stepFrom(all, at(name), way, some(shown));
+    expect(step === null ? null : after(name, step.before)).toBe(there);
+  });
+
+  it.each<[string, string, number, string, string | null]>([
+    ['a gap is above the row that follows there', '4', 1, '2 3 3a 4', '1 1a 1b 2 4 3 3a'], ['below the last row it is right behind that one', '1', 5, '1 1a 1b 3 3a', '2 3 3a 1 1a 1b 4'], ['or at the end of the list', '1', 4, '1 1a 1b 4', '2 3 3a 4 1 1a 1b'],
+    ['below a group it is the end of that, whoever is seen next', '1a', 3, '1 1a 1b 4', '1 1b 1a 2 3 3a 4'], ['and in the middle of it above the next one there', '1b', 1, '1 1a 1b 4', '1 1b 1a 2 3 3a 4'], ['nobody is seen', '4', 0, '', '1 1a 1b 2 3 3a 4'],
+  ])('%s', (_what, name, gap, shown, there) => {
+    expect(after(name, beforeAt(all, one(all, name), gap, some(shown)))).toBe(there);
   });
 });
 

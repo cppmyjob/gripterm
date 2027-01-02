@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONNECTION } from '../connection/connection';
 import { Desk } from '../desk/desk';
+import { Shown } from '../desk/shown';
 import { Sizes } from '../settings/sizes';
 import { addBrowserParts } from '../testing/browser-parts';
 import { keyDown } from '../testing/keys';
@@ -26,7 +27,7 @@ beforeEach(async () => {
   addBrowserParts();
   vi.spyOn(FitAddon.prototype, 'proposeDimensions').mockReturnValue({ cols: 100, rows: 30 });
   program = new PretendConnection();
-  TestBed.configureTestingModule({ providers: [Desk, Sizes, { provide: Leads, useValue: leads }, { provide: CONNECTION, useValue: program }] });
+  TestBed.configureTestingModule({ providers: [Desk, Shown, Sizes, { provide: Leads, useValue: leads }, { provide: CONNECTION, useValue: program }] });
   desk = TestBed.inject(Desk);
   view = TestBed.createComponent(ScreenView);
   view.componentRef.setInput('listens', true);
