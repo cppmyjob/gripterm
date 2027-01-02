@@ -67,6 +67,14 @@ g-files .fresh { position: sticky; z-index: 1; top: 0; width: 100%; min-height: 
 g-editor { display: block; min-height: 0; overflow: hidden; zoom: calc(1 / var(--rest)); font-size: var(--terminal-text); }
 g-editor button.quiet { min-height: 24px; padding: 0 8px; }
 
+/* What the person has noted in a file: a line below the words, and a number at the edge of the text. In the editor that line has a class of its own. */
+::highlight(g-remark) { background-color: var(--field); text-decoration: underline 2px var(--work); text-underline-offset: 5px; }
+::highlight(g-remark-begun) { background-color: var(--pick); text-decoration: underline 2px var(--work); text-underline-offset: 5px; }
+.remark-no, .remark-no:hover { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; min-height: 0; padding: 0; border: 1.5px solid var(--bar); border-radius: 50%; background: var(--bar); color: var(--on-bar); font: 600 11px/1 var(--text); cursor: pointer; user-select: none; }
+.remark-no.changed { background: none; color: var(--ink); }
+.remark-nos { position: absolute; top: 0; left: 0; width: 0; height: 0; }
+.remark-nos .remark-no { position: absolute; }
+
 /* A document is made of elements that no template knows. */
 g-document { position: relative; display: block; min-height: 0; padding: 4px 22px 28px; overflow: auto; font-size: 15px; line-height: 1.6; user-select: text; }
 g-document:focus-visible { outline-offset: -2px; }

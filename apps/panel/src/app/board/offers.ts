@@ -1,7 +1,8 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { type Deed, saidOf } from '@gripterm/core';
 import { Desk } from '../desk/desk';
-import type { Waiting } from '../terminals/waits';
+import { Replies } from '../terminals/replies';
+import { type Waiting, inOneLine } from '../terminals/waits';
 import { Board } from './board';
 import { type Card, nameOf } from './cards';
 
@@ -49,6 +50,7 @@ export class Offers {
 
   private readonly _board = inject(Board);
   private readonly _desk = inject(Desk);
+  private readonly _replies = inject(Replies);
   /** By the card and its stage: at the next one other words are offered. */
   private readonly _written = signal<ReadonlyMap<string, string>>(new Map());
   private readonly _sent = signal<ReadonlyMap<string, Sent>>(new Map());
@@ -101,7 +103,7 @@ export class Offers {
   /** What its agent would hear, or is still to hear; null when nothing is offered there. */
   public wordsFor(card: Card): string | null {
     const theirs = waitingOn(card) ?? this._back().get(card.number);
-    if (theirs !== undefined) return theirs.words;
+    if (theirs !== undefined) return inOneLine(theirs);
     const offered = this.isHeld(card) ? '' : this._offeredIn(card);
     return offered === null ? null : this._written().get(keyOf(card)) ?? offered;
   }
@@ -142,11 +144,13 @@ export class Offers {
     await this._want(card, { kind: 'send-words-now', terminal: card.address });
   }
 
-  /** They are not sent, and stand in the card to be changed. */
-  public async takeBack(card: Card, { words, of }: Waiting): Promise<void> {
-    this._back.update((all) => withOne(all, card.number, { words, of, key: keyOf(card) }));
-    if (await this._want(card, { kind: 'take-words-back', terminal: card.address })) this._sent.update((all) => withOne(all, keyOf(card)));
+  /** They are not sent, and stand in the card to be changed; or below the file they are about. */
+  public async takeBack(card: Card, { words, of, remarks }: Waiting): Promise<void> {
+    if (remarks === undefined) this._back.update((all) => withOne(all, card.number, { words, of, key: keyOf(card) }));
+    const isBack = await this._want(card, { kind: 'take-words-back', terminal: card.address });
+    if (isBack) this._sent.update((all) => withOne(all, keyOf(card)));
     else this._back.update((all) => withOne(all, card.number));
+    if (isBack && remarks !== undefined) this._replies.giveBack(card.address, remarks);
   }
 
   public drop(card: Card): void {

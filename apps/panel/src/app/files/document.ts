@@ -174,7 +174,7 @@ const PIECES: Readonly<Record<string, (token: Token) => Node>> = {
   code_inline: ({ content }) => code(content),
   softbreak: () => document.createTextNode('\n'),
   hardbreak: () => element('br'),
-  hr: () => element('hr'),
+  hr: (token) => dressed(element('hr'), token),
   image: (token) => picture(token),
   fence: (token) => block(token),
   code_block: (token) => block(token),

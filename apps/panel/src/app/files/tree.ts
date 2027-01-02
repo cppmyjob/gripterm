@@ -3,6 +3,7 @@ import { lastPart, samePath, wayTo } from '@gripterm/core';
 import type { Entry, Listed, Mark } from '@gripterm/protocol';
 import { Questions } from '../connection/questions';
 import { keyOf, marksOf } from './marked';
+import { Remarks } from './remarks/remarks';
 import { Sheets } from './sheets';
 import { FolderWork } from './work';
 
@@ -56,6 +57,7 @@ export class Tree {
   private readonly _questions = inject(Questions);
   private readonly _work = inject(FolderWork);
   private readonly _sheets = inject(Sheets);
+  private readonly _remarks = inject(Remarks);
   private readonly _open = signal<ReadonlySet<string>>(new Set());
   private readonly _listed = signal<ReadonlyMap<string, Listed>>(new Map());
   /** Read again while the mouse was over the tree. */
@@ -151,7 +153,7 @@ export class Tree {
 
   /** What came of a name: a new file is there to be written in, and what was open under the old one goes along. */
   private async _show(what: Writing['what'], path: string, now: string): Promise<void> {
-    if (what === 'name') this._sheets.move(path, now);
+    if (what === 'name') for (const one of [this._sheets, this._remarks]) one.move(path, now);
     if (what === 'file') this._sheets.open(now);
     await this.look(what === 'name' ? folderOf(path) : path);
   }

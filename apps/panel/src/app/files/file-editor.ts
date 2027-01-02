@@ -3,6 +3,8 @@ import { lastPart } from '@gripterm/core';
 import type { Editor } from './editor';
 import type { Follower } from './leading';
 import type { Lines } from './lines';
+import type { Placed } from './remarks/remarks';
+import type { OnTheScreen } from './remarks/words-in';
 
 /** The text of a file, to be read and written. The editor itself is large and comes when it is wanted for the first time. */
 @Component({
@@ -26,6 +28,10 @@ export class FileEditor {
   public readonly arrived = output();
   /** Goes where a path in the text leads. */
   public readonly follower = input.required<Follower>();
+  /** What the person has noted in it. */
+  public readonly remarks = input<readonly Placed[]>([]);
+  /** They want to see this one. */
+  public readonly looked = output<{ readonly id: number; readonly beside: DOMRect }>();
   public readonly written = output<string>();
   /** It is there now and can have the keyboard. */
   public readonly began = output();
@@ -46,6 +52,8 @@ export class FileEditor {
       const now = { text: this.text(), against: this.against(), locked: this.locked(), isOwn: this.isOwn() };
       this._editor()?.become(now);
     });
+    // After the text, in which they lie.
+    effect(() => { this._editor()?.note(this.remarks()); });
     effect(() => {
       const [goal, editor] = [this.goal(), this._editor()];
       if (goal === null || editor === null) return;
@@ -56,6 +64,10 @@ export class FileEditor {
 
   public lines(): Lines | null {
     return this._editor()?.lines() ?? null;
+  }
+
+  public marked(): OnTheScreen | null {
+    return this._gone ? null : this._editor()?.marked() ?? null;
   }
 
   private async _begin(): Promise<void> {
@@ -74,6 +86,8 @@ export class FileEditor {
       follower: this.follower(),
       written: (text: string) => { this.written.emit(text); },
       moved: (top: number) => { if (!this._gone) this.moved.emit(top); },
+      remarks: this.remarks(),
+      looked: (id: number, beside: DOMRect) => { this.looked.emit({ id, beside }); },
     }))));
     this.began.emit();
   }

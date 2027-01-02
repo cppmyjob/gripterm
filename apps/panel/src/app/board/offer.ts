@@ -61,10 +61,11 @@ export class Offer {
     this.giveBack();
   }
 
-  /** The person goes on with the words. */
+  /** The person goes on with the words. Those about a file go back there. */
   protected takeBack(waiting: Waiting, field: HTMLInputElement): void {
     void this.offers.takeBack(this.card(), waiting);
-    field.focus();
+    if (waiting.remarks === undefined) field.focus();
+    else this.giveBack();
   }
 
   protected drop(): void {

@@ -2,7 +2,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { type Address, sameAddress } from '@gripterm/core';
 import { Board } from '../board/board';
 import { Desk } from '../desk/desk';
+import { Remarks } from '../files/remarks/remarks';
 import { Sheets } from '../files/sheets';
+import { Sizes } from '../settings/sizes';
 import { Attention } from './attention';
 
 /** Writing another name or a note, starting a new terminal, or being asked whether one shall really be closed. */
@@ -33,6 +35,8 @@ export class Doing {
   public readonly adjusting = signal(false);
   /** The file lies over the terminal, unless the person is doing something there. */
   public readonly wide = computed(() => this._sheets.wide() && this.now() === null && !this.creating());
+  /** And the person can write to the agent below it. Beside the terminal they can when something is noted in the file. */
+  public readonly writesBelow = computed(() => this.wide() || (this._remarks.here().length > 0 && this._sizes.areFilesOpen() && !this.onBoard()));
   /** The board lies over everything, unless they write a new terminal. */
   public readonly onBoard = computed(() => this._board.isWanted() && this.now() !== 'new');
   /** Neither the mouse nor the keyboard gets into the terminal. */
@@ -43,6 +47,8 @@ export class Doing {
   private readonly _desk = inject(Desk);
   private readonly _sheets = inject(Sheets);
   private readonly _attention = inject(Attention);
+  private readonly _remarks = inject(Remarks);
+  private readonly _sizes = inject(Sizes);
   private readonly _board = inject(Board);
   private readonly _begun = signal<Begun | null>(null);
 

@@ -149,9 +149,10 @@ describe('from the keyboard', () => {
     await tell('rename', 'This name is taken.');
     expect(text('g-all-files form [role=alert]')).toBe('This name is taken.');
     field.form?.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
+    program.say({ kind: 'remarks', files: ['src/a.ts', 'src-old/a.ts'].map((way) => ({ path: at(way), remarks: [{ id: 1, from: 1, to: 1, lines: ['mine'], quote: 'mine', skips: 0, words: 'Why?' }] })) });
     await tell('rename', { path: at('lib') });
     expect([asked(), root().querySelector('g-all-files form'), text('g-file-view header')]).toStrictEqual([[SHOP], null, 'a.ts ● lib New terminal ⤢ ✕']);
-    expect(program.questions('draft').slice(-2).map(({ path, draft }) => [path, draft?.path])).toStrictEqual([[at('src/a.ts'), undefined], [at('lib/a.ts'), at('lib/a.ts')]]);
+    expect([program.questions('draft').slice(-2).map(({ path, draft }) => [path, draft?.path]), program.questions('remark').map(({ path, remarks }) => [path, remarks.length])]).toStrictEqual([[[at('src/a.ts'), undefined], [at('lib/a.ts'), at('lib/a.ts')]], [[at('src/a.ts'), 0], [at('lib/a.ts'), 1]]]);
   });
 
   it('that takes Windows a while: it says so, and asks once however often Enter is pressed', async () => {

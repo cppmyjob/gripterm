@@ -1,7 +1,7 @@
 import type { CardView, TerminalView } from '@gripterm/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardWith, closedCard, layBoard, laneWith, stageWith } from '../testing/board';
-import { wordsIn } from '../testing/files-page';
+import { shown, wordsIn } from '../testing/files-page';
 import { ALT, find, inFront, key, lay, openPage, page, press, program, root } from '../testing/open-page';
 import { terminal } from '../testing/pretend-connection';
 
@@ -199,6 +199,22 @@ describe('words that wait for an agent', () => {
     await answers();
     expect([program.deeds.at(-1), field(1).value]).toStrictEqual([put(1, 'All tests are missing', 'not-yet'), 'All tests are missing']);
     expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  });
+
+  it('about places in a file are counted in the card. Taken back, what was said about the whole of it stands below that file again', async () => {
+    const remarks = { path: 'C:\\work\\plan.md', ids: [1, 2], words: 'Look at this.' };
+    await open([waiting('its-turn', { of: 'remarks', words: 'Look at this.\n\n1. Line 3:', remarks })], cardWith(1, 'team/plan'));
+    expect([field(1).value, says(1)]).toStrictEqual(['2 notes on plan.md: Look at this.', 'It hears this when its turn is over.']);
+    await press('Take it back');
+    await answers('These words are on their way to the agent already.');
+    expect([field(1).value, says(1), root().querySelector('header .unsent')]).toStrictEqual(['2 notes on plan.md: Look at this.', 'These words are on their way to the agent already.', null]);
+    await press('Take it back');
+    await lay([terminal(1)]);
+    await answers();
+    expect([offer(1), find('header .unsent').title]).toStrictEqual([null, 'task 1']);
+    await press('1 message not sent');
+    await shown();
+    expect([program.questions('file').map(({ path }) => path), (find('g-reply input') as HTMLInputElement).value]).toStrictEqual([[remarks.path], 'Look at this.']);
   });
 
   it('taken back they stay when its agent takes the card to another stage, and go with "Not now". Those of a stage go when the person puts the card at another one', async () => {

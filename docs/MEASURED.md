@@ -225,12 +225,33 @@ Seen with `--mcp-config=<json>`: `type: http` on 127.0.0.1, a key in a header th
   space behind the word, or in a sentence, it is the first message.
 - `NO_PROXY` without a proxy changes other programs: Python 3.12 finds something in the environment
   then, and does not look at the proxy in the settings of Windows any more.
+- It keeps a `POST` with `subscriptions/listen` and `toolsListChanged: true` open. After
+  `notifications/tools/list_changed` there it asks for the list at once, also when nobody had said
+  anything for 635 s (2027-01-01).
 
 ### A command it does not know, 2026-12-31
 
 - `/review-the-code now`, pasted and sent, leaves its line. The screen says `∷ Unknown command:
   /review-the-code`, and with words behind it also `∷ Args from unknown skill: now`. The model hears
   nothing of it, and it stays `idle`. With a space before the slash the model gets it as a text.
+- It says so 138 to 267 ms after Enter, and just so when the command is its first message. On a Mac at
+  GitHub it called itself busy for about 0.1 s before that (2027-01-01).
+
+### What is sent to it, on its screen and for its model, 2027-01-01
+
+- 45 to 140 ms after Enter the line is empty, and the whole command stands above it at the left edge,
+  `❯ /review-code SHOP-1`, also while it works. Chosen from the list, the line has had only `/review-p`
+  and above it stands `❯ /review-plan`. Tab completes and sends nothing. The turn begins 0.4 to 0.5 s
+  after Enter.
+- What was sent while it worked goes by itself when its turn is over. Its last answer stands there alone
+  for 0.72 to 0.83 s, and whoever wants to read it has no longer.
+- A paste of many rows (`ESC[200~`, rows with `\n`, `ESC[201~`) is one message. It stands in the line as
+  `[Pasted text #1 +17 lines]`: so many rows come after the first. 203 rows and 8000 signs came word
+  for word, quotation marks, `$`, `&`, the backtick and Cyrillic among them, when Enter waited until
+  that stood there.
+- The model gets it between `<pasted_content id="…">` and an end with the same number. The program
+  tells it that such a text comes from somewhere else, and that of a message with nothing else in it
+  the whole is the wish of the person.
 
 ### Its models, 2026-12-31
 
@@ -382,6 +403,8 @@ Seen in both versions at 120 and 90 columns, with a scripted model.
 Seen in both versions with `-c mcp_servers.<name>.url="…"` and
 `-c mcp_servers.<name>.bearer_token_env_var="…"`.
 
+- 0.129.0 begins with a `GET` and goes on at once when that is refused with 405. With an open answer to
+  it the start took 15 s longer (2027-01-01).
 - It asks `initialize` and `tools/list` and waits for the answer: the first question to the model
   has the tools and the instructions, in 6 of 6 starts, after going on with a conversation, and in
   0.129.0 with every processor busy. The start is not slower, but the first one was, by 0.5 s.
@@ -426,6 +449,30 @@ Seen in both versions with `-c mcp_servers.<name>.url="…"` and
   words in it were typed or pasted. 0.180.0 takes them. Home and Backspace work in both.
 - 0.180.0 does not come up in a folder of its own with a long path: the socket of its server has to be
   `shorter than SUN_LEN`.
+
+### What is sent to it, on its screen and for its model, 2027-01-01
+
+- `$review-p` and Enter at its list of skills puts `$review-plan` into the line, after 62 ms at most, and the
+  next Enter sends it. Who presses twice at once sends `$review-p`. The turn begins 30 ms after
+  Enter in 0.129.0 and 0.4 s after it in 0.180.0.
+- What was sent stands above the line behind `›`. While it works it stands behind `↳`, below `• Messages
+  to be submitted after next tool call`, and there Tab sends too.
+- While 0.129.0 works its line is read wrong for 15 to 50 ms at a time: as words of before, or as the row
+  with the name of the model.
+- A paste of more than 1000 signs stands in the line as `[Pasted Content 5736 chars]`, and the next one of
+  that length has ` #2` behind it (sources). 8000 signs came word for word and as one message: after
+  0.6 s in 0.180.0, after 4 to 6 s in 0.129.0.
+- On Windows nobody tells 0.129.0 that something is pasted. It gets every sign as a key, and takes what
+  comes quickly for a paste. More than 60 ms between two signs make two of one (sources,
+  `paste_burst.rs`): once the first signs of 8000 stood there as they were, and
+  `[Pasted Content 7343 chars]` behind them.
+- **So a short row in another alphabet may be sent alone**: of four Russian rows of one word each, pasted
+  with `\r` between them, the first three were three messages, and the last stood in the line. With `\n`
+  they were one, in one row. Rows that begin in plain letters came as they were. J with Ctrl as an event
+  (`ESC[74;36;10;1;8;1_` and the same with `0` for its end) begins a new row in both versions and in
+  Claude Code, wherever it stands.
+- A tab in a paste begins a new row in 0.129.0 and stays a tab in 0.180.0. Claude Code makes four
+  spaces of it.
 
 ### Its models, 2026-12-31
 
@@ -535,7 +582,8 @@ back in the same run (2026-12-31). At a question of Claude Code any Alt with a l
 - It reads about 9 million characters a second. A terminal gave about 3.5.
 - A picture has the words of a link and not its address. The parser shows the address on the way
   in (OSC 8), and between its beginning and its end stand the words (2026-12-28).
-- Reading the names of files off 43 rows takes 0.7 ms, off 200 rows 2.9 ms (2026-12-28).
+- Reading the names of files off 43 rows takes 0.7 ms, off 200 rows 2.9 ms (2026-12-28). All that we
+  want to know of 50 rows takes 4 ms, and of 200 rows 8 to 12 ms (2027-01-01).
 - In the browser a link that is looked for by a provider is shown only when the mouse stands at the
   same sign as when it was asked. Another sign of the same row does not ask again (sources of
   @xterm/xterm 6.0.0, `Linkifier`; seen with Codex 0.180.0, 2026-12-28).

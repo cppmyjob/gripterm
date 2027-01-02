@@ -9,6 +9,9 @@ import { tags } from '@lezer/highlight';
 import { byLines } from './by-lines';
 import { type Follower, leading } from './leading';
 import type { Lines } from './lines';
+import { markedOn, remarked, withRemarks } from './remarks/in-the-editor';
+import type { Placed } from './remarks/remarks';
+import type { OnTheScreen } from './remarks/words-in';
 
 const LOOK = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--ink)' },
@@ -36,6 +39,8 @@ const LOOK = EditorView.theme({
   '.cm-changeGutter .cm-deletedLineGutter': { backgroundColor: 'var(--minus)' },
   '.cm-collapsedLines': { background: 'var(--side)', color: 'var(--dim)' },
   '.cm-lead': { textDecoration: 'underline' },
+  '.cm-remark': { backgroundColor: 'var(--field)', borderBottom: '2px solid var(--work)' },
+  '.cm-remarks .cm-gutterElement': { display: 'flex', gap: '2px', paddingLeft: '4px' },
 }, { dark: true });
 
 const INKS = HighlightStyle.define([
@@ -111,6 +116,10 @@ export interface EditorOptions {
   readonly follower: Follower;
   readonly written: (text: string) => void;
   readonly moved: (top: number) => void;
+  /** What the person has noted in it. */
+  readonly remarks: readonly Placed[];
+  /** They want to see one of these. */
+  readonly looked: (id: number, beside: DOMRect) => void;
 }
 
 /** Where a text is written: the library, told how to behave in this window. It is large, so it is fetched when the first file is opened. */
@@ -129,14 +138,14 @@ export class Editor {
   private _isOwn: boolean;
   private _over = false;
 
-  constructor({ place, path, name, text, against, locked, isOwn, top, follower, written, moved }: EditorOptions) {
+  constructor({ place, path, name, text, against, locked, isOwn, top, follower, written, moved, remarks, looked }: EditorOptions) {
     const language = new Compartment();
     this._path = path;
     this._other = against;
     this._locked = locked;
     this._isOwn = isOwn;
     const extensions = [
-      lineNumbers(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(), highlightActiveLine(), search({ top: true }), EditorView.lineWrapping, leading(follower),
+      remarked(remarks, looked), lineNumbers(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(), highlightActiveLine(), search({ top: true }), EditorView.lineWrapping, leading(follower),
       this._lock.of(lock(locked)), EditorState.tabSize.of(TAB_SIZE), indentUnit.of(indentOf(text)), LOOK, syntaxHighlighting(INKS), language.of([]), this._against.of(comparison(against, locked)),
       EditorView.contentAttributes.of({ 'aria-label': name, spellcheck: 'false' }),
       // It would go back a piece of the text for this key. Beside a file it leads back to the file before, and that is not the editor's to do.
@@ -176,6 +185,16 @@ export class Editor {
   public goTo(line: number): void {
     this._show(line, 'center');
     this._view.dispatch({ selection: EditorSelection.cursor(this._lineAt(line)) });
+  }
+
+  /** From now on these are noted in it. */
+  public note(all: readonly Placed[]): void {
+    this._view.dispatch({ effects: withRemarks.of(all) });
+  }
+
+  /** What they have marked, for a word about it. */
+  public marked(): OnTheScreen | null {
+    return markedOn(this._view);
   }
 
   /** The first and the last line the person is in; null when they write somewhere else. */

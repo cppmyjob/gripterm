@@ -4,6 +4,10 @@ import { Desk } from '../desk/desk';
 import { WhichFile } from '../look/which-file';
 import type { Acts } from './document';
 import { type Lines, lineAt, markedLines } from './lines';
+import { type Drawn, drawRemarks, markedIn, remarkAt, wipeRemarks } from './remarks/in-a-document';
+import type { Placed } from './remarks/remarks';
+import type { Marked, OnTheScreen } from './remarks/words-in';
+import { Sizes } from '../settings/sizes';
 
 /** Somewhere in a file. */
 export interface Place {
@@ -16,7 +20,7 @@ export interface Place {
   selector: 'g-document',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: '',
-  host: { class: 'sheet', tabindex: '0', role: 'document', '(scroll)': 'moved.emit(top())', '(click)': 'press($event)' },
+  host: { class: 'sheet', tabindex: '0', role: 'document', '(scroll)': 'moved.emit(top())', '(click)': 'press($event)', '(pointermove)': 'over($event)' },
 })
 export class DocumentView {
   public readonly path = input.required<string>();
@@ -25,6 +29,12 @@ export class DocumentView {
   public readonly from = input(1);
   /** Goes there, whenever somebody has named a line. */
   public readonly goal = input<{ readonly line: number } | null>(null);
+  /** What the person has noted in it. */
+  public readonly remarks = input<readonly Placed[]>([]);
+  /** What they are writing about now. */
+  public readonly begun = input<Marked | null>(null);
+  /** They want to see this one. */
+  public readonly looked = output<{ readonly id: number; readonly beside: DOMRect }>();
   /** It is at that line now. */
   public readonly arrived = output();
   public readonly tick = output<{ readonly line: number; readonly on: boolean }>();
@@ -36,15 +46,29 @@ export class DocumentView {
   private readonly _questions = inject(Questions);
   private readonly _desk = inject(Desk);
   private readonly _which = inject(WhichFile);
+  private readonly _sizes = inject(Sizes);
+  /** The numbers of the remarks stand beside a text that may become narrower, or grow when a picture has come. */
+  private readonly _room = new ResizeObserver(() => { if (this._drawn.length > 0) this._mark(); });
   /** Those that were found, by the address the document has for them. A picture does not vanish while the document is drawn anew. */
   private readonly _pictures = new Map<string, string>();
   /** The piece the person has pressed the last begins there. */
   private _pressed: number | null = null;
   private _isNew = true;
   private _gone = false;
+  private _drawn: readonly Drawn[] = [];
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this._gone = true; });
+    inject(DestroyRef).onDestroy(() => {
+      this._gone = true;
+      this._room.disconnect();
+      wipeRemarks();
+    });
+    afterRenderEffect(() => {
+      this.remarks();
+      this.begun();
+      this._sizes.scale();
+      if (!this._isNew) untracked(() => { this._mark(); });
+    });
     afterRenderEffect(() => {
       const text = this.text();
       untracked(() => { void this._draw(text); });
@@ -61,8 +85,23 @@ export class DocumentView {
     return markedLines(this._place) ?? (this._pressed === null ? null : [this._pressed, this._pressed]);
   }
 
-  protected press({ target }: Event): void {
-    this._pressed = lineAt(target as Node | null);
+  /** What they have marked, for a word about it. */
+  public marked(): OnTheScreen | null {
+    return markedIn(this._place, this.text());
+  }
+
+  protected press(event: MouseEvent): void {
+    const target = event.target as Element;
+    this._pressed = lineAt(target);
+    // What leads somewhere goes on doing that, and whoever marks something does not want to see what is there.
+    if (target.closest('button, input') !== null || this._place.ownerDocument.getSelection()?.isCollapsed === false) return;
+    const { placed, range = null } = remarkAt(this._drawn, event) ?? {};
+    if (placed !== undefined && range !== null) this.looked.emit({ id: placed.remark.id, beside: range.getBoundingClientRect() });
+  }
+
+  /** The browser shows that beside the mouse. */
+  protected over(event: MouseEvent): void {
+    this._place.title = this._drawn.length === 0 ? '' : remarkAt(this._drawn, event)?.placed.remark.words ?? '';
   }
 
   /** The first line of the text that is in sight. By the place on the page: a row of a table counts from its table. */
@@ -81,6 +120,9 @@ export class DocumentView {
     this._pressed = null;
     this._place.scrollTop = top;
     if (this._isNew) this._begin();
+    this._mark();
+    this._room.disconnect();
+    for (const one of [this._place, ...this._place.children]) this._room.observe(one);
     void this._markFiles();
     for (const words of this._place.querySelectorAll<HTMLElement>('[data-picture]')) void this._findPicture(words, words.dataset.picture ?? '');
   }
@@ -90,6 +132,11 @@ export class DocumentView {
     const [goal, from] = [untracked(this.goal), untracked(this.from)];
     if (goal !== null) this._goTo(goal.line);
     else if (from > 1) this._show(from, 'start');
+  }
+
+  private _mark(): void {
+    const looks = (id: number, beside: DOMRect): void => { this.looked.emit({ id, beside }); };
+    this._drawn = untracked(() => drawRemarks(this._place, { all: this.remarks(), begun: this.begun(), scale: this._sizes.scale(), looks }));
   }
 
   private _acts(): Acts {

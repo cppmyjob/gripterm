@@ -54,6 +54,8 @@
 
 @if (menu.asked() !== null) { <g-file-menu [scale]="rest()" /> }
 
+@if (!doing.onBoard()) { <g-noting /> }
+
 @if (which.asked() !== null) { <g-which-file [scale]="rest()" /> }
 
 @if (aboutCards.asked(); as asked) { <g-menu [asked]="asked" [scale]="rest()" /> }

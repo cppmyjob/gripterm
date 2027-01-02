@@ -2,7 +2,7 @@ import { isMain, onAMac } from '../look/this-system';
 
 /** What a person can ask the window for without a mouse. */
 export type Action =
-  | { readonly kind: 'board' | 'bring-back' | 'close' | 'close-finished' | 'dismiss' | 'files' | 'full-width' | 'give-path' | 'new' | 'next-part' | 'next-waiting' | 'rename' | 'settings' | 'shut-file' }
+  | { readonly kind: 'board' | 'bring-back' | 'close' | 'close-finished' | 'dismiss' | 'files' | 'full-width' | 'give-path' | 'new' | 'next-part' | 'next-waiting' | 'remark' | 'rename' | 'settings' | 'shut-file' }
   | { readonly kind: 'go'; readonly place: number }
   /** The terminal in front changes its place in the list. */
   | { readonly kind: 'move'; readonly way: 'down' | 'up' };
@@ -19,6 +19,7 @@ const NAMED: Readonly<Record<string, Action>> = {
   KeyF: { kind: 'files' },
   KeyK: { kind: 'full-width' },
   KeyI: { kind: 'give-path' },
+  KeyC: { kind: 'remark' },
   PageUp: { kind: 'move', way: 'up' },
   PageDown: { kind: 'move', way: 'down' },
 };

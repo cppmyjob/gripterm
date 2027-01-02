@@ -1,6 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { type Address, type Deed, keyOf } from '@gripterm/core';
+import { type Address, type Deed, type SentRemarks, keyOf } from '@gripterm/core';
+import type { TerminalView } from '@gripterm/protocol';
 import { Desk } from '../desk/desk';
+import { Remarks } from '../files/remarks/remarks';
 import { Sheets } from '../files/sheets';
 import type { Waiting } from './waits';
 
@@ -32,6 +34,7 @@ export class Replies {
 
   private readonly _desk = inject(Desk);
   private readonly _sheets = inject(Sheets);
+  private readonly _remarks = inject(Remarks);
   private readonly _all = signal<ReadonlyMap<string, Reply>>(new Map());
   private readonly _key = computed(() => { const terminal = this._desk.chosen(); return terminal === null ? '' : keyOf(terminal.address); });
 
@@ -47,31 +50,45 @@ export class Replies {
     return null;
   }
 
-  /** At once, or as soon as the agent can hear it. */
+  /** At once, or as soon as the agent can hear it. What is noted in the file goes with it, in one message. */
   public async send(): Promise<void> {
-    const { words } = this.reply();
-    if (words.trim() === '') return;
+    const [{ words }, terminal] = [this.reply(), this._desk.chosen()];
+    const message = terminal === null ? null : this._remarks.asMessage(terminal, words.trim());
+    if (terminal === null || (message === null && words.trim() === '')) return;
+    const what = message === null ? { text: words.trim(), waits: 'file' as const } : { ...message, waits: 'remarks' as const };
+    this._remarks.leaving.set(message?.remarks ?? null);
     // What was not sent stays, so that nobody has to write it again. So does what has come to it meanwhile.
-    await this._want((terminal) => ({ kind: 'put', terminal, text: words.trim(), send: true, waits: 'file' }), (now) => now.slice(words.trimEnd().length).trimStart());
+    await this._want(terminal, { kind: 'put', terminal: terminal.address, send: true, ...what }, (now) => now.slice(words.trimEnd().length).trimStart());
+    this._remarks.leaving.set(null);
   }
 
   /** What waits there goes, whatever has kept it back. */
   public async sendNow(): Promise<void> {
-    await this._want((terminal) => ({ kind: 'send-words-now', terminal }), (now) => now);
+    const terminal = this._desk.chosen();
+    if (terminal !== null) await this._want(terminal, { kind: 'send-words-now', terminal: terminal.address }, (now) => now);
   }
 
-  /** It is not sent, and stands in the line to be changed. */
+  /** It is not sent, and stands in the line to be changed. What was noted in a file is still there. */
   public async takeBack(): Promise<void> {
-    const words = this.waiting()?.words ?? '';
-    await this._want((terminal) => ({ kind: 'take-words-back', terminal }), (now) => `${words} ${now}`.trimEnd());
+    const terminal = this._desk.chosen();
+    const { words = '', remarks } = terminal?.toSend ?? {};
+    if (terminal !== null) await this._want(terminal, { kind: 'take-words-back', terminal: terminal.address }, (now) => `${remarks?.words ?? words} ${now}`.trim());
+  }
+
+  /** The same, done on the board. There is no place for it there: it belongs to the notes of that file. */
+  public giveBack(terminal: Address, { words, path }: SentRemarks): void {
+    const key = keyOf(terminal);
+    const now = this._all().get(key) ?? NOTHING;
+    if (words !== '') this._become(key, { ...now, words: `${words} ${now.words}`.trim(), beside: path });
   }
 
   /** `after` makes of what stands in the line then what it is when the program has done it. */
-  private async _want(deed: (terminal: Address) => Deed, after: (now: string) => string): Promise<void> {
-    const [terminal, key] = [this._desk.chosen(), this._key()];
-    if (terminal === null || this.reply().leaves) return;
-    this._become(key, { ...this.reply(), leaves: true, refused: null, first: terminal.toSend?.waitsFor });
-    const { refused } = await this._desk.ask(deed(terminal.address));
+  private async _want({ address, toSend }: TerminalView, deed: Deed, after: (now: string) => string): Promise<void> {
+    const key = keyOf(address);
+    const before = this._all().get(key) ?? NOTHING;
+    if (before.leaves) return;
+    this._become(key, { ...before, leaves: true, refused: null, first: toSend?.waitsFor });
+    const { refused } = await this._desk.ask(deed);
     const now = this._all().get(key) ?? NOTHING;
     this._become(key, { ...now, words: refused === null ? after(now.words) : now.words, leaves: false, refused });
   }

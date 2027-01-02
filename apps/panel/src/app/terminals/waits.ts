@@ -1,3 +1,4 @@
+import { lastPart } from '@gripterm/core';
 import type { TerminalView } from '@gripterm/protocol';
 
 /** Words of the person that their agent has not heard yet. */
@@ -29,10 +30,17 @@ export function whyItWaits(waiting: Waiting): string {
   return wantsAWord(waiting) ? `${why} Send this now?` : why;
 }
 
+/** What they are, in one line: of a message about places in a file how many those are, and what the person says about all of them. */
+export function inOneLine({ words, remarks }: Pick<Waiting, 'remarks' | 'words'>): string {
+  if (remarks === undefined) return words;
+  const { length } = remarks.ids;
+  return `${length === 1 ? '1 note' : `${length} notes`} on ${lastPart(remarks.path)}${remarks.words === '' ? '' : `: ${remarks.words}`}`;
+}
+
 /** Enough to see which words they are. */
 const MOST_IN_THE_LIST = 40;
 const beginning = (words: string): string => (words.length > MOST_IN_THE_LIST ? `${words.slice(0, MOST_IN_THE_LIST).trimEnd()}\u2026` : words);
 /** The same for the list, where nobody can do anything about it. */
-export const waitingInTheList = ({ words, waitsFor }: Waiting): string => `\u201C${beginning(words)}\u201D ${waitsFor === null ? 'is on its way' : WHY[waitsFor][1]}`;
+export const waitingInTheList = (waiting: Waiting): string => `\u201C${beginning(inOneLine(waiting))}\u201D ${waiting.waitsFor === null ? 'is on its way' : WHY[waiting.waitsFor][1]}`;
 /** And where they can. */
 export const WHERE_IT_WAITS = 'You have sent this to its agent. Take it back, or send it now, on its card or in the line below a file';

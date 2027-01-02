@@ -11,6 +11,7 @@ import { FileMenu } from './file-menu';
 import type { Follower } from './leading';
 import { MARKS } from './marks';
 import { placeOf } from './places';
+import { Remarks } from './remarks/remarks';
 import { type Mode, type Sheet, comparedWith, textOf } from './sheet';
 import { Sheets } from './sheets';
 import { FolderWork } from './work';
@@ -42,17 +43,18 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
         <div class="sheet picture" tabindex="0"><img [src]="'data:' + picture.type + ';base64,' + picture.data" [alt]="name(sheet)"></div>
       } @else if (ready() && sheets.mode() === 'read') {
         @for (one of [sheet.path]; track one) {
-          <g-document #document (focusin)="attention.text = document" [path]="one" [text]="text(sheet)" [from]="sheets.topOf(one)" [goal]="sheets.goal()" (arrived)="sheets.arrive()" (tick)="sheets.tick(one, $event.line, $event.on)" (open)="go($event)" (moved)="sheets.stay(one, $event)" />
+          <g-document #document (focusin)="attention.text = document" [path]="one" [text]="text(sheet)" [remarks]="remarks.here()" [begun]="remarks.opened()?.marked ?? null" (looked)="remarks.look($event.id, $event.beside)" [from]="sheets.topOf(one)" [goal]="sheets.goal()" (arrived)="sheets.arrive()" (tick)="sheets.tick(one, $event.line, $event.on)" (open)="go($event)" (moved)="sheets.stay(one, $event)" />
         }
       } @else if (ready()) {
         @for (one of [keyOf(sheet)]; track one) {
-          <g-editor #editor (focusin)="attention.text = editor" [path]="one" [text]="text(sheet)" [against]="sheets.mode() === 'changes' ? against(sheet) : null" [locked]="locked(sheet)" [isOwn]="sheet.draft !== null" [top]="sheets.topOf(one)" [goal]="sheets.goal()" (arrived)="sheets.arrive()" [follower]="follower" (written)="sheets.write(one, $event)" (began)="attention.arrive()" (moved)="sheets.stay(one, $event)" />
+          <g-editor #editor (focusin)="attention.text = editor" [path]="one" [text]="text(sheet)" [remarks]="remarks.here()" (looked)="remarks.look($event.id, $event.beside)" [against]="sheets.mode() === 'changes' ? against(sheet) : null" [locked]="locked(sheet)" [isOwn]="sheet.draft !== null" [top]="sheets.topOf(one)" [goal]="sheets.goal()" (arrived)="sheets.arrive()" [follower]="follower" (written)="sheets.write(one, $event)" (began)="attention.arrive()" (moved)="sheets.stay(one, $event)" />
         }
       } @else {
         <p class="say sheet" tabindex="0">{{ sheet.trouble ?? 'Reading…' }}</p>
       }
       @if (ready()) {
         <footer>
+          @if (remarks.says(); as noted) { <p class="noted">{{ noted }}</p> }
           @if (sheet.theirs; as theirs) {
             <p role="alert">{{ theirs.file === null ? 'This file is not there any more. What you have written is still here.' : 'Somebody else has written into this file meanwhile. What differs between theirs and yours is shown above.' }}</p>
             @if (theirs.file === null) {
@@ -75,6 +77,12 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
               <button type="button" class="main" (click)="sheets.save(sheet.path); attention.toTheFile()">Save <kbd>{{ 'Ctrl+S' | keys }}</kbd></button>
             }
           }
+        </footer>
+      } @else if (sheet.trouble !== null && remarks.says() !== null) {
+        <footer class="left">
+          <p class="noted">{{ remarks.says() }}</p>
+          <ul>@for (one of remarks.here(); track one.remark.id) { <li><q>{{ one.remark.quote }}</q> {{ one.remark.words }}</li> }</ul>
+          @if (remarks.sends() !== null) { <button type="button" (click)="remarks.drop()">Remove them</button> }
         </footer>
       }
     }
@@ -108,6 +116,10 @@ const WORDS: Readonly<Record<Mode, string>> = { read: 'Read', changes: 'Changes'
     footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; padding: 5px 10px 5px 14px; background: var(--side); }
     footer p { flex: 1 1 200px; margin: 0; color: var(--dim); }
     footer [role=alert], footer [role=status] { color: var(--ink); }
+    footer .noted { flex: none; }
+    .left { max-height: calc(40vh / var(--rest)); overflow-y: auto; }
+    .left ul { flex: 1 0 100%; margin: 0; padding-left: 20px; overflow-wrap: anywhere; user-select: text; }
+    q { color: var(--dim); }
     label, select { color: var(--dim); font-size: 12px; }
     select { height: 24px; border: 1px solid var(--field); border-radius: 4px; background: var(--side); }
   `,
@@ -119,6 +131,7 @@ export class FileView {
   protected readonly doing = inject(Doing);
   protected readonly menu = inject(FileMenu);
   protected readonly handOver = inject(HandOver);
+  protected readonly remarks = inject(Remarks);
   protected readonly words = WORDS;
   protected readonly keysOf = keysOf;
   protected readonly all = LETTERS;

@@ -26,6 +26,8 @@ import { Shown } from './desk/shown';
 import { bringsFiles, carried, carries } from './files/carried';
 import { FileMenu, FileMenuList } from './files/file-menu';
 import { FilesPanel } from './files/files-panel';
+import { Noting } from './files/remarks/noting';
+import { Remarks } from './files/remarks/remarks';
 import { Sheets } from './files/sheets';
 import { Tree } from './files/tree';
 import { FolderWork } from './files/work';
@@ -67,8 +69,8 @@ const SHUT_FILE: Action = { kind: 'shut-file' };
 @Component({
   selector: 'g-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BoardView, CloseQuestion, DoneList, FileMenuList, FilesPanel, Keys, LeavingOnes, MenuList, NewTerminal, Note, ScreenView, SettingsPanel, Stages, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
-  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, DoneOnes, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Replies, Rounds, Sheets, Shown, Sight, Sights, Sizes, Tasks, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
+  imports: [BoardView, CloseQuestion, DoneList, FileMenuList, FilesPanel, Keys, LeavingOnes, MenuList, NewTerminal, Note, Noting, ScreenView, SettingsPanel, Stages, StoppedBar, TerminalHead, TerminalList, WhichFileList, WritesOnBar],
+  providers: [Attention, Board, Bringing, ByKeys, CardMenu, Carry, CarryRow, Desk, Doing, DoneOnes, Draft, Errands, FileMenu, Flows, FolderWork, HandOver, Hands, Leads, Menu, Models, Moves, Notice, Offers, OpenCommits, Questions, Remarks, Replies, Rounds, Sheets, Shown, Sight, Sights, Sizes, Tasks, Trails, Tree, UnsentOnes, WhichFile, WindowSign],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '[style.--rest]': 'rest()', '[style.--files.px]': 'hasFiles() ? files().width : 0', '[style.--list.px]': 'sizes.list().width', '[style.--terminal-text.px]': 'sizes.now()?.terminalText' },
@@ -107,6 +109,7 @@ export class App {
   private readonly _draft = inject(Draft);
   private readonly _handOver = inject(HandOver);
   private readonly _moves = inject(Moves);
+  private readonly _remarks = inject(Remarks);
   private readonly _replies = inject(Replies);
   private readonly _rounds = inject(Rounds);
   /** The number that was pressed the last, as long as Alt is held. */
@@ -125,6 +128,7 @@ export class App {
     files: () => { this.showFiles(!this.files().open); },
     'full-width': () => { this._turnWidth(); },
     'give-path': () => { this._givePath(); },
+    remark: () => { this._remarks.begin(); },
     'next-part': () => { this.attention.goOn(); },
     'shut-file': () => { this.sheets.shut(); },
     go: ({ place }) => { this._goTo(place); },
@@ -144,6 +148,7 @@ export class App {
     'bring-back': () => this.desk.returning().length === 0 && !this._moves.isLast(),
     'close-finished': () => this.desk.finished().length === 0,
     dismiss: () => !this.desk.canDismiss() || this.doing.creating(),
+    remark: () => !this._remarks.isThere(),
   };
 
   constructor() {
@@ -193,16 +198,13 @@ export class App {
 
   /** The files with something that is not saved, one after the other. */
   protected showUnsaved(): void {
-    this.board.leave();
     const unsaved = this.sheets.unsaved();
-    const next = unsaved[(unsaved.indexOf(this.sheets.front()?.path ?? '') + 1) % unsaved.length];
-    if (next !== undefined) this.sheets.open(next);
-    // Whoever comes for it wants to save it, or to go on.
-    this.attention.toTheFile();
+    this._showFile(unsaved[(unsaved.indexOf(this.sheets.front()?.path ?? '') + 1) % unsaved.length] ?? '');
   }
 
   /** The first message nobody sees is there again. A file that was closed meanwhile is opened for that. */
-  protected showUnsent({ terminal, isBeside }: Unsent): void {
+  protected showUnsent({ terminal, isBeside, file }: Unsent): void {
+    if (file !== undefined) { this._showFile(file); return; }
     if (terminal === null) { this.doing.begin('new'); return; }
     this.choose(terminal.address);
     const { beside } = this._replies.reply();
@@ -271,6 +273,13 @@ export class App {
   protected take(event: DragEvent): void {
     if (carries(event)) void this._handOver.give(carried(event));
     else if (bringsFiles(event)) void this._handOver.bring([...event.dataTransfer?.files ?? []]);
+  }
+
+  /** Whoever comes for something they have left there wants to go on. */
+  private _showFile(file: string): void {
+    this.board.leave();
+    this.sheets.open(file);
+    this.attention.toTheFile();
   }
 
   private _takeBack(): void {
@@ -349,6 +358,6 @@ export class App {
 
   private _isLost(): boolean {
     const isBusy = this.desk.terminals().some((one) => one.begun || one.toSend !== undefined || one.hears !== null || one.asks !== null || inTheMiddle(one.state));
-    return this.connection.open() && (isBusy || this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._replies.begun().length > 0 || this._offers.isBegun() || this._draft.isAnyBegun());
+    return this.connection.open() && (isBusy || this.sheets.unsaved().length > 0 || this.errands.all().some(isUnderWay) || this._remarks.isAny() || this._replies.begun().length > 0 || this._offers.isBegun() || this._draft.isAnyBegun());
   }
 }

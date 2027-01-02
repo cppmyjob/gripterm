@@ -25,7 +25,7 @@ const NOBODY = { visit: (): null => null, find: async (): Promise<readonly []> =
 let files = 0;
 function open(over: Partial<EditorOptions> = {}): EditorView {
   files += 1;
-  editor = new Editor({ place, path: `C:\\${files}.txt`, name: 'a.txt', text: 'one\ntwo\n', against: null, locked: false, isOwn: false, top: 1, follower: NOBODY, written: (text) => { wrote.push(text); }, moved: () => undefined, ...over });
+  editor = new Editor({ place, path: `C:\\${files}.txt`, name: 'a.txt', text: 'one\ntwo\n', against: null, locked: false, isOwn: false, top: 1, follower: NOBODY, written: (text) => { wrote.push(text); }, moved: () => undefined, remarks: [], looked: () => undefined, ...over });
   const view = EditorView.findFromDOM(place);
   if (view === null) throw new Error('There is no editor.');
   return view;
